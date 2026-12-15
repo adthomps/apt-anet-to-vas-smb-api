@@ -40,31 +40,95 @@ class MigrationToolHandler:
             return json.dumps(compact, separators=(",", ":"))
         return json.dumps(apis, indent=2)
 
+    def get_product_mapping_table(self) -> str:
+        """Return the locked ANET → VAS product mapping table (Adam)."""
+        catalog = load_api_catalog()
+        rows = catalog.get("product_mappings", [])
+        lines = [
+            "# Locked ANET → VAS product mappings",
+            "",
+            "| ANET | VAS | Style |",
+            "|------|-----|-------|",
+        ]
+        for row in rows:
+            anet = ", ".join(row.get("anet") or [])
+            vas = " or ".join(row.get("vas") or [])
+            lines.append(f"| {anet} | {vas} | `{row.get('style')}` |")
+        lines.extend(["", "## Detail", ""])
+        for row in rows:
+            anet = ", ".join(f"`{a}`" for a in (row.get("anet") or []))
+            vas = ", ".join(f"`{v}`" for v in (row.get("vas") or []))
+            compass = ", ".join(f"`{c}`" for c in (row.get("compass_ids") or []))
+            lines.append(f"### {row.get('id')}")
+            lines.append(f"- ANET: {anet}")
+            lines.append(f"- VAS: {vas}")
+            lines.append(f"- Style: `{row.get('style')}`")
+            if compass:
+                lines.append(f"- Compass ids: {compass}")
+            if row.get("effort"):
+                lines.append(f"- Effort (compass): `{row.get('effort')}`")
+            lines.append(f"- Notes: {row.get('notes')}")
+            lines.append("")
+        compass_meta = catalog.get("compass_source") or {}
+        if compass_meta:
+            lines.extend(
+                [
+                    "## Compass source",
+                    "",
+                    f"- Repo: `{compass_meta.get('repo')}`",
+                    f"- Content: `{compass_meta.get('content_path')}`",
+                    f"- {compass_meta.get('notes') or compass_meta.get('note')}",
+                ]
+            )
+        return "\n".join(lines).strip()
+
     def map_anet_concept(self, anet_concept: str) -> str:
         catalog = load_api_catalog()
-        mappings: list[dict[str, Any]] = catalog.get("anet_to_vas_mappings", [])
         needle = anet_concept.strip().lower()
+        product_hits = _match_product_mappings(catalog.get("product_mappings", []), needle)
+        mappings: list[dict[str, Any]] = catalog.get("anet_to_vas_mappings", [])
         hits = [
             m
             for m in mappings
-            if needle in m.get("anet", "").lower()
-            or needle in m.get("vas", "").lower()
-            or needle in m.get("notes", "").lower()
+            if _term_matches(needle, m.get("anet", "").lower())
+            or _term_matches(needle, m.get("vas", "").lower())
+            or (
+                len(needle) >= 4
+                and needle in m.get("notes", "").lower()
+            )
         ]
-        if not hits:
+        if not product_hits and not hits:
             known = [m.get("anet", "") for m in mappings]
+            locked = []
+            for row in catalog.get("product_mappings", []):
+                locked.extend(row.get("anet") or [])
             return (
                 f"No direct mapping for `{anet_concept}`.\n\n"
-                "Known ANET concepts in catalog:\n"
+                "Locked product mappings:\n"
+                + "\n".join(f"- {k}" for k in locked)
+                + "\n\nOther catalog concepts:\n"
                 + "\n".join(f"- {k}" for k in known)
-                + "\n\nTry a broader term (e.g. `CIM`, `ARB`, `AIM`, `Accept.js`)."
+                + "\n\nTry `SIM`, `DPM`, `AIM`, `Simple Checkout`, `Invoicing`, `CIM`, `ARB`."
             )
         lines = ["# ANET → VAS mapping results", ""]
-        for hit in hits:
-            lines.append(f"## {hit.get('anet')}")
-            lines.append(f"- **VAS**: {hit.get('vas')}")
-            lines.append(f"- **Notes**: {hit.get('notes')}")
+        if product_hits:
+            lines.append("## Locked product mappings")
             lines.append("")
+            for row in product_hits:
+                anet = ", ".join(row.get("anet") or [])
+                vas = " or ".join(row.get("vas") or [])
+                lines.append(f"### {anet} → {vas}")
+                lines.append(f"- Style: `{row.get('style')}`")
+                lines.append(f"- Notes: {row.get('notes')}")
+                lines.append("")
+        if hits:
+            lines.append("## Catalog detail")
+            lines.append("")
+            for hit in hits:
+                lines.append(f"### {hit.get('anet')}")
+                lines.append(f"- **VAS**: {hit.get('vas')}")
+                lines.append(f"- **Notes**: {hit.get('notes')}")
+                lines.append("")
         return "\n".join(lines).strip()
 
     def get_auth_guidance(self, mode: str = "overview") -> str:
@@ -248,3 +312,38 @@ export VAS_SMB_RUN_ENVIRONMENT=https://api.visaacceptance.com
 
 Keep two secret sets. Dual-run in sandbox until capture/refund/void/reporting parity is verified.
 """.strip()
+
+
+def _match_product_mappings(
+    rows: list[dict[str, Any]], needle: str
+) -> list[dict[str, Any]]:
+    hits: list[dict[str, Any]] = []
+    for row in rows:
+        anet_terms = [str(a).lower() for a in (row.get("anet") or [])]
+        vas_terms = [str(v).lower() for v in (row.get("vas") or [])]
+        extra = [str(row.get("id") or "").lower(), str(row.get("notes") or "").lower()]
+        terms = anet_terms + vas_terms + extra
+        if any(_term_matches(needle, t) for t in terms if t):
+            hits.append(row)
+    return hits
+
+
+def _term_matches(needle: str, term: str) -> bool:
+    """Match concept queries without letting short tokens (e.g. sim) hit simple."""
+    import re
+
+    if not needle or not term:
+        return False
+    if needle == term:
+        return True
+    # Prefer whole-word containment in either direction.
+    if re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", term):
+        return True
+    if re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", needle):
+        return True
+    # Longer phrase containment (avoid 2–3 letter false friends).
+    if len(needle) >= 4 and needle in term:
+        return True
+    if len(term) >= 4 and term in needle:
+        return True
+    return False

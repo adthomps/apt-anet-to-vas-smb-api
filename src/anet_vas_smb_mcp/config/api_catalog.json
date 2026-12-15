@@ -5,7 +5,14 @@
     "integrations_overview": "https://developer.plus.authorize.net/docs/anetvap/en-us/smb-partner/merchant-boarding/all/na/vas-smb-settings-user-guide/vas-smb-integrations-overview.html",
     "platform_integration": "https://developer.plus.authorize.net/products/authentication.html",
     "visa_agent_toolkit": "https://developer.visaacceptance.com/resources/Agent-Toolkit.html",
-    "cybersource_developer_mcp": "https://github.com/CyberSource/cybersource-developer-mcp"
+    "cybersource_developer_mcp": "https://github.com/CyberSource/cybersource-developer-mcp",
+    "acceptance_journey_compass": "https://github.com/adthomps/acceptance-journey-compass",
+    "smb_docs_hub": "https://docs.visaacceptance.com/smb/experience/"
+  },
+  "compass_source": {
+    "repo": "adthomps/acceptance-journey-compass",
+    "content_path": "src/lib/migration/content.ts",
+    "note": "Naming, effort hints, and path detail borrowed from compass mappings; Adam locked product targets take precedence when compass lists alternatives (e.g. Microform / Secure Acceptance)."
   },
   "deadlines": {
     "http_signature_to_jwt": "2026-09",
@@ -33,9 +40,9 @@
     {
       "id": "hosted",
       "label": "Hosted integration",
-      "examples": ["Unified Checkout", "Microform", "Pay by Link", "Invoicing"],
+      "examples": ["Unified Checkout", "Flex", "Pay by Link", "Invoicing"],
       "summary": "Browser or Visa-hosted capture; your server handles session create / confirm / fulfillment.",
-      "primary_apis": ["unified_checkout", "microform", "payment_links", "invoicing", "payments"]
+      "primary_apis": ["unified_checkout", "flex", "payment_links", "invoicing", "payments"]
     },
     {
       "id": "custom",
@@ -43,6 +50,48 @@
       "examples": ["Server-side Payments API", "TMS vaulting", "ARB→RBS", "TSS reporting"],
       "summary": "Your backend builds REST JSON, signs with HTTP Signature or JWT, and owns PCI scope carefully.",
       "primary_apis": ["payments", "tms", "transaction_search", "subscriptions", "boarding"]
+    }
+  ],
+  "product_mappings": [
+    {
+      "id": "sim_dpm_to_uc_flex",
+      "anet": ["SIM", "DPM", "SIM / Hosted Payment Form", "DPM / Direct Post Method"],
+      "vas": ["Unified Checkout", "Flex"],
+      "vas_apis": ["unified_checkout", "flex"],
+      "style": "hosted",
+      "compass_ids": ["sim", "dpm", "int-checkout"],
+      "effort": "Medium",
+      "notes": "Locked: SIM/DPM → Unified Checkout or Flex. Compass: SIM is legacy hosted form with fingerprinted fields; DPM posts card fields that must move to hosted/tokenized capture. Integrator path uses POST /uc/v1/sessions + VAS.UnifiedCheckout(sessionJWT)."
+    },
+    {
+      "id": "aim_anet_api_to_custom_rest",
+      "anet": ["AIM", "ANET API", "ANET API XML", "ANET API JSON", "ANET API SOAP", "XML", "JSON", "SOAP", "createTransactionRequest", "Advanced Integration Method"],
+      "vas": ["Direct custom API REST", "Payments REST"],
+      "vas_apis": ["payments"],
+      "style": "custom",
+      "compass_ids": ["aim", "xml-json", "soap", "int-multi"],
+      "effort": "High",
+      "notes": "Locked: AIM + ANET API (XML/JSON/SOAP) → direct custom REST. Compass: AIM x_ name-value posts have no VAS equivalent — rewrite to POST /pts/v2/payments; XML/JSON createTransactionRequest needs new shapes/status codes; SOAP ARB/CIM should rewrite to REST Payments + RBS + TMS rather than porting SOAP."
+    },
+    {
+      "id": "invoicing_to_invoicing",
+      "anet": ["Invoicing", "Invoicing (Merchant Interface)"],
+      "vas": ["Invoicing"],
+      "vas_apis": ["invoicing"],
+      "style": "hosted",
+      "compass_ids": ["invoicing"],
+      "effort": "Low",
+      "notes": "Locked: Invoicing → Invoicing (Visa Acceptance for SMB Portal + Invoicing API /invoicing/v2). Compass: on by default in new accounts; main work is moving open invoices, templates, branding, and reminders."
+    },
+    {
+      "id": "simple_checkout_to_pay_by_link",
+      "anet": ["Simple Checkout", "Authorize.net Payment Button", "Payment Button"],
+      "vas": ["Pay by Link"],
+      "vas_apis": ["payment_links"],
+      "style": "hosted",
+      "compass_ids": ["simple-checkout", "paylink", "int-paylink"],
+      "effort": "Low",
+      "notes": "Locked: Simple Checkout → Pay by Link (POST /ipl/v2/payment-links). Compass: recreate buttons/links/QR as Pay by Link (fixed or customer-set price); share as URL, QR, or HTML button. UC remains available later if a full cart/wallets checkout is needed — not a change to this locked target."
     }
   ],
   "auth_modes": [
@@ -77,22 +126,81 @@
   ],
   "anet_to_vas_mappings": [
     {
-      "anet": "AIM / Transaction API charge",
-      "vas": "POST /pts/v2/payments",
-      "notes": "Move from XML/SOAP fields to REST JSON payment resources",
-      "styles": ["custom", "hosted"]
+      "anet": "SIM / Hosted Payment Form (legacy)",
+      "vas": "Unified Checkout or Flex",
+      "notes": "Locked: SIM → UC or Flex. Compass id=sim: replace fingerprinted hosted form posts with hosted checkout (UC session or Flex).",
+      "styles": ["hosted"],
+      "product_mapping_id": "sim_dpm_to_uc_flex",
+      "compass_id": "sim"
+    },
+    {
+      "anet": "DPM / Direct Post Method (legacy)",
+      "vas": "Unified Checkout or Flex",
+      "notes": "Locked: DPM → UC or Flex. Compass id=dpm notes Microform as related tokenized-field option; locked MCP target remains UC or Flex.",
+      "styles": ["hosted"],
+      "product_mapping_id": "sim_dpm_to_uc_flex",
+      "compass_id": "dpm"
+    },
+    {
+      "anet": "AIM (Advanced Integration Method)",
+      "vas": "Direct custom API REST (POST /pts/v2/payments)",
+      "notes": "Locked: AIM → custom REST. Compass id=aim: x_ name-value posts have no VAS equivalent — rewrite as REST payment calls.",
+      "styles": ["custom"],
+      "product_mapping_id": "aim_anet_api_to_custom_rest",
+      "compass_id": "aim"
+    },
+    {
+      "anet": "ANET API (XML/JSON createTransactionRequest)",
+      "vas": "Direct custom API REST (POST /pts/v2/payments)",
+      "notes": "Locked: ANET API XML/JSON → custom REST. Compass id=xml-json: new request shapes, status codes, decline reasons.",
+      "styles": ["custom"],
+      "product_mapping_id": "aim_anet_api_to_custom_rest",
+      "compass_id": "xml-json"
+    },
+    {
+      "anet": "SOAP API (ARB / CIM SOAP)",
+      "vas": "Direct custom API REST (Payments, Recurring Billing, TMS)",
+      "notes": "Locked under ANET API → custom REST. Compass id=soap: rewrite to REST rather than porting SOAP.",
+      "styles": ["custom"],
+      "product_mapping_id": "aim_anet_api_to_custom_rest",
+      "compass_id": "soap"
+    },
+    {
+      "anet": "Invoicing (Merchant Interface)",
+      "vas": "Invoicing (SMB Portal + /invoicing/v2)",
+      "notes": "Locked: Invoicing → Invoicing. Compass id=invoicing: recreate open invoices/templates; cancel ANET originals after cutover.",
+      "styles": ["hosted"],
+      "product_mapping_id": "invoicing_to_invoicing",
+      "compass_id": "invoicing"
+    },
+    {
+      "anet": "Simple Checkout / Payment Button",
+      "vas": "Pay by Link (/ipl/v2)",
+      "notes": "Locked: Simple Checkout → Pay by Link. Compass id=simple-checkout / int-paylink: recreate buttons, links, QR; store hosted URL.",
+      "styles": ["hosted"],
+      "product_mapping_id": "simple_checkout_to_pay_by_link",
+      "compass_id": "simple-checkout"
+    },
+    {
+      "anet": "Accept Hosted",
+      "vas": "Unified Checkout",
+      "notes": "Compass id=accept-hosted: capture context replaces getHostedPaymentPageRequest; aligns with hosted UC path (not a conflict with SIM/DPM lock).",
+      "styles": ["hosted"],
+      "compass_id": "accept-hosted"
     },
     {
       "anet": "Customer / CIM profiles",
       "vas": "TMS /tms/v2/customers and payment-instruments",
-      "notes": "Token Management Service replaces CIM-style profiles",
-      "styles": ["custom"]
+      "notes": "Compass id=cim: Token Management Service replaces CIM; card move needs secure provider export/import",
+      "styles": ["custom"],
+      "compass_id": "cim"
     },
     {
-      "anet": "Accept.js / hosted forms",
-      "vas": "Microform / Unified Checkout",
-      "notes": "Prefer UC or Microform for browser capture",
-      "styles": ["hosted"]
+      "anet": "Accept.js / Accept UI",
+      "vas": "Microform Integration or Unified Checkout (transient token)",
+      "notes": "Compass id=acceptjs: keeps PCI SAQ-A; token single-use. Prefer UC/Flex when migrating SIM/DPM stacks.",
+      "styles": ["hosted"],
+      "compass_id": "acceptjs"
     },
     {
       "anet": "Transaction reporting / unsettled",
@@ -111,12 +219,6 @@
       "vas": "Subscription Billing /rbs/v1/*",
       "notes": "Plans + subscriptions REST resources",
       "styles": ["custom"]
-    },
-    {
-      "anet": "SIM / hosted payment form",
-      "vas": "Pay by Link / Invoicing / Unified Checkout",
-      "notes": "Replace legacy hosted post with modern hosted products",
-      "styles": ["hosted"]
     }
   ],
   "apis": [
@@ -200,6 +302,12 @@
       "key_endpoints": ["POST /uc/v1/sessions"]
     },
     {
+      "id": "flex",
+      "name": "Flex",
+      "base_path": "/flex/v2",
+      "key_endpoints": ["GET /flex/v2/payment-details/{jti}"]
+    },
+    {
       "id": "microform",
       "name": "Microform",
       "base_path": "/microform/v2",
@@ -208,28 +316,48 @@
   ],
   "blueprints": [
     {
+      "id": "hosted_sim_dpm_to_uc_flex",
+      "title": "Migrate SIM/DPM to Unified Checkout or Flex",
+      "style": "hosted",
+      "environments": ["sandbox", "production"],
+      "auth": ["jwt", "http_signature"],
+      "goal": "Replace SIM/DPM hosted forms with Unified Checkout or Flex",
+      "product_mapping_id": "sim_dpm_to_uc_flex"
+    },
+    {
+      "id": "hosted_simple_checkout_to_pay_by_link",
+      "title": "Migrate Simple Checkout to Pay by Link",
+      "style": "hosted",
+      "environments": ["sandbox", "production"],
+      "auth": ["jwt", "http_signature"],
+      "goal": "Replace Simple Checkout with Pay by Link",
+      "product_mapping_id": "simple_checkout_to_pay_by_link"
+    },
+    {
+      "id": "hosted_invoicing",
+      "title": "Migrate Invoicing to VAS Invoicing",
+      "style": "hosted",
+      "environments": ["sandbox", "production"],
+      "auth": ["jwt", "http_signature"],
+      "goal": "Keep invoicing on VAS SMB Invoicing APIs (/invoicing/v2)",
+      "product_mapping_id": "invoicing_to_invoicing"
+    },
+    {
+      "id": "custom_aim_anet_api_to_rest",
+      "title": "Migrate AIM / ANET API to direct custom REST",
+      "style": "custom",
+      "environments": ["sandbox", "production"],
+      "auth": ["jwt", "http_signature"],
+      "goal": "Replace AIM and ANET API (XML/JSON/SOAP) with direct custom Payments REST",
+      "product_mapping_id": "aim_anet_api_to_custom_rest"
+    },
+    {
       "id": "hosted_checkout_new",
-      "title": "New hosted checkout (Unified Checkout / Microform)",
+      "title": "New hosted checkout (Unified Checkout / Flex)",
       "style": "hosted",
       "environments": ["sandbox", "production"],
       "auth": ["jwt", "http_signature"],
       "goal": "Stand up a browser-hosted capture with server session create + payment confirm"
-    },
-    {
-      "id": "hosted_pay_by_link",
-      "title": "Hosted Pay by Link / Invoicing",
-      "style": "hosted",
-      "environments": ["sandbox", "production"],
-      "auth": ["jwt", "http_signature"],
-      "goal": "Replace email/invoice payment collection with VAS hosted links or invoices"
-    },
-    {
-      "id": "custom_payments_migrate",
-      "title": "Migrate custom AIM/XML payments to REST Payments",
-      "style": "custom",
-      "environments": ["sandbox", "production"],
-      "auth": ["jwt", "http_signature"],
-      "goal": "Replace createTransaction charge/capture/refund/void with /pts/v2/payments family"
     },
     {
       "id": "custom_cim_to_tms",

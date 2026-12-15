@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "anet-vas-smb-mcp": {
+      "timeout": 120,
+      "type": "stdio",
+      "command": "C:\\Users\\sanch\\Documents\\Github-New\\APT ANET to VAS SMB MCP API\\.venv\\Scripts\\anet-vas-smb-mcp.exe",
+      "args": ["start"],
+      "env": {
+        "VAS_SMB_MERCHANT_ID": "",
+        "VAS_SMB_API_KEY_ID": "",
+        "VAS_SMB_SECRET_KEY": "",
+        "VAS_SMB_RUN_ENVIRONMENT": "https://apitest.visaacceptance.com",
+        "VAS_SMB_AUTH_MODE": "jwt",
+        "VAS_SMB_SOLUTION_ID": ""
+      }
+    }
+  }
+}

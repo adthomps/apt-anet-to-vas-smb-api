@@ -168,8 +168,8 @@ class BlueprintToolHandler:
         if style_key == "hosted":
             lines.extend(
                 [
-                    "1. Keep card entry in hosted UI (Unified Checkout, Microform, Pay by Link, or Invoicing).",
-                    "2. Replace ANET Accept.js / SIM / hosted post with session-create + confirm (or link/invoice APIs).",
+                    "1. Keep card entry in hosted UI (Unified Checkout, Flex, Pay by Link, or Invoicing).",
+                    "2. Locked: SIM/DPM → UC or Flex; Simple Checkout → Pay by Link; Invoicing → Invoicing.",
                     "3. Server only stores transient session/order ids — not raw PANs.",
                     "4. Configure sandbox keys first; mirror config for production with separate credentials.",
                     "",
@@ -178,13 +178,20 @@ class BlueprintToolHandler:
         else:
             lines.extend(
                 [
-                    "1. Replace XML/SOAP `createTransaction` (and related) with REST `/pts/v2/payments` (and capture/refund/void).",
+                    "1. Locked: AIM and ANET API (XML/JSON/SOAP) → direct custom API REST (`/pts/v2/payments` family).",
                     "2. Swap ANET auth (API Login + Transaction Key) for HTTP Signature **and/or** JWT (P12).",
                     "3. Remap CIM → TMS and ARB → RBS where used.",
                     "4. Externalize host via `VAS_SMB_RUN_ENVIRONMENT`; dual-run sandbox before production cutover.",
                     "",
                 ]
             )
+
+        lines.extend(["## Locked product mappings", "", guidance.PRODUCT_MAPPING_TABLE, ""])
+
+        pm_id = (blueprint or {}).get("product_mapping_id")
+        if pm_id:
+            lines.append(f"- This blueprint ties to product mapping id: `{pm_id}`")
+            lines.append("")
 
         lines.extend(["## ANET → VAS mappings in scope", ""])
         for m in mappings[:8]:
@@ -325,16 +332,28 @@ def _pick_blueprint(
 
 
 def _hosted_code_changes(focus: str, language: str) -> list[str]:
-    return [
+    lines = [
         "## Hosted integration changes",
         "",
-        "1. Add server route `POST /checkout/session` → call `POST /uc/v1/sessions` or `POST /microform/v2/sessions` (or Pay by Link / Invoicing create).",
-        "2. Frontend: remove Accept.js / SIM form posts; mount UC/Microform with the session JWT/capture context from your server.",
-        "3. Add `POST /checkout/complete` (or webhook handler) to confirm payment and update order state.",
-        "4. If focus is invoicing/links: replace custom email payment URLs with `POST /invoicing/v2/invoices` or `POST /ipl/v2/payment-links`.",
-        f"5. Language note (`{language}`): keep secrets server-side only; browser never sees shared secret or P12.",
+        "1. SIM/DPM: replace hosted form posts with Unified Checkout (`POST /uc/v1/sessions`) or Flex.",
+        "2. Simple Checkout: replace with Pay by Link (`POST /ipl/v2/payment-links`).",
+        "3. Invoicing: use VAS Invoicing (`/invoicing/v2`) — same product family.",
+        "4. Frontend: remove SIM/DPM/Accept.js posts; mount UC or Flex from server-issued session context.",
+        "5. Add confirm/webhook handler to finalize order state after hosted capture.",
+        f"6. Language note (`{language}`): keep secrets server-side only; browser never sees shared secret or P12.",
         "",
     ]
+    focus_l = focus.lower()
+    if "sim" in focus_l or "dpm" in focus_l or "flex" in focus_l or "checkout" in focus_l:
+        lines.insert(
+            1,
+            "- Focus hint: prioritize Unified Checkout / Flex session APIs for this migration.",
+        )
+    if "simple" in focus_l or "link" in focus_l:
+        lines.insert(1, "- Focus hint: prioritize Pay by Link create/list/update APIs.")
+    if "invoice" in focus_l:
+        lines.insert(1, "- Focus hint: prioritize `/invoicing/v2` create/send/cancel flows.")
+    return lines
 
 
 def _custom_code_changes(focus: str, language: str, stack: str) -> list[str]:

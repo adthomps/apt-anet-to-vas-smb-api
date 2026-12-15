@@ -11,17 +11,27 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | Tool | Purpose |
 |------|---------|
 | `get_integration_overview` | Platform briefing + workflow |
+| `get_product_mapping_table` | Locked ANET → VAS product table |
 | `list_blueprints` | Curated hosted/custom blueprints |
 | `draft_integration_blueprint` | Markdown blueprint for a style/env/auth/focus |
 | `suggest_code_changes` | File-level change suggestions |
 | `get_environment_guide` | Sandbox/CAS vs production |
 | `get_integration_style_guide` | Hosted vs custom |
 | `list_vas_smb_apis` | Curated API catalog |
-| `map_anet_concept` | AIM/CIM/ARB/… → REST |
+| `map_anet_concept` | SIM/DPM/AIM/… → VAS (locked products first) |
 | `get_auth_guidance` | **JWT and HTTP Signature** (both supported) |
 | `get_migration_checklist` | Cutover checklist |
 | `get_code_template` | Placeholder sketches (env names only) |
 | `check_credential_status` | Optional env presence helper |
+
+### Locked product mappings
+
+| ANET | VAS |
+|------|-----|
+| SIM, DPM | Unified Checkout or Flex |
+| AIM, ANET API (XML, JSON, SOAP) | Direct custom API REST |
+| Invoicing | Invoicing |
+| Simple Checkout | Pay by Link |
 
 ## Quick start (light POC)
 

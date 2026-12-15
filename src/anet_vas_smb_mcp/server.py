@@ -158,11 +158,21 @@ def get_integration_style_guide(style: str = "overview") -> str:
 
 
 @mcp.tool()
+def get_product_mapping_table() -> str:
+    """Return the locked ANET → VAS product mapping table.
+
+    SIM/DPM → Unified Checkout or Flex; AIM/ANET API → direct custom REST;
+    Invoicing → Invoicing; Simple Checkout → Pay by Link.
+    """
+    return migration_handler.get_product_mapping_table()
+
+
+@mcp.tool()
 def map_anet_concept(anet_concept: str) -> str:
-    """Map a legacy Authorize.Net concept to the VAS SMB REST equivalent.
+    """Map a legacy Authorize.Net concept to the VAS SMB equivalent (locked products first).
 
     Args:
-        anet_concept: Legacy ANET feature, API name, or keyword to map.
+        anet_concept: Legacy ANET feature, API name, or keyword (e.g. SIM, DPM, AIM, Simple Checkout).
     """
     return migration_handler.map_anet_concept(anet_concept)
 
