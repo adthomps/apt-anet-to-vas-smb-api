@@ -21,6 +21,8 @@ Migrating ANET, building a new VAS SMB integration, choosing hosted vs custom, w
 | AIM, ANET API (XML, JSON, SOAP) | Direct custom API REST |
 | Invoicing | Invoicing |
 | Simple Checkout | Pay by Link |
+| Relay Response | Unified Checkout or Flex and/or Webhooks |
+| Silent Post | Webhooks |
 
 ## Guidance
 

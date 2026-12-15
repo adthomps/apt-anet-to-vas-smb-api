@@ -338,9 +338,11 @@ def _hosted_code_changes(focus: str, language: str) -> list[str]:
         "1. SIM/DPM: replace hosted form posts with Unified Checkout (`POST /uc/v1/sessions`) or Flex.",
         "2. Simple Checkout: replace with Pay by Link (`POST /ipl/v2/payment-links`).",
         "3. Invoicing: use VAS Invoicing (`/invoicing/v2`) — same product family.",
-        "4. Frontend: remove SIM/DPM/Accept.js posts; mount UC or Flex from server-issued session context.",
-        "5. Add confirm/webhook handler to finalize order state after hosted capture.",
-        f"6. Language note (`{language}`): keep secrets server-side only; browser never sees shared secret or P12.",
+        "4. Relay Response: retire `x_relay_url` pages; complete via UC/Flex and/or subscribe to Webhooks.",
+        "5. Silent Post: replace Silent Post URL with signed webhook subscriptions (verify signature server-side).",
+        "6. Frontend: remove SIM/DPM/Accept.js posts; mount UC or Flex from server-issued session context.",
+        "7. Add confirm/webhook handler to finalize order state after hosted capture.",
+        f"8. Language note (`{language}`): keep secrets server-side only; browser never sees shared secret or P12.",
         "",
     ]
     focus_l = focus.lower()
@@ -364,6 +366,8 @@ def _custom_code_changes(focus: str, language: str, stack: str) -> list[str]:
         "2. Add REST models for payment, orderInformation, paymentInformation (match `/pts/v2/payments`).",
         "3. Map response fields: ANET `transId` / response codes → VAS `id` / status / error information.",
         "4. Update idempotency / client reference: use `clientReferenceInformation.code` (and partner `solutionId` if ISV).",
+        "5. Silent Post → Webhooks: remove Silent Post URL handlers; subscribe to notification webhooks and verify signatures.",
+        "6. If Relay Response was used with custom pages, complete via UC/Flex and/or the same webhook path.",
         "",
     ]
     if "cim" in focus or "cim" in stack or focus == "tms":

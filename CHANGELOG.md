@@ -3,7 +3,8 @@
 ## 0.2.1 — 2026-12-14
 
 - Locked product mappings: SIM/DPM → Unified Checkout or Flex; AIM/ANET API → custom REST;
-  Invoicing → Invoicing; Simple Checkout → Pay by Link.
+  Invoicing → Invoicing; Simple Checkout → Pay by Link;
+  Relay Response → UC/Flex and/or Webhooks; Silent Post → Webhooks.
 - Strengthened naming/notes from `acceptance-journey-compass` (Adam locks win on conflicts).
 - Added `get_product_mapping_table`; updated blueprints, catalog (Flex API), and Cursor `.cursor/mcp.json`.
 - Smoke script: `scripts/smoke_mcp_tools.py` (12/12 pass); fixed `sim` vs `Simple Checkout` matching.

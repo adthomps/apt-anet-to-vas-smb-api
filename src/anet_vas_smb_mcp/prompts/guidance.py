@@ -38,6 +38,8 @@ Use separate REST keys per environment.
 | AIM, ANET API (XML, JSON, SOAP) | Direct custom API REST |
 | Invoicing | Invoicing |
 | Simple Checkout | Pay by Link |
+| Relay Response | Unified Checkout or Flex and/or Webhooks |
+| Silent Post | Webhooks |
 
 Call `get_product_mapping_table` or `map_anet_concept` for details.
 
@@ -73,6 +75,8 @@ PRODUCT_MAPPING_TABLE = """
 | AIM, ANET API (XML, JSON, SOAP / createTransactionRequest) | Direct custom API REST |
 | Invoicing (Merchant Interface) | Invoicing (SMB Portal + API) |
 | Simple Checkout / Payment Button | Pay by Link |
+| Relay Response | Unified Checkout or Flex and/or Webhooks |
+| Silent Post | Webhooks |
 
 Naming and path detail strengthened from `adthomps/acceptance-journey-compass` (`src/lib/migration/content.ts`); locked targets above win if compass lists alternatives.
 """.strip()
@@ -80,8 +84,8 @@ Naming and path detail strengthened from `adthomps/acceptance-journey-compass` (
 MIGRATION_CHECKLIST = """
 # Migration checklist
 
-1. Inventory ANET products in use (SIM, DPM, AIM, ANET API XML/JSON/SOAP, Invoicing, Simple Checkout, CIM, ARB, …).
-2. Apply locked mappings: SIM/DPM→UC|Flex; AIM/ANET API→custom REST; Invoicing→Invoicing; Simple Checkout→Pay by Link.
+1. Inventory ANET products in use (SIM, DPM, AIM, ANET API XML/JSON/SOAP, Invoicing, Simple Checkout, Relay Response, Silent Post, CIM, ARB, …).
+2. Apply locked mappings: SIM/DPM→UC|Flex; AIM/ANET API→custom REST; Invoicing→Invoicing; Simple Checkout→Pay by Link; Relay Response→UC|Flex and/or Webhooks; Silent Post→Webhooks.
 3. Choose style: hosted vs custom (or hybrid).
 4. Create VAS SMB **sandbox/CAS** org and REST keys (Shared Secret and/or Certificate).
 5. Map auth: API Login/Transaction Key → Merchant ID + Key ID + Secret **and/or** P12 (JWT).

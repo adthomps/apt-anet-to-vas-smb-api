@@ -37,7 +37,11 @@ def main() -> int:
     table = m.get_product_mapping_table()
     check(
         "get_product_mapping_table",
-        "SIM, DPM" in table and "Simple Checkout" in table and "Direct custom API REST" in table,
+        "SIM, DPM" in table
+        and "Simple Checkout" in table
+        and "Direct custom API REST" in table
+        and "Relay Response" in table
+        and "Silent Post" in table,
         table.splitlines()[0] + " … " + str(len(table)) + " chars",
     )
 
@@ -48,6 +52,8 @@ def main() -> int:
         ("SOAP", "REST", None),
         ("Invoicing", "Invoicing", None),
         ("Simple Checkout", "Pay by Link", "Direct Post Method"),
+        ("Relay Response", "Webhook", None),
+        ("Silent Post", "Webhook", "Relay Response"),
     ]:
         out = m.map_anet_concept(concept)
         ok = expect.lower() in out.lower() and (

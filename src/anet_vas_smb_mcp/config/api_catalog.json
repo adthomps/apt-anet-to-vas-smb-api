@@ -92,6 +92,26 @@
       "compass_ids": ["simple-checkout", "paylink", "int-paylink"],
       "effort": "Low",
       "notes": "Locked: Simple Checkout → Pay by Link (POST /ipl/v2/payment-links). Compass: recreate buttons/links/QR as Pay by Link (fixed or customer-set price); share as URL, QR, or HTML button. UC remains available later if a full cart/wallets checkout is needed — not a change to this locked target."
+    },
+    {
+      "id": "relay_response_to_uc_flex_webhooks",
+      "anet": ["Relay Response", "x_relay_url", "Relay URL"],
+      "vas": ["Unified Checkout", "Flex", "Webhooks"],
+      "vas_apis": ["unified_checkout", "flex", "webhooks"],
+      "style": "hosted",
+      "compass_ids": ["sim", "int-checkout", "webhooks", "int-webhooks"],
+      "effort": "Medium",
+      "notes": "Locked: Relay Response → Unified Checkout or Flex and/or Webhooks. Replace browser relay return pages with UC/Flex completion flow and/or signed webhook subscriptions (e.g. unifiedCheckout / payment result events). Do not keep posting silent form fields to x_relay_url."
+    },
+    {
+      "id": "silent_post_to_webhooks",
+      "anet": ["Silent Post", "Silent Post URL", "x_silent_post_url"],
+      "vas": ["Webhooks"],
+      "vas_apis": ["webhooks"],
+      "style": "custom",
+      "compass_ids": ["webhooks", "int-webhooks"],
+      "effort": "Medium",
+      "notes": "Locked: Silent Post → Webhooks (notification subscriptions). Re-subscribe events, verify signatures server-side, use organizationId for routing and webhookId for deduplication; configure MLE where required."
     }
   ],
   "auth_modes": [
@@ -180,6 +200,22 @@
       "styles": ["hosted"],
       "product_mapping_id": "simple_checkout_to_pay_by_link",
       "compass_id": "simple-checkout"
+    },
+    {
+      "anet": "Relay Response",
+      "vas": "Unified Checkout or Flex and/or Webhooks",
+      "notes": "Locked: Relay Response → UC/Flex and/or Webhooks. Compass: SIM/hosted stacks used relay return URLs; move browser completion to UC/Flex and server notifies via webhooks.",
+      "styles": ["hosted", "custom"],
+      "product_mapping_id": "relay_response_to_uc_flex_webhooks",
+      "compass_id": "webhooks"
+    },
+    {
+      "anet": "Silent Post",
+      "vas": "Webhooks (notification subscriptions)",
+      "notes": "Locked: Silent Post → Webhooks. Compass id=webhooks / int-webhooks: signed subscriptions; Unified Checkout result events use unifiedCheckout and uc.orders.transactionresults.",
+      "styles": ["custom"],
+      "product_mapping_id": "silent_post_to_webhooks",
+      "compass_id": "webhooks"
     },
     {
       "anet": "Accept Hosted",
@@ -312,9 +348,37 @@
       "name": "Microform",
       "base_path": "/microform/v2",
       "key_endpoints": ["POST /microform/v2/sessions"]
+    },
+    {
+      "id": "webhooks",
+      "name": "Webhooks",
+      "base_path": "/notification-subscriptions",
+      "key_endpoints": [
+        "POST /notification-subscriptions/v2/webhooks",
+        "GET /notification-subscriptions/v2/webhooks",
+        "PATCH /notification-subscriptions/v2/webhooks/{webhookId}"
+      ]
     }
   ],
   "blueprints": [
+    {
+      "id": "hosted_relay_to_uc_flex_webhooks",
+      "title": "Migrate Relay Response to UC/Flex and/or Webhooks",
+      "style": "hosted",
+      "environments": ["sandbox", "production"],
+      "auth": ["jwt", "http_signature"],
+      "goal": "Replace Relay Response return URLs with Unified Checkout or Flex completion and/or webhook notifications",
+      "product_mapping_id": "relay_response_to_uc_flex_webhooks"
+    },
+    {
+      "id": "custom_silent_post_to_webhooks",
+      "title": "Migrate Silent Post to Webhooks",
+      "style": "custom",
+      "environments": ["sandbox", "production"],
+      "auth": ["jwt", "http_signature"],
+      "goal": "Replace Silent Post URLs with signed VAS webhook subscriptions",
+      "product_mapping_id": "silent_post_to_webhooks"
+    },
     {
       "id": "hosted_sim_dpm_to_uc_flex",
       "title": "Migrate SIM/DPM to Unified Checkout or Flex",
