@@ -1,0 +1,158 @@
+{
+  "product": "Visa Acceptance Solutions for SMB (Authorize.Net lineage)",
+  "docs": {
+    "integrations_overview": "https://developer.plus.authorize.net/docs/anetvap/en-us/smb-partner/merchant-boarding/all/na/vas-smb-settings-user-guide/vas-smb-integrations-overview.html",
+    "platform_integration": "https://developer.plus.authorize.net/products/authentication.html",
+    "visa_agent_toolkit": "https://developer.visaacceptance.com/resources/Agent-Toolkit.html",
+    "cybersource_developer_mcp": "https://github.com/CyberSource/cybersource-developer-mcp"
+  },
+  "deadlines": {
+    "http_signature_to_jwt": "2026-09",
+    "mle_mandatory": "2027-03-01"
+  },
+  "auth_modes": [
+    {
+      "id": "http_signature",
+      "label": "REST Shared Secret (HTTP Signature)",
+      "best_for": "Simple server-side integrations",
+      "note": "Must migrate to JWT by September 2026 for MLE readiness"
+    },
+    {
+      "id": "jwt",
+      "label": "REST Certificate (JWT)",
+      "best_for": "New integrations and MLE",
+      "note": "Recommended for new work; uses .p12"
+    },
+    {
+      "id": "oauth",
+      "label": "OAuth 2.0",
+      "best_for": "Apps acting on behalf of individual merchants",
+      "note": "Partner/tech-partner flows"
+    },
+    {
+      "id": "partner_solution_key",
+      "label": "Partner Solution Key",
+      "best_for": "Resellers managing merchant portfolios",
+      "note": "Include solutionId on payment requests"
+    }
+  ],
+  "anet_to_vas_mappings": [
+    {
+      "anet": "AIM / Transaction API charge",
+      "vas": "POST /pts/v2/payments",
+      "notes": "Move from XML/SOAP fields to REST JSON payment resources"
+    },
+    {
+      "anet": "Customer / CIM profiles",
+      "vas": "TMS /tms/v2/customers and payment-instruments",
+      "notes": "Token Management Service replaces CIM-style profiles"
+    },
+    {
+      "anet": "Accept.js / hosted forms",
+      "vas": "Microform / Unified Checkout",
+      "notes": "Prefer UC or Microform for browser capture"
+    },
+    {
+      "anet": "Transaction reporting / unsettled",
+      "vas": "Transaction Search /tss/v2/searches",
+      "notes": "Query via TSS REST APIs"
+    },
+    {
+      "anet": "API Login ID + Transaction Key",
+      "vas": "Merchant ID + REST Key ID + Shared Secret or P12",
+      "notes": "Create keys in Business Center → Settings → Integrations"
+    },
+    {
+      "anet": "ARB subscriptions",
+      "vas": "Subscription Billing /rbs/v1/*",
+      "notes": "Plans + subscriptions REST resources"
+    }
+  ],
+  "apis": [
+    {
+      "id": "payments",
+      "name": "Payments",
+      "base_path": "/pts/v2",
+      "key_endpoints": [
+        "POST /pts/v2/payments",
+        "POST /pts/v2/payments/{id}/captures",
+        "POST /pts/v2/payments/{id}/refunds",
+        "POST /pts/v2/payments/{id}/reversals",
+        "POST /pts/v2/payments/{id}/voids"
+      ]
+    },
+    {
+      "id": "invoicing",
+      "name": "Invoicing",
+      "base_path": "/invoicing/v2",
+      "key_endpoints": [
+        "POST /invoicing/v2/invoices",
+        "GET /invoicing/v2/invoices/{id}",
+        "PUT /invoicing/v2/invoices/{id}",
+        "POST /invoicing/v2/invoices/{id}/delivery",
+        "POST /invoicing/v2/invoices/{id}/cancelation"
+      ]
+    },
+    {
+      "id": "payment_links",
+      "name": "Pay by Link",
+      "base_path": "/ipl/v2",
+      "key_endpoints": [
+        "POST /ipl/v2/payment-links",
+        "GET /ipl/v2/payment-links/{id}",
+        "PATCH /ipl/v2/payment-links/{id}",
+        "GET /ipl/v2/payment-links"
+      ]
+    },
+    {
+      "id": "tms",
+      "name": "Token Management",
+      "base_path": "/tms",
+      "key_endpoints": [
+        "POST /tms/v1/instrumentidentifiers",
+        "POST /tms/v2/customers",
+        "POST /tms/v2/paymentinstruments"
+      ]
+    },
+    {
+      "id": "transaction_search",
+      "name": "Transaction Search",
+      "base_path": "/tss/v2",
+      "key_endpoints": [
+        "POST /tss/v2/searches",
+        "GET /tss/v2/searches/{searchId}",
+        "GET /tss/v2/transactions/{id}"
+      ]
+    },
+    {
+      "id": "boarding",
+      "name": "Boarding",
+      "base_path": "/boarding/v1",
+      "key_endpoints": [
+        "POST /boarding/v1/registrations",
+        "GET /boarding/v1/registrations/{registrationId}"
+      ]
+    },
+    {
+      "id": "subscriptions",
+      "name": "Subscription Billing",
+      "base_path": "/rbs/v1",
+      "key_endpoints": [
+        "POST /rbs/v1/plans",
+        "POST /rbs/v1/subscriptions"
+      ]
+    }
+  ],
+  "templates": {
+    "basic_payment": {
+      "description": "Minimal payment authorization sketch (placeholders only)",
+      "language_default": "python"
+    },
+    "http_signature_headers": {
+      "description": "HTTP Signature header construction outline (no secrets)"
+    },
+    "partner_solution_id": {
+      "description": "How to attach clientReferenceInformation.partner.solutionId"
+    }
+  }
+}

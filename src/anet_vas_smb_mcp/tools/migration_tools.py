@@ -1,0 +1,203 @@
+"""Docs / migration tool handlers (no credentials required)."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from anet_vas_smb_mcp.prompts import errors, guidance, security
+from anet_vas_smb_mcp.services.http_signature import describe_http_signature_plan
+from anet_vas_smb_mcp.utils.catalog import load_api_catalog
+
+
+class MigrationToolHandler:
+    def get_integration_overview(self) -> str:
+        catalog = load_api_catalog()
+        docs = catalog.get("docs", {})
+        deadlines = catalog.get("deadlines", {})
+        links = "\n".join(f"- **{k}**: {v}" for k, v in docs.items())
+        return (
+            f"{guidance.OVERVIEW}\n\n"
+            f"## Deadlines\n"
+            f"- HTTP Signature → JWT: `{deadlines.get('http_signature_to_jwt')}`\n"
+            f"- MLE mandatory: `{deadlines.get('mle_mandatory')}`\n\n"
+            f"## Official docs\n{links}\n\n"
+            f"{security.SECURITY_GUIDELINES}"
+        )
+
+    def list_vas_smb_apis(self, detailed: bool = False) -> str:
+        catalog = load_api_catalog()
+        apis = catalog.get("apis", [])
+        if not detailed:
+            compact = [
+                {"id": a.get("id"), "name": a.get("name"), "base_path": a.get("base_path")}
+                for a in apis
+            ]
+            return json.dumps(compact, separators=(",", ":"))
+        return json.dumps(apis, indent=2)
+
+    def map_anet_concept(self, anet_concept: str) -> str:
+        catalog = load_api_catalog()
+        mappings: list[dict[str, Any]] = catalog.get("anet_to_vas_mappings", [])
+        needle = anet_concept.strip().lower()
+        hits = [
+            m
+            for m in mappings
+            if needle in m.get("anet", "").lower()
+            or needle in m.get("vas", "").lower()
+            or needle in m.get("notes", "").lower()
+        ]
+        if not hits:
+            known = [m.get("anet", "") for m in mappings]
+            return (
+                f"No direct mapping for `{anet_concept}`.\n\n"
+                "Known ANET concepts in catalog:\n"
+                + "\n".join(f"- {k}" for k in known)
+                + "\n\nTry a broader term (e.g. `CIM`, `ARB`, `AIM`, `Accept.js`)."
+            )
+        lines = ["# ANET → VAS mapping results", ""]
+        for hit in hits:
+            lines.append(f"## {hit.get('anet')}")
+            lines.append(f"- **VAS**: {hit.get('vas')}")
+            lines.append(f"- **Notes**: {hit.get('notes')}")
+            lines.append("")
+        return "\n".join(lines).strip()
+
+    def get_auth_guidance(self, mode: str = "overview") -> str:
+        catalog = load_api_catalog()
+        modes = catalog.get("auth_modes", [])
+        mode_key = mode.strip().lower()
+        if mode_key in {"overview", "all", ""}:
+            blocks = ["# Authentication guidance", ""]
+            for item in modes:
+                blocks.append(f"## {item.get('label')} (`{item.get('id')}`)")
+                blocks.append(f"- Best for: {item.get('best_for')}")
+                blocks.append(f"- Note: {item.get('note')}")
+                blocks.append("")
+            blocks.append(security.SECURITY_GUIDELINES)
+            if mode_key in {"overview", "all", "", "http_signature"}:
+                blocks.append("")
+                blocks.append(describe_http_signature_plan())
+            return "\n".join(blocks).strip()
+
+        match = next((m for m in modes if m.get("id") == mode_key), None)
+        if not match:
+            available = [str(m.get("id")) for m in modes] + ["overview"]
+            return errors.unknown_topic(mode, available)
+        out = [
+            f"# {match.get('label')}",
+            f"- id: `{match.get('id')}`",
+            f"- Best for: {match.get('best_for')}",
+            f"- Note: {match.get('note')}",
+            "",
+            security.SECURITY_GUIDELINES,
+        ]
+        if mode_key == "http_signature":
+            out.extend(["", describe_http_signature_plan()])
+        return "\n".join(out)
+
+    def get_migration_checklist(self) -> str:
+        return guidance.MIGRATION_CHECKLIST
+
+    def get_code_template(self, template_type: str = "basic_payment", language: str = "python") -> str:
+        catalog = load_api_catalog()
+        templates = catalog.get("templates", {})
+        key = template_type.strip().lower()
+        if key not in templates:
+            return errors.unknown_topic(template_type, list(templates.keys()))
+
+        lang = language.strip().lower()
+        if key == "basic_payment":
+            return _basic_payment_template(lang)
+        if key == "http_signature_headers":
+            return describe_http_signature_plan()
+        if key == "partner_solution_id":
+            return _partner_solution_template(lang)
+        return errors.unknown_topic(template_type, list(templates.keys()))
+
+
+def _basic_payment_template(language: str) -> str:
+    if language in {"node", "nodejs", "javascript", "ts", "typescript"}:
+        return """### basic_payment (Node.js sketch — placeholders only)
+
+```js
+// Fill from env — never hardcode secrets
+const merchantId = process.env.VAS_SMB_MERCHANT_ID;
+const apiKeyId = process.env.VAS_SMB_API_KEY_ID;
+const secretKey = process.env.VAS_SMB_SECRET_KEY;
+const baseUrl = process.env.VAS_SMB_RUN_ENVIRONMENT;
+
+const body = {
+  clientReferenceInformation: {
+    code: "ANET_MIGRATION_DEMO",
+    partner: { solutionId: process.env.VAS_SMB_SOLUTION_ID } // if partner
+  },
+  processingInformation: { capture: false },
+  orderInformation: {
+    amountDetails: { totalAmount: "10.00", currency: "USD" }
+  },
+  paymentInformation: {
+    card: {
+      number: "4111111111111111", // test PAN only
+      expirationMonth: "12",
+      expirationYear: "2030"
+    }
+  }
+};
+
+// POST `${baseUrl}/pts/v2/payments` with HTTP Signature or JWT headers
+```
+""".strip()
+
+    return """### basic_payment (Python sketch — placeholders only)
+
+```python
+import os
+
+merchant_id = os.environ["VAS_SMB_MERCHANT_ID"]
+api_key_id = os.environ["VAS_SMB_API_KEY_ID"]
+secret_key = os.environ["VAS_SMB_SECRET_KEY"]  # http_signature mode
+base_url = os.environ.get("VAS_SMB_RUN_ENVIRONMENT", "https://apitest.visaacceptance.com")
+
+body = {
+    "clientReferenceInformation": {
+        "code": "ANET_MIGRATION_DEMO",
+        "partner": {"solutionId": os.getenv("VAS_SMB_SOLUTION_ID")},  # if partner
+    },
+    "processingInformation": {"capture": False},
+    "orderInformation": {
+        "amountDetails": {"totalAmount": "10.00", "currency": "USD"},
+    },
+    "paymentInformation": {
+        "card": {
+            "number": "4111111111111111",  # test PAN only
+            "expirationMonth": "12",
+            "expirationYear": "2030",
+        }
+    },
+}
+
+# POST f"{base_url}/pts/v2/payments" with HTTP Signature or JWT headers
+# Do not print secret_key / P12 password.
+```
+""".strip()
+
+
+def _partner_solution_template(language: str) -> str:
+    return """### partner_solution_id
+
+Include on payment (and related) requests when acting as a tech partner / ISV:
+
+```json
+{
+  "clientReferenceInformation": {
+    "partner": {
+      "solutionId": "<VAS_SMB_SOLUTION_ID>"
+    }
+  }
+}
+```
+
+Also ensure JWT `v-c-merchant-id` / merchant claims target the **transacting merchant MID**,
+not the portfolio org, when processing on behalf of a boarded merchant.
+""".strip()

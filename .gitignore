@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+.venv/
+venv/
+mcp-env/
+
+# Env / secrets — never commit real credentials
+.env
+.env.local
+*.p12
+*.pem
+*.key
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local MCP / cache
+.anet_vas_smb_mcp/
+*.log
+
+# Cursor local store fallback (if used)
+.cursor-project-store/
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
