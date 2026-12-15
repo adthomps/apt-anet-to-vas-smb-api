@@ -47,9 +47,11 @@ anet-vas-smb-mcp --help
 
 Guidance tools need **no credentials**. Copy `.env.example` only when documenting env wiring.
 
-### Cursor MCP config
+### Cursor MCP config (Windows)
 
-See `.cursor/mcp.json.example`.
+See `.cursor/mcp.json` / `.cursor/mcp.json.example` and **`docs/cursor-mcp-windows.md`**.
+
+Open this repo root in Cursor → **Customize → MCPs** → enable **`anet-vas-smb-mcp`** (search **MCP**, not `mpc`). User-level copy also lives at `%USERPROFILE%\.cursor\mcp.json` on this Surface.
 
 ## Environments & styles
 

@@ -1,10 +1,9 @@
 {
   "mcpServers": {
     "anet-vas-smb-mcp": {
-      "timeout": 120,
       "type": "stdio",
-      "command": "C:\\Users\\sanch\\Documents\\Github-New\\APT ANET to VAS SMB MCP API\\.venv\\Scripts\\anet-vas-smb-mcp.exe",
-      "args": ["start"],
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["-m", "anet_vas_smb_mcp.server", "start"],
       "env": {
         "VAS_SMB_MERCHANT_ID": "",
         "VAS_SMB_API_KEY_ID": "",
