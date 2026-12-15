@@ -14,9 +14,10 @@ def missing_credentials(missing: list[str]) -> str:
 
 def live_api_disabled() -> str:
     return (
-        "### Live API tools are scaffolded but not enabled\n\n"
-        "This build returns guidance only until Adam confirms live API calling scope. "
-        "Use `check_credential_status` and migration/docs tools in the meantime."
+        "### Live transaction execution is out of primary scope\n\n"
+        "Per product decision, this MCP drafts blueprints and code-change suggestions. "
+        "It does not execute live charges. Use official REST SDKs or `@visaacceptance/mcp` "
+        "for live invoice/pay-by-link tools if needed."
     )
 
 

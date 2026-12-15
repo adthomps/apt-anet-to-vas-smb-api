@@ -1,0 +1,380 @@
+"""Blueprint / guide / code-change suggestion handlers (guidance MCP core)."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from anet_vas_smb_mcp.prompts import errors, guidance
+from anet_vas_smb_mcp.services.http_signature import (
+    describe_http_signature_plan,
+    http_signature_code_change_suggestions,
+)
+from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
+from anet_vas_smb_mcp.utils.catalog import load_api_catalog
+
+
+class BlueprintToolHandler:
+    def list_blueprints(self) -> str:
+        catalog = load_api_catalog()
+        items = [
+            {
+                "id": b.get("id"),
+                "title": b.get("title"),
+                "style": b.get("style"),
+                "goal": b.get("goal"),
+            }
+            for b in catalog.get("blueprints", [])
+        ]
+        return json.dumps(items, separators=(",", ":"))
+
+    def get_environment_guide(self, environment: str = "overview") -> str:
+        catalog = load_api_catalog()
+        envs: list[dict[str, Any]] = catalog.get("environments", [])
+        key = environment.strip().lower()
+        if key in {"overview", "all", ""}:
+            blocks = ["# Environments: sandbox/CAS and production", "", guidance.ENVIRONMENT_GUIDE, ""]
+            for env in envs:
+                blocks.append(f"## {env.get('label')} (`{env.get('id')}`)")
+                blocks.append(f"- Host example: `{env.get('host_example')}`")
+                blocks.append(f"- Set via: `{env.get('env_var')}`")
+                blocks.append(f"- Notes: {env.get('notes')}")
+                aliases = env.get("aliases") or []
+                if aliases:
+                    blocks.append(f"- Aliases: {', '.join(f'`{a}`' for a in aliases)}")
+                blocks.append("")
+            return "\n".join(blocks).strip()
+
+        match = _find_environment(envs, key)
+        if not match:
+            available = [str(e.get("id")) for e in envs] + ["overview"]
+            return errors.unknown_topic(environment, available)
+        return (
+            f"# {match.get('label')}\n\n"
+            f"- id: `{match.get('id')}`\n"
+            f"- Host example: `{match.get('host_example')}`\n"
+            f"- Env var: `{match.get('env_var')}`\n"
+            f"- Notes: {match.get('notes')}\n"
+        )
+
+    def get_integration_style_guide(self, style: str = "overview") -> str:
+        catalog = load_api_catalog()
+        styles: list[dict[str, Any]] = catalog.get("integration_styles", [])
+        key = style.strip().lower()
+        if key in {"overview", "all", ""}:
+            blocks = ["# Hosted vs custom integrations", "", guidance.STYLE_GUIDE, ""]
+            for item in styles:
+                blocks.append(f"## {item.get('label')} (`{item.get('id')}`)")
+                blocks.append(f"- Summary: {item.get('summary')}")
+                examples = item.get("examples") or []
+                if examples:
+                    blocks.append(f"- Examples: {', '.join(examples)}")
+                apis = item.get("primary_apis") or []
+                if apis:
+                    blocks.append(f"- Primary APIs: {', '.join(f'`{a}`' for a in apis)}")
+                blocks.append("")
+            return "\n".join(blocks).strip()
+
+        match = next((s for s in styles if s.get("id") == key), None)
+        if not match:
+            available = [str(s.get("id")) for s in styles] + ["overview"]
+            return errors.unknown_topic(style, available)
+        examples = ", ".join(match.get("examples") or [])
+        apis = ", ".join(f"`{a}`" for a in (match.get("primary_apis") or []))
+        return (
+            f"# {match.get('label')}\n\n"
+            f"- Summary: {match.get('summary')}\n"
+            f"- Examples: {examples}\n"
+            f"- Primary APIs: {apis}\n"
+        )
+
+    def draft_integration_blueprint(
+        self,
+        style: str = "custom",
+        environment: str = "sandbox",
+        auth_mode: str = "jwt",
+        focus: str = "payments",
+        blueprint_id: str = "",
+    ) -> str:
+        """Compose a markdown blueprint for modifying or building an integration."""
+        catalog = load_api_catalog()
+        style_key = style.strip().lower() or "custom"
+        env_key = environment.strip().lower() or "sandbox"
+        auth_key = auth_mode.strip().lower() or "jwt"
+        focus_key = focus.strip().lower() or "payments"
+
+        if style_key not in {"hosted", "custom"}:
+            return errors.unknown_topic(style, ["hosted", "custom"])
+        if auth_key not in {"jwt", "http_signature", "both"}:
+            return errors.unknown_topic(auth_mode, ["jwt", "http_signature", "both"])
+
+        env = _find_environment(catalog.get("environments", []), env_key)
+        if env is None:
+            return errors.unknown_topic(
+                environment,
+                [str(e.get("id")) for e in catalog.get("environments", [])],
+            )
+
+        blueprint = None
+        if blueprint_id.strip():
+            blueprint = next(
+                (b for b in catalog.get("blueprints", []) if b.get("id") == blueprint_id.strip()),
+                None,
+            )
+            if blueprint is None:
+                return errors.unknown_topic(
+                    blueprint_id,
+                    [str(b.get("id")) for b in catalog.get("blueprints", [])],
+                )
+        else:
+            blueprint = _pick_blueprint(catalog.get("blueprints", []), style_key, focus_key)
+
+        mappings = [
+            m
+            for m in catalog.get("anet_to_vas_mappings", [])
+            if style_key in (m.get("styles") or ["hosted", "custom"])
+        ]
+        if focus_key and focus_key not in {"payments", "all"}:
+            mappings = [
+                m
+                for m in mappings
+                if focus_key in m.get("anet", "").lower()
+                or focus_key in m.get("vas", "").lower()
+                or focus_key in m.get("notes", "").lower()
+            ] or mappings
+
+        title = (blueprint or {}).get("title") or f"{style_key} {focus_key} integration"
+        goal = (blueprint or {}).get("goal") or "Draft ANET → VAS SMB integration changes"
+        bp_id = (blueprint or {}).get("id") or "ad_hoc"
+
+        lines = [
+            f"# Blueprint: {title}",
+            "",
+            f"- Blueprint id: `{bp_id}`",
+            f"- Style: `{style_key}`",
+            f"- Environment: `{env.get('id')}` — `{env.get('host_example')}`",
+            f"- Auth mode: `{auth_key}`",
+            f"- Focus: `{focus_key}`",
+            f"- Goal: {goal}",
+            "",
+            "## Product intent",
+            "",
+            guidance.PRODUCT_INTENT,
+            "",
+            "## What to change (high level)",
+            "",
+        ]
+
+        if style_key == "hosted":
+            lines.extend(
+                [
+                    "1. Keep card entry in hosted UI (Unified Checkout, Microform, Pay by Link, or Invoicing).",
+                    "2. Replace ANET Accept.js / SIM / hosted post with session-create + confirm (or link/invoice APIs).",
+                    "3. Server only stores transient session/order ids — not raw PANs.",
+                    "4. Configure sandbox keys first; mirror config for production with separate credentials.",
+                    "",
+                ]
+            )
+        else:
+            lines.extend(
+                [
+                    "1. Replace XML/SOAP `createTransaction` (and related) with REST `/pts/v2/payments` (and capture/refund/void).",
+                    "2. Swap ANET auth (API Login + Transaction Key) for HTTP Signature **and/or** JWT (P12).",
+                    "3. Remap CIM → TMS and ARB → RBS where used.",
+                    "4. Externalize host via `VAS_SMB_RUN_ENVIRONMENT`; dual-run sandbox before production cutover.",
+                    "",
+                ]
+            )
+
+        lines.extend(["## ANET → VAS mappings in scope", ""])
+        for m in mappings[:8]:
+            lines.append(f"- **{m.get('anet')}** → `{m.get('vas')}` — {m.get('notes')}")
+        lines.append("")
+
+        lines.extend(["## Environment checklist", ""])
+        lines.append(f"- Set `VAS_SMB_RUN_ENVIRONMENT={env.get('host_example')}`")
+        lines.append(f"- {env.get('notes')}")
+        lines.append("- Never share keys across sandbox and production.")
+        lines.append("")
+
+        lines.extend(["## Auth plan", ""])
+        if auth_key in {"http_signature", "both"}:
+            lines.append(describe_http_signature_plan())
+            lines.append("")
+        if auth_key in {"jwt", "both"}:
+            lines.append(describe_jwt_plan())
+            lines.append("")
+        if auth_key == "both":
+            lines.append(
+                "POC tip: HTTP Signature is often fastest to wire for sandbox demos; "
+                "keep JWT on the roadmap (required direction by Sep 2026 / MLE)."
+            )
+            lines.append("")
+
+        lines.extend(
+            [
+                "## Suggested next MCP calls",
+                "",
+                f"- `suggest_code_changes` with style=`{style_key}`, auth_mode=`{auth_key}`, focus=`{focus_key}`",
+                "- `get_auth_guidance` with mode=`jwt` and/or `http_signature`",
+                "- `get_code_template` for `basic_payment`, `jwt_auth`, or `http_signature_headers`",
+                "- `get_migration_checklist` before production cutover",
+                "",
+                "## Out of scope for this MCP",
+                "",
+                "- Executing live charges as a product feature (use official SDKs / `@visaacceptance/mcp` if you need live invoice/link tools).",
+                "- Inventing or storing merchant secrets.",
+            ]
+        )
+        return "\n".join(lines).strip()
+
+    def suggest_code_changes(
+        self,
+        style: str = "custom",
+        auth_mode: str = "both",
+        focus: str = "payments",
+        language: str = "python",
+        current_stack: str = "anet_xml",
+    ) -> str:
+        style_key = style.strip().lower() or "custom"
+        auth_key = auth_mode.strip().lower() or "both"
+        focus_key = focus.strip().lower() or "payments"
+        lang = language.strip().lower() or "python"
+        stack = current_stack.strip().lower() or "anet_xml"
+
+        if style_key not in {"hosted", "custom"}:
+            return errors.unknown_topic(style, ["hosted", "custom"])
+
+        lines = [
+            "# Concrete code-change suggestions",
+            "",
+            f"- Style: `{style_key}`",
+            f"- Auth: `{auth_key}`",
+            f"- Focus: `{focus_key}`",
+            f"- Language: `{lang}`",
+            f"- Assumed current stack: `{stack}`",
+            "",
+            "## Cross-cutting changes",
+            "",
+            "1. Add env-based config (see `.env.example`) — remove hardcoded ANET login/transaction keys.",
+            "2. Introduce a single `VasSmbClient` (or official REST SDK wrapper) with pluggable auth.",
+            "3. Parameterize base URL for sandbox/CAS vs production.",
+            "4. Add structured logging that redacts secrets, PANs, and P12 passwords.",
+            "5. Feature-flag dual-run: keep ANET path until VAS sandbox parity is proven.",
+            "",
+        ]
+
+        if style_key == "hosted":
+            lines.extend(_hosted_code_changes(focus_key, lang))
+        else:
+            lines.extend(_custom_code_changes(focus_key, lang, stack))
+
+        lines.append("## Auth-specific changes")
+        lines.append("")
+        if auth_key in {"http_signature", "both"}:
+            lines.append(http_signature_code_change_suggestions(lang))
+            lines.append("")
+        if auth_key in {"jwt", "both"}:
+            lines.append(jwt_code_change_suggestions(lang))
+            lines.append("")
+        if auth_key not in {"jwt", "http_signature", "both"}:
+            return errors.unknown_topic(auth_mode, ["jwt", "http_signature", "both"])
+
+        lines.extend(
+            [
+                "## File-level checklist (typical repo)",
+                "",
+                "- `config` / settings module: ANET keys → `VAS_SMB_*`",
+                "- HTTP client / gateway adapter: XML builder → REST JSON + auth headers",
+                "- Payment service: charge/capture/refund/void method signatures → `/pts/v2/...`",
+                "- Frontend (if hosted): Accept.js / SIM → UC or Microform session flow",
+                "- Tests: point at sandbox host; use test PANs only",
+                "- Deploy: separate secret stores for sandbox vs production",
+                "",
+                "## Partner extras",
+                "",
+                "- Thread `VAS_SMB_SOLUTION_ID` into `clientReferenceInformation.partner.solutionId`.",
+                "- Ensure merchant id claims are the **transacting** MID.",
+            ]
+        )
+        return "\n".join(lines).strip()
+
+
+def _find_environment(envs: list[dict[str, Any]], key: str) -> dict[str, Any] | None:
+    for env in envs:
+        if env.get("id") == key:
+            return env
+        aliases = [str(a).lower() for a in (env.get("aliases") or [])]
+        if key in aliases:
+            return env
+    return None
+
+
+def _pick_blueprint(
+    blueprints: list[dict[str, Any]], style: str, focus: str
+) -> dict[str, Any] | None:
+    styled = [b for b in blueprints if b.get("style") == style]
+    if not styled:
+        return None
+    focus_l = focus.lower()
+    for b in styled:
+        blob = f"{b.get('id')} {b.get('title')} {b.get('goal')}".lower()
+        if focus_l in blob:
+            return b
+    return styled[0]
+
+
+def _hosted_code_changes(focus: str, language: str) -> list[str]:
+    return [
+        "## Hosted integration changes",
+        "",
+        "1. Add server route `POST /checkout/session` → call `POST /uc/v1/sessions` or `POST /microform/v2/sessions` (or Pay by Link / Invoicing create).",
+        "2. Frontend: remove Accept.js / SIM form posts; mount UC/Microform with the session JWT/capture context from your server.",
+        "3. Add `POST /checkout/complete` (or webhook handler) to confirm payment and update order state.",
+        "4. If focus is invoicing/links: replace custom email payment URLs with `POST /invoicing/v2/invoices` or `POST /ipl/v2/payment-links`.",
+        f"5. Language note (`{language}`): keep secrets server-side only; browser never sees shared secret or P12.",
+        "",
+    ]
+
+
+def _custom_code_changes(focus: str, language: str, stack: str) -> list[str]:
+    lines = [
+        "## Custom / direct REST changes",
+        "",
+        "1. Delete or isolate XML/SOAP request builders for charge/void/refund.",
+        "2. Add REST models for payment, orderInformation, paymentInformation (match `/pts/v2/payments`).",
+        "3. Map response fields: ANET `transId` / response codes → VAS `id` / status / error information.",
+        "4. Update idempotency / client reference: use `clientReferenceInformation.code` (and partner `solutionId` if ISV).",
+        "",
+    ]
+    if "cim" in focus or "cim" in stack or focus == "tms":
+        lines.extend(
+            [
+                "### CIM → TMS",
+                "- Replace createCustomerProfile* with TMS customer + payment-instrument creates.",
+                "- Persist new TMS ids; plan a one-time migration job from CIM profile ids.",
+                "",
+            ]
+        )
+    if "arb" in focus or "arb" in stack or focus in {"subscriptions", "rbs"}:
+        lines.extend(
+            [
+                "### ARB → RBS",
+                "- Map ARB subscription create to `/rbs/v1/plans` + `/rbs/v1/subscriptions`.",
+                "- Re-test billing cycles in sandbox before production cutover.",
+                "",
+            ]
+        )
+    if focus in {"payments", "all"} or "aim" in stack or "xml" in stack:
+        lines.extend(
+            [
+                "### Payments",
+                "- `charge` → `POST /pts/v2/payments` (`processingInformation.capture` true/false as needed).",
+                "- `priorAuthCapture` → `POST /pts/v2/payments/{id}/captures`.",
+                "- `refund` / `void` → matching `/refunds`, `/voids`, or `/reversals` endpoints.",
+                "",
+            ]
+        )
+    lines.append(f"Language note (`{language}`): prefer stdlib + existing HTTP client; avoid new heavy frameworks for the POC.")
+    lines.append("")
+    return lines
