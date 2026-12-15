@@ -1,5 +1,6 @@
 {
   "product": "Visa Acceptance Solutions for SMB (Authorize.Net lineage)",
+  "product_scope": "guidance_blueprint_mcp",
   "docs": {
     "integrations_overview": "https://developer.plus.authorize.net/docs/anetvap/en-us/smb-partner/merchant-boarding/all/na/vas-smb-settings-user-guide/vas-smb-integrations-overview.html",
     "platform_integration": "https://developer.plus.authorize.net/products/authentication.html",
@@ -10,62 +11,112 @@
     "http_signature_to_jwt": "2026-09",
     "mle_mandatory": "2027-03-01"
   },
+  "environments": [
+    {
+      "id": "sandbox",
+      "aliases": ["cas", "test", "apitest"],
+      "label": "Sandbox / CAS (test)",
+      "host_example": "https://apitest.visaacceptance.com",
+      "env_var": "VAS_SMB_RUN_ENVIRONMENT",
+      "notes": "Use separate REST keys from production. Safe for drafting and dual-run validation."
+    },
+    {
+      "id": "production",
+      "aliases": ["live", "prod"],
+      "label": "Production / live",
+      "host_example": "https://api.visaacceptance.com",
+      "env_var": "VAS_SMB_RUN_ENVIRONMENT",
+      "notes": "Production MID + REST keys. Cut over only after sandbox checklist passes."
+    }
+  ],
+  "integration_styles": [
+    {
+      "id": "hosted",
+      "label": "Hosted integration",
+      "examples": ["Unified Checkout", "Microform", "Pay by Link", "Invoicing"],
+      "summary": "Browser or Visa-hosted capture; your server handles session create / confirm / fulfillment.",
+      "primary_apis": ["unified_checkout", "microform", "payment_links", "invoicing", "payments"]
+    },
+    {
+      "id": "custom",
+      "label": "Custom / direct REST integration",
+      "examples": ["Server-side Payments API", "TMS vaulting", "ARB→RBS", "TSS reporting"],
+      "summary": "Your backend builds REST JSON, signs with HTTP Signature or JWT, and owns PCI scope carefully.",
+      "primary_apis": ["payments", "tms", "transaction_search", "subscriptions", "boarding"]
+    }
+  ],
   "auth_modes": [
     {
       "id": "http_signature",
       "label": "REST Shared Secret (HTTP Signature)",
-      "best_for": "Simple server-side integrations",
-      "note": "Must migrate to JWT by September 2026 for MLE readiness"
+      "best_for": "Existing server-side integrations and quick sandbox POC",
+      "note": "Supported for guidance and dual-run; plan JWT migration by September 2026 for MLE readiness",
+      "credentials": ["VAS_SMB_MERCHANT_ID", "VAS_SMB_API_KEY_ID", "VAS_SMB_SECRET_KEY"]
     },
     {
       "id": "jwt",
       "label": "REST Certificate (JWT)",
-      "best_for": "New integrations and MLE",
-      "note": "Recommended for new work; uses .p12"
+      "best_for": "New integrations, MLE, longer-term production posture",
+      "note": "Preferred for greenfield; uses Key ID + .p12 (+ password)",
+      "credentials": ["VAS_SMB_MERCHANT_ID", "VAS_SMB_API_KEY_ID", "VAS_SMB_P12_PATH", "VAS_SMB_P12_PASSWORD"]
     },
     {
       "id": "oauth",
       "label": "OAuth 2.0",
       "best_for": "Apps acting on behalf of individual merchants",
-      "note": "Partner/tech-partner flows"
+      "note": "Partner/tech-partner flows; not the primary POC path",
+      "credentials": []
     },
     {
       "id": "partner_solution_key",
       "label": "Partner Solution Key",
       "best_for": "Resellers managing merchant portfolios",
-      "note": "Include solutionId on payment requests"
+      "note": "Include solutionId on payment requests; set merchant claims to transacting MID",
+      "credentials": ["VAS_SMB_SOLUTION_ID"]
     }
   ],
   "anet_to_vas_mappings": [
     {
       "anet": "AIM / Transaction API charge",
       "vas": "POST /pts/v2/payments",
-      "notes": "Move from XML/SOAP fields to REST JSON payment resources"
+      "notes": "Move from XML/SOAP fields to REST JSON payment resources",
+      "styles": ["custom", "hosted"]
     },
     {
       "anet": "Customer / CIM profiles",
       "vas": "TMS /tms/v2/customers and payment-instruments",
-      "notes": "Token Management Service replaces CIM-style profiles"
+      "notes": "Token Management Service replaces CIM-style profiles",
+      "styles": ["custom"]
     },
     {
       "anet": "Accept.js / hosted forms",
       "vas": "Microform / Unified Checkout",
-      "notes": "Prefer UC or Microform for browser capture"
+      "notes": "Prefer UC or Microform for browser capture",
+      "styles": ["hosted"]
     },
     {
       "anet": "Transaction reporting / unsettled",
       "vas": "Transaction Search /tss/v2/searches",
-      "notes": "Query via TSS REST APIs"
+      "notes": "Query via TSS REST APIs",
+      "styles": ["custom"]
     },
     {
       "anet": "API Login ID + Transaction Key",
       "vas": "Merchant ID + REST Key ID + Shared Secret or P12",
-      "notes": "Create keys in Business Center → Settings → Integrations"
+      "notes": "Create keys in Business Center → Settings → Integrations",
+      "styles": ["custom", "hosted"]
     },
     {
       "anet": "ARB subscriptions",
       "vas": "Subscription Billing /rbs/v1/*",
-      "notes": "Plans + subscriptions REST resources"
+      "notes": "Plans + subscriptions REST resources",
+      "styles": ["custom"]
+    },
+    {
+      "anet": "SIM / hosted payment form",
+      "vas": "Pay by Link / Invoicing / Unified Checkout",
+      "notes": "Replace legacy hosted post with modern hosted products",
+      "styles": ["hosted"]
     }
   ],
   "apis": [
@@ -141,6 +192,60 @@
         "POST /rbs/v1/plans",
         "POST /rbs/v1/subscriptions"
       ]
+    },
+    {
+      "id": "unified_checkout",
+      "name": "Unified Checkout",
+      "base_path": "/uc/v1",
+      "key_endpoints": ["POST /uc/v1/sessions"]
+    },
+    {
+      "id": "microform",
+      "name": "Microform",
+      "base_path": "/microform/v2",
+      "key_endpoints": ["POST /microform/v2/sessions"]
+    }
+  ],
+  "blueprints": [
+    {
+      "id": "hosted_checkout_new",
+      "title": "New hosted checkout (Unified Checkout / Microform)",
+      "style": "hosted",
+      "environments": ["sandbox", "production"],
+      "auth": ["jwt", "http_signature"],
+      "goal": "Stand up a browser-hosted capture with server session create + payment confirm"
+    },
+    {
+      "id": "hosted_pay_by_link",
+      "title": "Hosted Pay by Link / Invoicing",
+      "style": "hosted",
+      "environments": ["sandbox", "production"],
+      "auth": ["jwt", "http_signature"],
+      "goal": "Replace email/invoice payment collection with VAS hosted links or invoices"
+    },
+    {
+      "id": "custom_payments_migrate",
+      "title": "Migrate custom AIM/XML payments to REST Payments",
+      "style": "custom",
+      "environments": ["sandbox", "production"],
+      "auth": ["jwt", "http_signature"],
+      "goal": "Replace createTransaction charge/capture/refund/void with /pts/v2/payments family"
+    },
+    {
+      "id": "custom_cim_to_tms",
+      "title": "Migrate CIM profiles to TMS",
+      "style": "custom",
+      "environments": ["sandbox", "production"],
+      "auth": ["jwt", "http_signature"],
+      "goal": "Replace customer profile IDs with TMS customers / instruments / tokens"
+    },
+    {
+      "id": "custom_arb_to_rbs",
+      "title": "Migrate ARB to Subscription Billing (RBS)",
+      "style": "custom",
+      "environments": ["sandbox", "production"],
+      "auth": ["jwt", "http_signature"],
+      "goal": "Replace ARB subscription create/update with /rbs/v1 plans and subscriptions"
     }
   ],
   "templates": {
@@ -151,8 +256,14 @@
     "http_signature_headers": {
       "description": "HTTP Signature header construction outline (no secrets)"
     },
+    "jwt_auth": {
+      "description": "JWT / P12 authentication outline (no secrets)"
+    },
     "partner_solution_id": {
       "description": "How to attach clientReferenceInformation.partner.solutionId"
+    },
+    "environment_switch": {
+      "description": "Sandbox/CAS vs production host and key separation"
     }
   }
 }

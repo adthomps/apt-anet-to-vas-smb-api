@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """ANET → VAS SMB MCP server (FastMCP / stdio).
 
-Modeled on CyberSource Developer MCP patterns:
-- FastMCP + @mcp.tool() with rich docstrings
-- CLI: start | --data-dir | --enable-logging
-- File-only logging (never corrupt stdio)
+Guidance/blueprint MCP: draft integration guides and code-change suggestions
+for hosted + custom paths across sandbox/CAS and production. Auth guidance for
+both JWT and HTTP Signature. Not a live transaction executor.
 """
 
 from __future__ import annotations
@@ -17,7 +16,11 @@ from typing import Optional
 
 from mcp.server.fastmcp import FastMCP
 
-from anet_vas_smb_mcp.tools import LiveApiToolHandler, MigrationToolHandler
+from anet_vas_smb_mcp.tools import (
+    BlueprintToolHandler,
+    LiveApiToolHandler,
+    MigrationToolHandler,
+)
 from anet_vas_smb_mcp.utils.constants import EnvNames, PathConstants
 from anet_vas_smb_mcp.utils.path_utils import ensure_app_directories, get_logs_dir
 
@@ -28,6 +31,7 @@ LOGGING_ENABLED: bool = False
 
 mcp = FastMCP("anet-vas-smb-mcp")
 migration_handler = MigrationToolHandler()
+blueprint_handler = BlueprintToolHandler()
 live_handler = LiveApiToolHandler()
 
 
@@ -52,20 +56,16 @@ def _configure_logging(enabled: bool, base_dir: Optional[Path]) -> None:
 
 @mcp.tool()
 def get_integration_overview() -> str:
-    """Return an ANET → VAS SMB integration overview, deadlines, docs links, and security notes.
+    """Return an ANET → VAS SMB integration overview, environments, styles, and workflow.
 
-    Use this first when the user asks how to migrate from Authorize.Net to Visa Acceptance
-    Solutions for SMB, or wants a high-level platform briefing.
+    Use this first when drafting a migration or new VAS SMB integration blueprint.
     """
     return migration_handler.get_integration_overview()
 
 
 @mcp.tool()
 def list_vas_smb_apis(detailed: bool = False) -> str:
-    """List Visa Acceptance SMB API product surfaces from the bundled catalog.
-
-    Call this to discover Payments, Invoicing, Pay by Link, TMS, TSS, Boarding, RBS, etc.
-    Set detailed=True for endpoint lists; default returns compact JSON for token efficiency.
+    """List Visa Acceptance SMB API product surfaces from the curated catalog.
 
     Args:
         detailed: When True, include key_endpoints for each API product.
@@ -74,11 +74,92 @@ def list_vas_smb_apis(detailed: bool = False) -> str:
 
 
 @mcp.tool()
+def list_blueprints() -> str:
+    """List curated integration blueprints (hosted + custom) as compact JSON.
+
+    Call before `draft_integration_blueprint` when the user needs to pick a starting pattern.
+    """
+    return blueprint_handler.list_blueprints()
+
+
+@mcp.tool()
+def draft_integration_blueprint(
+    style: str = "custom",
+    environment: str = "sandbox",
+    auth_mode: str = "jwt",
+    focus: str = "payments",
+    blueprint_id: str = "",
+) -> str:
+    """Draft a markdown blueprint/guide for modifying or building a VAS SMB integration.
+
+    Covers hosted or custom style, sandbox/CAS or production, and JWT and/or HTTP Signature.
+    Primary product tool — prefer this over live API calls.
+
+    Args:
+        style: hosted | custom
+        environment: sandbox | cas | production | live (aliases supported)
+        auth_mode: jwt | http_signature | both
+        focus: payments | cim | arb | invoicing | tms | etc.
+        blueprint_id: Optional curated id from list_blueprints
+    """
+    return blueprint_handler.draft_integration_blueprint(
+        style=style,
+        environment=environment,
+        auth_mode=auth_mode,
+        focus=focus,
+        blueprint_id=blueprint_id,
+    )
+
+
+@mcp.tool()
+def suggest_code_changes(
+    style: str = "custom",
+    auth_mode: str = "both",
+    focus: str = "payments",
+    language: str = "python",
+    current_stack: str = "anet_xml",
+) -> str:
+    """Return concrete code-change suggestions for ANET → VAS SMB (what to change in the repo).
+
+    Args:
+        style: hosted | custom
+        auth_mode: jwt | http_signature | both
+        focus: Feature focus (payments, cim/tms, arb/subscriptions, …)
+        language: python | node | …
+        current_stack: Hint such as anet_xml, accept_js, cim, arb
+    """
+    return blueprint_handler.suggest_code_changes(
+        style=style,
+        auth_mode=auth_mode,
+        focus=focus,
+        language=language,
+        current_stack=current_stack,
+    )
+
+
+@mcp.tool()
+def get_environment_guide(environment: str = "overview") -> str:
+    """Explain sandbox/CAS vs production hosts, keys, and cutover practices.
+
+    Args:
+        environment: overview | sandbox | cas | production | live
+    """
+    return blueprint_handler.get_environment_guide(environment=environment)
+
+
+@mcp.tool()
+def get_integration_style_guide(style: str = "overview") -> str:
+    """Explain hosted vs custom integration styles and which APIs each typically uses.
+
+    Args:
+        style: overview | hosted | custom
+    """
+    return blueprint_handler.get_integration_style_guide(style=style)
+
+
+@mcp.tool()
 def map_anet_concept(anet_concept: str) -> str:
     """Map a legacy Authorize.Net concept to the VAS SMB REST equivalent.
-
-    Examples of anet_concept: AIM, CIM, ARB, Accept.js, Transaction Key, reporting.
-    Prefer this before writing migration code so the assistant targets the correct REST family.
 
     Args:
         anet_concept: Legacy ANET feature, API name, or keyword to map.
@@ -88,33 +169,31 @@ def map_anet_concept(anet_concept: str) -> str:
 
 @mcp.tool()
 def get_auth_guidance(mode: str = "overview") -> str:
-    """Explain VAS SMB authentication options and migration deadlines.
+    """Explain VAS SMB authentication for both JWT and HTTP Signature (plus OAuth/partner notes).
 
-    Modes: overview | http_signature | jwt | oauth | partner_solution_key.
-    For new integrations, prefer jwt. HTTP Signature must move to JWT by September 2026.
+    Modes: overview | both | http_signature | jwt | oauth | partner_solution_key.
 
     Args:
-        mode: Auth topic to explain (default overview).
+        mode: Auth topic to explain (default overview includes both JWT and HTTP Signature).
     """
     return migration_handler.get_auth_guidance(mode=mode)
 
 
 @mcp.tool()
 def get_migration_checklist() -> str:
-    """Return a practical ANET → VAS SMB migration checklist for merchants and partners."""
+    """Return a practical ANET → VAS SMB migration checklist (sandbox then production)."""
     return migration_handler.get_migration_checklist()
 
 
 @mcp.tool()
 def get_code_template(template_type: str = "basic_payment", language: str = "python") -> str:
-    """Return a placeholder code/template sketch for common ANET → VAS integration patterns.
+    """Return a placeholder code/template sketch (env names only — never invent secrets).
 
-    Templates: basic_payment | http_signature_headers | partner_solution_id.
-    Sketches use env var names only — never invent or embed secret values.
+    Templates: basic_payment | http_signature_headers | jwt_auth | partner_solution_id | environment_switch.
 
     Args:
         template_type: Which template to return.
-        language: python (default) or node/javascript for basic_payment.
+        language: python (default) or node/javascript where applicable.
     """
     return migration_handler.get_code_template(template_type=template_type, language=language)
 
@@ -123,18 +202,14 @@ def get_code_template(template_type: str = "basic_payment", language: str = "pyt
 def check_credential_status() -> str:
     """Report whether VAS SMB credential env vars are present (names only; no secret values).
 
-    Docs/migration tools work without credentials. Live network tools remain disabled
-    until credentials are set and Adam enables live calling.
+    Optional helper for blueprints that mention env wiring. Live charges remain out of scope.
     """
     return live_handler.check_credential_status()
 
 
 @mcp.tool()
 def ping_environment() -> str:
-    """Scaffold for an authenticated environment ping.
-
-    Currently reports credential presence only and does not call the network.
-    """
+    """Credential presence helper only — does not call the network (guidance MCP)."""
     return live_handler.ping_environment()
 
 
@@ -151,11 +226,11 @@ def main(argv: list[str] | None = None) -> None:
 
     if "--help" in args or "-h" in args:
         print(
-            "anet-vas-smb-mcp — ANET → VAS SMB Integration/API MCP\n\n"
+            "anet-vas-smb-mcp — ANET → VAS SMB guidance/blueprint MCP\n\n"
             "Usage:\n"
             "  anet-vas-smb-mcp start [--data-dir PATH] [--enable-logging]\n"
             "  anet-vas-smb-mcp [--data-dir PATH] [--enable-logging]\n\n"
-            "Env credentials (optional for docs tools): see .env.example\n",
+            "Env credentials (optional for guidance tools): see .env.example\n",
             file=sys.stderr,
         )
         return

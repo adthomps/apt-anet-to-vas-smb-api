@@ -6,7 +6,11 @@ import json
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors, guidance, security
-from anet_vas_smb_mcp.services.http_signature import describe_http_signature_plan
+from anet_vas_smb_mcp.services.http_signature import (
+    describe_http_signature_plan,
+    http_signature_code_change_suggestions,
+)
+from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
 
 
@@ -67,22 +71,29 @@ class MigrationToolHandler:
         catalog = load_api_catalog()
         modes = catalog.get("auth_modes", [])
         mode_key = mode.strip().lower()
-        if mode_key in {"overview", "all", ""}:
-            blocks = ["# Authentication guidance", ""]
+        if mode_key in {"overview", "all", "both", ""}:
+            blocks = [
+                "# Authentication guidance",
+                "",
+                "This MCP supports **both** HTTP Signature and JWT for guidance and code-change suggestions.",
+                "Greenfield preference: JWT. Fast sandbox POC: HTTP Signature is fine if JWT migration is planned.",
+                "",
+            ]
             for item in modes:
                 blocks.append(f"## {item.get('label')} (`{item.get('id')}`)")
                 blocks.append(f"- Best for: {item.get('best_for')}")
                 blocks.append(f"- Note: {item.get('note')}")
+                creds = item.get("credentials") or []
+                if creds:
+                    blocks.append(f"- Env: {', '.join(f'`{c}`' for c in creds)}")
                 blocks.append("")
             blocks.append(security.SECURITY_GUIDELINES)
-            if mode_key in {"overview", "all", "", "http_signature"}:
-                blocks.append("")
-                blocks.append(describe_http_signature_plan())
+            blocks.extend(["", describe_http_signature_plan(), "", describe_jwt_plan()])
             return "\n".join(blocks).strip()
 
         match = next((m for m in modes if m.get("id") == mode_key), None)
         if not match:
-            available = [str(m.get("id")) for m in modes] + ["overview"]
+            available = [str(m.get("id")) for m in modes] + ["overview", "both"]
             return errors.unknown_topic(mode, available)
         out = [
             f"# {match.get('label')}",
@@ -93,7 +104,18 @@ class MigrationToolHandler:
             security.SECURITY_GUIDELINES,
         ]
         if mode_key == "http_signature":
-            out.extend(["", describe_http_signature_plan()])
+            out.extend(
+                [
+                    "",
+                    describe_http_signature_plan(),
+                    "",
+                    http_signature_code_change_suggestions("python"),
+                ]
+            )
+        elif mode_key == "jwt":
+            out.extend(
+                ["", describe_jwt_plan(), "", jwt_code_change_suggestions("python")]
+            )
         return "\n".join(out)
 
     def get_migration_checklist(self) -> str:
@@ -110,9 +132,17 @@ class MigrationToolHandler:
         if key == "basic_payment":
             return _basic_payment_template(lang)
         if key == "http_signature_headers":
-            return describe_http_signature_plan()
+            return (
+                describe_http_signature_plan()
+                + "\n\n"
+                + http_signature_code_change_suggestions(lang)
+            )
+        if key == "jwt_auth":
+            return describe_jwt_plan() + "\n\n" + jwt_code_change_suggestions(lang)
         if key == "partner_solution_id":
             return _partner_solution_template(lang)
+        if key == "environment_switch":
+            return _environment_switch_template()
         return errors.unknown_topic(template_type, list(templates.keys()))
 
 
@@ -200,4 +230,21 @@ Include on payment (and related) requests when acting as a tech partner / ISV:
 
 Also ensure JWT `v-c-merchant-id` / merchant claims target the **transacting merchant MID**,
 not the portfolio org, when processing on behalf of a boarded merchant.
+""".strip()
+
+
+def _environment_switch_template() -> str:
+    return """### environment_switch
+
+```bash
+# Sandbox / CAS
+export VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com
+# use sandbox MID + REST keys
+
+# Production / live
+export VAS_SMB_RUN_ENVIRONMENT=https://api.visaacceptance.com
+# use production MID + REST keys (never the sandbox secret/P12)
+```
+
+Keep two secret sets. Dual-run in sandbox until capture/refund/void/reporting parity is verified.
 """.strip()
