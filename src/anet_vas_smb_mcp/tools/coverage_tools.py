@@ -1,0 +1,306 @@
+"""Field maps, step flows, samples, and troubleshooting (guidance only)."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from anet_vas_smb_mcp.prompts import errors
+from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
+
+
+class CoverageToolHandler:
+    def get_field_map(self, anet_concept: str) -> str:
+        catalog = load_guidance_catalog()
+        needle = anet_concept.strip().lower()
+        maps: list[dict[str, Any]] = catalog.get("field_maps") or []
+        hits = [row for row in maps if _map_hit(row, needle)]
+        if not hits:
+            known = [str(row.get("id")) for row in maps]
+            return (
+                f"No field map for `{anet_concept}`.\n\n"
+                "Available field maps:\n"
+                + "\n".join(f"- `{k}`" for k in known)
+                + "\n\nTry `SIM`, `AIM`, `Relay Response`, `Silent Post`, `Invoicing`, "
+                "`Simple Checkout`, or `CIM`."
+            )
+        lines = ["# ANET → VAS field maps", ""]
+        for row in hits:
+            lines.append(f"## `{row.get('id')}` — {row.get('locked')}")
+            if row.get("pointer_only"):
+                lines.append("")
+                lines.append(
+                    "Pointer only: do not duplicate `@visaacceptance/mcp` live "
+                    "Invoicing / Pay by Link execution."
+                )
+            lines.extend(
+                [
+                    "",
+                    "| ANET field / concept | VAS field / replacement | Notes |",
+                    "|----------------------|-------------------------|-------|",
+                ]
+            )
+            for item in row.get("rows") or []:
+                lines.append(
+                    f"| `{item.get('anet')}` | {item.get('vas')} | {item.get('notes')} |"
+                )
+            lines.append("")
+        lines.append(
+            "Next: `get_integration_flow`, then `draft_integration_blueprint` → `suggest_code_changes`."
+        )
+        return "\n".join(lines).strip()
+
+    def get_integration_flow(self, flow: str, environment: str = "sandbox") -> str:
+        catalog = load_guidance_catalog()
+        env = _normalize_env(environment)
+        if env is None:
+            return errors.unknown_topic(environment, ["sandbox", "cas", "production", "live"])
+        needle = flow.strip().lower()
+        flows: list[dict[str, Any]] = catalog.get("flows") or []
+        exact = [row for row in flows if needle == str(row.get("id") or "").lower()]
+        hits = exact or [row for row in flows if _map_hit(row, needle)]
+        if not hits:
+            known = [str(row.get("id")) for row in flows]
+            return errors.unknown_topic(flow, known)
+        host = (catalog.get("hosts") or {}).get("production" if env == "production" else "sandbox")
+        lines = [
+            f"# Integration flow ({env})",
+            "",
+            f"- Host: `{host}`",
+            "- Guidance only. This MCP does not execute live charges.",
+            "",
+        ]
+        for row in hits:
+            lines.append(f"## {row.get('title')} (`{row.get('id')}`)")
+            lines.append(f"- Style: `{row.get('style')}`")
+            locked = row.get("locked_for") or []
+            if locked:
+                lines.append("- Locked for: " + ", ".join(locked))
+            if row.get("pointer_only"):
+                lines.append(
+                    "- Pointer only: do not duplicate `@visaacceptance/mcp` for live Invoicing / Pay by Link."
+                )
+            lines.append("")
+            for idx, step in enumerate(row.get("steps") or [], start=1):
+                lines.append(f"{idx}. {step}")
+            lines.append("")
+        lines.append(
+            "Next: `get_auth_guidance`, `get_api_sample`, then `draft_integration_blueprint` → `suggest_code_changes`."
+        )
+        return "\n".join(lines).strip()
+
+    def get_api_sample(self, sample_id: str, environment: str = "sandbox") -> str:
+        catalog = load_guidance_catalog()
+        env = _normalize_env(environment)
+        if env is None:
+            return errors.unknown_topic(environment, ["sandbox", "cas", "production", "live"])
+        needle = sample_id.strip().lower()
+        samples: list[dict[str, Any]] = catalog.get("samples") or []
+        hit = next(
+            (row for row in samples if needle == str(row.get("id") or "").lower()),
+            None,
+        )
+        if hit is None:
+            hit = next((row for row in samples if _map_hit(row, needle)), None)
+        if hit is None:
+            known = [str(row.get("id")) for row in samples]
+            return errors.unknown_topic(sample_id, known)
+        host = (catalog.get("hosts") or {}).get("production" if env == "production" else "sandbox")
+        hostname = host.replace("https://", "")
+        lines = [
+            f"# API sample: {hit.get('title')}",
+            "",
+            f"- Sample id: `{hit.get('id')}`",
+            f"- Environment: `{env}` — `{host}`",
+            f"- `{hit.get('method')} {host}{hit.get('path')}`",
+            "- Placeholders only. No secrets. Guidance MCP does not send this request.",
+            "",
+        ]
+        headers = hit.get("request_headers")
+        if headers:
+            rendered = json.loads(json.dumps(headers))
+            if "host" in rendered:
+                rendered["host"] = hostname
+            if isinstance(rendered.get("authorization"), str):
+                pass
+            lines.append("## Headers")
+            lines.append("```json")
+            lines.append(json.dumps(rendered, indent=2))
+            lines.append("```")
+            lines.append("")
+        if hit.get("jwt_header"):
+            lines.append("## JWT header (placeholder)")
+            lines.append("```json")
+            lines.append(json.dumps(hit.get("jwt_header"), indent=2))
+            lines.append("```")
+            lines.append("")
+        if hit.get("jwt_claims"):
+            claims = json.loads(json.dumps(hit.get("jwt_claims")))
+            if "request-host" in claims:
+                claims["request-host"] = hostname
+            lines.append("## JWT claims (placeholder)")
+            lines.append("```json")
+            lines.append(json.dumps(claims, indent=2))
+            lines.append("```")
+            lines.append("")
+        if hit.get("request") is not None:
+            lines.append("## Request body")
+            lines.append("```json")
+            lines.append(json.dumps(hit.get("request"), indent=2))
+            lines.append("```")
+            lines.append("")
+        lines.append("## Response notes")
+        lines.append(str(hit.get("response_notes") or ""))
+        if "pointer" in str(hit.get("id")):
+            lines.append("")
+            lines.append(
+                "Do not duplicate `@visaacceptance/mcp` live Invoicing / Pay by Link execution."
+            )
+        return "\n".join(lines).strip()
+
+    def troubleshoot_integration(
+        self,
+        symptom: str,
+        environment: str = "sandbox",
+        auth_mode: str = "both",
+    ) -> str:
+        catalog = load_guidance_catalog()
+        env = _normalize_env(environment)
+        if env is None:
+            return errors.unknown_topic(environment, ["sandbox", "cas", "production", "live"])
+        auth_key = auth_mode.strip().lower() or "both"
+        if auth_key not in {"jwt", "http_signature", "both"}:
+            return errors.unknown_topic(auth_mode, ["jwt", "http_signature", "both"])
+        needle = symptom.strip().lower()
+        rows: list[dict[str, Any]] = catalog.get("troubleshooting") or []
+        if needle in {"", "overview", "all"}:
+            hits = rows
+        else:
+            hits = [row for row in rows if _map_hit(row, needle) or needle in str(row.get("id"))]
+            if not hits:
+                # keyword scan of titles/symptoms
+                hits = [
+                    row
+                    for row in rows
+                    if needle in str(row.get("title") or "").lower()
+                    or any(needle in str(s).lower() for s in (row.get("symptoms") or []))
+                    or any(needle in str(s).lower() for s in (row.get("checks") or []))
+                ]
+        if not hits:
+            known = [str(row.get("id")) for row in rows] + ["overview"]
+            return errors.unknown_topic(symptom, known)
+        host = (catalog.get("hosts") or {}).get("production" if env == "production" else "sandbox")
+        lines = [
+            "# Integration troubleshooting",
+            "",
+            f"- Environment: `{env}` — `{host}`",
+            f"- Auth mode in scope: `{auth_key}`",
+            "- Guidance only. No live API calls and no secret values.",
+            "",
+        ]
+        for row in hits:
+            lines.append(f"## {row.get('title')} (`{row.get('id')}`)")
+            symptoms = row.get("symptoms") or []
+            if symptoms:
+                lines.append("- Symptoms: " + "; ".join(symptoms))
+            lines.append("")
+            for check in row.get("checks") or []:
+                lines.append(f"- {check}")
+            lines.append(f"- Fix: {row.get('fix')}")
+            lines.append("")
+        if auth_key in {"http_signature", "both"}:
+            lines.append("HTTP Signature reminder: Digest must match the exact body; `v-c-date` within ~5 minutes of UTC.")
+        if auth_key in {"jwt", "both"}:
+            lines.append("JWT reminder: `exp` about 120 seconds after `iat`; digest claim must match the body.")
+        lines.append("")
+        lines.append("Related: `get_auth_guidance`, `get_api_sample`, `get_environment_guide`.")
+        return "\n".join(lines).strip()
+
+    def render_auth_implementation(self, mode: str = "both") -> str:
+        catalog = load_guidance_catalog()
+        impl = catalog.get("auth_implementation") or {}
+        mode_key = mode.strip().lower() or "both"
+        blocks = ["# Auth implementation guidance (no secret values)", ""]
+        if mode_key in {"overview", "both", "all", ""}:
+            blocks.extend(_render_http_signature_impl(impl.get("http_signature") or {}))
+            blocks.append("")
+            blocks.extend(_render_jwt_impl(impl.get("jwt") or {}))
+            return "\n".join(blocks).strip()
+        if mode_key in {"http_signature", "signature", "shared_secret"}:
+            blocks.extend(_render_http_signature_impl(impl.get("http_signature") or {}))
+            return "\n".join(blocks).strip()
+        if mode_key == "jwt":
+            blocks.extend(_render_jwt_impl(impl.get("jwt") or {}))
+            return "\n".join(blocks).strip()
+        return ""
+
+
+def _render_http_signature_impl(item: dict[str, Any]) -> list[str]:
+    hosts = item.get("hosts") or {}
+    lines = [
+        "## HTTP Signature implementation",
+        "",
+        f"- Required POST headers: {', '.join(f'`{h}`' for h in (item.get('required_headers_post') or []))}",
+        f"- Signed headers POST: `{item.get('signed_headers_post')}`",
+        f"- Signed headers GET: `{item.get('signed_headers_get')}`",
+        f"- Digest: {item.get('digest')}",
+        f"- Algorithm: `{item.get('algorithm')}`",
+        f"- Clock skew: {item.get('clock_skew')}",
+        f"- Secret handling: {item.get('secret')}",
+        f"- Sandbox/CAS host header: `{hosts.get('sandbox')}`",
+        f"- Production host header: `{hosts.get('production')}`",
+        "- Common 401 causes:",
+    ]
+    for cause in item.get("common_401") or []:
+        lines.append(f"  - {cause}")
+    return lines
+
+
+def _render_jwt_impl(item: dict[str, Any]) -> list[str]:
+    hosts = item.get("hosts") or {}
+    lines = [
+        "## JWT implementation",
+        "",
+        f"- Required headers: {', '.join(f'`{h}`' for h in (item.get('required_headers') or []))}",
+        f"- JWT header: {', '.join(item.get('jwt_header') or [])}",
+        f"- Current claims: {', '.join(item.get('claims_current') or [])}",
+        f"- Digest: {item.get('digest')}",
+        f"- Clock skew: {item.get('clock_skew')}",
+        f"- Legacy note: {item.get('legacy_note')}",
+        f"- Sandbox/CAS: `{hosts.get('sandbox')}`",
+        f"- Production: `{hosts.get('production')}`",
+        "- Common 401 causes:",
+    ]
+    for cause in item.get("common_401") or []:
+        lines.append(f"  - {cause}")
+    return lines
+
+
+def _normalize_env(environment: str) -> str | None:
+    key = environment.strip().lower() or "sandbox"
+    if key in {"sandbox", "cas", "test", "apitest"}:
+        return "sandbox"
+    if key in {"production", "live", "prod"}:
+        return "production"
+    return None
+
+
+def _map_hit(row: dict[str, Any], needle: str) -> bool:
+    import re
+
+    if not needle:
+        return False
+    aliases = [str(a).lower() for a in (row.get("aliases") or [])]
+    ident = str(row.get("id") or "").lower()
+    title = str(row.get("title") or row.get("locked") or "").lower()
+    if needle == ident or needle in aliases:
+        return True
+    terms = aliases + [ident.replace("_", " "), title]
+    for term in terms:
+        if not term:
+            continue
+        if re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", term):
+            return True
+        if len(needle) >= 4 and re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", needle):
+            return True
+    return False

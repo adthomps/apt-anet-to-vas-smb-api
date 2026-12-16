@@ -95,6 +95,7 @@ class BlueprintToolHandler:
         auth_mode: str = "jwt",
         focus: str = "payments",
         blueprint_id: str = "",
+        path_mode: str = "modify_existing",
     ) -> str:
         """Compose a markdown blueprint for modifying or building an integration."""
         catalog = load_api_catalog()
@@ -102,6 +103,13 @@ class BlueprintToolHandler:
         env_key = environment.strip().lower() or "sandbox"
         auth_key = auth_mode.strip().lower() or "jwt"
         focus_key = focus.strip().lower() or "payments"
+        path_key = path_mode.strip().lower() or "modify_existing"
+        if path_key in {"modify", "existing", "migrate"}:
+            path_key = "modify_existing"
+        if path_key in {"new", "greenfield", "build"}:
+            path_key = "build_new"
+        if path_key not in {"modify_existing", "build_new"}:
+            return errors.unknown_topic(path_mode, ["modify_existing", "build_new"])
 
         if style_key not in {"hosted", "custom"}:
             return errors.unknown_topic(style, ["hosted", "custom"])
@@ -155,15 +163,40 @@ class BlueprintToolHandler:
             f"- Environment: `{env.get('id')}` — `{env.get('host_example')}`",
             f"- Auth mode: `{auth_key}`",
             f"- Focus: `{focus_key}`",
+            f"- Path: `{path_key}`",
             f"- Goal: {goal}",
             "",
             "## Product intent",
             "",
             guidance.PRODUCT_INTENT,
             "",
+            "## Required MCP sequence",
+            "",
+            "1. `map_anet_concept` / `get_product_mapping_table`",
+            "2. `get_field_map`",
+            "3. `get_integration_flow`",
+            "4. `get_auth_guidance` + `get_api_sample`",
+            "5. this blueprint, then `suggest_code_changes`",
+            "6. `get_migration_checklist` before production",
+            "",
             "## What to change (high level)",
             "",
         ]
+
+        if path_key == "modify_existing":
+            lines.extend(
+                [
+                    "Modify-existing: inventory current ANET products, keep a dual-run flag, and replace adapters without dropping `transId` until VAS ids are stored.",
+                    "",
+                ]
+            )
+        else:
+            lines.extend(
+                [
+                    "Build-new: start on sandbox/CAS with one signed client and the locked destination flow. Skip ANET dual-run, still cut over sandbox → production.",
+                    "",
+                ]
+            )
 
         if style_key == "hosted":
             lines.extend(
@@ -198,10 +231,21 @@ class BlueprintToolHandler:
             lines.append(f"- **{m.get('anet')}** → `{m.get('vas')}` — {m.get('notes')}")
         lines.append("")
 
-        lines.extend(["## Environment checklist", ""])
-        lines.append(f"- Set `VAS_SMB_RUN_ENVIRONMENT={env.get('host_example')}`")
+        lines.extend(["## Field map and flow", ""])
+        lines.append(f"- Call `get_field_map` with focus `{focus_key}` (include `CIM` if profiles exist).")
+        flow_hint = _flow_hint(style_key, focus_key, pm_id)
+        lines.append(f"- Call `get_integration_flow` with flow=`{flow_hint}` and environment=`{env.get('id')}`.")
+        if pm_id in {"simple_checkout_to_pay_by_link", "invoicing_to_invoicing"} or "invoice" in focus_key or "simple" in focus_key or "link" in focus_key:
+            lines.append("- Pointer only for Pay by Link / Invoicing live execution: use `@visaacceptance/mcp`; this MCP drafts the move.")
+        lines.append("")
+
+        lines.extend(["## Environment checklist (sandbox then production)", ""])
+        lines.append(f"- Current draft host: `VAS_SMB_RUN_ENVIRONMENT={env.get('host_example')}`")
+        lines.append("- Sandbox/CAS: `https://apitest.visaacceptance.com` with sandbox keys.")
+        lines.append("- Production: `https://api.visaacceptance.com` with production keys.")
         lines.append(f"- {env.get('notes')}")
         lines.append("- Never share keys across sandbox and production.")
+        lines.append("- Cut over host, keys, UC/Flex origins, and webhook URLs together.")
         lines.append("")
 
         lines.extend(["## Auth plan", ""])
@@ -222,10 +266,12 @@ class BlueprintToolHandler:
             [
                 "## Suggested next MCP calls",
                 "",
-                f"- `suggest_code_changes` with style=`{style_key}`, auth_mode=`{auth_key}`, focus=`{focus_key}`",
+                f"- `suggest_code_changes` with style=`{style_key}`, auth_mode=`{auth_key}`, focus=`{focus_key}`, path_mode=`{path_key}`",
+                "- `get_field_map`, `get_integration_flow`, `get_api_sample`",
                 "- `get_auth_guidance` with mode=`jwt` and/or `http_signature`",
+                "- `troubleshoot_integration` if host/auth/webhook/session issues appear",
                 "- `get_code_template` for `basic_payment`, `jwt_auth`, or `http_signature_headers`",
-                "- `get_migration_checklist` before production cutover",
+                f"- `get_migration_checklist` with path_mode=`{path_key}` before production cutover",
                 "",
                 "## Out of scope for this MCP",
                 "",
@@ -242,12 +288,20 @@ class BlueprintToolHandler:
         focus: str = "payments",
         language: str = "python",
         current_stack: str = "anet_xml",
+        path_mode: str = "modify_existing",
     ) -> str:
         style_key = style.strip().lower() or "custom"
         auth_key = auth_mode.strip().lower() or "both"
         focus_key = focus.strip().lower() or "payments"
         lang = language.strip().lower() or "python"
         stack = current_stack.strip().lower() or "anet_xml"
+        path_key = path_mode.strip().lower() or "modify_existing"
+        if path_key in {"modify", "existing", "migrate"}:
+            path_key = "modify_existing"
+        if path_key in {"new", "greenfield", "build"}:
+            path_key = "build_new"
+        if path_key not in {"modify_existing", "build_new"}:
+            return errors.unknown_topic(path_mode, ["modify_existing", "build_new"])
 
         if style_key not in {"hosted", "custom"}:
             return errors.unknown_topic(style, ["hosted", "custom"])
@@ -260,6 +314,7 @@ class BlueprintToolHandler:
             f"- Focus: `{focus_key}`",
             f"- Language: `{lang}`",
             f"- Assumed current stack: `{stack}`",
+            f"- Path: `{path_key}`",
             "",
             "## Cross-cutting changes",
             "",
@@ -267,7 +322,10 @@ class BlueprintToolHandler:
             "2. Introduce a single `VasSmbClient` (or official REST SDK wrapper) with pluggable auth.",
             "3. Parameterize base URL for sandbox/CAS vs production.",
             "4. Add structured logging that redacts secrets, PANs, and P12 passwords.",
-            "5. Feature-flag dual-run: keep ANET path until VAS sandbox parity is proven.",
+            "5. Feature-flag dual-run: keep ANET path until VAS sandbox parity is proven."
+            if path_key == "modify_existing"
+            else "5. Build-new: no ANET dual-run, but still prove sandbox/CAS before production.",
+            "6. Apply `get_field_map` replacements before deleting ANET request builders.",
             "",
         ]
 
@@ -315,6 +373,33 @@ def _find_environment(envs: list[dict[str, Any]], key: str) -> dict[str, Any] | 
         if key in aliases:
             return env
     return None
+
+
+def _flow_hint(style: str, focus: str, pm_id: str | None) -> str:
+    mapping = {
+        "sim_dpm_to_uc_flex": "uc_capture_complete",
+        "aim_anet_api_to_custom_rest": "custom_rest_payment_refund_void",
+        "relay_response_to_uc_flex_webhooks": "uc_capture_complete",
+        "silent_post_to_webhooks": "webhook_subscribe_verify",
+        "simple_checkout_to_pay_by_link": "pay_by_link_pointer",
+        "invoicing_to_invoicing": "invoicing_pointer",
+    }
+    if pm_id and pm_id in mapping:
+        if "flex" in focus or "dpm" in focus:
+            return "flex_token_payment"
+        return mapping[pm_id]
+    focus_l = focus.lower()
+    if "flex" in focus_l or "dpm" in focus_l:
+        return "flex_token_payment"
+    if "silent" in focus_l or "webhook" in focus_l:
+        return "webhook_subscribe_verify"
+    if "invoice" in focus_l:
+        return "invoicing_pointer"
+    if "simple" in focus_l or "link" in focus_l:
+        return "pay_by_link_pointer"
+    if style == "hosted" or "sim" in focus_l:
+        return "uc_capture_complete"
+    return "custom_rest_payment_refund_void"
 
 
 def _pick_blueprint(

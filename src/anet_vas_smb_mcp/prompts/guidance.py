@@ -43,14 +43,19 @@ Use separate REST keys per environment.
 
 Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick rules, retired ANET fields, replacements, JWT/HTTP Signature notes, sandbox/CAS vs production, hosted vs custom hints, and `@visaacceptance/mcp` non-duplication.
 
-## Recommended assistant workflow
+## Recommended assistant workflow (required)
 
 1. Call `get_product_mapping_table` / `map_anet_concept` for locked ANET → VAS products.
-2. Call `list_blueprints` or `draft_integration_blueprint` (hosted|custom, sandbox|production).
-3. Call `suggest_code_changes` for file-level change guidance.
-4. Call `get_auth_guidance` for **both** JWT and HTTP Signature.
-5. Call `get_code_template` for placeholder sketches (env names only).
-6. Call `get_migration_checklist` before production cutover.
+2. Call `get_field_map` for ANET fields → VAS fields (include CIM when profiles exist).
+3. Call `get_integration_flow` for the destination path on sandbox/CAS or production.
+4. Call `get_auth_guidance` for **both** JWT and HTTP Signature (headers, digest, clock skew, 401 causes).
+5. Call `get_api_sample` for placeholder request/response shapes.
+6. Call `draft_integration_blueprint` (`path_mode=modify_existing` or `build_new`).
+7. Call `suggest_code_changes` for file-level edits.
+8. Call `troubleshoot_integration` when a symptom is known (host, auth, webhook, expiry, Flex vs UC).
+9. Call `get_migration_checklist` before production cutover.
+
+Do not skip mapping. Always map → field map/flow → blueprint → code changes.
 
 ## Related official MCP / toolkit options
 
@@ -94,4 +99,54 @@ MIGRATION_CHECKLIST = """
 8. Replace CIM with TMS; ARB with `/rbs/v1` where used.
 9. Dual-run sandbox tests, then create **production** keys and cut over hosts/secrets.
 10. Schedule JWT + MLE work ahead of platform deadlines (even if POC started on HTTP Signature).
+""".strip()
+
+CHECKLIST_MODIFY_EXISTING = """
+# Path: modify existing ANET integration
+
+1. Inventory live ANET products, redirect URLs, Silent Post, CIM ids, and jobs that read `transId`.
+2. Map fields with `get_field_map` before rewriting adapters.
+3. Keep ANET running behind a feature flag until VAS sandbox parity (sale, capture, refund, void, webhook).
+4. Dual-write payment ids during dual-run; do not delete ANET `transId` until production cutover is proven.
+5. Replace browser form posts and Silent Post URLs last, after server REST auth works on sandbox/CAS.
+""".strip()
+
+CHECKLIST_BUILD_NEW = """
+# Path: build a new VAS SMB integration
+
+1. Choose hosted vs custom from locked mappings even for greenfield (UC/Flex vs custom REST vs Pay by Link/Invoicing).
+2. Stand up sandbox/CAS keys and `VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com` first.
+3. Implement JWT (preferred) or HTTP Signature with one signed HTTP client.
+4. Follow the destination flow (`get_integration_flow`) and placeholder samples (`get_api_sample`).
+5. Add webhook verification before any production order-fulfillment job.
+""".strip()
+
+CHECKLIST_CUTOVER = """
+# Sandbox-then-production cutover
+
+1. Prove the full flow on `https://apitest.visaacceptance.com` with sandbox keys, test PANs, and a reachable sandbox webhook URL.
+2. Create production REST keys / P12. Never reuse sandbox secrets or P12 on `https://api.visaacceptance.com`.
+3. Cut over host, keys, UC/Flex `targetOrigins`, webhook URL, and Pay by Link/Invoicing URLs together.
+4. Disable ANET Silent Post / Relay URLs only after VAS webhooks verify in production.
+5. Monitor 401s (clock, digest, host) and capture-context expiry on the first production day.
+""".strip()
+
+WORKFLOW_PROMPT = """
+You are integrating Authorize.Net → Visa Acceptance Solutions SMB using the `anet-vas-smb-mcp` tools.
+
+Required tool order:
+1. `map_anet_concept` (and `get_product_mapping_table` if the product set is unclear)
+2. `get_field_map`
+3. `get_integration_flow`
+4. `get_auth_guidance` for JWT and HTTP Signature
+5. `get_api_sample`
+6. `draft_integration_blueprint` with path_mode modify_existing or build_new
+7. `suggest_code_changes`
+8. `get_migration_checklist`
+
+Rules:
+- Guidance only. Do not invent charges or secrets.
+- Keep locked destinations.
+- Pay by Link and Invoicing live tools stay on `@visaacceptance/mcp`.
+- Cover sandbox/CAS (`https://apitest.visaacceptance.com`) then production (`https://api.visaacceptance.com`).
 """.strip()

@@ -6,7 +6,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 
 **Primary product:** guidance — not live transaction execution.
 
-## What it does (0.2.2)
+## What it does (0.3.0)
 
 | Tool | Purpose |
 |------|---------|
@@ -19,10 +19,16 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_integration_style_guide` | Hosted vs custom |
 | `list_vas_smb_apis` | Curated API catalog |
 | `map_anet_concept` | SIM/DPM/AIM/… → VAS with the same mapping depth as the table |
-| `get_auth_guidance` | **JWT and HTTP Signature** (both supported) |
-| `get_migration_checklist` | Cutover checklist |
+| `get_field_map` | ANET fields → VAS fields (SIM/DPM, AIM/API, Relay, Silent Post, Invoicing, Simple Checkout, CIM) |
+| `get_integration_flow` | Step flows on sandbox/CAS or production (UC, Flex, custom REST, webhooks; Pay by Link/Invoicing pointers) |
+| `get_api_sample` | Minimal request/response samples with placeholders only |
+| `get_auth_guidance` | **JWT and HTTP Signature**: headers/claims, digest, clock skew, common 401 causes |
+| `troubleshoot_integration` | Wrong host, auth mismatch, webhook signature, capture-context expiry, Flex vs UC |
+| `get_migration_checklist` | Modify-existing vs build-new, sandbox-then-production cutover |
 | `get_code_template` | Placeholder sketches (env names only) |
 | `check_credential_status` | Optional env presence helper |
+
+Required assistant order: `map_anet_concept` → `get_field_map` → `get_integration_flow` → `draft_integration_blueprint` → `suggest_code_changes`. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence.
 
 ### Locked product mappings
 
@@ -49,6 +55,14 @@ anet-vas-smb-mcp --help
 
 Guidance tools need **no credentials**. Copy `.env.example` only when documenting env wiring.
 
+### Tests (no network / no secrets)
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Optional broader smoke: `.\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py`
+
 ### Cursor MCP config (Windows)
 
 See `.cursor/mcp.json` / `.cursor/mcp.json.example` and **`docs/cursor-mcp-windows.md`**.
@@ -72,11 +86,13 @@ Supports guidance for **both**:
 ```
 src/anet_vas_smb_mcp/
   server.py
-  config/api_catalog.json   # curated catalog (no OpenAPI ingest)
+  config/api_catalog.json        # curated catalog (no OpenAPI ingest)
+  config/guidance_catalog.json   # field maps, flows, samples, troubleshooting
   prompts/
   tools/                    # migration + blueprint (+ credential helper)
   services/                 # JWT + HTTP Signature guidance helpers
 skills/
+tests/                        # stdlib unittest, no network / no secrets
 ```
 
 ## Related

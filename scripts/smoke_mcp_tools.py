@@ -12,15 +12,22 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
-from anet_vas_smb_mcp.tools import BlueprintToolHandler, MigrationToolHandler  # noqa: E402
-from anet_vas_smb_mcp.utils.catalog import load_api_catalog  # noqa: E402
+from anet_vas_smb_mcp.tools import (  # noqa: E402
+    BlueprintToolHandler,
+    CoverageToolHandler,
+    MigrationToolHandler,
+)
+from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog  # noqa: E402
 
 
 def main() -> int:
     load_api_catalog.cache_clear()
+    load_guidance_catalog.cache_clear()
     catalog = load_api_catalog()
+    guidance_catalog = load_guidance_catalog()
     m = MigrationToolHandler()
     b = BlueprintToolHandler()
+    c = CoverageToolHandler()
     results: list[dict] = []
 
     def check(name: str, ok: bool, detail: str) -> None:
@@ -45,10 +52,39 @@ def main() -> int:
     )
 
     tool_names = sorted(mcp._tool_manager._tools.keys())  # noqa: SLF001
+    required_tools = [
+        "get_field_map",
+        "get_integration_flow",
+        "get_api_sample",
+        "troubleshoot_integration",
+        "get_product_mapping_table",
+        "map_anet_concept",
+        "draft_integration_blueprint",
+        "suggest_code_changes",
+        "get_auth_guidance",
+        "get_migration_checklist",
+    ]
+    missing_tools = [name for name in required_tools if name not in tool_names]
     check(
         "mcp_tool_registry",
-        "list_blueprints" in tool_names and "get_product_mapping_table" in tool_names,
-        f"registered={tool_names}",
+        not missing_tools,
+        f"registered={tool_names}" if not missing_tools else f"missing={missing_tools}",
+    )
+
+    prompt_names = sorted(getattr(mcp._prompt_manager, "_prompts", {}).keys())  # noqa: SLF001
+    check(
+        "mcp_prompt_registry",
+        "anet_to_vas_workflow" in prompt_names and "troubleshoot_vas_smb" in prompt_names,
+        f"prompts={prompt_names}",
+    )
+
+    check(
+        "guidance_catalog_coverage",
+        len(guidance_catalog.get("field_maps") or []) >= 7
+        and len(guidance_catalog.get("flows") or []) >= 6
+        and len(guidance_catalog.get("samples") or []) >= 10
+        and len(guidance_catalog.get("troubleshooting") or []) >= 6,
+        "field_maps/flows/samples/troubleshooting counts",
     )
 
     table = m.get_product_mapping_table()
@@ -103,7 +139,7 @@ def main() -> int:
             forbid is None or forbid.lower() not in lowered
         )
         missing = [n for n in depth_needles if n not in lowered]
-        ok = ok and not missing
+        ok = ok and not missing and "get_field_map" in lowered
         detail = out[:160] if not missing else f"missing={missing}"
         check(f"map_anet_concept:{concept}", ok, detail)
 
@@ -123,8 +159,26 @@ def main() -> int:
     )
     check(
         "draft_integration_blueprint:sim_dpm",
-        "Unified Checkout" in bp and "Locked product mappings" in bp,
+        "Unified Checkout" in bp
+        and "Locked product mappings" in bp
+        and "modify_existing" in bp
+        and "get_field_map" in bp
+        and "apitest.visaacceptance.com" in bp
+        and "api.visaacceptance.com" in bp,
         bp[:220],
+    )
+
+    bp_new = b.draft_integration_blueprint(
+        style="custom",
+        environment="production",
+        auth_mode="jwt",
+        focus="payments",
+        path_mode="build_new",
+    )
+    check(
+        "draft_integration_blueprint:build_new",
+        "build_new" in bp_new and "api.visaacceptance.com" in bp_new,
+        bp_new[:220],
     )
 
     bp2 = b.draft_integration_blueprint(
@@ -144,6 +198,141 @@ def main() -> int:
         style="hosted", auth_mode="both", focus="Simple Checkout", language="python"
     )
     check("suggest_code_changes:simple_checkout", "Pay by Link" in sug, sug[:220])
+
+    field_cases = [
+        ("SIM", "x_tran_key", "Unified Checkout"),
+        ("AIM", "merchantAuthentication", "/pts/v2/payments"),
+        ("SOAP", "merchantAuthentication", "HTTP Signature"),
+        ("Relay Response", "x_relay_url", "Webhooks"),
+        ("Silent Post", "x_silent_post_url", "v-c-signature"),
+        ("Invoicing", "/invoicing/v2", "@visaacceptance/mcp"),
+        ("Simple Checkout", "Pay by Link", "@visaacceptance/mcp"),
+        ("CIM", "customerProfileId", "TMS"),
+    ]
+    for concept, expect_a, expect_b in field_cases:
+        out = c.get_field_map(concept)
+        check(
+            f"get_field_map:{concept}",
+            expect_a.lower() in out.lower() and expect_b.lower() in out.lower(),
+            out[:200],
+        )
+
+    flow_cases = [
+        ("uc", "sandbox", "/uc/v1/sessions"),
+        ("flex", "cas", "/microform/v2/sessions"),
+        ("aim", "sandbox", "/pts/v2/payments"),
+        ("webhook", "production", "v-c-signature"),
+        ("pay by link", "sandbox", "@visaacceptance/mcp"),
+        ("invoicing", "production", "@visaacceptance/mcp"),
+    ]
+    for flow, env, needle in flow_cases:
+        out = c.get_integration_flow(flow, env)
+        host = "api.visaacceptance.com" if env == "production" else "apitest.visaacceptance.com"
+        check(
+            f"get_integration_flow:{flow}:{env}",
+            needle.lower() in out.lower() and host in out,
+            out[:200],
+        )
+
+    sample_cases = [
+        ("uc_session", "captureContext"),
+        ("flex_session", "targetOrigins"),
+        ("payment_sale", "processingInformation"),
+        ("payment_refund", "refund"),
+        ("payment_void", "reversal"),
+        ("http_signature_headers", "v-c-date"),
+        ("jwt_headers", "digestAlgorithm"),
+        ("webhook_subscribe", "webhookUrl"),
+        ("pay_by_link_pointer", "@visaacceptance/mcp"),
+        ("invoice_pointer", "@visaacceptance/mcp"),
+    ]
+    secretish = (
+        "begin private",
+        "begin rsa",
+        "-----begin",
+        "sk_live",
+        "sharedsecretvalue",
+    )
+    for sample_id, needle in sample_cases:
+        out = c.get_api_sample(sample_id, "sandbox")
+        lowered_sample = out.lower()
+        placeholder_ok = (
+            "placeholder" in lowered_sample
+            or "<" in out
+            or "guidance only" in lowered_sample
+        )
+        no_secrets = not any(token in lowered_sample for token in secretish)
+        check(
+            f"get_api_sample:{sample_id}",
+            needle.lower() in lowered_sample
+            and "apitest.visaacceptance.com" in out
+            and placeholder_ok
+            and no_secrets
+            and "does not send this request" in lowered_sample,
+            out[:200],
+        )
+
+    all_sample_ids = [str(row.get("id")) for row in (guidance_catalog.get("samples") or [])]
+    placeholder_failures = []
+    for sample_id in all_sample_ids:
+        out = c.get_api_sample(sample_id, "production")
+        lowered_sample = out.lower()
+        if "does not send this request" not in lowered_sample:
+            placeholder_failures.append(sample_id + ":missing-no-send")
+        if any(token in lowered_sample for token in secretish):
+            placeholder_failures.append(sample_id + ":secretish")
+        if "api.visaacceptance.com" not in out:
+            placeholder_failures.append(sample_id + ":prod-host")
+    check(
+        "samples_placeholders_only",
+        bool(all_sample_ids) and not placeholder_failures,
+        "samples=" + ",".join(all_sample_ids)
+        if not placeholder_failures
+        else "fail=" + ";".join(placeholder_failures),
+    )
+
+    trouble_cases = [
+        ("wrong_host", "apitest.visaacceptance.com"),
+        ("auth_mismatch", "HTTP Signature"),
+        ("http_401", "Clock skew"),
+        ("webhook_signature", "v-c-signature"),
+        ("capture_context_expiry", "15 minutes"),
+        ("flex_uc_mixup", "Unified Checkout"),
+    ]
+    for symptom, needle in trouble_cases:
+        out = c.troubleshoot_integration(symptom, "sandbox", "both")
+        check(
+            f"troubleshoot_integration:{symptom}",
+            needle.lower() in out.lower(),
+            out[:200],
+        )
+
+    auth = m.get_auth_guidance("both")
+    check(
+        "get_auth_guidance:both",
+        "digest" in auth.lower()
+        and "clock" in auth.lower()
+        and "401" in auth
+        and "http signature" in auth.lower()
+        and "jwt" in auth.lower()
+        and "v-c-date" in auth.lower(),
+        auth[:200],
+    )
+
+    checklist_mod = m.get_migration_checklist("modify_existing")
+    checklist_new = m.get_migration_checklist("build_new")
+    check(
+        "get_migration_checklist:modify_existing",
+        "modify existing" in checklist_mod.lower()
+        and "sandbox-then-production" in checklist_mod.lower()
+        and "apitest.visaacceptance.com" in checklist_mod,
+        checklist_mod[:200],
+    )
+    check(
+        "get_migration_checklist:build_new",
+        "build a new" in checklist_new.lower() and "production" in checklist_new.lower(),
+        checklist_new[:200],
+    )
 
     failed = [r for r in results if not r["ok"]]
     print("---")

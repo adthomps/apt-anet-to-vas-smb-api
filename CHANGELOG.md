@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 — 2026-12-16
+
+- Integrator coverage (guidance only): field maps, destination step flows, JWT/HTTP Signature
+  implementation notes, placeholder API samples, and troubleshooting.
+- New tools: `get_field_map`, `get_integration_flow`, `get_api_sample`, `troubleshoot_integration`.
+- Blueprints/checklists distinguish modify-existing vs build-new and sandbox-then-production cutover.
+- Skills and MCP prompts require map → field map → flow → blueprint → code changes.
+- Pay by Link and Invoicing remain pointers; live execution stays on `@visaacceptance/mcp`.
+- Smoke asserts the new tools and fields. Packaging/release work is out of this pass.
+- Stdlib `unittest` suite in `tests/test_mcp_guidance.py` (registry, locked mappings, depth,
+  field maps, auth, flows, troubleshooting, placeholder-only samples).
+
 ## 0.2.2 — 2026-12-16
 
 - Mapping depth: `map_anet_concept` and `get_product_mapping_table` now return pick rules,

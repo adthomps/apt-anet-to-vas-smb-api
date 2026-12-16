@@ -16,14 +16,15 @@ class SignaturePlan:
     algorithm: str = "HmacSHA256"
     required_headers: tuple[str, ...] = (
         "host",
-        "date",
-        "(request-target)",
+        "v-c-date",
+        "request-target",
         "digest",
         "v-c-merchant-id",
     )
     notes: str = (
-        "Build Signature and Signature-Input (or CyberSource-compatible Signature) "
-        "from Key ID + shared secret. Never embed the secret in source or MCP responses."
+        "Sign host + v-c-date + request-target + digest + v-c-merchant-id with HmacSHA256. "
+        "Older samples used Date; keep the header name consistent with the signed-headers list. "
+        "Never embed the secret in source or MCP responses."
     )
 
 
@@ -37,6 +38,9 @@ def describe_http_signature_plan() -> str:
         f"- Algorithm: `{plan.algorithm}`\n"
         f"- Typical covered headers: {headers}\n"
         f"- {plan.notes}\n"
+        f"- Clock skew: keep `v-c-date` within about 5 minutes of UTC (RFC 1123 GMT).\n"
+        f"- Digest: `SHA-256=` + Base64(SHA-256(exact body bytes)). Omit Digest on GET.\n"
+        f"- Decode the Base64 shared secret before HMAC. Host must be `apitest.visaacceptance.com` or `api.visaacceptance.com`.\n"
         f"- Still supported for sandbox POC and dual-run; schedule JWT migration by September 2026.\n"
     )
 

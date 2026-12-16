@@ -11,6 +11,7 @@ from anet_vas_smb_mcp.services.http_signature import (
     http_signature_code_change_suggestions,
 )
 from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
+from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
 
 
@@ -114,6 +115,17 @@ class MigrationToolHandler:
                 lines.append(f"- **VAS**: {hit.get('vas')}")
                 lines.append(f"- **Notes**: {hit.get('notes')}")
                 lines.append("")
+        lines.extend(
+            [
+                "## Next MCP calls",
+                "",
+                f"- `get_field_map` with anet_concept=`{anet_concept}`",
+                "- `get_integration_flow` for the locked destination (UC, Flex, custom REST, webhooks, or pointers)",
+                "- `get_auth_guidance` for JWT and HTTP Signature",
+                "- `get_api_sample` for placeholder request/response shapes",
+                "- `draft_integration_blueprint` then `suggest_code_changes`",
+            ]
+        )
         return "\n".join(lines).strip()
 
     def get_auth_guidance(self, mode: str = "overview") -> str:
@@ -138,6 +150,7 @@ class MigrationToolHandler:
                 blocks.append("")
             blocks.append(security.SECURITY_GUIDELINES)
             blocks.extend(["", describe_http_signature_plan(), "", describe_jwt_plan()])
+            blocks.extend(["", CoverageToolHandler().render_auth_implementation("both")])
             return "\n".join(blocks).strip()
 
         match = next((m for m in modes if m.get("id") == mode_key), None)
@@ -159,16 +172,43 @@ class MigrationToolHandler:
                     describe_http_signature_plan(),
                     "",
                     http_signature_code_change_suggestions("python"),
+                    "",
+                    CoverageToolHandler().render_auth_implementation("http_signature"),
                 ]
             )
         elif mode_key == "jwt":
             out.extend(
-                ["", describe_jwt_plan(), "", jwt_code_change_suggestions("python")]
+                [
+                    "",
+                    describe_jwt_plan(),
+                    "",
+                    jwt_code_change_suggestions("python"),
+                    "",
+                    CoverageToolHandler().render_auth_implementation("jwt"),
+                ]
             )
         return "\n".join(out)
 
-    def get_migration_checklist(self) -> str:
-        return guidance.MIGRATION_CHECKLIST
+    def get_migration_checklist(self, path_mode: str = "modify_existing") -> str:
+        key = path_mode.strip().lower() or "modify_existing"
+        if key in {"modify", "existing", "migrate"}:
+            key = "modify_existing"
+        if key in {"new", "greenfield", "build"}:
+            key = "build_new"
+        if key not in {"modify_existing", "build_new"}:
+            return errors.unknown_topic(path_mode, ["modify_existing", "build_new"])
+        extra = (
+            guidance.CHECKLIST_MODIFY_EXISTING
+            if key == "modify_existing"
+            else guidance.CHECKLIST_BUILD_NEW
+        )
+        return (
+            guidance.MIGRATION_CHECKLIST
+            + "\n\n"
+            + extra
+            + "\n\n"
+            + guidance.CHECKLIST_CUTOVER
+        )
 
     def get_code_template(self, template_type: str = "basic_payment", language: str = "python") -> str:
         catalog = load_api_catalog()
