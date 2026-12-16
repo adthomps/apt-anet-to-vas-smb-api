@@ -1,5 +1,7 @@
 # Wire `anet-vas-smb-mcp` in Cursor (Windows / Surface)
 
+Full run-and-test steps: [`docs/run-and-test.md`](run-and-test.md).
+
 Search for **MCP**, not `mpc`.
 
 ## Where Cursor reads config

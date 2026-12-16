@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added `docs/run-and-test.md` with Windows steps to install, wire Cursor MCP, smoke tools, run tests, and use the AIM CAS example.
+- Linked that guide from README. Packaging and release stay unpublished.
+
+## 0.3.2 — 2026-12-16
+
 - Added a sandbox/CAS-only AIM → custom REST spot-check example under `examples/aim-cas-spot-check/`.
 - `scripts/spot_check_aim_cas.py` fails while placeholders remain and does not send a live request.
 - Tests keep the example placeholder-only and CAS-only.
