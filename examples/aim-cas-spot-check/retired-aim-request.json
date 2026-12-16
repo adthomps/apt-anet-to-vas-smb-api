@@ -1,0 +1,16 @@
+{
+  "note": "Retired AIM name-value POST. Do not send this to Authorize.Net or VAS. Placeholders only.",
+  "x_login": "<ANET_API_LOGIN_ID>",
+  "x_tran_key": "<ANET_TRANSACTION_KEY>",
+  "x_fp_hash": "<ANET_X_FP_HASH>",
+  "x_fp_sequence": "<ANET_X_FP_SEQUENCE>",
+  "x_fp_timestamp": "<ANET_X_FP_TIMESTAMP>",
+  "x_type": "AUTH_CAPTURE",
+  "x_amount": "10.00",
+  "x_card_num": "<CARD_NUMBER>",
+  "x_exp_date": "<CARD_EXPIRATION_MONTH><CARD_EXPIRATION_YEAR>",
+  "x_card_code": "<CARD_SECURITY_CODE>",
+  "x_invoice_num": "ORDER-CAS-PLACEHOLDER",
+  "x_first_name": "Test",
+  "x_last_name": "Buyer"
+}

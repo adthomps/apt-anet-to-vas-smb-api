@@ -1,0 +1,21 @@
+{
+  "httpStatus": 201,
+  "id": "<VAS_PAYMENT_ID>",
+  "status": "AUTHORIZED",
+  "clientReferenceInformation": {
+    "code": "ORDER-CAS-PLACEHOLDER"
+  },
+  "orderInformation": {
+    "amountDetails": {
+      "totalAmount": "10.00",
+      "currency": "USD",
+      "authorizedAmount": "10.00"
+    }
+  },
+  "processorInformation": {
+    "approvalCode": "<APPROVAL_CODE>",
+    "responseCode": "<PROCESSOR_RESPONSE_CODE>"
+  },
+  "submitTimeUtc": "<SUBMIT_TIME_UTC>",
+  "notes": "Placeholder success shape for a CAS sale. Store id for later capture, refund, or void. Do not keep the retired ANET transId as the follow-up identifier."
+}

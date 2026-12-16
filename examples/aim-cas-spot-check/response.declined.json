@@ -1,0 +1,16 @@
+{
+  "httpStatus": 201,
+  "id": "<VAS_PAYMENT_ID>",
+  "status": "DECLINED",
+  "clientReferenceInformation": {
+    "code": "ORDER-CAS-PLACEHOLDER"
+  },
+  "errorInformation": {
+    "reason": "<DECLINE_REASON>",
+    "message": "<DECLINE_MESSAGE>"
+  },
+  "processorInformation": {
+    "responseCode": "<PROCESSOR_RESPONSE_CODE>"
+  },
+  "notes": "Placeholder decline shape. This happy-path AIM spot-check treats DECLINED as fail. There is no 1:1 map from ANET responseCode 1/2/3/4."
+}
