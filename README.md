@@ -6,22 +6,42 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 
 **Primary product:** guidance — not live transaction execution.
 
-## What it does (0.2.0)
+## What it does (0.3.1)
 
 | Tool | Purpose |
 |------|---------|
 | `get_integration_overview` | Platform briefing + workflow |
+| `get_product_mapping_table` | Locked destinations plus pick rules, retired ANET pieces, replacements, auth, env, hosted/custom hints, `@visaacceptance/mcp` non-duplication |
 | `list_blueprints` | Curated hosted/custom blueprints |
 | `draft_integration_blueprint` | Markdown blueprint for a style/env/auth/focus |
 | `suggest_code_changes` | File-level change suggestions |
 | `get_environment_guide` | Sandbox/CAS vs production |
 | `get_integration_style_guide` | Hosted vs custom |
 | `list_vas_smb_apis` | Curated API catalog |
-| `map_anet_concept` | AIM/CIM/ARB/… → REST |
-| `get_auth_guidance` | **JWT and HTTP Signature** (both supported) |
-| `get_migration_checklist` | Cutover checklist |
+| `map_anet_concept` | SIM/DPM/AIM/… → VAS with the same mapping depth as the table |
+| `get_field_map` | ANET fields → VAS fields (SIM/DPM, AIM/API, Relay, Silent Post, Invoicing, Simple Checkout, CIM, ARB) |
+| `get_integration_flow` | Step flows on sandbox/CAS or production (UC, Flex, custom REST, CIM→TMS, ARB→RBS, webhooks; Pay by Link/Invoicing pointers) |
+| `get_api_sample` | Minimal request/response samples with placeholders only |
+| `get_auth_guidance` | **JWT and HTTP Signature**: headers/claims, digest, clock skew, common 401 causes |
+| `troubleshoot_integration` | Wrong host, auth mismatch, webhook signature, capture-context expiry, Flex vs UC |
+| `get_migration_checklist` | Modify-existing vs build-new, sandbox-then-production cutover |
 | `get_code_template` | Placeholder sketches (env names only) |
 | `check_credential_status` | Optional env presence helper |
+
+Required assistant order: `map_anet_concept` → `get_field_map` → `get_integration_flow` → `draft_integration_blueprint` → `suggest_code_changes`. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence.
+
+### Locked product mappings
+
+| ANET | VAS |
+|------|-----|
+| SIM, DPM | Unified Checkout or Flex |
+| AIM, ANET API (XML, JSON, SOAP) | Direct custom API REST |
+| Invoicing | Invoicing |
+| Simple Checkout | Pay by Link |
+| Relay Response | Unified Checkout or Flex and/or Webhooks |
+| Silent Post | Webhooks |
+
+Each locked path also returns: when to pick UC vs Flex (and when Webhooks are required with Relay Response); ANET pieces that go away; replacements; JWT and HTTP Signature notes; sandbox/CAS (`apitest.visaacceptance.com`) vs production; hosted vs custom code-change hints; and a reminder not to duplicate `@visaacceptance/mcp` for Invoicing / Pay by Link.
 
 ## Quick start (light POC)
 
@@ -35,9 +55,19 @@ anet-vas-smb-mcp --help
 
 Guidance tools need **no credentials**. Copy `.env.example` only when documenting env wiring.
 
-### Cursor MCP config
+### Tests (no network / no secrets)
 
-See `.cursor/mcp.json.example`.
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Optional broader smoke: `.\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py`
+
+### Cursor MCP config (Windows)
+
+See `.cursor/mcp.json` / `.cursor/mcp.json.example` and **`docs/cursor-mcp-windows.md`**.
+
+Open this repo root in Cursor → **Customize → MCPs** → enable **`anet-vas-smb-mcp`** (search **MCP**, not `mpc`). User-level copy also lives at `%USERPROFILE%\.cursor\mcp.json` on this Surface.
 
 ## Environments & styles
 
@@ -56,11 +86,13 @@ Supports guidance for **both**:
 ```
 src/anet_vas_smb_mcp/
   server.py
-  config/api_catalog.json   # curated catalog (no OpenAPI ingest)
+  config/api_catalog.json        # curated catalog (no OpenAPI ingest)
+  config/guidance_catalog.json   # field maps, flows, samples, troubleshooting
   prompts/
   tools/                    # migration + blueprint (+ credential helper)
   services/                 # JWT + HTTP Signature guidance helpers
 skills/
+tests/                        # stdlib unittest, no network / no secrets
 ```
 
 ## Related

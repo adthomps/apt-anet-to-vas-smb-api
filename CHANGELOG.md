@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.3.1 — 2026-12-16
+
+- Flow steps are parameterized by environment. Production/live bodies use
+  `https://api.visaacceptance.com`; sandbox/CAS bodies use `https://apitest.visaacceptance.com`.
+- Default hosted `focus=payments` blueprint is SIM/UC (`hosted_sim_dpm_to_uc_flex`), not Relay Response.
+- CIM→TMS and ARB→RBS maps, flows, and placeholder samples. Those blueprints hint the companion flows.
+- Matching no longer uses notes. `MLE` and bare `API` stay unmapped. `AcceptUI` aliases the SIM/DPM UC or Flex path.
+- Node and Python HTTP Signature suggestions use `v-c-date`.
+- Tests and smoke cover the five refinements. Locked destinations are unchanged.
+
+## 0.3.0 — 2026-12-16
+
+- Integrator coverage (guidance only): field maps, destination step flows, JWT/HTTP Signature
+  implementation notes, placeholder API samples, and troubleshooting.
+- New tools: `get_field_map`, `get_integration_flow`, `get_api_sample`, `troubleshoot_integration`.
+- Blueprints/checklists distinguish modify-existing vs build-new and sandbox-then-production cutover.
+- Skills and MCP prompts require map → field map → flow → blueprint → code changes.
+- Pay by Link and Invoicing remain pointers; live execution stays on `@visaacceptance/mcp`.
+- Smoke asserts the new tools and fields. Packaging/release work is out of this pass.
+- Stdlib `unittest` suite in `tests/test_mcp_guidance.py` (registry, locked mappings, depth,
+  field maps, auth, flows, troubleshooting, placeholder-only samples).
+
+## 0.2.2 — 2026-12-16
+
+- Mapping depth: `map_anet_concept` and `get_product_mapping_table` now return pick rules,
+  retired ANET pieces, replacements, JWT/HTTP Signature notes, sandbox/CAS vs production,
+  hosted vs custom hints, and `@visaacceptance/mcp` non-duplication for each locked path.
+- Smoke asserts those sections.
+
+## 0.2.1 — 2026-12-14
+
+- Locked product mappings: SIM/DPM → Unified Checkout or Flex; AIM/ANET API → custom REST;
+  Invoicing → Invoicing; Simple Checkout → Pay by Link;
+  Relay Response → UC/Flex and/or Webhooks; Silent Post → Webhooks.
+- Strengthened naming/notes from `acceptance-journey-compass` (Adam locks win on conflicts).
+- Added `get_product_mapping_table`; updated blueprints, catalog (Flex API), and Cursor `.cursor/mcp.json`.
+- Smoke script: `scripts/smoke_mcp_tools.py` (12/12 pass); fixed `sim` vs `Simple Checkout` matching.
+
 ## 0.2.0 — 2026-12-14
 
 - Locked product scope: guidance/blueprint MCP (not live transaction execution).

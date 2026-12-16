@@ -1,0 +1,451 @@
+#!/usr/bin/env python3
+"""Smoke-test blueprint/guidance tools on this checkout (no network / no secrets)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+# Editable install preferred; fall back to src on path.
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from anet_vas_smb_mcp.server import mcp  # noqa: E402
+from anet_vas_smb_mcp.services.http_signature import (  # noqa: E402
+    http_signature_code_change_suggestions,
+)
+from anet_vas_smb_mcp.tools import (  # noqa: E402
+    BlueprintToolHandler,
+    CoverageToolHandler,
+    MigrationToolHandler,
+)
+from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog  # noqa: E402
+
+
+def main() -> int:
+    load_api_catalog.cache_clear()
+    load_guidance_catalog.cache_clear()
+    catalog = load_api_catalog()
+    guidance_catalog = load_guidance_catalog()
+    m = MigrationToolHandler()
+    b = BlueprintToolHandler()
+    c = CoverageToolHandler()
+    results: list[dict] = []
+
+    def check(name: str, ok: bool, detail: str) -> None:
+        results.append({"tool": name, "ok": ok, "detail": detail[:240]})
+        status = "PASS" if ok else "FAIL"
+        print(f"[{status}] {name}: {detail[:200]}")
+
+    required_fields = catalog.get("mapping_depth_fields") or []
+    incomplete = []
+    for row in catalog.get("product_mappings") or []:
+        missing_fields = [f for f in required_fields if not row.get(f)]
+        if missing_fields:
+            incomplete.append(f"{row.get('id')}:{missing_fields}")
+    check(
+        "catalog_mapping_depth",
+        bool(required_fields)
+        and not incomplete
+        and len(catalog.get("product_mappings") or []) == 6,
+        "fields=" + ",".join(required_fields)
+        if not incomplete
+        else "incomplete=" + ";".join(incomplete),
+    )
+
+    tool_names = sorted(mcp._tool_manager._tools.keys())  # noqa: SLF001
+    required_tools = [
+        "get_field_map",
+        "get_integration_flow",
+        "get_api_sample",
+        "troubleshoot_integration",
+        "get_product_mapping_table",
+        "map_anet_concept",
+        "draft_integration_blueprint",
+        "suggest_code_changes",
+        "get_auth_guidance",
+        "get_migration_checklist",
+    ]
+    missing_tools = [name for name in required_tools if name not in tool_names]
+    check(
+        "mcp_tool_registry",
+        not missing_tools,
+        f"registered={tool_names}" if not missing_tools else f"missing={missing_tools}",
+    )
+
+    prompt_names = sorted(getattr(mcp._prompt_manager, "_prompts", {}).keys())  # noqa: SLF001
+    check(
+        "mcp_prompt_registry",
+        "anet_to_vas_workflow" in prompt_names and "troubleshoot_vas_smb" in prompt_names,
+        f"prompts={prompt_names}",
+    )
+
+    check(
+        "guidance_catalog_coverage",
+        len(guidance_catalog.get("field_maps") or []) >= 8
+        and len(guidance_catalog.get("flows") or []) >= 8
+        and len(guidance_catalog.get("samples") or []) >= 14
+        and len(guidance_catalog.get("troubleshooting") or []) >= 6,
+        "field_maps/flows/samples/troubleshooting counts",
+    )
+
+    table = m.get_product_mapping_table()
+    check(
+        "get_product_mapping_table",
+        "SIM, DPM" in table
+        and "Simple Checkout" in table
+        and "Direct custom API REST" in table
+        and "Direct custom API REST or Payments REST" not in table
+        and "Relay Response" in table
+        and "Unified Checkout or Flex and/or Webhooks" in table
+        and "Silent Post" in table
+        and "When to pick which product" in table
+        and "What ANET pieces go away" in table
+        and "Do not duplicate" in table
+        and "apitest.visaacceptance.com" in table
+        and "@visaacceptance/mcp" in table,
+        table.splitlines()[0] + " … " + str(len(table)) + " chars",
+    )
+
+    depth_needles = [
+        "when to pick which product",
+        "what anet pieces go away",
+        "what replaces them",
+        "auth (jwt and http signature)",
+        "sandbox / cas",
+        "production",
+        "code-change hints",
+        "hosted:",
+        "custom:",
+        "do not duplicate",
+        "@visaacceptance/mcp",
+        "apitest.visaacceptance.com",
+        "api.visaacceptance.com",
+        "http signature",
+        "jwt",
+    ]
+
+    for concept, expect, forbid in [
+        ("SIM", "Unified Checkout", "Simple Checkout / Payment Button"),
+        ("DPM", "Flex", None),
+        ("AIM", "custom", None),
+        ("SOAP", "REST", None),
+        ("Invoicing", "Invoicing", None),
+        ("Simple Checkout", "Pay by Link", "Direct Post Method"),
+        ("Relay Response", "and/or Webhooks", None),
+        ("Silent Post", "Webhook", "Relay Response"),
+        ("AcceptUI", "Unified Checkout", "Silent Post"),
+    ]:
+        out = m.map_anet_concept(concept)
+        lowered = out.lower()
+        ok = expect.lower() in lowered and (
+            forbid is None or forbid.lower() not in lowered
+        )
+        missing = [n for n in depth_needles if n not in lowered]
+        ok = ok and not missing and "get_field_map" in lowered
+        detail = out[:160] if not missing else f"missing={missing}"
+        check(f"map_anet_concept:{concept}", ok, detail)
+
+    mle = m.map_anet_concept("MLE")
+    check(
+        "map_anet_concept:MLE_not_silent_post",
+        "no direct mapping" in mle.lower()
+        and "## Locked product mappings" not in mle
+        and "Silent Post → Webhooks" not in mle,
+        mle[:200],
+    )
+    bare_api = m.map_anet_concept("API")
+    check(
+        "map_anet_concept:bare_API",
+        "no direct mapping" in bare_api.lower() and "## Locked product mappings" not in bare_api,
+        bare_api[:200],
+    )
+    cim_map = m.map_anet_concept("CIM")
+    check(
+        "map_anet_concept:CIM_companion",
+        "companion mappings" in cim_map.lower()
+        and "TMS /tms/v2" in cim_map
+        and (
+            "SOAP API" not in cim_map
+            or cim_map.find("TMS /tms/v2") < cim_map.find("SOAP API")
+        ),
+        cim_map[:200],
+    )
+    arb_map = m.map_anet_concept("ARB")
+    check(
+        "map_anet_concept:ARB_companion",
+        "companion mappings" in arb_map.lower()
+        and "/rbs/" in arb_map.lower()
+        and (
+            "SOAP API" not in arb_map
+            or arb_map.find("/rbs/") < arb_map.find("SOAP API")
+        ),
+        arb_map[:200],
+    )
+
+    blueprints = b.list_blueprints()
+    check(
+        "list_blueprints",
+        "hosted_sim_dpm_to_uc_flex" in blueprints and "custom_aim_anet_api_to_rest" in blueprints,
+        blueprints[:220],
+    )
+
+    bp = b.draft_integration_blueprint(
+        style="hosted",
+        environment="sandbox",
+        auth_mode="both",
+        focus="SIM",
+        blueprint_id="hosted_sim_dpm_to_uc_flex",
+    )
+    check(
+        "draft_integration_blueprint:sim_dpm",
+        "Unified Checkout" in bp
+        and "Locked product mappings" in bp
+        and "modify_existing" in bp
+        and "get_field_map" in bp
+        and "apitest.visaacceptance.com" in bp
+        and "api.visaacceptance.com" in bp,
+        bp[:220],
+    )
+
+    bp_new = b.draft_integration_blueprint(
+        style="custom",
+        environment="production",
+        auth_mode="jwt",
+        focus="payments",
+        path_mode="build_new",
+    )
+    check(
+        "draft_integration_blueprint:build_new",
+        "build_new" in bp_new and "api.visaacceptance.com" in bp_new,
+        bp_new[:220],
+    )
+
+    bp2 = b.draft_integration_blueprint(
+        style="custom",
+        environment="cas",
+        auth_mode="jwt",
+        focus="AIM",
+        blueprint_id="custom_aim_anet_api_to_rest",
+    )
+    check(
+        "draft_integration_blueprint:aim",
+        "custom API REST" in bp2 or "/pts/v2/payments" in bp2,
+        bp2[:220],
+    )
+
+    bp_hosted_default = b.draft_integration_blueprint(
+        style="hosted",
+        environment="sandbox",
+        auth_mode="both",
+        focus="payments",
+    )
+    check(
+        "draft_integration_blueprint:hosted_payments_default",
+        "hosted_sim_dpm_to_uc_flex" in bp_hosted_default
+        and "hosted_relay_to_uc_flex_webhooks" not in bp_hosted_default
+        and "Unified Checkout" in bp_hosted_default,
+        bp_hosted_default[:220],
+    )
+    bp_cim = b.draft_integration_blueprint(
+        style="custom",
+        environment="sandbox",
+        auth_mode="jwt",
+        focus="CIM",
+    )
+    check(
+        "draft_integration_blueprint:cim",
+        "custom_cim_to_tms" in bp_cim
+        and "cim_to_tms" in bp_cim
+        and "custom_rest_payment_refund_void" not in bp_cim,
+        bp_cim[:220],
+    )
+    bp_arb = b.draft_integration_blueprint(
+        style="custom",
+        environment="sandbox",
+        auth_mode="jwt",
+        focus="ARB",
+        blueprint_id="custom_arb_to_rbs",
+    )
+    check(
+        "draft_integration_blueprint:arb",
+        "custom_arb_to_rbs" in bp_arb
+        and "arb_to_rbs" in bp_arb
+        and "custom_rest_payment_refund_void" not in bp_arb,
+        bp_arb[:220],
+    )
+
+    sug = b.suggest_code_changes(
+        style="hosted", auth_mode="both", focus="Simple Checkout", language="python"
+    )
+    check("suggest_code_changes:simple_checkout", "Pay by Link" in sug, sug[:220])
+
+    node_sig = http_signature_code_change_suggestions("node")
+    node_sug = b.suggest_code_changes(
+        style="custom", auth_mode="http_signature", focus="AIM", language="node"
+    )
+    check(
+        "suggest_code_changes:node_v_c_date",
+        "v-c-date" in node_sig
+        and "`Date`" not in node_sig
+        and "v-c-date" in node_sug
+        and "`Date`" not in node_sug,
+        node_sig[:220],
+    )
+
+    field_cases = [
+        ("SIM", "x_tran_key", "Unified Checkout"),
+        ("AIM", "merchantAuthentication", "/pts/v2/payments"),
+        ("SOAP", "merchantAuthentication", "HTTP Signature"),
+        ("Relay Response", "x_relay_url", "Webhooks"),
+        ("Silent Post", "x_silent_post_url", "v-c-signature"),
+        ("Invoicing", "/invoicing/v2", "@visaacceptance/mcp"),
+        ("Simple Checkout", "Pay by Link", "@visaacceptance/mcp"),
+        ("CIM", "customerProfileId", "TMS"),
+        ("ARB", "/rbs/v1", "TMS"),
+        ("AcceptUI", "Unified Checkout", "Flex"),
+    ]
+    for concept, expect_a, expect_b in field_cases:
+        out = c.get_field_map(concept)
+        check(
+            f"get_field_map:{concept}",
+            expect_a.lower() in out.lower() and expect_b.lower() in out.lower(),
+            out[:200],
+        )
+
+    flow_cases = [
+        ("uc", "sandbox", "/uc/v1/sessions"),
+        ("flex", "cas", "/microform/v2/sessions"),
+        ("aim", "sandbox", "/pts/v2/payments"),
+        ("webhook", "production", "v-c-signature"),
+        ("pay by link", "sandbox", "@visaacceptance/mcp"),
+        ("invoicing", "production", "@visaacceptance/mcp"),
+        ("cim", "sandbox", "/tms/v2/customers"),
+        ("arb", "production", "/rbs/v1/plans"),
+        ("aim", "live", "/pts/v2/payments"),
+    ]
+    for flow, env, needle in flow_cases:
+        out = c.get_integration_flow(flow, env)
+        production = env in {"production", "live"}
+        host = "api.visaacceptance.com" if production else "apitest.visaacceptance.com"
+        other = "apitest.visaacceptance.com" if production else "api.visaacceptance.com"
+        check(
+            f"get_integration_flow:{flow}:{env}",
+            needle.lower() in out.lower() and host in out and other not in out,
+            out[:200],
+        )
+
+    sample_cases = [
+        ("uc_session", "captureContext"),
+        ("flex_session", "targetOrigins"),
+        ("payment_sale", "processingInformation"),
+        ("payment_refund", "refund"),
+        ("payment_void", "reversal"),
+        ("http_signature_headers", "v-c-date"),
+        ("jwt_headers", "digestAlgorithm"),
+        ("webhook_subscribe", "webhookUrl"),
+        ("pay_by_link_pointer", "@visaacceptance/mcp"),
+        ("invoice_pointer", "@visaacceptance/mcp"),
+        ("tms_customer", "/tms/v2/customers"),
+        ("rbs_plan", "/rbs/v1/plans"),
+        ("rbs_subscription", "/rbs/v1/subscriptions"),
+    ]
+    secretish = (
+        "begin private",
+        "begin rsa",
+        "-----begin",
+        "sk_live",
+        "sharedsecretvalue",
+    )
+    for sample_id, needle in sample_cases:
+        out = c.get_api_sample(sample_id, "sandbox")
+        lowered_sample = out.lower()
+        placeholder_ok = (
+            "placeholder" in lowered_sample
+            or "<" in out
+            or "guidance only" in lowered_sample
+        )
+        no_secrets = not any(token in lowered_sample for token in secretish)
+        check(
+            f"get_api_sample:{sample_id}",
+            needle.lower() in lowered_sample
+            and "apitest.visaacceptance.com" in out
+            and placeholder_ok
+            and no_secrets
+            and "does not send this request" in lowered_sample,
+            out[:200],
+        )
+
+    all_sample_ids = [str(row.get("id")) for row in (guidance_catalog.get("samples") or [])]
+    placeholder_failures = []
+    for sample_id in all_sample_ids:
+        out = c.get_api_sample(sample_id, "production")
+        lowered_sample = out.lower()
+        if "does not send this request" not in lowered_sample:
+            placeholder_failures.append(sample_id + ":missing-no-send")
+        if any(token in lowered_sample for token in secretish):
+            placeholder_failures.append(sample_id + ":secretish")
+        if "api.visaacceptance.com" not in out:
+            placeholder_failures.append(sample_id + ":prod-host")
+        if "apitest.visaacceptance.com" in out:
+            placeholder_failures.append(sample_id + ":sandbox-host")
+    check(
+        "samples_placeholders_only",
+        bool(all_sample_ids) and not placeholder_failures,
+        "samples=" + ",".join(all_sample_ids)
+        if not placeholder_failures
+        else "fail=" + ";".join(placeholder_failures),
+    )
+
+    trouble_cases = [
+        ("wrong_host", "apitest.visaacceptance.com"),
+        ("auth_mismatch", "HTTP Signature"),
+        ("http_401", "Clock skew"),
+        ("webhook_signature", "v-c-signature"),
+        ("capture_context_expiry", "15 minutes"),
+        ("flex_uc_mixup", "Unified Checkout"),
+    ]
+    for symptom, needle in trouble_cases:
+        out = c.troubleshoot_integration(symptom, "sandbox", "both")
+        check(
+            f"troubleshoot_integration:{symptom}",
+            needle.lower() in out.lower(),
+            out[:200],
+        )
+
+    auth = m.get_auth_guidance("both")
+    check(
+        "get_auth_guidance:both",
+        "digest" in auth.lower()
+        and "clock" in auth.lower()
+        and "401" in auth
+        and "http signature" in auth.lower()
+        and "jwt" in auth.lower()
+        and "v-c-date" in auth.lower(),
+        auth[:200],
+    )
+
+    checklist_mod = m.get_migration_checklist("modify_existing")
+    checklist_new = m.get_migration_checklist("build_new")
+    check(
+        "get_migration_checklist:modify_existing",
+        "modify existing" in checklist_mod.lower()
+        and "sandbox-then-production" in checklist_mod.lower()
+        and "apitest.visaacceptance.com" in checklist_mod,
+        checklist_mod[:200],
+    )
+    check(
+        "get_migration_checklist:build_new",
+        "build a new" in checklist_new.lower() and "production" in checklist_new.lower(),
+        checklist_new[:200],
+    )
+
+    failed = [r for r in results if not r["ok"]]
+    print("---")
+    print(json.dumps({"passed": len(results) - len(failed), "failed": len(failed), "results": results}, indent=2))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

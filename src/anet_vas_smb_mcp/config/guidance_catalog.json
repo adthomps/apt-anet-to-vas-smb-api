@@ -1,0 +1,679 @@
+{
+  "scope": "guidance_blueprint_mcp",
+  "do_not_duplicate": "Pay by Link and Invoicing live execution belongs on @visaacceptance/mcp. This MCP only drafts field maps, flows, samples, and cutover steps.",
+  "hosts": {
+    "sandbox": "https://apitest.visaacceptance.com",
+    "production": "https://api.visaacceptance.com"
+  },
+  "workflow": [
+    "map_anet_concept",
+    "get_field_map",
+    "get_integration_flow",
+    "get_auth_guidance",
+    "get_api_sample",
+    "draft_integration_blueprint",
+    "suggest_code_changes",
+    "troubleshoot_integration",
+    "get_migration_checklist"
+  ],
+  "field_maps": [
+    {
+      "id": "sim_dpm",
+      "aliases": ["sim", "dpm", "hosted payment form", "direct post", "accept.js", "acceptui", "accept ui", "accept hosted"],
+      "locked": "SIM, DPM → Unified Checkout or Flex",
+      "rows": [
+        {"anet": "x_login", "vas": "(retired) REST merchant ID on headers, never in the browser form", "notes": "Replace API Login ID"},
+        {"anet": "x_tran_key / MD5 hash / x_fp_hash", "vas": "(retired) HTTP Signature or JWT on the server session call", "notes": "Do not recompute ANET fingerprints"},
+        {"anet": "x_amount", "vas": "data.orderInformation.amountDetails.totalAmount (UC) or Flex capture-context amount", "notes": "String amounts"},
+        {"anet": "x_currency_code", "vas": "data.orderInformation.amountDetails.currency", "notes": "ISO 4217"},
+        {"anet": "x_invoice_num / x_po_num", "vas": "clientReferenceInformation.code", "notes": "Not a duplicate-charge lock by itself"},
+        {"anet": "x_card_num / x_exp_date (DPM)", "vas": "Flex hosted fields → transient token; never post PAN to your origin", "notes": "UC widget also replaces DPM fields"},
+        {"anet": "x_relay_url", "vas": "Your return route plus optional Webhooks", "notes": "Browser POST is not proof of capture"},
+        {"anet": "SIM form POST", "vas": "POST /uc/v1/sessions → captureContext JWT → VAS.UnifiedCheckout", "notes": "Default hosted path for SIM"},
+        {"anet": "DPM card inputs", "vas": "POST /microform/v2/sessions → Flex fields → transient token → POST /pts/v2/payments", "notes": "Keep page chrome; SAQ-A"}
+      ]
+    },
+    {
+      "id": "aim_anet_api",
+      "aliases": ["aim", "anet api", "xml", "json", "soap", "createtransactionrequest", "advanced integration method"],
+      "locked": "AIM, ANET API (XML/JSON/SOAP) → Direct custom API REST",
+      "rows": [
+        {"anet": "merchantAuthentication.name / transactionKey", "vas": "Headers: v-c-merchant-id + HTTP Signature or Authorization Bearer JWT", "notes": "Never put REST secrets in the JSON body"},
+        {"anet": "x_type AUTH_CAPTURE / createTransaction AUTH_CAPTURE", "vas": "POST /pts/v2/payments with processingInformation.capture=true", "notes": "Sale"},
+        {"anet": "x_type AUTH_ONLY", "vas": "POST /pts/v2/payments with processingInformation.capture=false", "notes": "Auth only"},
+        {"anet": "priorAuthCapture / capture", "vas": "POST /pts/v2/payments/{id}/captures", "notes": "Use VAS payment id, not ANET transId after cutover"},
+        {"anet": "CREDIT / refund", "vas": "POST /pts/v2/payments/{id}/refunds or /pts/v2/captures/{id}/refunds", "notes": "Match the original capture"},
+        {"anet": "VOID", "vas": "POST /pts/v2/payments/{id}/reversals or /pts/v2/captures/{id}/voids", "notes": "Void unsettled; refund settled"},
+        {"anet": "x_amount / amount", "vas": "orderInformation.amountDetails.totalAmount", "notes": "String"},
+        {"anet": "x_card_num / cardNumber", "vas": "paymentInformation.card.number (PCI) or paymentInformation.customer / instrumentIdentifier token", "notes": "Prefer token after CIM move"},
+        {"anet": "x_exp_date / expirationDate", "vas": "paymentInformation.card.expirationMonth + expirationYear", "notes": "Split month/year"},
+        {"anet": "x_card_code / cardCode", "vas": "paymentInformation.card.securityCode", "notes": "Do not log"},
+        {"anet": "billTo first/last/address", "vas": "orderInformation.billTo.*", "notes": "firstName, lastName, address1, locality, administrativeArea, postalCode, country, email"},
+        {"anet": "refId", "vas": "clientReferenceInformation.code", "notes": "Look up before retry on timeout"},
+        {"anet": "responseCode 1/2/3/4 + transId", "vas": "id + status (AUTHORIZED, DECLINED, PENDING) + errorInformation", "notes": "No 1:1 numeric map"},
+        {"anet": "SOAP ARBCreateSubscription", "vas": "POST /rbs/v1/plans then POST /rbs/v1/subscriptions", "notes": "Rewrite, do not port SOAP"},
+        {"anet": "SOAP CIM chargeProfile", "vas": "TMS customer token on POST /pts/v2/payments", "notes": "See CIM field map"}
+      ]
+    },
+    {
+      "id": "relay_response",
+      "aliases": ["relay", "relay response", "x_relay_url", "relay url"],
+      "locked": "Relay Response → Unified Checkout or Flex and/or Webhooks",
+      "rows": [
+        {"anet": "x_relay_url", "vas": "Merchant return URL after UC/Flex completion", "notes": "HTTPS origin must match targetOrigins"},
+        {"anet": "Relay POST fields (x_trans_id, x_response_code, x_MD5_Hash)", "vas": "UC/Flex transient token or completeMandate result + VAS payment id lookup", "notes": "Do not trust browser POST"},
+        {"anet": "MD5/hash on relay POST", "vas": "Webhook v-c-signature HMAC or server-side payment lookup", "notes": "ANET hash is retired"},
+        {"anet": "Relay HTML receipt page as fulfillment trigger", "vas": "Webhook events unifiedCheckout / uc.orders.transactionresults / payments.payments.accept", "notes": "Required when shopper may close the browser"}
+      ]
+    },
+    {
+      "id": "silent_post",
+      "aliases": ["silent post", "silent post url", "x_silent_post_url"],
+      "locked": "Silent Post → Webhooks",
+      "rows": [
+        {"anet": "x_silent_post_url / Silent Post URL", "vas": "HTTPS webhook URL on POST /notification-subscriptions/v2/webhooks", "notes": "Must be reachable from sandbox/CAS for tests"},
+        {"anet": "Silent Post form fields", "vas": "Webhook JSON payload (eventType, payload, organizationId, webhookId)", "notes": "Verify v-c-signature before parsing side effects"},
+        {"anet": "net.authorize.payment.* event names", "vas": "payments.payments.accept, payments.refunds.accept, uc.orders.transactionresults, unifiedCheckout, recurringBilling.subscriptions.create", "notes": "Subscribe only to events you handle"},
+        {"anet": "No signature on Silent Post", "vas": "v-c-signature: t=...;keyId=...;sig=...", "notes": "HMAC-SHA256 over t + '.' + payload"},
+        {"anet": "Duplicate Silent Post retries", "vas": "Dedup on webhookId; route on organizationId", "notes": "Handlers must be idempotent"}
+      ]
+    },
+    {
+      "id": "invoicing",
+      "aliases": ["invoicing", "invoice", "merchant interface invoice"],
+      "locked": "Invoicing → Invoicing",
+      "pointer_only": true,
+      "rows": [
+        {"anet": "Merchant Interface invoice create", "vas": "Portal Invoicing or POST /invoicing/v2/invoices", "notes": "Pointer only; live create is on @visaacceptance/mcp"},
+        {"anet": "ANET invoice payment link", "vas": "VAS invoice hosted payment URL", "notes": "Recreate open invoices, then cancel ANET originals"},
+        {"anet": "Invoice templates / reminders", "vas": "SMB Portal templates, branding, reminders", "notes": "On by default in new accounts"},
+        {"anet": "API Login + Transaction Key on invoice client", "vas": "HTTP Signature or JWT on /invoicing/v2", "notes": "Do not rebuild live invoice tools here"}
+      ]
+    },
+    {
+      "id": "simple_checkout",
+      "aliases": ["simple checkout", "payment button", "authorize.net payment button"],
+      "locked": "Simple Checkout → Pay by Link",
+      "pointer_only": true,
+      "rows": [
+        {"anet": "Simple Checkout / Payment Button HTML", "vas": "Pay by Link hosted URL", "notes": "Portal can mint links with no code"},
+        {"anet": "Button amount / item name", "vas": "Pay by Link amount (fixed or customer-set) + line item name", "notes": "POST /ipl/v2/payment-links when a platform mints per merchant"},
+        {"anet": "ANET button/QR/email URL", "vas": "New Pay by Link URL / QR", "notes": "Reprint anything still pointing at Authorize.net"},
+        {"anet": "Button redirect as paid signal", "vas": "Optional Webhooks for paid-link fulfillment", "notes": "Pointer only; live paymentLinks tools are on @visaacceptance/mcp"}
+      ]
+    },
+    {
+      "id": "cim",
+      "aliases": ["cim", "customer profile", "customerpaymentprofile", "createcustomerprofile", "customer information manager"],
+      "locked": "CIM / customer profiles → TMS (companion to custom REST and UC/Flex token vaulting)",
+      "rows": [
+        {"anet": "customerProfileId", "vas": "TMS customer id (/tms/v2/customers)", "notes": "Persist mapping table during dual-run"},
+        {"anet": "customerPaymentProfileId", "vas": "paymentInstrument id (/tms/v2/paymentinstruments)", "notes": "Charge with paymentInformation.paymentInstrument.id or customer token"},
+        {"anet": "merchantCustomerId", "vas": "TMS customer merchantCustomerId / buyerInformation.merchantCustomerId", "notes": "Keep your customer key"},
+        {"anet": "createCustomerProfileRequest", "vas": "POST /tms/v2/customers then POST /tms/v2/paymentinstruments", "notes": "Do not store PAN after vault"},
+        {"anet": "getCustomerPaymentProfileRequest", "vas": "GET TMS customer / payment-instrument", "notes": "Masked PAN only"},
+        {"anet": "deleteCustomerPaymentProfileRequest", "vas": "DELETE TMS payment instrument", "notes": "Plan token export/import with the secure provider"}
+      ]
+    },
+    {
+      "id": "arb",
+      "aliases": ["arb", "automatic recurring billing", "recurring billing", "arb subscriptions", "rbs", "subscription billing"],
+      "locked": "ARB / recurring billing → Recurring Billing / Subscription Billing (/rbs/v1)",
+      "rows": [
+        {"anet": "ARBCreateSubscriptionRequest / name", "vas": "POST /rbs/v1/plans then POST /rbs/v1/subscriptions", "notes": "Plan holds amount/schedule; subscription holds the payer token"},
+        {"anet": "interval.length / interval.unit", "vas": "planInformation.billingPeriod.length + unit (D/W/M/Y as documented)", "notes": "Do not keep ARB interval objects"},
+        {"anet": "startDate / totalOccurrences", "vas": "subscriptionInformation.startDate + billingPeriod / number of cycles", "notes": "Confirm end-date vs indefinite billing in RBS fields"},
+        {"anet": "amount / trialAmount", "vas": "orderInformation.amountDetails.billingAmount (and setup fee fields when used)", "notes": "String amounts"},
+        {"anet": "customerProfileId / paymentProfileId on ARB", "vas": "TMS customer / paymentInstrument id on the RBS subscription", "notes": "Vault CIM first; do not re-send PAN"},
+        {"anet": "ARBUpdateSubscription / ARBCancelSubscription", "vas": "PATCH or cancel /rbs/v1/subscriptions/{id}", "notes": "Store RBS subscription id; ANET subscriptionId is retired after cutover"},
+        {"anet": "merchantAuthentication on ARB SOAP/XML", "vas": "HTTP Signature or JWT on /rbs/v1", "notes": "JSON only — no SOAP ARB port"}
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "uc_capture_complete",
+      "aliases": ["uc", "unified checkout", "sim", "capture context"],
+      "title": "Unified Checkout capture context → complete",
+      "style": "hosted",
+      "locked_for": ["SIM", "DPM when choosing UC", "Relay Response UC path"],
+      "steps": [
+        "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign with matching REST keys. HTTP Signature host is `{hostname}`.",
+        "Server signs POST /uc/v1/sessions with HTTP Signature or JWT. Required: targetOrigins (https), country, locale, data.orderInformation.amountDetails.totalAmount and currency.",
+        "Return the captureContext JWT to the browser. Do not send shared secret or P12 to the client.",
+        "Browser loads the clientLibrary from the session and calls VAS.UnifiedCheckout(sessionJWT). Do not mount Flex fields on a UC session.",
+        "On submit, UC returns a transient token JWT (expires ~15 minutes) or a completeMandate result. Verify the token signature with GET /flex/v2/public-keys/{kid} if you complete payment on your server.",
+        "If capture was not auto-completed, server POST /pts/v2/payments with tokenInformation.transientTokenJwt (or equivalent) using the same environment keys.",
+        "Confirm on your return route with a server lookup of the VAS payment id. Do not treat a browser redirect as proof of capture.",
+        "If fulfillment cannot wait for the shopper to return, subscribe to Webhooks (unifiedCheckout, uc.orders.transactionresults).",
+        "Keep this flow on {env_label} host {host} until the matching keys and UC targetOrigins for this environment are proven. Do not mix sandbox and production hosts in one process."
+      ]
+    },
+    {
+      "id": "flex_token_payment",
+      "aliases": ["flex", "microform", "dpm", "flex fields"],
+      "title": "Flex fields → token → payment",
+      "style": "hosted",
+      "locked_for": ["DPM", "SIM when keeping page chrome", "Relay Response Flex path"],
+      "steps": [
+        "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign with matching REST keys. HTTP Signature host is `{hostname}`.",
+        "Server signs POST /microform/v2/sessions with HTTP Signature or JWT. Include targetOrigins (https), allowedCardNetworks, and clientVersion as required by Flex/Microform docs.",
+        "Browser loads Flex Microform fields from that session. Never POST PAN to your origin.",
+        "Flex returns a transient token JWT. Session and token expire; create a fresh session if the shopper stalls.",
+        "Server POST /pts/v2/payments with the transient token, amount, and clientReferenceInformation.code. Sign with the same environment.",
+        "Store VAS payment id. Capture/refund/void use the REST follow-up endpoints, not ANET transId after cutover.",
+        "Do not load VAS.UnifiedCheckout against a Flex/Microform session, and do not feed a UC captureContext into Flex fields.",
+        "Add Webhooks if paid-order side effects must not depend on the browser return.",
+        "Keep this flow on {env_label} host {host} until Flex origins and keys for this environment are proven. Do not mix sandbox and production hosts in one process."
+      ]
+    },
+    {
+      "id": "custom_rest_payment_refund_void",
+      "aliases": ["aim", "anet api", "custom rest", "payments rest", "refund", "void"],
+      "title": "Custom REST auth → payment / refund / void",
+      "style": "custom",
+      "locked_for": ["AIM", "ANET API XML/JSON/SOAP"],
+      "steps": [
+        "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}). Use matching REST keys. HTTP Signature host is `{hostname}`.",
+        "Authenticate every REST call with HTTP Signature or JWT. JSON body only — no XML envelope, no merchantAuthentication block.",
+        "Sale or auth: POST /pts/v2/payments. processingInformation.capture true = sale, false = auth-only. Amounts are strings.",
+        "Capture: POST /pts/v2/payments/{id}/captures. Refund: POST /pts/v2/captures/{id}/refunds or /pts/v2/payments/{id}/refunds. Void/reversal: /voids or /reversals.",
+        "On timeout, look up the payment before retrying. clientReferenceInformation.code is a correlation id, not a lock.",
+        "CIM charges use TMS tokens on the same Payments REST call. See get_integration_flow(`cim_to_tms`) for the vault path.",
+        "SOAP ARB becomes /rbs/v1; do not port SOAP. See get_integration_flow(`arb_to_rbs`).",
+        "Keep this payment flow on {env_label} host {host}. HTTP Signature is acceptable for POC; plan JWT before September 2026. Do not mix sandbox and production hosts in one process."
+      ]
+    },
+    {
+      "id": "cim_to_tms",
+      "aliases": ["cim", "tms", "customer information manager", "customer profile", "customerpaymentprofile"],
+      "title": "CIM profiles → TMS vault",
+      "style": "custom",
+      "locked_for": ["CIM / Customer Information Manager (companion to custom REST)"],
+      "steps": [
+        "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign TMS calls with matching REST keys.",
+        "Create or look up the TMS customer: POST /tms/v2/customers. Persist customerProfileId → TMS customer id during dual-run.",
+        "Vault the card as POST /tms/v2/paymentinstruments (or the documented instrument create). Store paymentInstrument id; do not keep PAN after vault.",
+        "Charge with POST /pts/v2/payments using paymentInformation.customer.id or paymentInformation.paymentInstrument.id. Do not send createCustomerProfileRequest.",
+        "GET TMS customer / instrument for masked PAN only. DELETE instruments when the payer removes a card.",
+        "Plan token export/import with the secure provider before retiring CIM. This MCP does not move live tokens.",
+        "Keep CIM→TMS work on {env_label} host {host}. Do not mix sandbox and production customers or keys in one process."
+      ]
+    },
+    {
+      "id": "arb_to_rbs",
+      "aliases": ["arb", "rbs", "automatic recurring billing", "recurring billing", "subscription billing", "arb subscriptions"],
+      "title": "ARB subscriptions → Recurring Billing (RBS)",
+      "style": "custom",
+      "locked_for": ["ARB / Automatic Recurring Billing (companion to custom REST)"],
+      "steps": [
+        "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign RBS calls with matching REST keys.",
+        "If CIM/TMS is in use, vault the payment method first (get_integration_flow `cim_to_tms`). RBS subscriptions charge a token, not a raw PAN.",
+        "Create a plan: POST /rbs/v1/plans with billing period, amount, and currency. Store the plan id.",
+        "Create a subscription: POST /rbs/v1/subscriptions with the plan id and TMS customer or paymentInstrument. Store the RBS subscription id; retire the ANET ARB subscriptionId after cutover.",
+        "Update or cancel with the documented /rbs/v1/subscriptions/{id} follow-ups. Do not port ARB SOAP/XML envelopes.",
+        "Subscribe to Recurring Billing webhook events you handle (for example recurringBilling.subscriptions.create) and verify v-c-signature.",
+        "Keep ARB→RBS work on {env_label} host {host}. Do not mix sandbox and production plans, subscriptions, or keys in one process."
+      ]
+    },
+    {
+      "id": "webhook_subscribe_verify",
+      "aliases": ["webhook", "webhooks", "silent post", "relay webhook"],
+      "title": "Webhook subscribe + verify",
+      "style": "custom",
+      "locked_for": ["Silent Post", "Relay Response when fulfillment is server-side"],
+      "steps": [
+        "Expose an HTTPS webhook URL reachable in this {env_label} environment. Point subscription APIs at {host}. Use secrets that belong to this environment only.",
+        "Create a digital signature key (POST /kms/egress/v2/keys-sym, keyType sharedSecret) on {hostname}. Store the secret; never log it.",
+        "Sign POST /notification-subscriptions/v2/webhooks with HTTP Signature or JWT. Subscribe to the events you handle (payments.payments.accept, refunds, UC results, RBS as needed).",
+        "On each delivery, read v-c-signature (t, keyId, sig). Reject stale timestamps. HMAC-SHA256 the concatenation t + '.' + raw payload with the decoded secret. Compare to sig.",
+        "Dedup on webhookId. Route on organizationId / merchant id. Make handlers idempotent.",
+        "Look up the payment if the event is delayed. Do not keep the ANET Silent Post URL or x_relay_url as a parallel source of truth after cutover.",
+        "Rotate the webhook signing key yearly. {env_label} subscriptions must use {env_label} secrets on {host}."
+      ]
+    },
+    {
+      "id": "pay_by_link_pointer",
+      "aliases": ["pay by link", "simple checkout", "payment button"],
+      "title": "Pay by Link pointer (Simple Checkout)",
+      "style": "hosted",
+      "locked_for": ["Simple Checkout"],
+      "pointer_only": true,
+      "steps": [
+        "Locked destination is Pay by Link. Recreate buttons, links, and QR codes as Pay by Link URLs.",
+        "Lowest-effort path: SMB Portal Pay by Link, no custom code.",
+        "Platforms that mint links per merchant call POST /ipl/v2/payment-links on {host} ({env_label}) and store the hosted URL.",
+        "Do not rebuild live Pay by Link execution in this MCP. Official @visaacceptance/mcp already has paymentLinks.create/list/get/update.",
+        "Use this MCP only to draft the Simple Checkout move, field map, and cutover checklist.",
+        "Keep Pay by Link drafts on {env_label} host {host}. QRs and emails must not keep pointing at Authorize.net."
+      ]
+    },
+    {
+      "id": "invoicing_pointer",
+      "aliases": ["invoicing", "invoice"],
+      "title": "Invoicing pointer",
+      "style": "hosted",
+      "locked_for": ["Invoicing"],
+      "pointer_only": true,
+      "steps": [
+        "Locked destination is Invoicing (SMB Portal + /invoicing/v2).",
+        "Recreate templates, branding, reminders, and open invoices in VAS, then cancel the ANET originals.",
+        "Custom automation uses /invoicing/v2 create/get/update/delivery/cancelation with environment REST auth.",
+        "Do not rebuild live Invoicing execution in this MCP. Official @visaacceptance/mcp already exposes invoices.create/list/get/send/cancel.",
+        "Use this MCP only to draft the move, field map, and sandbox-then-production checklist.",
+        "Keep Invoicing drafts on {env_label} host {host}; do not mix sandbox invoice ids into production books."
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "id": "uc_session",
+      "aliases": ["uc session", "capture context", "uc_capture_complete"],
+      "title": "Unified Checkout session (placeholders)",
+      "method": "POST",
+      "path": "/uc/v1/sessions",
+      "request": {
+        "targetOrigins": ["https://merchant.example"],
+        "country": "US",
+        "locale": "en_US",
+        "data": {
+          "orderInformation": {
+            "amountDetails": {"totalAmount": "21.00", "currency": "USD"}
+          }
+        }
+      },
+      "response_notes": "Body is a captureContext JWT string (not JSON card data). Browser passes it to VAS.UnifiedCheckout. Session expires; mint a new session instead of reusing a stale JWT."
+    },
+    {
+      "id": "flex_session",
+      "aliases": ["flex session", "microform session", "flex_token_payment"],
+      "title": "Flex / Microform session (placeholders)",
+      "method": "POST",
+      "path": "/microform/v2/sessions",
+      "request": {
+        "targetOrigins": ["https://merchant.example"],
+        "allowedCardNetworks": ["VISA", "MASTERCARD", "AMEX", "DISCOVER"],
+        "clientVersion": "v2"
+      },
+      "response_notes": "Body is a Flex capture-context JWT. Mount Flex fields only. Browser returns a transient token JWT for the server payment call."
+    },
+    {
+      "id": "payment_sale",
+      "aliases": ["payment", "aim", "sale", "auth capture"],
+      "title": "Payments sale (placeholders)",
+      "method": "POST",
+      "path": "/pts/v2/payments",
+      "request": {
+        "clientReferenceInformation": {"code": "ORDER-PLACEHOLDER"},
+        "processingInformation": {"capture": true},
+        "orderInformation": {
+          "amountDetails": {"totalAmount": "10.00", "currency": "USD"},
+          "billTo": {
+            "firstName": "Test",
+            "lastName": "Buyer",
+            "address1": "1 Market St",
+            "locality": "San Francisco",
+            "administrativeArea": "CA",
+            "postalCode": "94105",
+            "country": "US",
+            "email": "buyer@example.com"
+          }
+        },
+        "paymentInformation": {
+          "card": {
+            "number": "4111111111111111",
+            "expirationMonth": "12",
+            "expirationYear": "2031"
+          }
+        }
+      },
+      "response_notes": "Success shape: id, status (AUTHORIZED or PENDING/DECLINED), clientReferenceInformation, processorInformation. Store id for capture/refund/void. Test PAN only on sandbox."
+    },
+    {
+      "id": "payment_token",
+      "aliases": ["transient token", "flex payment", "uc payment"],
+      "title": "Payment from Flex/UC transient token (placeholders)",
+      "method": "POST",
+      "path": "/pts/v2/payments",
+      "request": {
+        "clientReferenceInformation": {"code": "ORDER-PLACEHOLDER"},
+        "processingInformation": {"capture": true},
+        "orderInformation": {
+          "amountDetails": {"totalAmount": "21.00", "currency": "USD"}
+        },
+        "tokenInformation": {"transientTokenJwt": "<TRANSIENT_TOKEN_JWT>"}
+      },
+      "response_notes": "No PAN on your server. Token JWT is short-lived (~15 minutes)."
+    },
+    {
+      "id": "payment_capture",
+      "aliases": ["capture", "prior auth capture"],
+      "title": "Capture a prior auth (placeholders)",
+      "method": "POST",
+      "path": "/pts/v2/payments/{paymentId}/captures",
+      "request": {
+        "clientReferenceInformation": {"code": "CAPTURE-PLACEHOLDER"},
+        "orderInformation": {"amountDetails": {"totalAmount": "10.00", "currency": "USD"}}
+      },
+      "response_notes": "Use the VAS payment id from the auth response, not the retired ANET transId after cutover."
+    },
+    {
+      "id": "payment_refund",
+      "aliases": ["refund", "credit"],
+      "title": "Refund (placeholders)",
+      "method": "POST",
+      "path": "/pts/v2/captures/{captureId}/refunds",
+      "request": {
+        "clientReferenceInformation": {"code": "REFUND-PLACEHOLDER"},
+        "orderInformation": {"amountDetails": {"totalAmount": "10.00", "currency": "USD"}}
+      },
+      "response_notes": "Settled payments refund; unsettled auths/captures void instead."
+    },
+    {
+      "id": "payment_void",
+      "aliases": ["void", "reversal"],
+      "title": "Void / reversal (placeholders)",
+      "method": "POST",
+      "path": "/pts/v2/payments/{paymentId}/reversals",
+      "request": {
+        "clientReferenceInformation": {"code": "VOID-PLACEHOLDER"},
+        "reversalInformation": {"amountDetails": {"totalAmount": "10.00"}}
+      },
+      "response_notes": "If the payment already settled, use refund endpoints instead."
+    },
+    {
+      "id": "tms_customer",
+      "aliases": ["tms customer", "cim customer", "create tms customer"],
+      "title": "TMS customer create (placeholders)",
+      "method": "POST",
+      "path": "/tms/v2/customers",
+      "request": {
+        "buyerInformation": {
+          "merchantCustomerID": "CUST-PLACEHOLDER",
+          "email": "buyer@example.com"
+        }
+      },
+      "response_notes": "Success shape: id (TMS customer id). Persist ANET customerProfileId → this id during dual-run. Placeholders only."
+    },
+    {
+      "id": "tms_payment_instrument",
+      "aliases": ["tms instrument", "payment instrument", "cim payment profile"],
+      "title": "TMS payment instrument (placeholders)",
+      "method": "POST",
+      "path": "/tms/v2/paymentinstruments",
+      "request": {
+        "card": {
+          "expirationMonth": "12",
+          "expirationYear": "2031",
+          "type": "visa"
+        },
+        "billTo": {
+          "firstName": "Test",
+          "lastName": "Buyer",
+          "address1": "1 Market St",
+          "locality": "San Francisco",
+          "administrativeArea": "CA",
+          "postalCode": "94105",
+          "country": "US"
+        },
+        "instrumentIdentifier": {"id": "<INSTRUMENT_IDENTIFIER_ID>"}
+      },
+      "response_notes": "Success shape: id (paymentInstrument id). Charge later with paymentInformation.paymentInstrument.id. Test PAN/token only. No secrets."
+    },
+    {
+      "id": "rbs_plan",
+      "aliases": ["rbs plan", "arb plan", "subscription plan"],
+      "title": "RBS plan create (placeholders)",
+      "method": "POST",
+      "path": "/rbs/v1/plans",
+      "request": {
+        "planInformation": {
+          "name": "PLAN-PLACEHOLDER",
+          "billingPeriod": {"length": "1", "unit": "M"},
+          "billingCycles": {"total": "12"}
+        },
+        "orderInformation": {
+          "amountDetails": {"billingAmount": "10.00", "currency": "USD"}
+        }
+      },
+      "response_notes": "Success shape: id (plan id), planInformation.status. Store the plan id for subscription create. Guidance only."
+    },
+    {
+      "id": "rbs_subscription",
+      "aliases": ["rbs subscription", "arb subscription", "create subscription"],
+      "title": "RBS subscription create (placeholders)",
+      "method": "POST",
+      "path": "/rbs/v1/subscriptions",
+      "request": {
+        "clientReferenceInformation": {"code": "ARB-PLACEHOLDER"},
+        "subscriptionInformation": {
+          "planId": "<RBS_PLAN_ID>",
+          "name": "SUB-PLACEHOLDER",
+          "startDate": "2026-12-16"
+        },
+        "paymentInformation": {
+          "customer": {"id": "<TMS_CUSTOMER_ID>"}
+        }
+      },
+      "response_notes": "Success shape: id (subscription id), subscriptionInformation.status. Persist ANET ARB subscriptionId → this id. This MCP does not send the request."
+    },
+    {
+      "id": "webhook_subscribe",
+      "aliases": ["webhook subscribe", "silent post sample"],
+      "title": "Webhook subscription (placeholders)",
+      "method": "POST",
+      "path": "/notification-subscriptions/v2/webhooks",
+      "request": {
+        "name": "anet-migration-sandbox",
+        "description": "Replace Silent Post",
+        "organizationId": "<VAS_SMB_MERCHANT_ID>",
+        "productId": "payments",
+        "eventTypes": ["payments.payments.accept", "payments.refunds.accept"],
+        "webhookUrl": "https://merchant.example/vas/webhooks",
+        "healthCheckUrl": "https://merchant.example/vas/webhooks/health",
+        "notificationScope": "SELF"
+      },
+      "response_notes": "Store webhookId. Verify later deliveries with v-c-signature. Do not put secrets in this sample."
+    },
+    {
+      "id": "http_signature_headers",
+      "aliases": ["http signature sample", "digest headers"],
+      "title": "HTTP Signature request headers (placeholders)",
+      "method": "POST",
+      "path": "/pts/v2/payments",
+      "request_headers": {
+        "host": "apitest.visaacceptance.com",
+        "v-c-date": "Wed, 16 Dec 2026 15:00:00 GMT",
+        "digest": "SHA-256=<BASE64_SHA256_OF_EXACT_BODY>",
+        "v-c-merchant-id": "<VAS_SMB_MERCHANT_ID>",
+        "signature": "keyid=\"<VAS_SMB_API_KEY_ID>\", algorithm=\"HmacSHA256\", headers=\"host v-c-date request-target digest v-c-merchant-id\", signature=\"<BASE64_HMAC>\""
+      },
+      "response_notes": "GET omits digest. request-target is lowercase method + path, e.g. post /pts/v2/payments. Host in the signature must match VAS_SMB_RUN_ENVIRONMENT."
+    },
+    {
+      "id": "jwt_headers",
+      "aliases": ["jwt sample", "bearer jwt"],
+      "title": "JWT request headers and claims (placeholders)",
+      "method": "POST",
+      "path": "/pts/v2/payments",
+      "request_headers": {
+        "content-type": "application/json",
+        "host": "apitest.visaacceptance.com",
+        "authorization": "Bearer <JWS_FROM_P12>"
+      },
+      "jwt_header": {"alg": "RS256", "kid": "<P12_KEY_ID>", "typ": "JWT"},
+      "jwt_claims": {
+        "iat": "<UNIX_SECONDS>",
+        "exp": "<IAT_PLUS_MAX_120_SECONDS>",
+        "iss": "<merchant id lowercase>",
+        "jti": "<UUIDv4>",
+        "digest": "<BASE64_SHA256_OF_BODY>",
+        "digestAlgorithm": "SHA-256",
+        "request-host": "apitest.visaacceptance.com",
+        "v-c-merchant-id": "<TRANSACTING_MID>"
+      },
+      "response_notes": "GET/DELETE omit digest and digestAlgorithm. Newer JWT construction (from Feb 2026) requires the claims above; older SDKs may still emit RFC1123 iat plus x5c. Prefer the official REST SDK. Never return P12 material."
+    },
+    {
+      "id": "pay_by_link_pointer",
+      "aliases": ["pay by link sample", "simple checkout sample"],
+      "title": "Pay by Link pointer sample (no live create)",
+      "method": "POST",
+      "path": "/ipl/v2/payment-links",
+      "request": {
+        "clientReferenceInformation": {"code": "BUTTON-PLACEHOLDER"},
+        "processingInformation": {"linkType": "PURCHASE", "requestPhone": false, "requestShipping": false},
+        "purchaseInformation": {"purchaseNumber": "INV-PLACEHOLDER"},
+        "orderInformation": {"amountDetails": {"totalAmount": "15.00", "currency": "USD"}}
+      },
+      "response_notes": "Guidance only. Live Pay by Link create/list belongs on @visaacceptance/mcp. This MCP does not call the API."
+    },
+    {
+      "id": "invoice_pointer",
+      "aliases": ["invoice sample", "invoicing sample"],
+      "title": "Invoicing pointer sample (no live create)",
+      "method": "POST",
+      "path": "/invoicing/v2/invoices",
+      "request": {
+        "customerInformation": {"name": "Test Buyer", "email": "buyer@example.com"},
+        "invoiceInformation": {"description": "Placeholder invoice", "dueDate": "2026-12-31", "sendImmediately": false},
+        "orderInformation": {"amountDetails": {"totalAmount": "25.00", "currency": "USD"}}
+      },
+      "response_notes": "Guidance only. Live invoice create/send belongs on @visaacceptance/mcp. This MCP does not call the API."
+    }
+  ],
+  "troubleshooting": [
+    {
+      "id": "wrong_host",
+      "aliases": ["wrong host", "host mismatch", "apitest", "production host", "cas host"],
+      "title": "Wrong host or environment mix",
+      "symptoms": ["401", "404", "SSL host errors", "sandbox keys against live host", "UC origins pointing at the wrong environment"],
+      "checks": [
+        "Confirm VAS_SMB_RUN_ENVIRONMENT is exactly https://apitest.visaacceptance.com for sandbox/CAS or https://api.visaacceptance.com for production.",
+        "HTTP Signature host header must be the hostname only (apitest.visaacceptance.com or api.visaacceptance.com) and must match the URL you POST.",
+        "JWT request-host claim must match the same hostname.",
+        "Sandbox MID/keys/P12 cannot sign production requests. Production secrets cannot sign sandbox requests.",
+        "UC/Flex targetOrigins are https page origins, not the API host. Still, origins and API keys must belong to the same environment cutover.",
+        "Webhook URLs and signing keys must match the environment that created the subscription."
+      ],
+      "fix": "Pin one environment per process. Dual-run with two configs, never a mixed host+key pair."
+    },
+    {
+      "id": "auth_mismatch",
+      "aliases": ["auth mismatch", "jwt vs signature", "wrong auth", "p12 vs secret"],
+      "title": "Auth mode mismatch",
+      "symptoms": ["401", "missing Authorization", "Signature header present with JWT-only key", "P12 used as HMAC secret"],
+      "checks": [
+        "Shared Secret keys use HTTP Signature (Signature + Digest + v-c-merchant-id + v-c-date + host).",
+        "Certificate/P12 keys use JWT (Authorization: Bearer). Do not HMAC the P12 password.",
+        "Key ID must belong to the same merchant and environment as v-c-merchant-id / iss.",
+        "Do not send both a stale Signature and a JWT unless the client is explicitly testing dual-run; pick one mode per request.",
+        "Partners: transacting MID in v-c-merchant-id, not only the portfolio org."
+      ],
+      "fix": "Match key type to signer. Call get_auth_guidance for the chosen mode and get_api_sample for header sketches."
+    },
+    {
+      "id": "http_401",
+      "aliases": ["401", "unauthorized", "authentication failed", "clock skew", "digest"],
+      "title": "Common 401 causes",
+      "symptoms": ["HTTP 401", "Authentication Failed", "Invalid signature"],
+      "checks": [
+        "Clock skew: v-c-date / JWT iat must be within about 5 minutes of UTC. Sync NTP.",
+        "JWT exp must be after iat and no more than about 2 minutes later on current JWT rules.",
+        "Digest must be SHA-256 of the exact bytes you send. Pretty-print vs compact JSON mismatch is a frequent 401.",
+        "Signed header list order and names must match the validation string. Prefer host v-c-date request-target digest v-c-merchant-id on POST.",
+        "request-target path must match exactly, including no trailing slash.",
+        "Secret must be Base64-decoded before HMAC. Truncated secrets copied from Business Center cause 401s.",
+        "Expired or rotated P12, wrong P12 password, or kid that is not the certificate key id.",
+        "GET requests must not include a body Digest."
+      ],
+      "fix": "Rebuild auth with get_auth_guidance. Compare headers to get_api_sample(http_signature_headers) or get_api_sample(jwt_headers). No secret values in logs."
+    },
+    {
+      "id": "webhook_signature",
+      "aliases": ["webhook signature", "v-c-signature", "silent post verify", "bad webhook"],
+      "title": "Webhook signature failures",
+      "symptoms": ["Handler rejects deliveries", "Silent Post used to work without verify", "replayed events"],
+      "checks": [
+        "Read header v-c-signature with t, keyId, and sig.",
+        "Look up the digital signature secret for that keyId in the same environment.",
+        "HMAC message is t + '.' + payload. Use the raw body bytes the platform signed; JSON re-serialization changes the signature.",
+        "Base64-decode the stored secret before HMAC if the key was issued Base64-encoded.",
+        "Reject timestamps outside your tolerance (replay).",
+        "Do not reuse ANET MD5/hash or Silent Post field checks."
+      ],
+      "fix": "Follow get_integration_flow(webhook_subscribe_verify). Return 401 on bad signatures; still return 200 only after durable idempotent accept when valid."
+    },
+    {
+      "id": "capture_context_expiry",
+      "aliases": ["capture context expiry", "session expired", "jwt expired", "stale session"],
+      "title": "Capture context or transient token expiry",
+      "symptoms": ["UC/Flex fails to load", "token expired", "payment after idle checkout"],
+      "checks": [
+        "Capture context / session JWT is short-lived. Create a new POST /uc/v1/sessions or /microform/v2/sessions; do not cache overnight.",
+        "Transient tokens expire about 15 minutes after issuance (exp claim).",
+        "Clock skew can make a fresh token look expired.",
+        "A session minted on sandbox cannot complete on production hosts."
+      ],
+      "fix": "Mint session at checkout start, refresh if the shopper stalls, complete payment immediately after token return."
+    },
+    {
+      "id": "flex_uc_mixup",
+      "aliases": ["flex vs uc", "uc vs flex", "microform vs unified checkout", "wrong widget"],
+      "title": "Flex vs Unified Checkout mixups",
+      "symptoms": ["SDK error", "fields do not mount", "captureContext rejected by Flex", "UC widget fed a Microform session"],
+      "checks": [
+        "Unified Checkout sessions come from POST /uc/v1/sessions and load VAS.UnifiedCheckout.",
+        "Flex/Microform sessions come from POST /microform/v2/sessions and mount Flex fields.",
+        "Do not use deprecated /pts/v2/microform/capture-contexts.",
+        "SIM default is UC. DPM default when keeping page chrome is Flex. Locked mapping allows either for SIM/DPM, but the session endpoint and client SDK must match the choice.",
+        "targetOrigins must match the page origin exactly (scheme, host, port)."
+      ],
+      "fix": "Pick one product with map_anet_concept, then follow get_integration_flow for that product only."
+    }
+  ],
+  "auth_implementation": {
+    "http_signature": {
+      "required_headers_post": ["host", "v-c-date", "digest", "v-c-merchant-id", "signature"],
+      "signed_headers_post": "host v-c-date request-target digest v-c-merchant-id",
+      "signed_headers_get": "host v-c-date request-target v-c-merchant-id",
+      "digest": "Digest: SHA-256=<Base64(SHA-256(exact request body))>. Omit on GET.",
+      "algorithm": "HmacSHA256",
+      "clock_skew": "Keep server clock within about 5 minutes of UTC. v-c-date is RFC 1123 GMT and is part of the signed string.",
+      "secret": "Base64-decode VAS_SMB_SECRET_KEY before HMAC. Never log the secret.",
+      "hosts": {
+        "sandbox": "host: apitest.visaacceptance.com",
+        "production": "host: api.visaacceptance.com"
+      },
+      "common_401": [
+        "Clock skew beyond ~5 minutes",
+        "Digest computed on a different JSON serialization than the bytes sent",
+        "Signed host does not match the request URL host",
+        "request-target path mismatch or trailing slash",
+        "Using Date vs v-c-date inconsistently between the header and the signed headers list",
+        "Shared secret not Base64-decoded",
+        "Sandbox key used against production host (or the reverse)"
+      ]
+    },
+    "jwt": {
+      "required_headers": ["content-type: application/json", "host", "Authorization: Bearer <JWS>"],
+      "jwt_header": ["alg=RS256 (or RS384/RS512/PS256/PS384/PS512)", "kid = P12 key id", "typ=JWT"],
+      "claims_current": ["iat (unix seconds)", "exp (<= iat + 120 seconds)", "iss = merchant id that created the P12 (lowercase)", "jti UUIDv4", "digest Base64(SHA-256(body)) for POST/PUT/PATCH", "digestAlgorithm SHA-256 when digest present", "request-host hostname", "v-c-merchant-id transacting MID"],
+      "legacy_note": "Older JWT samples used RFC1123 iat, x5c certificate chain, and v-c-merchant-id as an HTTP header. From February 2026 the platform published stricter JWT construction; complete that update by March 2027. Prefer the official REST SDK.",
+      "digest": "Same SHA-256 body hash as HTTP Signature Digest, encoded Base64, placed in the digest claim. Omit for empty GET/DELETE.",
+      "clock_skew": "iat/exp must be current. exp cannot exceed about two minutes after iat. Sync NTP; skew also breaks UC session validation.",
+      "hosts": {
+        "sandbox": "host / request-host: apitest.visaacceptance.com",
+        "production": "host / request-host: api.visaacceptance.com"
+      },
+      "common_401": [
+        "Wrong P12, password, or kid",
+        "iss / v-c-merchant-id not the transacting MID",
+        "exp too far in the future or already expired",
+        "digest does not match the body",
+        "Sandbox P12 used on production host",
+        "Bearer token missing or not a JWS"
+      ]
+    }
+  }
+}

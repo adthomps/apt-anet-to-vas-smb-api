@@ -11,6 +11,7 @@ from anet_vas_smb_mcp.services.http_signature import (
     http_signature_code_change_suggestions,
 )
 from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
+from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
 
 
@@ -40,31 +41,96 @@ class MigrationToolHandler:
             return json.dumps(compact, separators=(",", ":"))
         return json.dumps(apis, indent=2)
 
+    def get_product_mapping_table(self) -> str:
+        """Return the locked ANET → VAS product mapping table (Adam)."""
+        catalog = load_api_catalog()
+        rows = catalog.get("product_mappings", [])
+        lines = [
+            "# Locked ANET → VAS product mappings",
+            "",
+            "| ANET | VAS | Style |",
+            "|------|-----|-------|",
+        ]
+        for row in rows:
+            anet = ", ".join(row.get("anet") or [])
+            vas = row.get("vas_heading") or " or ".join(row.get("vas") or [])
+            lines.append(f"| {anet} | {vas} | `{row.get('style')}` |")
+        lines.extend(["", "## Detail", ""])
+        for row in rows:
+            lines.extend(_render_locked_mapping(row))
+            lines.append("")
+        compass_meta = catalog.get("compass_source") or {}
+        if compass_meta:
+            lines.extend(
+                [
+                    "## Compass source",
+                    "",
+                    f"- Repo: `{compass_meta.get('repo')}`",
+                    f"- Content: `{compass_meta.get('content_path')}`",
+                    f"- {compass_meta.get('notes') or compass_meta.get('note')}",
+                ]
+            )
+        return "\n".join(lines).strip()
+
     def map_anet_concept(self, anet_concept: str) -> str:
         catalog = load_api_catalog()
-        mappings: list[dict[str, Any]] = catalog.get("anet_to_vas_mappings", [])
         needle = anet_concept.strip().lower()
+        product_hits = _match_product_mappings(catalog.get("product_mappings", []), needle)
+        mappings: list[dict[str, Any]] = catalog.get("anet_to_vas_mappings", [])
         hits = [
             m
             for m in mappings
-            if needle in m.get("anet", "").lower()
-            or needle in m.get("vas", "").lower()
-            or needle in m.get("notes", "").lower()
+            if _term_matches(needle, str(m.get("anet") or "").lower())
+            or _term_matches(needle, str(m.get("vas") or "").lower())
         ]
-        if not hits:
+        if not product_hits and not hits:
             known = [m.get("anet", "") for m in mappings]
+            locked = []
+            for row in catalog.get("product_mappings", []):
+                locked.extend(row.get("anet") or [])
             return (
                 f"No direct mapping for `{anet_concept}`.\n\n"
-                "Known ANET concepts in catalog:\n"
+                "Locked product mappings:\n"
+                + "\n".join(f"- {k}" for k in locked)
+                + "\n\nOther catalog concepts:\n"
                 + "\n".join(f"- {k}" for k in known)
-                + "\n\nTry a broader term (e.g. `CIM`, `ARB`, `AIM`, `Accept.js`)."
+                + "\n\nTry `SIM`, `DPM`, `AIM`, `Simple Checkout`, `Invoicing`, `CIM`, `ARB`."
             )
         lines = ["# ANET → VAS mapping results", ""]
-        for hit in hits:
-            lines.append(f"## {hit.get('anet')}")
-            lines.append(f"- **VAS**: {hit.get('vas')}")
-            lines.append(f"- **Notes**: {hit.get('notes')}")
+        companion_hits, remaining_hits = _split_companion_hits(needle, hits)
+        if companion_hits:
+            lines.append("## Companion mappings")
             lines.append("")
+            for hit in companion_hits:
+                lines.append(f"### {hit.get('anet')}")
+                lines.append(f"- **VAS**: {hit.get('vas')}")
+                lines.append(f"- **Notes**: {hit.get('notes')}")
+                lines.append("")
+        if product_hits:
+            lines.append("## Locked product mappings")
+            lines.append("")
+            for row in product_hits:
+                lines.extend(_render_locked_mapping(row))
+                lines.append("")
+        if remaining_hits:
+            lines.append("## Catalog detail")
+            lines.append("")
+            for hit in remaining_hits:
+                lines.append(f"### {hit.get('anet')}")
+                lines.append(f"- **VAS**: {hit.get('vas')}")
+                lines.append(f"- **Notes**: {hit.get('notes')}")
+                lines.append("")
+        lines.extend(
+            [
+                "## Next MCP calls",
+                "",
+                f"- `get_field_map` with anet_concept=`{anet_concept}`",
+                "- `get_integration_flow` for the locked destination (UC, Flex, custom REST, CIM→TMS, ARB→RBS, webhooks, or pointers)",
+                "- `get_auth_guidance` for JWT and HTTP Signature",
+                "- `get_api_sample` for placeholder request/response shapes",
+                "- `draft_integration_blueprint` then `suggest_code_changes`",
+            ]
+        )
         return "\n".join(lines).strip()
 
     def get_auth_guidance(self, mode: str = "overview") -> str:
@@ -89,6 +155,7 @@ class MigrationToolHandler:
                 blocks.append("")
             blocks.append(security.SECURITY_GUIDELINES)
             blocks.extend(["", describe_http_signature_plan(), "", describe_jwt_plan()])
+            blocks.extend(["", CoverageToolHandler().render_auth_implementation("both")])
             return "\n".join(blocks).strip()
 
         match = next((m for m in modes if m.get("id") == mode_key), None)
@@ -110,16 +177,43 @@ class MigrationToolHandler:
                     describe_http_signature_plan(),
                     "",
                     http_signature_code_change_suggestions("python"),
+                    "",
+                    CoverageToolHandler().render_auth_implementation("http_signature"),
                 ]
             )
         elif mode_key == "jwt":
             out.extend(
-                ["", describe_jwt_plan(), "", jwt_code_change_suggestions("python")]
+                [
+                    "",
+                    describe_jwt_plan(),
+                    "",
+                    jwt_code_change_suggestions("python"),
+                    "",
+                    CoverageToolHandler().render_auth_implementation("jwt"),
+                ]
             )
         return "\n".join(out)
 
-    def get_migration_checklist(self) -> str:
-        return guidance.MIGRATION_CHECKLIST
+    def get_migration_checklist(self, path_mode: str = "modify_existing") -> str:
+        key = path_mode.strip().lower() or "modify_existing"
+        if key in {"modify", "existing", "migrate"}:
+            key = "modify_existing"
+        if key in {"new", "greenfield", "build"}:
+            key = "build_new"
+        if key not in {"modify_existing", "build_new"}:
+            return errors.unknown_topic(path_mode, ["modify_existing", "build_new"])
+        extra = (
+            guidance.CHECKLIST_MODIFY_EXISTING
+            if key == "modify_existing"
+            else guidance.CHECKLIST_BUILD_NEW
+        )
+        return (
+            guidance.MIGRATION_CHECKLIST
+            + "\n\n"
+            + extra
+            + "\n\n"
+            + guidance.CHECKLIST_CUTOVER
+        )
 
     def get_code_template(self, template_type: str = "basic_payment", language: str = "python") -> str:
         catalog = load_api_catalog()
@@ -248,3 +342,131 @@ export VAS_SMB_RUN_ENVIRONMENT=https://api.visaacceptance.com
 
 Keep two secret sets. Dual-run in sandbox until capture/refund/void/reporting parity is verified.
 """.strip()
+
+
+def _render_locked_mapping(row: dict[str, Any]) -> list[str]:
+    """Markdown block for one locked mapping, including depth fields."""
+    anet = ", ".join(row.get("anet") or [])
+    vas = row.get("vas_heading") or " or ".join(row.get("vas") or [])
+    when = row.get("when_to_pick") or {}
+    auth = row.get("auth_notes") or {}
+    envs = row.get("environments") or {}
+    hints = row.get("code_change_hints") or {}
+    compass = ", ".join(f"`{c}`" for c in (row.get("compass_ids") or []))
+    lines = [
+        f"### {anet} → {vas}",
+        f"- Mapping id: `{row.get('id')}`",
+        f"- Style: `{row.get('style')}`",
+        f"- Notes: {row.get('notes')}",
+        "",
+        "#### When to pick which product",
+        f"- Unified Checkout: {when.get('unified_checkout') or '(not specified)'}",
+        f"- Flex: {when.get('flex') or '(not specified)'}",
+        f"- Webhooks: {when.get('webhooks_required') or '(not specified)'}",
+        "",
+        "#### What ANET pieces go away",
+    ]
+    for item in row.get("anet_retired") or []:
+        lines.append(f"- {item}")
+    lines.extend(["", "#### What replaces them"])
+    for item in row.get("replacements") or []:
+        lines.append(f"- {item}")
+    lines.extend(
+        [
+            "",
+            "#### Auth (JWT and HTTP Signature)",
+            f"- HTTP Signature: {auth.get('http_signature') or '(not specified)'}",
+            f"- JWT: {auth.get('jwt') or '(not specified)'}",
+            "",
+            "#### Environments",
+            f"- Sandbox / CAS: {envs.get('sandbox') or '(not specified)'}",
+            f"- Production: {envs.get('production') or '(not specified)'}",
+            "",
+            "#### Code-change hints",
+            f"- Hosted: {hints.get('hosted') or '(not specified)'}",
+            f"- Custom: {hints.get('custom') or '(not specified)'}",
+            "",
+            "#### Do not duplicate",
+            f"- {row.get('do_not_duplicate') or '(not specified)'}",
+        ]
+    )
+    if compass:
+        lines.extend(["", f"- Compass ids: {compass}"])
+    if row.get("effort"):
+        lines.append(f"- Effort (compass): `{row.get('effort')}`")
+    return lines
+
+
+def _match_product_mappings(
+    rows: list[dict[str, Any]], needle: str
+) -> list[dict[str, Any]]:
+    hits: list[dict[str, Any]] = []
+    for row in rows:
+        anet_terms = [str(a).lower() for a in (row.get("anet") or [])]
+        vas_terms = [str(v).lower() for v in (row.get("vas") or [])]
+        extra = [str(row.get("id") or "").lower()]
+        terms = anet_terms + vas_terms + extra
+        if any(_term_matches(needle, t) for t in terms if t):
+            hits.append(row)
+    return hits
+
+
+_EXACT_ONLY_NEEDLES = {"api", "mle"}
+_CIM_NEEDLES = {
+    "cim",
+    "tms",
+    "customer profile",
+    "customerpaymentprofile",
+    "customer information manager",
+}
+_ARB_NEEDLES = {
+    "arb",
+    "rbs",
+    "recurring billing",
+    "automatic recurring billing",
+    "subscription billing",
+    "arb subscriptions",
+}
+
+
+def _split_companion_hits(
+    needle: str, hits: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    companions: list[dict[str, Any]] = []
+    remaining: list[dict[str, Any]] = []
+    cim_query = needle in _CIM_NEEDLES or needle.startswith("cim")
+    arb_query = needle in _ARB_NEEDLES or needle.startswith("arb")
+    for hit in hits:
+        vas = str(hit.get("vas") or "").lower()
+        anet = str(hit.get("anet") or "").lower()
+        is_cim = "/tms/" in vas or vas.startswith("tms") or anet.startswith("customer")
+        is_arb = "/rbs/" in vas or anet.startswith("arb")
+        if (cim_query and is_cim) or (arb_query and is_arb):
+            companions.append(hit)
+        else:
+            remaining.append(hit)
+    return companions, remaining
+
+
+def _term_matches(needle: str, term: str) -> bool:
+    """Match concept queries without letting short tokens (e.g. sim) hit simple."""
+    import re
+
+    if not needle or not term:
+        return False
+    if needle == term:
+        return True
+    if needle in _EXACT_ONLY_NEEDLES:
+        # Bare API / MLE must not ride whole-word containment inside longer names.
+        return False
+    # Prefer whole-word containment in either direction.
+    if re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", term):
+        return True
+    if re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", needle):
+        return True
+    # Longer phrase containment (avoid 2–3 letter false friends).
+    if len(needle) >= 4 and needle in term:
+        return True
+    if len(term) >= 4 and term in needle:
+        return True
+    return False

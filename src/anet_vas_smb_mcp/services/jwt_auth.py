@@ -8,7 +8,12 @@ def describe_jwt_plan() -> str:
 
 - Create a **REST – Certificate** key in Business Center → Settings → Integrations.
 - Store the downloaded `.p12` outside the repo; set `VAS_SMB_P12_PATH` and `VAS_SMB_P12_PASSWORD`.
-- Request auth uses a signed JWT (JWS) with claims such as `iat`, `exp`, `v-c-merchant-id`, and key id metadata — follow current VAS SMB / CyberSource REST JWT docs for exact headers.
+- Send `Authorization: Bearer <JWS>` plus `host` and `Content-Type: application/json`.
+- JWT header: `alg` (RS256 default), `kid` (P12 key id), `typ=JWT`.
+- Current claims: `iat`, `exp` (at most ~120 seconds after iat), `iss` (merchant id that created the P12), `jti` (UUIDv4), `digest` + `digestAlgorithm` for bodies, `request-host`, `v-c-merchant-id`.
+- Digest is Base64(SHA-256(exact body)); omit on empty GET/DELETE.
+- Clock skew: keep iat/exp current (NTP). Expired or overly long tokens return 401.
+- Older SDKs may still emit RFC1123 `iat` plus `x5c`; stricter JWT construction published February 2026 should be complete by March 2027. Prefer the official REST SDK.
 - Prefer JWT for **new** integrations and for **MLE** readiness (HTTP Signature → JWT by September 2026).
 - Never log the P12 password or export private key material into MCP responses or source control.
 """.strip()

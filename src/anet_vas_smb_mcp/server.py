@@ -16,8 +16,10 @@ from typing import Optional
 
 from mcp.server.fastmcp import FastMCP
 
+from anet_vas_smb_mcp.prompts import guidance
 from anet_vas_smb_mcp.tools import (
     BlueprintToolHandler,
+    CoverageToolHandler,
     LiveApiToolHandler,
     MigrationToolHandler,
 )
@@ -32,6 +34,7 @@ LOGGING_ENABLED: bool = False
 mcp = FastMCP("anet-vas-smb-mcp")
 migration_handler = MigrationToolHandler()
 blueprint_handler = BlueprintToolHandler()
+coverage_handler = CoverageToolHandler()
 live_handler = LiveApiToolHandler()
 
 
@@ -89,11 +92,13 @@ def draft_integration_blueprint(
     auth_mode: str = "jwt",
     focus: str = "payments",
     blueprint_id: str = "",
+    path_mode: str = "modify_existing",
 ) -> str:
     """Draft a markdown blueprint/guide for modifying or building a VAS SMB integration.
 
-    Covers hosted or custom style, sandbox/CAS or production, and JWT and/or HTTP Signature.
-    Primary product tool — prefer this over live API calls.
+    Call after map_anet_concept / get_field_map / get_integration_flow.
+    Covers hosted or custom style, sandbox/CAS or production, JWT and/or HTTP Signature,
+    and modify-existing vs build-new including sandbox-then-production cutover.
 
     Args:
         style: hosted | custom
@@ -101,6 +106,7 @@ def draft_integration_blueprint(
         auth_mode: jwt | http_signature | both
         focus: payments | cim | arb | invoicing | tms | etc.
         blueprint_id: Optional curated id from list_blueprints
+        path_mode: modify_existing | build_new
     """
     return blueprint_handler.draft_integration_blueprint(
         style=style,
@@ -108,6 +114,7 @@ def draft_integration_blueprint(
         auth_mode=auth_mode,
         focus=focus,
         blueprint_id=blueprint_id,
+        path_mode=path_mode,
     )
 
 
@@ -118,8 +125,11 @@ def suggest_code_changes(
     focus: str = "payments",
     language: str = "python",
     current_stack: str = "anet_xml",
+    path_mode: str = "modify_existing",
 ) -> str:
     """Return concrete code-change suggestions for ANET → VAS SMB (what to change in the repo).
+
+    Call after map_anet_concept and draft_integration_blueprint.
 
     Args:
         style: hosted | custom
@@ -127,6 +137,7 @@ def suggest_code_changes(
         focus: Feature focus (payments, cim/tms, arb/subscriptions, …)
         language: python | node | …
         current_stack: Hint such as anet_xml, accept_js, cim, arb
+        path_mode: modify_existing | build_new
     """
     return blueprint_handler.suggest_code_changes(
         style=style,
@@ -134,6 +145,7 @@ def suggest_code_changes(
         focus=focus,
         language=language,
         current_stack=current_stack,
+        path_mode=path_mode,
     )
 
 
@@ -158,11 +170,30 @@ def get_integration_style_guide(style: str = "overview") -> str:
 
 
 @mcp.tool()
+def get_product_mapping_table() -> str:
+    """Return the locked ANET → VAS product mappings with decision depth.
+
+    Destinations stay locked. Each path also returns when to pick UC vs Flex,
+    when Webhooks are required, retired ANET pieces, replacements, JWT and
+    HTTP Signature notes, sandbox/CAS vs production, hosted vs custom hints,
+    and what not to duplicate (@visaacceptance/mcp).
+    """
+    return migration_handler.get_product_mapping_table()
+
+
+@mcp.tool()
 def map_anet_concept(anet_concept: str) -> str:
-    """Map a legacy Authorize.Net concept to the VAS SMB REST equivalent.
+    """Map a legacy Authorize.Net concept to VAS, including pick rules and replacements.
+
+    Call this first. Then get_field_map → get_integration_flow → draft_integration_blueprint
+    → suggest_code_changes.
+
+    Locked destinations: SIM/DPM → UC or Flex; AIM/ANET API → custom REST;
+    Relay Response → UC/Flex and/or Webhooks; Silent Post → Webhooks;
+    Invoicing → Invoicing; Simple Checkout → Pay by Link.
 
     Args:
-        anet_concept: Legacy ANET feature, API name, or keyword to map.
+        anet_concept: Legacy ANET feature, API name, or keyword (e.g. SIM, Relay Response).
     """
     return migration_handler.map_anet_concept(anet_concept)
 
@@ -170,6 +201,8 @@ def map_anet_concept(anet_concept: str) -> str:
 @mcp.tool()
 def get_auth_guidance(mode: str = "overview") -> str:
     """Explain VAS SMB authentication for both JWT and HTTP Signature (plus OAuth/partner notes).
+
+    Includes required headers/claims, digest, clock skew, and common 401 causes. No secret values.
 
     Modes: overview | both | http_signature | jwt | oauth | partner_solution_key.
 
@@ -180,9 +213,13 @@ def get_auth_guidance(mode: str = "overview") -> str:
 
 
 @mcp.tool()
-def get_migration_checklist() -> str:
-    """Return a practical ANET → VAS SMB migration checklist (sandbox then production)."""
-    return migration_handler.get_migration_checklist()
+def get_migration_checklist(path_mode: str = "modify_existing") -> str:
+    """Return a practical ANET → VAS SMB migration checklist (sandbox then production).
+
+    Args:
+        path_mode: modify_existing | build_new
+    """
+    return migration_handler.get_migration_checklist(path_mode=path_mode)
 
 
 @mcp.tool()
@@ -196,6 +233,91 @@ def get_code_template(template_type: str = "basic_payment", language: str = "pyt
         language: python (default) or node/javascript where applicable.
     """
     return migration_handler.get_code_template(template_type=template_type, language=language)
+
+
+@mcp.tool()
+def get_field_map(anet_concept: str) -> str:
+    """Map ANET fields/concepts to VAS fields for a locked product path.
+
+    Covers SIM/DPM, AIM and ANET API (XML/JSON/SOAP), Relay Response, Silent Post,
+    Invoicing, Simple Checkout, and CIM/customer profiles. Call after map_anet_concept.
+
+    Args:
+        anet_concept: Product or field concept (e.g. SIM, AIM, CIM, Silent Post).
+    """
+    return coverage_handler.get_field_map(anet_concept)
+
+
+@mcp.tool()
+def get_integration_flow(flow: str, environment: str = "sandbox") -> str:
+    """Return a step flow for a locked destination on sandbox/CAS or production.
+
+    Flows: uc_capture_complete | flex_token_payment | custom_rest_payment_refund_void |
+    webhook_subscribe_verify | pay_by_link_pointer | invoicing_pointer.
+    Pay by Link and Invoicing flows are pointers — do not duplicate @visaacceptance/mcp.
+
+    Args:
+        flow: Flow id or alias (uc, flex, aim, webhook, pay by link, invoicing).
+        environment: sandbox | cas | production | live
+    """
+    return coverage_handler.get_integration_flow(flow=flow, environment=environment)
+
+
+@mcp.tool()
+def get_api_sample(sample_id: str, environment: str = "sandbox") -> str:
+    """Return a minimal request/response sample with placeholders only (no secrets).
+
+    Samples: uc_session | flex_session | payment_sale | payment_token | payment_capture |
+    payment_refund | payment_void | webhook_subscribe | http_signature_headers |
+    jwt_headers | pay_by_link_pointer | invoice_pointer.
+
+    Args:
+        sample_id: Sample id or alias.
+        environment: sandbox | cas | production | live
+    """
+    return coverage_handler.get_api_sample(sample_id=sample_id, environment=environment)
+
+
+@mcp.tool()
+def troubleshoot_integration(
+    symptom: str,
+    environment: str = "sandbox",
+    auth_mode: str = "both",
+) -> str:
+    """Troubleshoot wrong host, auth mismatch, 401s, webhook signature, capture-context expiry, Flex vs UC mixups.
+
+    Args:
+        symptom: Symptom or topic id (wrong_host, auth_mismatch, http_401, webhook_signature,
+            capture_context_expiry, flex_uc_mixup, or overview).
+        environment: sandbox | cas | production | live
+        auth_mode: jwt | http_signature | both
+    """
+    return coverage_handler.troubleshoot_integration(
+        symptom=symptom, environment=environment, auth_mode=auth_mode
+    )
+
+
+@mcp.prompt()
+def anet_to_vas_workflow(focus: str = "SIM", path_mode: str = "modify_existing") -> str:
+    """Force the map → field map → flow → blueprint → code-change workflow."""
+    return (
+        guidance.WORKFLOW_PROMPT
+        + f"\n\nCurrent focus: `{focus}`. Path mode: `{path_mode}`.\n"
+        "Start with map_anet_concept for that focus."
+    )
+
+
+@mcp.prompt()
+def troubleshoot_vas_smb(symptom: str = "http_401") -> str:
+    """Guide the assistant to call troubleshoot_integration and related auth/sample tools."""
+    return (
+        "Diagnose a VAS SMB integration issue using MCP tools only.\n"
+        f"1. Call troubleshoot_integration with symptom=`{symptom}`.\n"
+        "2. Call get_auth_guidance for JWT and HTTP Signature.\n"
+        "3. Call get_api_sample for http_signature_headers or jwt_headers.\n"
+        "4. Call get_environment_guide if the host may be wrong.\n"
+        "Do not invent secrets or execute live charges."
+    )
 
 
 @mcp.tool()

@@ -1,5 +1,9 @@
 # ANET → VAS SMB migration skill notes
 
+## Required MCP order
+
+`map_anet_concept` → `get_field_map` → `get_integration_flow` → `draft_integration_blueprint` → `suggest_code_changes`.
+
 ## Feature mapping cheat sheet
 
 | Legacy ANET | VAS SMB REST |
