@@ -57,7 +57,9 @@ def main() -> int:
         "SIM, DPM" in table
         and "Simple Checkout" in table
         and "Direct custom API REST" in table
-        and         "Relay Response" in table
+        and "Direct custom API REST or Payments REST" not in table
+        and "Relay Response" in table
+        and "Unified Checkout or Flex and/or Webhooks" in table
         and "Silent Post" in table
         and "When to pick which product" in table
         and "What ANET pieces go away" in table
@@ -92,7 +94,7 @@ def main() -> int:
         ("SOAP", "REST", None),
         ("Invoicing", "Invoicing", None),
         ("Simple Checkout", "Pay by Link", "Direct Post Method"),
-        ("Relay Response", "Webhook", None),
+        ("Relay Response", "and/or Webhooks", None),
         ("Silent Post", "Webhook", "Relay Response"),
     ]:
         out = m.map_anet_concept(concept)

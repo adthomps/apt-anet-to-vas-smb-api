@@ -52,7 +52,7 @@ class MigrationToolHandler:
         ]
         for row in rows:
             anet = ", ".join(row.get("anet") or [])
-            vas = " or ".join(row.get("vas") or [])
+            vas = row.get("vas_heading") or " or ".join(row.get("vas") or [])
             lines.append(f"| {anet} | {vas} | `{row.get('style')}` |")
         lines.extend(["", "## Detail", ""])
         for row in rows:
@@ -302,7 +302,7 @@ Keep two secret sets. Dual-run in sandbox until capture/refund/void/reporting pa
 def _render_locked_mapping(row: dict[str, Any]) -> list[str]:
     """Markdown block for one locked mapping, including depth fields."""
     anet = ", ".join(row.get("anet") or [])
-    vas = " or ".join(row.get("vas") or [])
+    vas = row.get("vas_heading") or " or ".join(row.get("vas") or [])
     when = row.get("when_to_pick") or {}
     auth = row.get("auth_notes") or {}
     envs = row.get("environments") or {}
