@@ -232,8 +232,19 @@ class BlueprintToolHandler:
         lines.append("")
 
         lines.extend(["## Field map and flow", ""])
-        lines.append(f"- Call `get_field_map` with focus `{focus_key}` (include `CIM` if profiles exist).")
-        flow_hint = _flow_hint(style_key, focus_key, pm_id)
+        field_focus = focus_key
+        if bp_id == "custom_cim_to_tms" or any(
+            token in focus_key for token in ("cim", "tms", "customer information")
+        ):
+            field_focus = "CIM"
+        elif bp_id == "custom_arb_to_rbs" or any(
+            token in focus_key for token in ("arb", "rbs", "recurring")
+        ):
+            field_focus = "ARB"
+        lines.append(
+            f"- Call `get_field_map` with focus `{field_focus}` (include `CIM` / `ARB` if profiles or subscriptions exist)."
+        )
+        flow_hint = _flow_hint(style_key, focus_key, pm_id, bp_id)
         lines.append(f"- Call `get_integration_flow` with flow=`{flow_hint}` and environment=`{env.get('id')}`.")
         if pm_id in {"simple_checkout_to_pay_by_link", "invoicing_to_invoicing"} or "invoice" in focus_key or "simple" in focus_key or "link" in focus_key:
             lines.append("- Pointer only for Pay by Link / Invoicing live execution: use `@visaacceptance/mcp`; this MCP drafts the move.")
@@ -375,7 +386,9 @@ def _find_environment(envs: list[dict[str, Any]], key: str) -> dict[str, Any] | 
     return None
 
 
-def _flow_hint(style: str, focus: str, pm_id: str | None) -> str:
+def _flow_hint(
+    style: str, focus: str, pm_id: str | None, blueprint_id: str | None = None
+) -> str:
     mapping = {
         "sim_dpm_to_uc_flex": "uc_capture_complete",
         "aim_anet_api_to_custom_rest": "custom_rest_payment_refund_void",
@@ -384,11 +397,20 @@ def _flow_hint(style: str, focus: str, pm_id: str | None) -> str:
         "simple_checkout_to_pay_by_link": "pay_by_link_pointer",
         "invoicing_to_invoicing": "invoicing_pointer",
     }
+    focus_l = focus.lower()
+    bp = (blueprint_id or "").lower()
+    if bp == "custom_cim_to_tms" or any(
+        token in focus_l for token in ("cim", "tms", "customer information", "customer profile")
+    ):
+        return "cim_to_tms"
+    if bp == "custom_arb_to_rbs" or any(
+        token in focus_l for token in ("arb", "rbs", "recurring", "subscription billing")
+    ):
+        return "arb_to_rbs"
     if pm_id and pm_id in mapping:
-        if "flex" in focus or "dpm" in focus:
+        if "flex" in focus_l or "dpm" in focus_l:
             return "flex_token_payment"
         return mapping[pm_id]
-    focus_l = focus.lower()
     if "flex" in focus_l or "dpm" in focus_l:
         return "flex_token_payment"
     if "silent" in focus_l or "webhook" in focus_l:
@@ -397,6 +419,8 @@ def _flow_hint(style: str, focus: str, pm_id: str | None) -> str:
         return "invoicing_pointer"
     if "simple" in focus_l or "link" in focus_l:
         return "pay_by_link_pointer"
+    if "accept" in focus_l:
+        return "uc_capture_complete"
     if style == "hosted" or "sim" in focus_l:
         return "uc_capture_complete"
     return "custom_rest_payment_refund_void"
@@ -408,10 +432,46 @@ def _pick_blueprint(
     styled = [b for b in blueprints if b.get("style") == style]
     if not styled:
         return None
-    focus_l = focus.lower()
+    focus_l = (focus or "").strip().lower()
+    default_ids = {
+        "hosted": "hosted_sim_dpm_to_uc_flex",
+        "custom": "custom_aim_anet_api_to_rest",
+    }
+    generic = {"", "payments", "payment", "all", "overview"}
+    if focus_l not in generic:
+        for b in styled:
+            blob = f"{b.get('id')} {b.get('title')} {b.get('goal')}".lower()
+            if focus_l in blob:
+                return b
+        aliases = {
+            "relay": "hosted_relay_to_uc_flex_webhooks",
+            "silent": "custom_silent_post_to_webhooks",
+            "invoice": "hosted_invoicing",
+            "simple": "hosted_simple_checkout_to_pay_by_link",
+            "pay by link": "hosted_simple_checkout_to_pay_by_link",
+            "cim": "custom_cim_to_tms",
+            "tms": "custom_cim_to_tms",
+            "customer information": "custom_cim_to_tms",
+            "arb": "custom_arb_to_rbs",
+            "rbs": "custom_arb_to_rbs",
+            "recurring": "custom_arb_to_rbs",
+            "aim": "custom_aim_anet_api_to_rest",
+            "sim": "hosted_sim_dpm_to_uc_flex",
+            "dpm": "hosted_sim_dpm_to_uc_flex",
+            "flex": "hosted_sim_dpm_to_uc_flex",
+            "uc": "hosted_sim_dpm_to_uc_flex",
+            "unified": "hosted_sim_dpm_to_uc_flex",
+            "accept": "hosted_sim_dpm_to_uc_flex",
+            "new": "hosted_checkout_new",
+        }
+        for key, bp_id in aliases.items():
+            if key in focus_l:
+                match = next((b for b in styled if b.get("id") == bp_id), None)
+                if match:
+                    return match
+    default_id = default_ids.get(style)
     for b in styled:
-        blob = f"{b.get('id')} {b.get('title')} {b.get('goal')}".lower()
-        if focus_l in blob:
+        if b.get("id") == default_id:
             return b
     return styled[0]
 

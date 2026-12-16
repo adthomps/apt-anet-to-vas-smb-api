@@ -19,7 +19,7 @@
   "field_maps": [
     {
       "id": "sim_dpm",
-      "aliases": ["sim", "dpm", "hosted payment form", "direct post", "accept.js"],
+      "aliases": ["sim", "dpm", "hosted payment form", "direct post", "accept.js", "acceptui", "accept ui", "accept hosted"],
       "locked": "SIM, DPM → Unified Checkout or Flex",
       "rows": [
         {"anet": "x_login", "vas": "(retired) REST merchant ID on headers, never in the browser form", "notes": "Replace API Login ID"},
@@ -104,7 +104,7 @@
     },
     {
       "id": "cim",
-      "aliases": ["cim", "customer profile", "customerpaymentprofile", "createcustomerprofile"],
+      "aliases": ["cim", "customer profile", "customerpaymentprofile", "createcustomerprofile", "customer information manager"],
       "locked": "CIM / customer profiles → TMS (companion to custom REST and UC/Flex token vaulting)",
       "rows": [
         {"anet": "customerProfileId", "vas": "TMS customer id (/tms/v2/customers)", "notes": "Persist mapping table during dual-run"},
@@ -113,6 +113,20 @@
         {"anet": "createCustomerProfileRequest", "vas": "POST /tms/v2/customers then POST /tms/v2/paymentinstruments", "notes": "Do not store PAN after vault"},
         {"anet": "getCustomerPaymentProfileRequest", "vas": "GET TMS customer / payment-instrument", "notes": "Masked PAN only"},
         {"anet": "deleteCustomerPaymentProfileRequest", "vas": "DELETE TMS payment instrument", "notes": "Plan token export/import with the secure provider"}
+      ]
+    },
+    {
+      "id": "arb",
+      "aliases": ["arb", "automatic recurring billing", "recurring billing", "arb subscriptions", "rbs", "subscription billing"],
+      "locked": "ARB / recurring billing → Recurring Billing / Subscription Billing (/rbs/v1)",
+      "rows": [
+        {"anet": "ARBCreateSubscriptionRequest / name", "vas": "POST /rbs/v1/plans then POST /rbs/v1/subscriptions", "notes": "Plan holds amount/schedule; subscription holds the payer token"},
+        {"anet": "interval.length / interval.unit", "vas": "planInformation.billingPeriod.length + unit (D/W/M/Y as documented)", "notes": "Do not keep ARB interval objects"},
+        {"anet": "startDate / totalOccurrences", "vas": "subscriptionInformation.startDate + billingPeriod / number of cycles", "notes": "Confirm end-date vs indefinite billing in RBS fields"},
+        {"anet": "amount / trialAmount", "vas": "orderInformation.amountDetails.billingAmount (and setup fee fields when used)", "notes": "String amounts"},
+        {"anet": "customerProfileId / paymentProfileId on ARB", "vas": "TMS customer / paymentInstrument id on the RBS subscription", "notes": "Vault CIM first; do not re-send PAN"},
+        {"anet": "ARBUpdateSubscription / ARBCancelSubscription", "vas": "PATCH or cancel /rbs/v1/subscriptions/{id}", "notes": "Store RBS subscription id; ANET subscriptionId is retired after cutover"},
+        {"anet": "merchantAuthentication on ARB SOAP/XML", "vas": "HTTP Signature or JWT on /rbs/v1", "notes": "JSON only — no SOAP ARB port"}
       ]
     }
   ],
@@ -124,7 +138,7 @@
       "style": "hosted",
       "locked_for": ["SIM", "DPM when choosing UC", "Relay Response UC path"],
       "steps": [
-        "Choose host: sandbox/CAS https://apitest.visaacceptance.com or production https://api.visaacceptance.com. Use matching REST keys.",
+        "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign with matching REST keys. HTTP Signature host is `{hostname}`.",
         "Server signs POST /uc/v1/sessions with HTTP Signature or JWT. Required: targetOrigins (https), country, locale, data.orderInformation.amountDetails.totalAmount and currency.",
         "Return the captureContext JWT to the browser. Do not send shared secret or P12 to the client.",
         "Browser loads the clientLibrary from the session and calls VAS.UnifiedCheckout(sessionJWT). Do not mount Flex fields on a UC session.",
@@ -132,7 +146,7 @@
         "If capture was not auto-completed, server POST /pts/v2/payments with tokenInformation.transientTokenJwt (or equivalent) using the same environment keys.",
         "Confirm on your return route with a server lookup of the VAS payment id. Do not treat a browser redirect as proof of capture.",
         "If fulfillment cannot wait for the shopper to return, subscribe to Webhooks (unifiedCheckout, uc.orders.transactionresults).",
-        "Prove the flow on sandbox/CAS first, then cut host + keys + targetOrigins to production together."
+        "Keep this flow on {env_label} host {host} until the matching keys and UC targetOrigins for this environment are proven. Do not mix sandbox and production hosts in one process."
       ]
     },
     {
@@ -142,7 +156,7 @@
       "style": "hosted",
       "locked_for": ["DPM", "SIM when keeping page chrome", "Relay Response Flex path"],
       "steps": [
-        "Choose host: sandbox/CAS https://apitest.visaacceptance.com or production https://api.visaacceptance.com.",
+        "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign with matching REST keys. HTTP Signature host is `{hostname}`.",
         "Server signs POST /microform/v2/sessions with HTTP Signature or JWT. Include targetOrigins (https), allowedCardNetworks, and clientVersion as required by Flex/Microform docs.",
         "Browser loads Flex Microform fields from that session. Never POST PAN to your origin.",
         "Flex returns a transient token JWT. Session and token expire; create a fresh session if the shopper stalls.",
@@ -150,7 +164,7 @@
         "Store VAS payment id. Capture/refund/void use the REST follow-up endpoints, not ANET transId after cutover.",
         "Do not load VAS.UnifiedCheckout against a Flex/Microform session, and do not feed a UC captureContext into Flex fields.",
         "Add Webhooks if paid-order side effects must not depend on the browser return.",
-        "Sandbox/CAS first; production cutover swaps host, keys, and Flex origins together."
+        "Keep this flow on {env_label} host {host} until Flex origins and keys for this environment are proven. Do not mix sandbox and production hosts in one process."
       ]
     },
     {
@@ -160,14 +174,46 @@
       "style": "custom",
       "locked_for": ["AIM", "ANET API XML/JSON/SOAP"],
       "steps": [
-        "Set VAS_SMB_RUN_ENVIRONMENT to https://apitest.visaacceptance.com for sandbox/CAS, later https://api.visaacceptance.com for production.",
+        "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}). Use matching REST keys. HTTP Signature host is `{hostname}`.",
         "Authenticate every REST call with HTTP Signature or JWT. JSON body only — no XML envelope, no merchantAuthentication block.",
         "Sale or auth: POST /pts/v2/payments. processingInformation.capture true = sale, false = auth-only. Amounts are strings.",
         "Capture: POST /pts/v2/payments/{id}/captures. Refund: POST /pts/v2/captures/{id}/refunds or /pts/v2/payments/{id}/refunds. Void/reversal: /voids or /reversals.",
         "On timeout, look up the payment before retrying. clientReferenceInformation.code is a correlation id, not a lock.",
-        "CIM charges use TMS tokens on the same Payments REST call.",
-        "SOAP ARB becomes /rbs/v1; do not port SOAP.",
-        "Dual-run sandbox, then production keys and host together. HTTP Signature is acceptable for POC; plan JWT before September 2026."
+        "CIM charges use TMS tokens on the same Payments REST call. See get_integration_flow(`cim_to_tms`) for the vault path.",
+        "SOAP ARB becomes /rbs/v1; do not port SOAP. See get_integration_flow(`arb_to_rbs`).",
+        "Keep this payment flow on {env_label} host {host}. HTTP Signature is acceptable for POC; plan JWT before September 2026. Do not mix sandbox and production hosts in one process."
+      ]
+    },
+    {
+      "id": "cim_to_tms",
+      "aliases": ["cim", "tms", "customer information manager", "customer profile", "customerpaymentprofile"],
+      "title": "CIM profiles → TMS vault",
+      "style": "custom",
+      "locked_for": ["CIM / Customer Information Manager (companion to custom REST)"],
+      "steps": [
+        "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign TMS calls with matching REST keys.",
+        "Create or look up the TMS customer: POST /tms/v2/customers. Persist customerProfileId → TMS customer id during dual-run.",
+        "Vault the card as POST /tms/v2/paymentinstruments (or the documented instrument create). Store paymentInstrument id; do not keep PAN after vault.",
+        "Charge with POST /pts/v2/payments using paymentInformation.customer.id or paymentInformation.paymentInstrument.id. Do not send createCustomerProfileRequest.",
+        "GET TMS customer / instrument for masked PAN only. DELETE instruments when the payer removes a card.",
+        "Plan token export/import with the secure provider before retiring CIM. This MCP does not move live tokens.",
+        "Keep CIM→TMS work on {env_label} host {host}. Do not mix sandbox and production customers or keys in one process."
+      ]
+    },
+    {
+      "id": "arb_to_rbs",
+      "aliases": ["arb", "rbs", "automatic recurring billing", "recurring billing", "subscription billing", "arb subscriptions"],
+      "title": "ARB subscriptions → Recurring Billing (RBS)",
+      "style": "custom",
+      "locked_for": ["ARB / Automatic Recurring Billing (companion to custom REST)"],
+      "steps": [
+        "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign RBS calls with matching REST keys.",
+        "If CIM/TMS is in use, vault the payment method first (get_integration_flow `cim_to_tms`). RBS subscriptions charge a token, not a raw PAN.",
+        "Create a plan: POST /rbs/v1/plans with billing period, amount, and currency. Store the plan id.",
+        "Create a subscription: POST /rbs/v1/subscriptions with the plan id and TMS customer or paymentInstrument. Store the RBS subscription id; retire the ANET ARB subscriptionId after cutover.",
+        "Update or cancel with the documented /rbs/v1/subscriptions/{id} follow-ups. Do not port ARB SOAP/XML envelopes.",
+        "Subscribe to Recurring Billing webhook events you handle (for example recurringBilling.subscriptions.create) and verify v-c-signature.",
+        "Keep ARB→RBS work on {env_label} host {host}. Do not mix sandbox and production plans, subscriptions, or keys in one process."
       ]
     },
     {
@@ -177,13 +223,13 @@
       "style": "custom",
       "locked_for": ["Silent Post", "Relay Response when fulfillment is server-side"],
       "steps": [
-        "Expose an HTTPS webhook URL that sandbox/CAS can reach for tests, and a production URL later. Separate secrets per environment.",
-        "Create a digital signature key (POST /kms/egress/v2/keys-sym, keyType sharedSecret) on the same host. Store the secret; never log it.",
+        "Expose an HTTPS webhook URL reachable in this {env_label} environment. Point subscription APIs at {host}. Use secrets that belong to this environment only.",
+        "Create a digital signature key (POST /kms/egress/v2/keys-sym, keyType sharedSecret) on {hostname}. Store the secret; never log it.",
         "Sign POST /notification-subscriptions/v2/webhooks with HTTP Signature or JWT. Subscribe to the events you handle (payments.payments.accept, refunds, UC results, RBS as needed).",
         "On each delivery, read v-c-signature (t, keyId, sig). Reject stale timestamps. HMAC-SHA256 the concatenation t + '.' + raw payload with the decoded secret. Compare to sig.",
         "Dedup on webhookId. Route on organizationId / merchant id. Make handlers idempotent.",
         "Look up the payment if the event is delayed. Do not keep the ANET Silent Post URL or x_relay_url as a parallel source of truth after cutover.",
-        "Rotate the webhook signing key yearly. Sandbox subscriptions must not point at production secrets."
+        "Rotate the webhook signing key yearly. {env_label} subscriptions must use {env_label} secrets on {host}."
       ]
     },
     {
@@ -196,10 +242,10 @@
       "steps": [
         "Locked destination is Pay by Link. Recreate buttons, links, and QR codes as Pay by Link URLs.",
         "Lowest-effort path: SMB Portal Pay by Link, no custom code.",
-        "Platforms that mint links per merchant call POST /ipl/v2/payment-links on the environment host and store the hosted URL.",
+        "Platforms that mint links per merchant call POST /ipl/v2/payment-links on {host} ({env_label}) and store the hosted URL.",
         "Do not rebuild live Pay by Link execution in this MCP. Official @visaacceptance/mcp already has paymentLinks.create/list/get/update.",
         "Use this MCP only to draft the Simple Checkout move, field map, and cutover checklist.",
-        "Sandbox/CAS links first; production QRs and emails must not keep pointing at Authorize.net."
+        "Keep Pay by Link drafts on {env_label} host {host}. QRs and emails must not keep pointing at Authorize.net."
       ]
     },
     {
@@ -215,7 +261,7 @@
         "Custom automation uses /invoicing/v2 create/get/update/delivery/cancelation with environment REST auth.",
         "Do not rebuild live Invoicing execution in this MCP. Official @visaacceptance/mcp already exposes invoices.create/list/get/send/cancel.",
         "Use this MCP only to draft the move, field map, and sandbox-then-production checklist.",
-        "Sandbox invoices stay on CAS; do not mix sandbox invoice ids into production books."
+        "Keep Invoicing drafts on {env_label} host {host}; do not mix sandbox invoice ids into production books."
       ]
     }
   ],
@@ -334,6 +380,82 @@
         "reversalInformation": {"amountDetails": {"totalAmount": "10.00"}}
       },
       "response_notes": "If the payment already settled, use refund endpoints instead."
+    },
+    {
+      "id": "tms_customer",
+      "aliases": ["tms customer", "cim customer", "create tms customer"],
+      "title": "TMS customer create (placeholders)",
+      "method": "POST",
+      "path": "/tms/v2/customers",
+      "request": {
+        "buyerInformation": {
+          "merchantCustomerID": "CUST-PLACEHOLDER",
+          "email": "buyer@example.com"
+        }
+      },
+      "response_notes": "Success shape: id (TMS customer id). Persist ANET customerProfileId → this id during dual-run. Placeholders only."
+    },
+    {
+      "id": "tms_payment_instrument",
+      "aliases": ["tms instrument", "payment instrument", "cim payment profile"],
+      "title": "TMS payment instrument (placeholders)",
+      "method": "POST",
+      "path": "/tms/v2/paymentinstruments",
+      "request": {
+        "card": {
+          "expirationMonth": "12",
+          "expirationYear": "2031",
+          "type": "visa"
+        },
+        "billTo": {
+          "firstName": "Test",
+          "lastName": "Buyer",
+          "address1": "1 Market St",
+          "locality": "San Francisco",
+          "administrativeArea": "CA",
+          "postalCode": "94105",
+          "country": "US"
+        },
+        "instrumentIdentifier": {"id": "<INSTRUMENT_IDENTIFIER_ID>"}
+      },
+      "response_notes": "Success shape: id (paymentInstrument id). Charge later with paymentInformation.paymentInstrument.id. Test PAN/token only. No secrets."
+    },
+    {
+      "id": "rbs_plan",
+      "aliases": ["rbs plan", "arb plan", "subscription plan"],
+      "title": "RBS plan create (placeholders)",
+      "method": "POST",
+      "path": "/rbs/v1/plans",
+      "request": {
+        "planInformation": {
+          "name": "PLAN-PLACEHOLDER",
+          "billingPeriod": {"length": "1", "unit": "M"},
+          "billingCycles": {"total": "12"}
+        },
+        "orderInformation": {
+          "amountDetails": {"billingAmount": "10.00", "currency": "USD"}
+        }
+      },
+      "response_notes": "Success shape: id (plan id), planInformation.status. Store the plan id for subscription create. Guidance only."
+    },
+    {
+      "id": "rbs_subscription",
+      "aliases": ["rbs subscription", "arb subscription", "create subscription"],
+      "title": "RBS subscription create (placeholders)",
+      "method": "POST",
+      "path": "/rbs/v1/subscriptions",
+      "request": {
+        "clientReferenceInformation": {"code": "ARB-PLACEHOLDER"},
+        "subscriptionInformation": {
+          "planId": "<RBS_PLAN_ID>",
+          "name": "SUB-PLACEHOLDER",
+          "startDate": "2026-12-16"
+        },
+        "paymentInformation": {
+          "customer": {"id": "<TMS_CUSTOMER_ID>"}
+        }
+      },
+      "response_notes": "Success shape: id (subscription id), subscriptionInformation.status. Persist ANET ARB subscriptionId → this id. This MCP does not send the request."
     },
     {
       "id": "webhook_subscribe",

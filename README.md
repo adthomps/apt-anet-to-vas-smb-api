@@ -6,7 +6,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 
 **Primary product:** guidance — not live transaction execution.
 
-## What it does (0.3.0)
+## What it does (0.3.1)
 
 | Tool | Purpose |
 |------|---------|
@@ -19,8 +19,8 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_integration_style_guide` | Hosted vs custom |
 | `list_vas_smb_apis` | Curated API catalog |
 | `map_anet_concept` | SIM/DPM/AIM/… → VAS with the same mapping depth as the table |
-| `get_field_map` | ANET fields → VAS fields (SIM/DPM, AIM/API, Relay, Silent Post, Invoicing, Simple Checkout, CIM) |
-| `get_integration_flow` | Step flows on sandbox/CAS or production (UC, Flex, custom REST, webhooks; Pay by Link/Invoicing pointers) |
+| `get_field_map` | ANET fields → VAS fields (SIM/DPM, AIM/API, Relay, Silent Post, Invoicing, Simple Checkout, CIM, ARB) |
+| `get_integration_flow` | Step flows on sandbox/CAS or production (UC, Flex, custom REST, CIM→TMS, ARB→RBS, webhooks; Pay by Link/Invoicing pointers) |
 | `get_api_sample` | Minimal request/response samples with placeholders only |
 | `get_auth_guidance` | **JWT and HTTP Signature**: headers/claims, digest, clock skew, common 401 causes |
 | `troubleshoot_integration` | Wrong host, auth mismatch, webhook signature, capture-context expiry, Flex vs UC |

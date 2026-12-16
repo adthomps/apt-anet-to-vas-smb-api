@@ -23,7 +23,7 @@ class SignaturePlan:
     )
     notes: str = (
         "Sign host + v-c-date + request-target + digest + v-c-merchant-id with HmacSHA256. "
-        "Older samples used Date; keep the header name consistent with the signed-headers list. "
+        "The signed date header is `v-c-date` (RFC 1123 GMT). "
         "Never embed the secret in source or MCP responses."
     )
 
@@ -51,7 +51,7 @@ def http_signature_code_change_suggestions(language: str = "python") -> str:
         return """### Code-change suggestions — HTTP Signature (Node.js)
 
 1. Swap ANET login/transaction key config for `VAS_SMB_MERCHANT_ID` / `VAS_SMB_API_KEY_ID` / `VAS_SMB_SECRET_KEY`.
-2. Add `signRequest({ method, path, body, host, merchantId, keyId, secret })` that sets `Date`, `Digest`, `v-c-merchant-id`, and `Signature`.
+2. Add `signRequest({ method, path, body, host, merchantId, keyId, secret })` that sets `v-c-date`, `Digest`, `host`, `v-c-merchant-id`, and `Signature`. The signature date header is `v-c-date`, matching the samples.
 3. Route all gateway calls through one signed `fetch`/`axios` wrapper so auth is not copy-pasted.
 4. Keep the secret only in server env / secret manager — never in browser bundles.
 """.strip()
@@ -59,7 +59,7 @@ def http_signature_code_change_suggestions(language: str = "python") -> str:
     return """### Code-change suggestions — HTTP Signature (Python)
 
 1. Replace ANET `api_login_id` / `transaction_key` with shared-secret env vars (see `.env.example`).
-2. Add `build_http_signature_headers(method, path, body)` using HMAC-SHA256 over the required header list.
+2. Add `build_http_signature_headers(method, path, body)` using HMAC-SHA256 over `host`, `v-c-date`, `request-target`, `digest`, and `v-c-merchant-id`. The signature date header is `v-c-date`.
 3. Centralize signing in one gateway client class used by payments, TMS, and reporting modules.
 4. Unit-test header construction with fixture bodies (no real secrets in fixtures).
 """.strip()

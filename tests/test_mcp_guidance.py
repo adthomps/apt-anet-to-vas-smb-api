@@ -12,7 +12,11 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
+from anet_vas_smb_mcp.services.http_signature import (  # noqa: E402
+    http_signature_code_change_suggestions,
+)
 from anet_vas_smb_mcp.tools import (  # noqa: E402
+    BlueprintToolHandler,
     CoverageToolHandler,
     MigrationToolHandler,
 )
@@ -66,6 +70,7 @@ class GuidanceMcpTests(unittest.TestCase):
         cls.guidance = load_guidance_catalog()
         cls.migration = MigrationToolHandler()
         cls.coverage = CoverageToolHandler()
+        cls.blueprint = BlueprintToolHandler()
 
     def test_tool_registry(self) -> None:
         names = set(mcp._tool_manager._tools.keys())  # noqa: SLF001
@@ -115,6 +120,8 @@ class GuidanceMcpTests(unittest.TestCase):
             ("Invoicing", "@visaacceptance/mcp"),
             ("Simple Checkout", "Pay by Link"),
             ("CIM", "customerProfileId"),
+            ("ARB", "/rbs/v1"),
+            ("AcceptUI", "Unified Checkout"),
         )
         for concept, needle in cases:
             out = self.coverage.get_field_map(concept)
@@ -140,6 +147,113 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("@visaacceptance/mcp", paylink)
         invoice = self.coverage.get_integration_flow("invoicing", "production")
         self.assertIn("@visaacceptance/mcp", invoice)
+
+    def test_production_flows_omit_sandbox_host(self) -> None:
+        for flow in ("aim", "uc", "flex", "webhook", "cim", "arb", "invoicing", "pay by link"):
+            for env in ("production", "live"):
+                out = self.coverage.get_integration_flow(flow, env)
+                self.assertNotIn(
+                    "apitest.visaacceptance.com",
+                    out,
+                    f"{flow}/{env}",
+                )
+                self.assertIn("api.visaacceptance.com", out, f"{flow}/{env}")
+        sandbox = self.coverage.get_integration_flow("aim", "sandbox")
+        self.assertIn("apitest.visaacceptance.com", sandbox)
+        self.assertNotIn("api.visaacceptance.com", sandbox)
+
+    def test_default_hosted_blueprint_is_sim_uc(self) -> None:
+        hosted = self.blueprint.draft_integration_blueprint(
+            style="hosted",
+            environment="sandbox",
+            auth_mode="both",
+            focus="payments",
+        )
+        self.assertIn("hosted_sim_dpm_to_uc_flex", hosted)
+        self.assertNotIn("hosted_relay_to_uc_flex_webhooks", hosted)
+        self.assertIn("Unified Checkout", hosted)
+        dpm = self.blueprint.draft_integration_blueprint(
+            style="hosted",
+            environment="sandbox",
+            auth_mode="jwt",
+            focus="DPM",
+        )
+        self.assertIn("flex_token_payment", dpm)
+
+    def test_cim_arb_maps_flows_and_blueprints(self) -> None:
+        cim = self.migration.map_anet_concept("CIM")
+        self.assertIn("companion mappings", cim.lower())
+        self.assertIn("TMS /tms/v2", cim)
+        tms_at = cim.find("TMS /tms/v2")
+        soap_at = cim.find("SOAP API")
+        self.assertTrue(tms_at != -1 and (soap_at == -1 or tms_at < soap_at))
+        arb = self.migration.map_anet_concept("ARB")
+        self.assertIn("companion mappings", arb.lower())
+        self.assertIn("/rbs/", arb.lower())
+        rbs_at = arb.find("/rbs/")
+        soap_at = arb.find("SOAP API")
+        self.assertTrue(rbs_at != -1 and (soap_at == -1 or rbs_at < soap_at))
+        self.assertNotIn("Unknown", arb)
+        cim_flow = self.coverage.get_integration_flow("cim", "sandbox")
+        self.assertIn("/tms/v2/customers", cim_flow)
+        arb_flow = self.coverage.get_integration_flow("arb", "production")
+        self.assertIn("/rbs/v1/plans", arb_flow)
+        tms_sample = self.coverage.get_api_sample("tms_customer", "sandbox")
+        self.assertIn("/tms/v2/customers", tms_sample)
+        rbs_sample = self.coverage.get_api_sample("rbs_subscription", "production")
+        self.assertIn("/rbs/v1/subscriptions", rbs_sample)
+        self.assertIn("api.visaacceptance.com", rbs_sample)
+        self.assertNotIn("apitest.visaacceptance.com", rbs_sample)
+        cim_bp = self.blueprint.draft_integration_blueprint(
+            style="custom",
+            environment="sandbox",
+            auth_mode="jwt",
+            focus="CIM",
+        )
+        self.assertIn("custom_cim_to_tms", cim_bp)
+        self.assertIn("cim_to_tms", cim_bp)
+        self.assertNotIn("custom_rest_payment_refund_void", cim_bp)
+        arb_bp = self.blueprint.draft_integration_blueprint(
+            style="custom",
+            environment="cas",
+            auth_mode="jwt",
+            focus="ARB",
+            blueprint_id="custom_arb_to_rbs",
+        )
+        self.assertIn("arb_to_rbs", arb_bp)
+        self.assertNotIn("custom_rest_payment_refund_void", arb_bp)
+
+    def test_false_maps_and_acceptui_alias(self) -> None:
+        mle = self.migration.map_anet_concept("MLE")
+        self.assertIn("no direct mapping", mle.lower())
+        self.assertNotIn("## Locked product mappings", mle)
+        self.assertNotIn("Silent Post → Webhooks", mle)
+        bare_api = self.migration.map_anet_concept("API")
+        self.assertIn("no direct mapping", bare_api.lower())
+        self.assertNotIn("## Locked product mappings", bare_api)
+        accept_ui = self.migration.map_anet_concept("AcceptUI")
+        self.assertIn("Unified Checkout", accept_ui)
+        self.assertIn("Flex", accept_ui)
+        accept_spaced = self.migration.map_anet_concept("Accept UI")
+        self.assertIn("Unified Checkout", accept_spaced)
+        cim_name = self.migration.map_anet_concept("Customer Information Manager")
+        self.assertIn("TMS", cim_name)
+
+    def test_http_signature_suggestions_use_v_c_date(self) -> None:
+        node = http_signature_code_change_suggestions("node")
+        python = http_signature_code_change_suggestions("python")
+        self.assertIn("v-c-date", node)
+        self.assertNotIn("`Date`", node)
+        self.assertNotRegex(node, r"sets `Date`")
+        self.assertIn("v-c-date", python)
+        suggested = self.blueprint.suggest_code_changes(
+            style="custom",
+            auth_mode="http_signature",
+            focus="AIM",
+            language="node",
+        )
+        self.assertIn("v-c-date", suggested)
+        self.assertNotIn("`Date`", suggested)
 
     def test_troubleshooting_tools(self) -> None:
         cases = (

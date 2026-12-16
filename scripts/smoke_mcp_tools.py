@@ -12,6 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
+from anet_vas_smb_mcp.services.http_signature import (  # noqa: E402
+    http_signature_code_change_suggestions,
+)
 from anet_vas_smb_mcp.tools import (  # noqa: E402
     BlueprintToolHandler,
     CoverageToolHandler,
@@ -80,9 +83,9 @@ def main() -> int:
 
     check(
         "guidance_catalog_coverage",
-        len(guidance_catalog.get("field_maps") or []) >= 7
-        and len(guidance_catalog.get("flows") or []) >= 6
-        and len(guidance_catalog.get("samples") or []) >= 10
+        len(guidance_catalog.get("field_maps") or []) >= 8
+        and len(guidance_catalog.get("flows") or []) >= 8
+        and len(guidance_catalog.get("samples") or []) >= 14
         and len(guidance_catalog.get("troubleshooting") or []) >= 6,
         "field_maps/flows/samples/troubleshooting counts",
     )
@@ -132,6 +135,7 @@ def main() -> int:
         ("Simple Checkout", "Pay by Link", "Direct Post Method"),
         ("Relay Response", "and/or Webhooks", None),
         ("Silent Post", "Webhook", "Relay Response"),
+        ("AcceptUI", "Unified Checkout", "Silent Post"),
     ]:
         out = m.map_anet_concept(concept)
         lowered = out.lower()
@@ -142,6 +146,43 @@ def main() -> int:
         ok = ok and not missing and "get_field_map" in lowered
         detail = out[:160] if not missing else f"missing={missing}"
         check(f"map_anet_concept:{concept}", ok, detail)
+
+    mle = m.map_anet_concept("MLE")
+    check(
+        "map_anet_concept:MLE_not_silent_post",
+        "no direct mapping" in mle.lower()
+        and "## Locked product mappings" not in mle
+        and "Silent Post → Webhooks" not in mle,
+        mle[:200],
+    )
+    bare_api = m.map_anet_concept("API")
+    check(
+        "map_anet_concept:bare_API",
+        "no direct mapping" in bare_api.lower() and "## Locked product mappings" not in bare_api,
+        bare_api[:200],
+    )
+    cim_map = m.map_anet_concept("CIM")
+    check(
+        "map_anet_concept:CIM_companion",
+        "companion mappings" in cim_map.lower()
+        and "TMS /tms/v2" in cim_map
+        and (
+            "SOAP API" not in cim_map
+            or cim_map.find("TMS /tms/v2") < cim_map.find("SOAP API")
+        ),
+        cim_map[:200],
+    )
+    arb_map = m.map_anet_concept("ARB")
+    check(
+        "map_anet_concept:ARB_companion",
+        "companion mappings" in arb_map.lower()
+        and "/rbs/" in arb_map.lower()
+        and (
+            "SOAP API" not in arb_map
+            or arb_map.find("/rbs/") < arb_map.find("SOAP API")
+        ),
+        arb_map[:200],
+    )
 
     blueprints = b.list_blueprints()
     check(
@@ -194,10 +235,64 @@ def main() -> int:
         bp2[:220],
     )
 
+    bp_hosted_default = b.draft_integration_blueprint(
+        style="hosted",
+        environment="sandbox",
+        auth_mode="both",
+        focus="payments",
+    )
+    check(
+        "draft_integration_blueprint:hosted_payments_default",
+        "hosted_sim_dpm_to_uc_flex" in bp_hosted_default
+        and "hosted_relay_to_uc_flex_webhooks" not in bp_hosted_default
+        and "Unified Checkout" in bp_hosted_default,
+        bp_hosted_default[:220],
+    )
+    bp_cim = b.draft_integration_blueprint(
+        style="custom",
+        environment="sandbox",
+        auth_mode="jwt",
+        focus="CIM",
+    )
+    check(
+        "draft_integration_blueprint:cim",
+        "custom_cim_to_tms" in bp_cim
+        and "cim_to_tms" in bp_cim
+        and "custom_rest_payment_refund_void" not in bp_cim,
+        bp_cim[:220],
+    )
+    bp_arb = b.draft_integration_blueprint(
+        style="custom",
+        environment="sandbox",
+        auth_mode="jwt",
+        focus="ARB",
+        blueprint_id="custom_arb_to_rbs",
+    )
+    check(
+        "draft_integration_blueprint:arb",
+        "custom_arb_to_rbs" in bp_arb
+        and "arb_to_rbs" in bp_arb
+        and "custom_rest_payment_refund_void" not in bp_arb,
+        bp_arb[:220],
+    )
+
     sug = b.suggest_code_changes(
         style="hosted", auth_mode="both", focus="Simple Checkout", language="python"
     )
     check("suggest_code_changes:simple_checkout", "Pay by Link" in sug, sug[:220])
+
+    node_sig = http_signature_code_change_suggestions("node")
+    node_sug = b.suggest_code_changes(
+        style="custom", auth_mode="http_signature", focus="AIM", language="node"
+    )
+    check(
+        "suggest_code_changes:node_v_c_date",
+        "v-c-date" in node_sig
+        and "`Date`" not in node_sig
+        and "v-c-date" in node_sug
+        and "`Date`" not in node_sug,
+        node_sig[:220],
+    )
 
     field_cases = [
         ("SIM", "x_tran_key", "Unified Checkout"),
@@ -208,6 +303,8 @@ def main() -> int:
         ("Invoicing", "/invoicing/v2", "@visaacceptance/mcp"),
         ("Simple Checkout", "Pay by Link", "@visaacceptance/mcp"),
         ("CIM", "customerProfileId", "TMS"),
+        ("ARB", "/rbs/v1", "TMS"),
+        ("AcceptUI", "Unified Checkout", "Flex"),
     ]
     for concept, expect_a, expect_b in field_cases:
         out = c.get_field_map(concept)
@@ -224,13 +321,18 @@ def main() -> int:
         ("webhook", "production", "v-c-signature"),
         ("pay by link", "sandbox", "@visaacceptance/mcp"),
         ("invoicing", "production", "@visaacceptance/mcp"),
+        ("cim", "sandbox", "/tms/v2/customers"),
+        ("arb", "production", "/rbs/v1/plans"),
+        ("aim", "live", "/pts/v2/payments"),
     ]
     for flow, env, needle in flow_cases:
         out = c.get_integration_flow(flow, env)
-        host = "api.visaacceptance.com" if env == "production" else "apitest.visaacceptance.com"
+        production = env in {"production", "live"}
+        host = "api.visaacceptance.com" if production else "apitest.visaacceptance.com"
+        other = "apitest.visaacceptance.com" if production else "api.visaacceptance.com"
         check(
             f"get_integration_flow:{flow}:{env}",
-            needle.lower() in out.lower() and host in out,
+            needle.lower() in out.lower() and host in out and other not in out,
             out[:200],
         )
 
@@ -245,6 +347,9 @@ def main() -> int:
         ("webhook_subscribe", "webhookUrl"),
         ("pay_by_link_pointer", "@visaacceptance/mcp"),
         ("invoice_pointer", "@visaacceptance/mcp"),
+        ("tms_customer", "/tms/v2/customers"),
+        ("rbs_plan", "/rbs/v1/plans"),
+        ("rbs_subscription", "/rbs/v1/subscriptions"),
     ]
     secretish = (
         "begin private",
@@ -283,6 +388,8 @@ def main() -> int:
             placeholder_failures.append(sample_id + ":secretish")
         if "api.visaacceptance.com" not in out:
             placeholder_failures.append(sample_id + ":prod-host")
+        if "apitest.visaacceptance.com" in out:
+            placeholder_failures.append(sample_id + ":sandbox-host")
     check(
         "samples_placeholders_only",
         bool(all_sample_ids) and not placeholder_failures,

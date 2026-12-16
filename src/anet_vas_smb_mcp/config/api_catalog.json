@@ -64,7 +64,7 @@
   "product_mappings": [
     {
       "id": "sim_dpm_to_uc_flex",
-      "anet": ["SIM", "DPM", "SIM / Hosted Payment Form", "DPM / Direct Post Method"],
+      "anet": ["SIM", "DPM", "SIM / Hosted Payment Form", "DPM / Direct Post Method", "AcceptUI", "Accept UI", "Accept.js", "Accept Hosted"],
       "vas": ["Unified Checkout", "Flex"],
       "vas_apis": ["unified_checkout", "flex"],
       "style": "hosted",
@@ -424,7 +424,7 @@
       "compass_id": "accept-hosted"
     },
     {
-      "anet": "Customer / CIM profiles",
+      "anet": "Customer / CIM profiles / Customer Information Manager",
       "vas": "TMS /tms/v2/customers and payment-instruments",
       "notes": "Compass id=cim: Token Management Service replaces CIM; card move needs secure provider export/import",
       "styles": ["custom"],
@@ -450,9 +450,9 @@
       "styles": ["custom", "hosted"]
     },
     {
-      "anet": "ARB subscriptions",
+      "anet": "ARB subscriptions / Automatic Recurring Billing",
       "vas": "Subscription Billing /rbs/v1/*",
-      "notes": "Plans + subscriptions REST resources",
+      "notes": "Plans + subscriptions REST resources. Companion to custom REST; do not port SOAP ARB.",
       "styles": ["custom"]
     }
   ],

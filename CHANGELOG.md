@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 — 2026-12-16
+
+- Flow steps are parameterized by environment. Production/live bodies use
+  `https://api.visaacceptance.com`; sandbox/CAS bodies use `https://apitest.visaacceptance.com`.
+- Default hosted `focus=payments` blueprint is SIM/UC (`hosted_sim_dpm_to_uc_flex`), not Relay Response.
+- CIM→TMS and ARB→RBS maps, flows, and placeholder samples. Those blueprints hint the companion flows.
+- Matching no longer uses notes. `MLE` and bare `API` stay unmapped. `AcceptUI` aliases the SIM/DPM UC or Flex path.
+- Node and Python HTTP Signature suggestions use `v-c-date`.
+- Tests and smoke cover the five refinements. Locked destinations are unchanged.
+
 ## 0.3.0 — 2026-12-16
 
 - Integrator coverage (guidance only): field maps, destination step flows, JWT/HTTP Signature

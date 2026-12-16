@@ -22,7 +22,7 @@ class CoverageToolHandler:
                 "Available field maps:\n"
                 + "\n".join(f"- `{k}`" for k in known)
                 + "\n\nTry `SIM`, `AIM`, `Relay Response`, `Silent Post`, `Invoicing`, "
-                "`Simple Checkout`, or `CIM`."
+                "`Simple Checkout`, `CIM`, `ARB`, or `AcceptUI`."
             )
         lines = ["# ANET → VAS field maps", ""]
         for row in hits:
@@ -63,6 +63,8 @@ class CoverageToolHandler:
             known = [str(row.get("id")) for row in flows]
             return errors.unknown_topic(flow, known)
         host = (catalog.get("hosts") or {}).get("production" if env == "production" else "sandbox")
+        hostname = str(host).replace("https://", "")
+        env_label = "production" if env == "production" else "sandbox/CAS"
         lines = [
             f"# Integration flow ({env})",
             "",
@@ -82,7 +84,9 @@ class CoverageToolHandler:
                 )
             lines.append("")
             for idx, step in enumerate(row.get("steps") or [], start=1):
-                lines.append(f"{idx}. {step}")
+                lines.append(
+                    f"{idx}. {_render_env_text(str(step), env, str(host), hostname, env_label)}"
+                )
             lines.append("")
         lines.append(
             "Next: `get_auth_guidance`, `get_api_sample`, then `draft_integration_blueprint` → `suggest_code_changes`."
@@ -106,7 +110,8 @@ class CoverageToolHandler:
             known = [str(row.get("id")) for row in samples]
             return errors.unknown_topic(sample_id, known)
         host = (catalog.get("hosts") or {}).get("production" if env == "production" else "sandbox")
-        hostname = host.replace("https://", "")
+        hostname = str(host).replace("https://", "")
+        env_label = "production" if env == "production" else "sandbox/CAS"
         lines = [
             f"# API sample: {hit.get('title')}",
             "",
@@ -149,8 +154,16 @@ class CoverageToolHandler:
             lines.append(json.dumps(hit.get("request"), indent=2))
             lines.append("```")
             lines.append("")
-        lines.append("## Response notes")
-        lines.append(str(hit.get("response_notes") or ""))
+            lines.append("## Response notes")
+            lines.append(
+                _render_env_text(
+                    str(hit.get("response_notes") or ""),
+                    env,
+                    str(host),
+                    hostname,
+                    env_label,
+                )
+            )
         if "pointer" in str(hit.get("id")):
             lines.append("")
             lines.append(
@@ -274,6 +287,30 @@ def _render_jwt_impl(item: dict[str, Any]) -> list[str]:
     for cause in item.get("common_401") or []:
         lines.append(f"  - {cause}")
     return lines
+
+
+def _render_env_text(
+    text: str,
+    env: str,
+    host: str,
+    hostname: str,
+    env_label: str,
+) -> str:
+    """Substitute environment placeholders and drop the other host from this draft."""
+    rendered = (
+        text.replace("{host}", host)
+        .replace("{hostname}", hostname)
+        .replace("{env_label}", env_label)
+    )
+    sandbox_host = "https://apitest.visaacceptance.com"
+    production_host = "https://api.visaacceptance.com"
+    if env == "production":
+        rendered = rendered.replace(sandbox_host, production_host)
+        rendered = rendered.replace("apitest.visaacceptance.com", "api.visaacceptance.com")
+    else:
+        rendered = rendered.replace(production_host, sandbox_host)
+        rendered = rendered.replace("api.visaacceptance.com", "apitest.visaacceptance.com")
+    return rendered
 
 
 def _normalize_env(environment: str) -> str | None:

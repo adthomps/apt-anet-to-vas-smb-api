@@ -80,12 +80,8 @@ class MigrationToolHandler:
         hits = [
             m
             for m in mappings
-            if _term_matches(needle, m.get("anet", "").lower())
-            or _term_matches(needle, m.get("vas", "").lower())
-            or (
-                len(needle) >= 4
-                and needle in m.get("notes", "").lower()
-            )
+            if _term_matches(needle, str(m.get("anet") or "").lower())
+            or _term_matches(needle, str(m.get("vas") or "").lower())
         ]
         if not product_hits and not hits:
             known = [m.get("anet", "") for m in mappings]
@@ -101,16 +97,25 @@ class MigrationToolHandler:
                 + "\n\nTry `SIM`, `DPM`, `AIM`, `Simple Checkout`, `Invoicing`, `CIM`, `ARB`."
             )
         lines = ["# ANET → VAS mapping results", ""]
+        companion_hits, remaining_hits = _split_companion_hits(needle, hits)
+        if companion_hits:
+            lines.append("## Companion mappings")
+            lines.append("")
+            for hit in companion_hits:
+                lines.append(f"### {hit.get('anet')}")
+                lines.append(f"- **VAS**: {hit.get('vas')}")
+                lines.append(f"- **Notes**: {hit.get('notes')}")
+                lines.append("")
         if product_hits:
             lines.append("## Locked product mappings")
             lines.append("")
             for row in product_hits:
                 lines.extend(_render_locked_mapping(row))
                 lines.append("")
-        if hits:
+        if remaining_hits:
             lines.append("## Catalog detail")
             lines.append("")
-            for hit in hits:
+            for hit in remaining_hits:
                 lines.append(f"### {hit.get('anet')}")
                 lines.append(f"- **VAS**: {hit.get('vas')}")
                 lines.append(f"- **Notes**: {hit.get('notes')}")
@@ -120,7 +125,7 @@ class MigrationToolHandler:
                 "## Next MCP calls",
                 "",
                 f"- `get_field_map` with anet_concept=`{anet_concept}`",
-                "- `get_integration_flow` for the locked destination (UC, Flex, custom REST, webhooks, or pointers)",
+                "- `get_integration_flow` for the locked destination (UC, Flex, custom REST, CIM→TMS, ARB→RBS, webhooks, or pointers)",
                 "- `get_auth_guidance` for JWT and HTTP Signature",
                 "- `get_api_sample` for placeholder request/response shapes",
                 "- `draft_integration_blueprint` then `suggest_code_changes`",
@@ -399,11 +404,48 @@ def _match_product_mappings(
     for row in rows:
         anet_terms = [str(a).lower() for a in (row.get("anet") or [])]
         vas_terms = [str(v).lower() for v in (row.get("vas") or [])]
-        extra = [str(row.get("id") or "").lower(), str(row.get("notes") or "").lower()]
+        extra = [str(row.get("id") or "").lower()]
         terms = anet_terms + vas_terms + extra
         if any(_term_matches(needle, t) for t in terms if t):
             hits.append(row)
     return hits
+
+
+_EXACT_ONLY_NEEDLES = {"api", "mle"}
+_CIM_NEEDLES = {
+    "cim",
+    "tms",
+    "customer profile",
+    "customerpaymentprofile",
+    "customer information manager",
+}
+_ARB_NEEDLES = {
+    "arb",
+    "rbs",
+    "recurring billing",
+    "automatic recurring billing",
+    "subscription billing",
+    "arb subscriptions",
+}
+
+
+def _split_companion_hits(
+    needle: str, hits: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    companions: list[dict[str, Any]] = []
+    remaining: list[dict[str, Any]] = []
+    cim_query = needle in _CIM_NEEDLES or needle.startswith("cim")
+    arb_query = needle in _ARB_NEEDLES or needle.startswith("arb")
+    for hit in hits:
+        vas = str(hit.get("vas") or "").lower()
+        anet = str(hit.get("anet") or "").lower()
+        is_cim = "/tms/" in vas or vas.startswith("tms") or anet.startswith("customer")
+        is_arb = "/rbs/" in vas or anet.startswith("arb")
+        if (cim_query and is_cim) or (arb_query and is_arb):
+            companions.append(hit)
+        else:
+            remaining.append(hit)
+    return companions, remaining
 
 
 def _term_matches(needle: str, term: str) -> bool:
@@ -414,6 +456,9 @@ def _term_matches(needle: str, term: str) -> bool:
         return False
     if needle == term:
         return True
+    if needle in _EXACT_ONLY_NEEDLES:
+        # Bare API / MLE must not ride whole-word containment inside longer names.
+        return False
     # Prefer whole-word containment in either direction.
     if re.search(rf"(?<![a-z0-9]){re.escape(needle)}(?![a-z0-9])", term):
         return True
