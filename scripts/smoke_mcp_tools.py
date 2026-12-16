@@ -18,6 +18,7 @@ from anet_vas_smb_mcp.utils.catalog import load_api_catalog  # noqa: E402
 
 def main() -> int:
     load_api_catalog.cache_clear()
+    catalog = load_api_catalog()
     m = MigrationToolHandler()
     b = BlueprintToolHandler()
     results: list[dict] = []
@@ -26,6 +27,22 @@ def main() -> int:
         results.append({"tool": name, "ok": ok, "detail": detail[:240]})
         status = "PASS" if ok else "FAIL"
         print(f"[{status}] {name}: {detail[:200]}")
+
+    required_fields = catalog.get("mapping_depth_fields") or []
+    incomplete = []
+    for row in catalog.get("product_mappings") or []:
+        missing_fields = [f for f in required_fields if not row.get(f)]
+        if missing_fields:
+            incomplete.append(f"{row.get('id')}:{missing_fields}")
+    check(
+        "catalog_mapping_depth",
+        bool(required_fields)
+        and not incomplete
+        and len(catalog.get("product_mappings") or []) == 6,
+        "fields=" + ",".join(required_fields)
+        if not incomplete
+        else "incomplete=" + ";".join(incomplete),
+    )
 
     tool_names = sorted(mcp._tool_manager._tools.keys())  # noqa: SLF001
     check(
@@ -40,13 +57,36 @@ def main() -> int:
         "SIM, DPM" in table
         and "Simple Checkout" in table
         and "Direct custom API REST" in table
-        and "Relay Response" in table
-        and "Silent Post" in table,
+        and         "Relay Response" in table
+        and "Silent Post" in table
+        and "When to pick which product" in table
+        and "What ANET pieces go away" in table
+        and "Do not duplicate" in table
+        and "apitest.visaacceptance.com" in table
+        and "@visaacceptance/mcp" in table,
         table.splitlines()[0] + " … " + str(len(table)) + " chars",
     )
 
+    depth_needles = [
+        "when to pick which product",
+        "what anet pieces go away",
+        "what replaces them",
+        "auth (jwt and http signature)",
+        "sandbox / cas",
+        "production",
+        "code-change hints",
+        "hosted:",
+        "custom:",
+        "do not duplicate",
+        "@visaacceptance/mcp",
+        "apitest.visaacceptance.com",
+        "api.visaacceptance.com",
+        "http signature",
+        "jwt",
+    ]
+
     for concept, expect, forbid in [
-        ("SIM", "Unified Checkout", "Pay by Link"),
+        ("SIM", "Unified Checkout", "Simple Checkout / Payment Button"),
         ("DPM", "Flex", None),
         ("AIM", "custom", None),
         ("SOAP", "REST", None),
@@ -56,10 +96,14 @@ def main() -> int:
         ("Silent Post", "Webhook", "Relay Response"),
     ]:
         out = m.map_anet_concept(concept)
-        ok = expect.lower() in out.lower() and (
-            forbid is None or forbid.lower() not in out.lower()
+        lowered = out.lower()
+        ok = expect.lower() in lowered and (
+            forbid is None or forbid.lower() not in lowered
         )
-        check(f"map_anet_concept:{concept}", ok, out[:180])
+        missing = [n for n in depth_needles if n not in lowered]
+        ok = ok and not missing
+        detail = out[:160] if not missing else f"missing={missing}"
+        check(f"map_anet_concept:{concept}", ok, detail)
 
     blueprints = b.list_blueprints()
     check(

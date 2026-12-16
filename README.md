@@ -6,19 +6,19 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 
 **Primary product:** guidance — not live transaction execution.
 
-## What it does (0.2.0)
+## What it does (0.2.2)
 
 | Tool | Purpose |
 |------|---------|
 | `get_integration_overview` | Platform briefing + workflow |
-| `get_product_mapping_table` | Locked ANET → VAS product table |
+| `get_product_mapping_table` | Locked destinations plus pick rules, retired ANET pieces, replacements, auth, env, hosted/custom hints, `@visaacceptance/mcp` non-duplication |
 | `list_blueprints` | Curated hosted/custom blueprints |
 | `draft_integration_blueprint` | Markdown blueprint for a style/env/auth/focus |
 | `suggest_code_changes` | File-level change suggestions |
 | `get_environment_guide` | Sandbox/CAS vs production |
 | `get_integration_style_guide` | Hosted vs custom |
 | `list_vas_smb_apis` | Curated API catalog |
-| `map_anet_concept` | SIM/DPM/AIM/… → VAS (locked products first) |
+| `map_anet_concept` | SIM/DPM/AIM/… → VAS with the same mapping depth as the table |
 | `get_auth_guidance` | **JWT and HTTP Signature** (both supported) |
 | `get_migration_checklist` | Cutover checklist |
 | `get_code_template` | Placeholder sketches (env names only) |
@@ -34,6 +34,8 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | Simple Checkout | Pay by Link |
 | Relay Response | Unified Checkout or Flex and/or Webhooks |
 | Silent Post | Webhooks |
+
+Each locked path also returns: when to pick UC vs Flex (and when Webhooks are required with Relay Response); ANET pieces that go away; replacements; JWT and HTTP Signature notes; sandbox/CAS (`apitest.visaacceptance.com`) vs production; hosted vs custom code-change hints; and a reminder not to duplicate `@visaacceptance/mcp` for Invoicing / Pay by Link.
 
 ## Quick start (light POC)
 

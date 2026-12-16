@@ -52,6 +52,15 @@
       "primary_apis": ["payments", "tms", "transaction_search", "subscriptions", "boarding"]
     }
   ],
+  "mapping_depth_fields": [
+    "when_to_pick",
+    "anet_retired",
+    "replacements",
+    "auth_notes",
+    "environments",
+    "code_change_hints",
+    "do_not_duplicate"
+  ],
   "product_mappings": [
     {
       "id": "sim_dpm_to_uc_flex",
@@ -61,7 +70,41 @@
       "style": "hosted",
       "compass_ids": ["sim", "dpm", "int-checkout"],
       "effort": "Medium",
-      "notes": "Locked: SIM/DPM → Unified Checkout or Flex. Compass: SIM is legacy hosted form with fingerprinted fields; DPM posts card fields that must move to hosted/tokenized capture. Integrator path uses POST /uc/v1/sessions + VAS.UnifiedCheckout(sessionJWT)."
+      "notes": "Locked: SIM/DPM → Unified Checkout or Flex. Compass: SIM is a legacy hosted form with fingerprinted fields; DPM posts card fields that must move to hosted/tokenized capture. Integrator path uses POST /uc/v1/sessions + VAS.UnifiedCheckout(sessionJWT). Compass also lists Secure Acceptance (SIM) and Microform (DPM); locked MCP target stays UC or Flex.",
+      "when_to_pick": {
+        "unified_checkout": "Pick Unified Checkout when you want a Visa-hosted checkout widget (cart, wallets, 3-D Secure) and can make a small server call to create a capture context. This is the default for SIM-style hosted forms.",
+        "flex": "Pick Flex when you must keep your own page chrome and only need tokenized card fields (Flex Microform). Use Flex if PCI scope on your page should stay SAQ-A and you do not want a full UC widget.",
+        "webhooks_required": "Webhooks are not required for checkout completion if your server reads the UC/Flex result and confirms on a return URL you own. Add Webhooks when fulfillment must not depend on the browser return (order confirmation, delayed capture, missed redirect)."
+      },
+      "anet_retired": [
+        "SIM hosted payment form POST (fingerprinted x_ fields)",
+        "DPM Direct Post card fields on your page",
+        "x_login / API Login ID in the form",
+        "x_tran_key / Transaction Key / MD5 or HMAC fingerprint hash",
+        "x_fp_hash, x_fp_sequence, x_fp_timestamp",
+        "x_relay_url / Relay Response return page used as the payment result",
+        "x_receipt_link_url as the only success path"
+      ],
+      "replacements": [
+        "Server: POST /uc/v1/sessions → capture context / session JWT (Unified Checkout)",
+        "Browser: VAS.UnifiedCheckout(sessionJWT) or Flex hosted fields + Flex JWT",
+        "Transient token / Flex payment-details instead of raw PAN on your server",
+        "Optional Webhooks (unifiedCheckout / uc.orders.transactionresults) for server confirmation",
+        "REST auth (HTTP Signature or JWT) for every server call — never sign in the browser"
+      ],
+      "auth_notes": {
+        "http_signature": "Sandbox/CAS or production REST Shared Secret (merchant ID + Key ID + shared secret). Use only on the server that creates the UC session or Flex context. Acceptable for POC; plan JWT by September 2026.",
+        "jwt": "Preferred for new hosted work and MLE. P12 + Key ID signs POST /uc/v1/sessions and Flex session calls. Browser never sees the P12."
+      },
+      "environments": {
+        "sandbox": "Use https://apitest.visaacceptance.com (CAS/test). Separate REST keys. Test PANs only. Dual-run until SIM/DPM URLs are gone.",
+        "production": "Use https://api.visaacceptance.com with production keys. Cut over hosts, keys, and UC/Flex origins together. Do not reuse sandbox P12 or shared secret."
+      },
+      "code_change_hints": {
+        "hosted": "Remove SIM form post and DPM card inputs. Add POST /checkout/session that creates UC or Flex context. Frontend loads clientLibrary from the session. Replace Relay result page with server confirm + optional webhook.",
+        "custom": "If the same app also charges server-side, keep Payments REST for AIM separately. Do not POST DPM card data to /pts/v2/payments from the browser."
+      },
+      "do_not_duplicate": "This MCP drafts the SIM/DPM → UC/Flex blueprint only. Do not treat it as a live checkout executor. Invoicing and Pay by Link live tools already exist on @visaacceptance/mcp — do not rebuild those here."
     },
     {
       "id": "aim_anet_api_to_custom_rest",
@@ -71,7 +114,42 @@
       "style": "custom",
       "compass_ids": ["aim", "xml-json", "soap", "int-multi"],
       "effort": "High",
-      "notes": "Locked: AIM + ANET API (XML/JSON/SOAP) → direct custom REST. Compass: AIM x_ name-value posts have no VAS equivalent — rewrite to POST /pts/v2/payments; XML/JSON createTransactionRequest needs new shapes/status codes; SOAP ARB/CIM should rewrite to REST Payments + RBS + TMS rather than porting SOAP."
+      "notes": "Locked: AIM + ANET API (XML/JSON/SOAP) → direct custom REST. Compass: AIM x_ name-value posts have no VAS equivalent — rewrite to POST /pts/v2/payments; XML/JSON createTransactionRequest needs new shapes/status codes; SOAP ARB/CIM should rewrite to REST Payments + RBS + TMS rather than porting SOAP. Credentials move from merchantAuthentication in the body to HTTP headers.",
+      "when_to_pick": {
+        "unified_checkout": "Do not replace AIM with UC unless you are changing the product to hosted capture. AIM is a server API and stays on custom REST.",
+        "flex": "Not the AIM destination. Flex is for browser card fields, not server charge/void/refund.",
+        "webhooks_required": "Optional for request/response AIM today. Add Webhooks if you currently rely on Silent Post for settlement or auth-result jobs."
+      },
+      "anet_retired": [
+        "AIM x_ name-value posts (x_login, x_tran_key, x_type, x_amount, …)",
+        "createTransactionRequest XML and JSON envelopes",
+        "SOAP transaction / ARB / CIM endpoints",
+        "merchantAuthentication.name and transactionKey inside the request body",
+        "Single host https://api.authorize.net/xml/v1/request.api (and apitest) with operation in the root element",
+        "Numeric responseCode 1/2/3/4 as a one-to-one map",
+        "ANET transId as the only follow-up identifier"
+      ],
+      "replacements": [
+        "POST /pts/v2/payments (processingInformation.capture true = sale, false = auth-only)",
+        "POST /pts/v2/payments/{id}/captures, /refunds, /reversals; POST /pts/v2/captures/{id}/voids",
+        "clientReferenceInformation.code instead of refId (not a duplicate-charge lock by itself)",
+        "Response id + status (AUTHORIZED, DECLINED, PENDING) instead of transId + responseCode",
+        "HTTP Signature or JWT headers; v-c-merchant-id is the transacting MID",
+        "SOAP ARB → /rbs/v1; SOAP CIM charge → TMS customer token on /pts/v2/payments"
+      ],
+      "auth_notes": {
+        "http_signature": "Replace API Login + Transaction Key with merchant ID + REST Key ID + shared secret. Sign host, v-c-date, request-target, digest, v-c-merchant-id. JSON only — no XML body.",
+        "jwt": "Authorization: Bearer signed JWT from P12. Required direction for MLE. Partners also send clientReferenceInformation.partner.solutionId and the transacting merchant on v-c-merchant-id."
+      },
+      "environments": {
+        "sandbox": "https://apitest.visaacceptance.com (CAS/test). New sandbox REST keys; ANET sandbox login/key are not reused.",
+        "production": "https://api.visaacceptance.com. Production REST keys. Map both hosts in config; never point CAS keys at the live host."
+      },
+      "code_change_hints": {
+        "hosted": "Keep hosted capture on UC/Flex if the shop also uses SIM/DPM. AIM rewrite is the server client, not the checkout widget.",
+        "custom": "One gateway adapter: drop XML/SOAP builders, map sale/auth/capture/refund/void, store VAS ids, look up before retry on timeout. Official REST SDK preferred for signing."
+      },
+      "do_not_duplicate": "Do not implement live Payments calls in this MCP. @visaacceptance/mcp covers live Invoicing and Pay by Link only — it is not a substitute for custom REST Payments guidance."
     },
     {
       "id": "invoicing_to_invoicing",
@@ -81,7 +159,35 @@
       "style": "hosted",
       "compass_ids": ["invoicing"],
       "effort": "Low",
-      "notes": "Locked: Invoicing → Invoicing (Visa Acceptance for SMB Portal + Invoicing API /invoicing/v2). Compass: on by default in new accounts; main work is moving open invoices, templates, branding, and reminders."
+      "notes": "Locked: Invoicing → Invoicing (Visa Acceptance for SMB Portal + Invoicing API /invoicing/v2). Compass: on by default in new accounts; main work is moving open invoices, templates, branding, and reminders. Recreate open ANET invoices, then cancel the originals.",
+      "when_to_pick": {
+        "unified_checkout": "Not the invoicing destination. Use UC only if the merchant is abandoning invoices for on-site checkout.",
+        "flex": "Not used for invoicing.",
+        "webhooks_required": "Optional. Use Webhooks if staff should not poll invoice paid status. Portal can stay manual for small shops."
+      },
+      "anet_retired": [
+        "Authorize.net Merchant Interface invoice create/send as the system of record",
+        "ANET invoice payment links and PDF templates after cutover",
+        "API Login + Transaction Key on any custom invoice API client"
+      ],
+      "replacements": [
+        "Visa Acceptance for SMB Portal Invoicing (templates, branding, reminders)",
+        "/invoicing/v2 create, get, update, delivery, cancelation",
+        "Open-invoice move: recreate in VAS, then cancel the ANET invoice"
+      ],
+      "auth_notes": {
+        "http_signature": "Portal invoicing needs no API signing. Custom invoice automation signs /invoicing/v2 with HTTP Signature using sandbox or production REST keys.",
+        "jwt": "Same invoice APIs with JWT/P12 when the integration is JWT-based. Keep keys server-side."
+      },
+      "environments": {
+        "sandbox": "Create and send test invoices against CAS/sandbox Portal + https://apitest.visaacceptance.com.",
+        "production": "Production Portal + https://api.visaacceptance.com. Do not mix sandbox invoice IDs into live books."
+      },
+      "code_change_hints": {
+        "hosted": "Ops: recreate templates and open invoices in the SMB Portal. Custom code: swap ANET invoice client for /invoicing/v2.",
+        "custom": "If a job creates invoices over ANET XML/JSON, rewrite to Invoicing REST; do not keep createTransactionRequest for invoice pay."
+      },
+      "do_not_duplicate": "Do not build a second live Invoicing MCP. Official @visaacceptance/mcp already exposes invoices.create/list/get/send/cancel. This server only drafts the move."
     },
     {
       "id": "simple_checkout_to_pay_by_link",
@@ -91,7 +197,36 @@
       "style": "hosted",
       "compass_ids": ["simple-checkout", "paylink", "int-paylink"],
       "effort": "Low",
-      "notes": "Locked: Simple Checkout → Pay by Link (POST /ipl/v2/payment-links). Compass: recreate buttons/links/QR as Pay by Link (fixed or customer-set price); share as URL, QR, or HTML button. UC remains available later if a full cart/wallets checkout is needed — not a change to this locked target."
+      "notes": "Locked: Simple Checkout → Pay by Link (POST /ipl/v2/payment-links). Compass: recreate buttons/links/QR as Pay by Link (fixed or customer-set price); share as URL, QR, or HTML button. UC remains available later if a full cart/wallets checkout is needed — that is a later product choice, not a change to this lock.",
+      "when_to_pick": {
+        "unified_checkout": "Stay on Pay by Link for button/link/QR collection. Move to Unified Checkout later only if the merchant needs an on-site cart and wallets.",
+        "flex": "Not the Simple Checkout destination.",
+        "webhooks_required": "Optional for a shared link. Use Webhooks if fulfillment cannot wait for staff to open the link dashboard."
+      },
+      "anet_retired": [
+        "Authorize.net Simple Checkout / Payment Button form HTML",
+        "Hosted button redirect URLs back to the merchant site as the only paid signal",
+        "ANET payment-link URLs in email templates, site buttons, and printed QR codes"
+      ],
+      "replacements": [
+        "Pay by Link hosted URL (fixed or customer-set amount)",
+        "Share as URL, QR, or HTML button; Portal can create links with no code",
+        "Optional POST /ipl/v2/payment-links for platforms that mint links per merchant",
+        "Optional Webhooks when a paid-link event must update the order"
+      ],
+      "auth_notes": {
+        "http_signature": "No-code Portal links need no API auth. API-created links sign /ipl/v2 with HTTP Signature.",
+        "jwt": "API-created links with JWT/P12. Same sandbox vs production key split as other REST calls."
+      },
+      "environments": {
+        "sandbox": "Mint test links on CAS/sandbox against https://apitest.visaacceptance.com. Replace sandbox ANET buttons before production cutover.",
+        "production": "Production links and QR codes on https://api.visaacceptance.com. Reprint or edit any QR/email that still points at Authorize.net."
+      },
+      "code_change_hints": {
+        "hosted": "Replace button snippets and printed QRs. Lowest-effort path is Portal Pay by Link with no custom code.",
+        "custom": "If a platform creates ANET Simple Checkout buttons, call /ipl/v2/payment-links and store the returned hosted URL per merchant."
+      },
+      "do_not_duplicate": "Do not ship a second live Pay by Link tool surface. @visaacceptance/mcp already has paymentLinks.create/list/get/update. This MCP only drafts the Simple Checkout move."
     },
     {
       "id": "relay_response_to_uc_flex_webhooks",
@@ -101,7 +236,38 @@
       "style": "hosted",
       "compass_ids": ["sim", "int-checkout", "webhooks", "int-webhooks"],
       "effort": "Medium",
-      "notes": "Locked: Relay Response → Unified Checkout or Flex and/or Webhooks. Replace browser relay return pages with UC/Flex completion flow and/or signed webhook subscriptions (e.g. unifiedCheckout / payment result events). Do not keep posting silent form fields to x_relay_url."
+      "notes": "Locked: Relay Response → Unified Checkout or Flex and/or Webhooks. Replace browser relay return pages with UC/Flex completion and/or signed webhook subscriptions. Do not keep posting silent form fields to x_relay_url. Compass: Unified Checkout result events use unifiedCheckout and uc.orders.transactionresults.",
+      "when_to_pick": {
+        "unified_checkout": "Use UC when Relay Response was the SIM success page after a hosted form. UC gives the browser a completion event and a server-readable result.",
+        "flex": "Use Flex when Relay Response sat on a custom card page and you are keeping that page with Flex fields.",
+        "webhooks_required": "Webhooks are required when Relay Response drove server fulfillment, inventory, or email and the shopper might close the browser. Browser return alone is not enough for paid-order side effects. Webhooks are optional only if a human confirms payment out of band."
+      },
+      "anet_retired": [
+        "x_relay_url / Relay Response URL",
+        "Relay Response HTML/script that parsed posted transaction fields",
+        "MD5/hash checks on the relay POST",
+        "x_login on the relay form",
+        "Trusting the browser POST as proof of capture"
+      ],
+      "replacements": [
+        "UC or Flex completion callback / transient-token result on your return route",
+        "Webhook endpoint that verifies signatures (unifiedCheckout, payments.payments.accept, uc.orders.transactionresults)",
+        "Server lookup of the VAS payment id before fulfill",
+        "REST auth on session-create and any capture follow-up"
+      ],
+      "auth_notes": {
+        "http_signature": "Session create and webhook subscription APIs use HTTP Signature with the environment’s REST keys. Webhook receiver verifies the platform signature; it does not reuse the ANET MD5 hash.",
+        "jwt": "Same server calls with JWT/P12. Prefer JWT when MLE is in scope for webhook or payment payloads."
+      },
+      "environments": {
+        "sandbox": "Point sandbox UC/Flex and webhook URLs at a CAS-reachable HTTPS endpoint. Session and subscription APIs use https://apitest.visaacceptance.com with sandbox webhook secrets/keys.",
+        "production": "Production return URLs, webhook URLs, and https://api.visaacceptance.com. Separate signing keys. Do not leave x_relay_url live after cutover."
+      },
+      "code_change_hints": {
+        "hosted": "Delete the Relay Response page handler. After UC/Flex success, confirm on the server. Subscribe to webhooks if orders fulfill without the shopper returning.",
+        "custom": "If Relay was only a redirect after AIM, replace with the Payments REST response plus optional webhooks — still no x_relay_url."
+      },
+      "do_not_duplicate": "Do not add a live webhook-delivery product here. @visaacceptance/mcp is for Invoicing and Pay by Link, not a Relay Response emulator. This MCP only drafts the replacement."
     },
     {
       "id": "silent_post_to_webhooks",
@@ -111,7 +277,38 @@
       "style": "custom",
       "compass_ids": ["webhooks", "int-webhooks"],
       "effort": "Medium",
-      "notes": "Locked: Silent Post → Webhooks (notification subscriptions). Re-subscribe events, verify signatures server-side, use organizationId for routing and webhookId for deduplication; configure MLE where required."
+      "notes": "Locked: Silent Post → Webhooks (notification subscriptions). Re-subscribe events, verify signatures server-side, use organizationId for routing and webhookId for deduplication; configure MLE where required. Compass event examples: payments.payments.accept, payments.refunds.accept, recurringBilling.subscriptions.create.",
+      "when_to_pick": {
+        "unified_checkout": "UC does not replace Silent Post. Checkout widgets still need Webhooks (or polling) for server-side paid events.",
+        "flex": "Flex does not replace Silent Post.",
+        "webhooks_required": "Always the destination for Silent Post. Required whenever background jobs updated orders from the Silent Post URL."
+      },
+      "anet_retired": [
+        "Silent Post URL (x_silent_post_url)",
+        "Unverified Silent Post handlers that trusted form fields",
+        "ANET webhook/Silent Post event names (net.authorize.payment.*)",
+        "Per-merchant Silent Post URL pasted into each ANET account with no signature check"
+      ],
+      "replacements": [
+        "HTTPS webhook endpoint you own",
+        "Notification subscription for the events you actually handle",
+        "Signature verification on every delivery",
+        "Dedup on webhookId; route on organizationId / merchant id",
+        "Map events such as payments.payments.accept and payments.refunds.accept"
+      ],
+      "auth_notes": {
+        "http_signature": "Creating or updating webhook subscriptions is a signed REST call (HTTP Signature). Inbound deliveries are verified with the webhook signature scheme — not ANET Silent Post fields.",
+        "jwt": "Subscription management can use JWT/P12. MLE may apply to notification payloads; decrypt before parsing ids."
+      },
+      "environments": {
+        "sandbox": "Sandbox webhook URL must be reachable from CAS. Manage subscriptions on https://apitest.visaacceptance.com with sandbox credentials. Test duplicate and bad-signature deliveries.",
+        "production": "Production webhook URL and keys on https://api.visaacceptance.com. Disable the ANET Silent Post URL after the VAS subscription is verified."
+      },
+      "code_change_hints": {
+        "hosted": "Keep UC/Flex for capture; move Silent Post side effects onto the webhook handler so checkout is not the source of truth.",
+        "custom": "Replace the Silent Post controller with a signed webhook controller. Make handlers idempotent. Look up the payment if the event is delayed."
+      },
+      "do_not_duplicate": "Do not implement live webhook fan-out in this MCP. @visaacceptance/mcp does not replace Silent Post; it only covers Invoicing and Pay by Link live tools."
     }
   ],
   "auth_modes": [

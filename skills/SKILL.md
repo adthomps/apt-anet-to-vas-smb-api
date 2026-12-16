@@ -24,6 +24,8 @@ Migrating ANET, building a new VAS SMB integration, choosing hosted vs custom, w
 | Relay Response | Unified Checkout or Flex and/or Webhooks |
 | Silent Post | Webhooks |
 
+Each mapping from `get_product_mapping_table` / `map_anet_concept` also returns pick rules, retired ANET pieces, replacements, JWT + HTTP Signature notes, sandbox/CAS vs production, hosted vs custom hints, and do-not-duplicate notes for `@visaacceptance/mcp`.
+
 ## Guidance
 
 1. Call `get_product_mapping_table` / `map_anet_concept` for locked products.

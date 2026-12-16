@@ -41,7 +41,7 @@ Use separate REST keys per environment.
 | Relay Response | Unified Checkout or Flex and/or Webhooks |
 | Silent Post | Webhooks |
 
-Call `get_product_mapping_table` or `map_anet_concept` for details.
+Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick rules, retired ANET fields, replacements, JWT/HTTP Signature notes, sandbox/CAS vs production, hosted vs custom hints, and `@visaacceptance/mcp` non-duplication.
 
 ## Recommended assistant workflow
 

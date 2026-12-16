@@ -56,18 +56,7 @@ class MigrationToolHandler:
             lines.append(f"| {anet} | {vas} | `{row.get('style')}` |")
         lines.extend(["", "## Detail", ""])
         for row in rows:
-            anet = ", ".join(f"`{a}`" for a in (row.get("anet") or []))
-            vas = ", ".join(f"`{v}`" for v in (row.get("vas") or []))
-            compass = ", ".join(f"`{c}`" for c in (row.get("compass_ids") or []))
-            lines.append(f"### {row.get('id')}")
-            lines.append(f"- ANET: {anet}")
-            lines.append(f"- VAS: {vas}")
-            lines.append(f"- Style: `{row.get('style')}`")
-            if compass:
-                lines.append(f"- Compass ids: {compass}")
-            if row.get("effort"):
-                lines.append(f"- Effort (compass): `{row.get('effort')}`")
-            lines.append(f"- Notes: {row.get('notes')}")
+            lines.extend(_render_locked_mapping(row))
             lines.append("")
         compass_meta = catalog.get("compass_source") or {}
         if compass_meta:
@@ -115,11 +104,7 @@ class MigrationToolHandler:
             lines.append("## Locked product mappings")
             lines.append("")
             for row in product_hits:
-                anet = ", ".join(row.get("anet") or [])
-                vas = " or ".join(row.get("vas") or [])
-                lines.append(f"### {anet} → {vas}")
-                lines.append(f"- Style: `{row.get('style')}`")
-                lines.append(f"- Notes: {row.get('notes')}")
+                lines.extend(_render_locked_mapping(row))
                 lines.append("")
         if hits:
             lines.append("## Catalog detail")
@@ -312,6 +297,59 @@ export VAS_SMB_RUN_ENVIRONMENT=https://api.visaacceptance.com
 
 Keep two secret sets. Dual-run in sandbox until capture/refund/void/reporting parity is verified.
 """.strip()
+
+
+def _render_locked_mapping(row: dict[str, Any]) -> list[str]:
+    """Markdown block for one locked mapping, including depth fields."""
+    anet = ", ".join(row.get("anet") or [])
+    vas = " or ".join(row.get("vas") or [])
+    when = row.get("when_to_pick") or {}
+    auth = row.get("auth_notes") or {}
+    envs = row.get("environments") or {}
+    hints = row.get("code_change_hints") or {}
+    compass = ", ".join(f"`{c}`" for c in (row.get("compass_ids") or []))
+    lines = [
+        f"### {anet} → {vas}",
+        f"- Mapping id: `{row.get('id')}`",
+        f"- Style: `{row.get('style')}`",
+        f"- Notes: {row.get('notes')}",
+        "",
+        "#### When to pick which product",
+        f"- Unified Checkout: {when.get('unified_checkout') or '(not specified)'}",
+        f"- Flex: {when.get('flex') or '(not specified)'}",
+        f"- Webhooks: {when.get('webhooks_required') or '(not specified)'}",
+        "",
+        "#### What ANET pieces go away",
+    ]
+    for item in row.get("anet_retired") or []:
+        lines.append(f"- {item}")
+    lines.extend(["", "#### What replaces them"])
+    for item in row.get("replacements") or []:
+        lines.append(f"- {item}")
+    lines.extend(
+        [
+            "",
+            "#### Auth (JWT and HTTP Signature)",
+            f"- HTTP Signature: {auth.get('http_signature') or '(not specified)'}",
+            f"- JWT: {auth.get('jwt') or '(not specified)'}",
+            "",
+            "#### Environments",
+            f"- Sandbox / CAS: {envs.get('sandbox') or '(not specified)'}",
+            f"- Production: {envs.get('production') or '(not specified)'}",
+            "",
+            "#### Code-change hints",
+            f"- Hosted: {hints.get('hosted') or '(not specified)'}",
+            f"- Custom: {hints.get('custom') or '(not specified)'}",
+            "",
+            "#### Do not duplicate",
+            f"- {row.get('do_not_duplicate') or '(not specified)'}",
+        ]
+    )
+    if compass:
+        lines.extend(["", f"- Compass ids: {compass}"])
+    if row.get("effort"):
+        lines.append(f"- Effort (compass): `{row.get('effort')}`")
+    return lines
 
 
 def _match_product_mappings(

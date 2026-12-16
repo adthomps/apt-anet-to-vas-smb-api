@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 — 2026-12-16
+
+- Mapping depth: `map_anet_concept` and `get_product_mapping_table` now return pick rules,
+  retired ANET pieces, replacements, JWT/HTTP Signature notes, sandbox/CAS vs production,
+  hosted vs custom hints, and `@visaacceptance/mcp` non-duplication for each locked path.
+- Smoke asserts those sections.
+
 ## 0.2.1 — 2026-12-14
 
 - Locked product mappings: SIM/DPM → Unified Checkout or Flex; AIM/ANET API → custom REST;
