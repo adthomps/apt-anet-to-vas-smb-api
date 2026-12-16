@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added a sandbox/CAS-only AIM → custom REST spot-check example under `examples/aim-cas-spot-check/`.
+- `scripts/spot_check_aim_cas.py` fails while placeholders remain and does not send a live request.
+- Tests keep the example placeholder-only and CAS-only.
+
 ## 0.3.1 — 2026-12-16
 
 - Flow steps are parameterized by environment. Production/live bodies use

@@ -1,0 +1,29 @@
+{
+  "method": "POST",
+  "url": "https://apitest.visaacceptance.com/pts/v2/payments",
+  "headers": {
+    "content-type": "application/json",
+    "host": "apitest.visaacceptance.com",
+    "authorization": "Bearer <JWS_FROM_P12>"
+  },
+  "jwt_header": {
+    "alg": "RS256",
+    "kid": "<P12_KEY_ID>",
+    "typ": "JWT"
+  },
+  "jwt_claims": {
+    "iat": "<JWT_IAT_UNIX>",
+    "exp": "<JWT_EXP_UNIX>",
+    "iss": "<VAS_SMB_MERCHANT_ID>",
+    "jti": "<JWT_JTI_UUID>",
+    "digest": "<DIGEST_SHA256_BASE64>",
+    "digestAlgorithm": "SHA-256",
+    "request-host": "apitest.visaacceptance.com",
+    "v-c-merchant-id": "<VAS_SMB_MERCHANT_ID>"
+  },
+  "p12": {
+    "path": "<VAS_SMB_P12_PATH>",
+    "password": "<VAS_SMB_P12_PASSWORD>"
+  },
+  "notes": "JWT alternative to HTTP Signature. Sign the JWS from the CAS P12 locally. Never commit P12 bytes or the password. exp should be at most about 120 seconds after iat."
+}

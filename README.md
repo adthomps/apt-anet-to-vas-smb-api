@@ -63,6 +63,14 @@ Guidance tools need **no credentials**. Copy `.env.example` only when documentin
 
 Optional broader smoke: `.\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py`
 
+AIM CAS spot-check example (placeholders only, no live POST): `examples/aim-cas-spot-check/README.md`
+
+```powershell
+.\.venv\Scripts\python.exe scripts\spot_check_aim_cas.py
+```
+
+That gate fails while placeholders remain and never sends a CAS payment.
+
 ### Cursor MCP config (Windows)
 
 See `.cursor/mcp.json` / `.cursor/mcp.json.example` and **`docs/cursor-mcp-windows.md`**.

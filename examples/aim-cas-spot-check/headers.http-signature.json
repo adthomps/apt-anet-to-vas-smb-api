@@ -1,0 +1,19 @@
+{
+  "method": "POST",
+  "url": "https://apitest.visaacceptance.com/pts/v2/payments",
+  "headers": {
+    "host": "apitest.visaacceptance.com",
+    "content-type": "application/json",
+    "v-c-merchant-id": "<VAS_SMB_MERCHANT_ID>",
+    "v-c-date": "<V_C_DATE_RFC1123_GMT>",
+    "digest": "SHA-256=<DIGEST_SHA256_BASE64>",
+    "signature": "keyid=\"<VAS_SMB_API_KEY_ID>\", algorithm=\"HmacSHA256\", headers=\"host v-c-date request-target digest v-c-merchant-id\", signature=\"<HTTP_SIGNATURE_HMAC>\""
+  },
+  "signing": {
+    "secret_env": "<VAS_SMB_SECRET_KEY>",
+    "date_header": "v-c-date",
+    "request_target": "post /pts/v2/payments",
+    "algorithm": "HmacSHA256",
+    "notes": "Sign host, v-c-date, request-target, digest, and v-c-merchant-id. Do not use a Date header as the signature date. Decode the Base64 shared secret before HMAC. Never log <VAS_SMB_SECRET_KEY>."
+  }
+}

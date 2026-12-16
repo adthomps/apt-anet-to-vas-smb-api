@@ -1,0 +1,32 @@
+{
+  "clientReferenceInformation": {
+    "code": "ORDER-CAS-PLACEHOLDER"
+  },
+  "processingInformation": {
+    "capture": true
+  },
+  "orderInformation": {
+    "amountDetails": {
+      "totalAmount": "10.00",
+      "currency": "USD"
+    },
+    "billTo": {
+      "firstName": "Test",
+      "lastName": "Buyer",
+      "address1": "1 Market St",
+      "locality": "San Francisco",
+      "administrativeArea": "CA",
+      "postalCode": "94105",
+      "country": "US",
+      "email": "buyer@example.com"
+    }
+  },
+  "paymentInformation": {
+    "card": {
+      "number": "<CARD_NUMBER>",
+      "expirationMonth": "<CARD_EXPIRATION_MONTH>",
+      "expirationYear": "<CARD_EXPIRATION_YEAR>",
+      "securityCode": "<CARD_SECURITY_CODE>"
+    }
+  }
+}

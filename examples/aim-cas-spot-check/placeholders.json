@@ -1,0 +1,28 @@
+{
+  "environment": "sandbox-cas",
+  "host": "https://apitest.visaacceptance.com",
+  "hostname": "apitest.visaacceptance.com",
+  "endpoint": "POST /pts/v2/payments",
+  "adam_must_replace": [
+    "<VAS_SMB_MERCHANT_ID>",
+    "<VAS_SMB_API_KEY_ID>",
+    "<VAS_SMB_SECRET_KEY>",
+    "<VAS_SMB_P12_PATH>",
+    "<VAS_SMB_P12_PASSWORD>",
+    "<P12_KEY_ID>",
+    "<JWS_FROM_P12>",
+    "<CARD_NUMBER>",
+    "<CARD_EXPIRATION_MONTH>",
+    "<CARD_EXPIRATION_YEAR>",
+    "<CARD_SECURITY_CODE>"
+  ],
+  "local_signing_placeholders": [
+    "<V_C_DATE_RFC1123_GMT>",
+    "<DIGEST_SHA256_BASE64>",
+    "<HTTP_SIGNATURE_HMAC>",
+    "<JWT_IAT_UNIX>",
+    "<JWT_EXP_UNIX>",
+    "<JWT_JTI_UUID>"
+  ],
+  "notes": "Committed example is placeholder-only. The spot-check script must fail until Adam replaces the listed tokens in a local copy. This repo pass does not send a live CAS request."
+}
