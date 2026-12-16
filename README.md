@@ -43,6 +43,11 @@ Required assistant order: `map_anet_concept` → `get_field_map` → `get_integr
 
 Each locked path also returns: when to pick UC vs Flex (and when Webhooks are required with Relay Response); ANET pieces that go away; replacements; JWT and HTTP Signature notes; sandbox/CAS (`apitest.visaacceptance.com`) vs production; hosted vs custom code-change hints; and a reminder not to duplicate `@visaacceptance/mcp` for Invoicing / Pay by Link.
 
+## Run and test
+
+Step-by-step Windows guide: **[`docs/run-and-test.md`](docs/run-and-test.md)**  
+(prerequisites, editable venv, Cursor MCP reload, Cursor smoke, unittest/smoke, AIM CAS placeholders, expected pass/fail, what is not published yet).
+
 ## Quick start (light POC)
 
 ```powershell
@@ -73,7 +78,7 @@ That gate fails while placeholders remain and never sends a CAS payment.
 
 ### Cursor MCP config (Windows)
 
-See `.cursor/mcp.json` / `.cursor/mcp.json.example` and **`docs/cursor-mcp-windows.md`**.
+See **`docs/run-and-test.md`**, `.cursor/mcp.json` / `.cursor/mcp.json.example`, and **`docs/cursor-mcp-windows.md`**.
 
 Open this repo root in Cursor → **Customize → MCPs** → enable **`anet-vas-smb-mcp`** (search **MCP**, not `mpc`). User-level copy also lives at `%USERPROFILE%\.cursor\mcp.json` on this Surface.
 
