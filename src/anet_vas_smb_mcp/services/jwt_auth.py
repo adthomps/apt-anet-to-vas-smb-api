@@ -183,6 +183,7 @@ def describe_jwt_plan() -> str:
 - Send `Authorization: Bearer <JWS>` plus `host` and `Content-Type: application/json`.
 - JWT request headers do not include `signature`, `digest`, `v-c-date`, or `v-c-merchant-id`.
 - Claims: `iat` and `exp` are Unix seconds. `exp` cannot exceed two minutes after `iat`. Also include `iss`, `jti`, `digest` and `digestAlgorithm` for bodies, `request-host`, `request-method`, `request-resource-path`, `v-c-merchant-id`, and `v-c-jwt-version` `2`.
+- Clock skew and an expired or future `exp` are common 401 causes. Sync NTP. Do not invent a signing-algorithm recipe to fix a 401.
 - Digest is a JWT claim, not an HTTP header. Omit it on empty GET and DELETE.
 - Finish the February 2026 JWT construction and MLE update by March 2027.
 - Treat Optional request and response MLE as required. GET and DELETE request MLE stays N/A. Not Enabled stays Not Enabled.
