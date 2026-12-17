@@ -159,12 +159,98 @@ class GuidanceMcpTests(unittest.TestCase):
             "rest client sdk",
             "encryptedrequest",
             "rsa-oaep-256",
+            "which jwt form",
+            "https://cte.acceptance.visa.com/",
+            "https://acceptance.visa.com/",
         ):
             self.assertIn(needle, out)
         self.assertIn("http signature is out", out)
+        self.assertNotIn("requested form: p12", out)
+        self.assertNotIn("requested form: shared secret", out)
+        self.assertNotIn("requested form: rest client sdk", out)
+        self.assertNotIn("pip install", out)
+        self.assertNotIn("npm install", out)
         refused = self.migration.get_auth_guidance("http_signature").lower()
         self.assertIn("http signature is out", refused)
         self.assertIn("jwt", refused)
+
+    def test_jwt_setup_forms_and_rest_sdk_gate(self) -> None:
+        forbidden = (
+            "businesscenter",
+            "businesscenter.visaacceptance.com",
+            "4111111111111111",
+            "-----begin",
+            "openssl",
+            "hmac",
+            "base64(sha-256",
+            "http_signature",
+        )
+        p12 = self.migration.get_auth_guidance("p12")
+        shared = self.migration.get_auth_guidance("shared_secret")
+        sdk_no_lang = self.migration.get_auth_guidance("rest_sdk")
+        sdk = self.migration.get_auth_guidance(
+            "rest_sdk",
+            language="python",
+            environment="sandbox",
+            sdk_signing_key="",
+        )
+        for blob in (p12, shared, sdk_no_lang, sdk):
+            lowered = blob.lower()
+            for needle in forbidden:
+                self.assertNotIn(needle, lowered, needle)
+            self.assertIn("https://cte.acceptance.visa.com/", blob)
+            self.assertIn("https://acceptance.visa.com/", blob)
+            self.assertIn("https://apitest.visaacceptance.com", blob)
+            self.assertIn("https://api.visaacceptance.com", blob)
+            self.assertIn("HTTP Signature is out", blob)
+        self.assertIn("Requested form: P12 certificate", p12)
+        self.assertIn("VAS_SMB_P12_PATH", p12)
+        self.assertIn("VAS_SMB_P12_PASSWORD", p12)
+        self.assertNotIn("pip install", p12.lower())
+        self.assertIn("Requested form: shared secret key pair", shared)
+        self.assertIn("VAS_SMB_SECRET_KEY", shared)
+        self.assertIn("signs the JWT", shared)
+        self.assertNotIn("pip install", shared.lower())
+        self.assertIn("language is unanswered", sdk_no_lang.lower())
+        self.assertIn("do not default to python", sdk_no_lang.lower())
+        self.assertNotIn("pip install", sdk_no_lang.lower())
+        self.assertNotIn("v0.0.73", sdk_no_lang)
+        for needle in (
+            "official REST Client SDK",
+            "constructs the JWT",
+            "P12 certificate",
+            "shared secret key pair",
+            "https://apitest.visaacceptance.com",
+            "https://api.visaacceptance.com",
+            "encryptedRequest",
+            "encryptedResponse",
+            "RSA-OAEP-256",
+            "pip install cybersource-rest-client-python",
+            "v0.0.73",
+            "run_environment",
+            "merchantid",
+            "Which signing key",
+            "ban a new package",
+            "TLS-inspecting proxy",
+        ):
+            self.assertIn(needle, sdk)
+        self.assertNotIn("createAuthHeaders", sdk)
+        self.assertNotIn("build_jwt_headers", sdk)
+        jwt_auth_ask = self.migration.get_code_template("jwt_auth")
+        self.assertIn("Which JWT form", jwt_auth_ask)
+        sdk_template = self.migration.get_code_template("jwt_auth", "python", jwt_form="rest_sdk")
+        self.assertIn("REST Client SDK", sdk_template)
+        self.assertNotIn("createAuthHeaders", sdk_template)
+        plan = self.inventory.draft_migration_plan(jwt_form="rest_sdk")
+        self.assertIn("REST Client SDK", plan)
+        self.assertIn("get_auth_guidance", plan)
+        self.assertIn("mode=`rest_sdk`", plan)
+        self.assertIn("`sdk_signing_key`", plan)
+        aim = self.inventory.inventory_anet_integration(
+            '[{"path":"charge.xml","excerpt":"<createTransactionRequest><transactionType>authCaptureTransaction</transactionType></createTransactionRequest>"}]'
+        )
+        self.assertIn("`jwt_form`", aim)
+        self.assertIn("code did not show the form", aim.lower())
 
     def test_integration_flows(self) -> None:
         sandbox = self.coverage.get_integration_flow("uc", "sandbox")
@@ -284,21 +370,35 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("TMS", cim_name)
 
     def test_jwt_suggestions_use_current_claims(self) -> None:
-        node = jwt_code_change_suggestions("node")
-        python = jwt_code_change_suggestions("python")
+        node = jwt_code_change_suggestions("node", "shared_secret")
+        python = jwt_code_change_suggestions("python", "p12")
+        unanswered = jwt_code_change_suggestions("node")
+        sdk = jwt_code_change_suggestions("node", "rest_sdk")
         for blob in (node, python):
             self.assertIn("request-method", blob)
             self.assertIn("request-resource-path", blob)
             self.assertIn("v-c-jwt-version", blob)
             self.assertNotIn("v-c-date", blob)
+        self.assertIn("Which JWT form", unanswered)
+        self.assertNotIn("createAuthHeaders", unanswered)
+        self.assertIn("official REST Client SDK", sdk)
+        self.assertNotIn("createAuthHeaders", sdk)
         suggested = self.blueprint.suggest_code_changes(
             style="custom",
-            auth_mode="jwt",
+            auth_mode="shared_secret",
             focus="AIM",
             language="node",
         )
         self.assertIn("request-method", suggested)
         self.assertNotIn("v-c-date", suggested)
+        sdk_suggest = self.blueprint.suggest_code_changes(
+            style="custom",
+            auth_mode="rest_sdk",
+            focus="AIM",
+            language="python",
+        )
+        self.assertIn("REST Client SDK", sdk_suggest)
+        self.assertNotIn("createAuthHeaders", sdk_suggest)
         sample = self.coverage.get_api_sample("jwt_headers", "sandbox")
         self.assertIn("request-method", sample)
         self.assertIn("v-c-jwt-version", sample)

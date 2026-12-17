@@ -1424,8 +1424,8 @@
         "authorization": "Bearer <JWS_FROM_P12>"
       },
       "jwt_header": {
-        "alg": "RS256",
-        "kid": "<P12_KEY_ID>",
+        "alg": "<ALG_FOR_ANSWERED_JWT_FORM>",
+        "kid": "<KEY_ID_FOR_ANSWERED_FORM>",
         "typ": "JWT"
       },
       "jwt_claims": {
@@ -1433,15 +1433,15 @@
         "exp": "<IAT_PLUS_MAX_120_SECONDS>",
         "iss": "<merchant id lowercase>",
         "jti": "<UUIDv4>",
-        "digest": "<BASE64_SHA256_OF_BODY>",
-        "digestAlgorithm": "SHA-256",
+        "digest": "<DIGEST_OF_EXACT_BODY>",
+        "digestAlgorithm": "<DIGEST_ALGORITHM>",
         "request-host": "apitest.visaacceptance.com",
         "request-method": "post",
         "request-resource-path": "/pts/v2/payments",
         "v-c-merchant-id": "<TRANSACTING_MID>",
         "v-c-jwt-version": "2"
       },
-      "response_notes": "JWT request headers are content-type, host, and Authorization Bearer. Do not send signature, digest, v-c-date, or v-c-merchant-id as HTTP headers. exp is Unix seconds and cannot exceed two minutes after iat. GET and DELETE omit digest. Never return P12 material."
+      "response_notes": "JWT request headers are content-type, host, and Authorization Bearer. Do not send signature, digest, v-c-date, or v-c-merchant-id as HTTP headers. exp is Unix seconds and cannot exceed two minutes after iat. GET and DELETE omit digest. Never return P12 material. Do not copy a signing recipe from this sample."
     },
     {
       "id": "pay_by_link_pointer",
@@ -1570,7 +1570,7 @@
         "This guide uses JWT only. HTTP Signature is out.",
         "JWT forms are P12 certificate, shared secret key pair, and REST Client SDK.",
         "JWT requests send Authorization Bearer. They do not send signature, digest, v-c-date, or v-c-merchant-id as HTTP headers.",
-        "P12 JWT header alg can be RS256. Shared-secret JWT uses HMAC.",
+        "Ask which JWT form is in use. Do not invent a signing algorithm or HMAC recipe.",
         "Merchant id in the JWT must be the transacting merchant."
       ],
       "fix": "Call get_auth_guidance for JWT and get_api_sample for jwt_headers."
@@ -1592,7 +1592,7 @@
       ],
       "checks": [
         "Clock skew: JWT iat and exp are Unix seconds. exp cannot exceed two minutes after iat. Sync NTP.",
-        "Digest claim must be Base64(SHA-256) of the exact bytes you send. Pretty-print vs compact JSON mismatch is a frequent 401.",
+        "Digest claim must match the exact request body bytes. Pretty-print vs compact JSON mismatch is a frequent 401. Do not copy a digest-encoding recipe here.",
         "JWT claims include request-host, request-method, and request-resource-path.",
         "JWT requests do not send signature, digest, v-c-date, or v-c-merchant-id as HTTP headers.",
         "request-resource-path must match exactly, including no trailing slash.",
@@ -1619,8 +1619,7 @@
       "checks": [
         "Read header v-c-signature with t, keyId, and sig.",
         "Look up the digital signature secret for that keyId in the same environment.",
-        "HMAC message is t + '.' + payload. Use the raw body bytes the platform signed; JSON re-serialization changes the signature.",
-        "Base64-decode the stored secret before HMAC if the key was issued Base64-encoded.",
+        "Verify with the raw body bytes the platform signed. JSON re-serialization changes the signature. Do not copy an HMAC construction recipe here.",
         "Reject timestamps outside your tolerance (replay).",
         "Do not reuse ANET MD5/hash or Silent Post field checks."
       ],
@@ -1681,8 +1680,8 @@
         "Authorization: Bearer <JWS>"
       ],
       "jwt_header": [
-        "alg=RS256 (or RS384/RS512/PS256/PS384/PS512)",
-        "kid = P12 key id",
+        "alg = algorithm for the answered JWT form",
+        "kid = key id for the answered form",
         "typ=JWT"
       ],
       "claims_current": [
@@ -1690,7 +1689,7 @@
         "exp (unix seconds, at most 120 seconds after iat)",
         "iss = merchant id (lowercase)",
         "jti UUIDv4",
-        "digest Base64(SHA-256(body)) for POST/PUT/PATCH",
+        "digest claim for POST/PUT/PATCH bodies",
         "digestAlgorithm SHA-256 when digest present",
         "request-host hostname",
         "request-method",
@@ -1699,7 +1698,7 @@
         "v-c-jwt-version 2"
       ],
       "legacy_note": "Finish the February 2026 JWT construction, including request-method, request-resource-path, and v-c-jwt-version 2, by March 2027. HTTP Signature is out. Do not teach v-c-date.",
-      "digest": "Digest claim is Base64(SHA-256(exact body)). Omit for empty GET/DELETE. Digest is a JWT claim, not an HTTP header.",
+      "digest": "Digest is a JWT claim for the exact body. Omit for empty GET/DELETE. Digest is not an HTTP header.",
       "clock_skew": "iat/exp must be current. exp cannot exceed about two minutes after iat. Sync NTP; skew also breaks UC session validation.",
       "hosts": {
         "sandbox": "VAS host / request-host: apitest.visaacceptance.com",
@@ -1714,8 +1713,8 @@
         "Bearer token missing or not a JWS"
       ],
       "forms": [
-        "P12 certificate JWT, RS256 default",
-        "shared secret key pair JWT, HS256 default",
+        "P12 certificate JWT",
+        "shared secret key pair JWT",
         "REST Client SDK JWT"
       ],
       "mle": "Treat Optional request and response MLE as required. GET and DELETE request MLE stays N/A. Not Enabled stays Not Enabled. SJC public certificate encrypts the JSON. P12 or shared secret signs the JWT. Request body shape is encryptedRequest. Response body shape is encryptedResponse. RSA is RSA-OAEP-256 only. Payment and Unified Checkout webhook events require a separate subscription certificate."
@@ -1732,5 +1731,128 @@
     "rsa": "RSA-OAEP-256",
     "docs": "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-message-intro/restgs-mle-intro.md",
     "webhook_mle": "Payment and Unified Checkout webhook events require a separate subscription certificate. Decrypt with the matching private key. Notifications that use MLE also use the digital signature key."
+  },
+  "jwt_setup": {
+    "p12_page": "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-message-intro.html",
+    "shared_secret_page": "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-shared-secret-intro.html",
+    "portals": {
+      "sandbox": "https://cte.acceptance.visa.com/",
+      "production": "https://acceptance.visa.com/"
+    }
+  },
+  "rest_sdk_setup": {
+    "install_page": "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-sdk-intro/restgs-sdk-install-intro.html",
+    "setup_tutorial": "https://docs.visaacceptance.com/experience/merchant/get-started/rest-sdk/sdk-integration/",
+    "sdks_page": "https://developer.visaacceptance.com/resources/rest-api-sdks.html",
+    "confirmed_on": "2026-12-17",
+    "table_note": "Minimum versions come from the official install table. The install page points at GitHub for install steps.",
+    "languages": {
+      "python": {
+        "label": "Python",
+        "minimum_version": "v0.0.73",
+        "install": "The official install page points at GitHub. The confirmed Python README prints `pip install cybersource-rest-client-python`.",
+        "readme": "https://github.com/CyberSource/cybersource-rest-client-python",
+        "mle_md": "https://github.com/CyberSource/cybersource-rest-client-python/blob/master/MLE.md",
+        "environment_property": "run_environment",
+        "auth_property": "authentication_type",
+        "merchant_id_property": "merchantid",
+        "key_type_property": "jwt_key_type",
+        "p12_path_property": "key_file_name",
+        "p12_password_property": "key_password",
+        "key_id_property": "merchant_keyid",
+        "secret_property": "merchant_secretkey"
+      },
+      "node": {
+        "label": "Node",
+        "minimum_version": "v0.0.75",
+        "install": "The official install page points at GitHub. The confirmed Node README prints `npm install cybersource-rest-client`.",
+        "readme": "https://github.com/CyberSource/cybersource-rest-client-node",
+        "mle_md": "https://github.com/CyberSource/cybersource-rest-client-node/blob/master/MLE.md",
+        "environment_property": "runEnvironment",
+        "auth_property": "authenticationType",
+        "merchant_id_property": "merchantID",
+        "key_type_property": "jwtKeyType",
+        "p12_path_property": "keyFileName",
+        "p12_password_property": "keyPass",
+        "key_id_property": "merchantKeyId",
+        "secret_property": "merchantsecretKey"
+      },
+      "java": {
+        "label": "Java",
+        "minimum_version": "v0.0.85",
+        "install": "The official install page points at GitHub. The confirmed Java README prints Maven `com.cybersource:cybersource-rest-client-java` and Gradle `com.cybersource:cybersource-rest-client-java`, with the version inserted by the developer.",
+        "readme": "https://github.com/CyberSource/cybersource-rest-client-java",
+        "mle_md": "https://github.com/CyberSource/cybersource-rest-client-java/blob/master/MLE.md",
+        "environment_property": "runEnvironment",
+        "auth_property": "authenticationType",
+        "merchant_id_property": "merchantID",
+        "key_type_property": "jwtKeyType",
+        "p12_path_property": "keyFileName",
+        "p12_password_property": "keyPass",
+        "key_id_property": "merchantKeyId",
+        "secret_property": "merchantsecretKey"
+      },
+      "php": {
+        "label": "PHP",
+        "minimum_version": "v0.0.69",
+        "install": "The official install page points at GitHub. The confirmed PHP README prints Composer package `cybersource/rest-client-php`.",
+        "readme": "https://github.com/CyberSource/cybersource-rest-client-php",
+        "mle_md": "https://github.com/CyberSource/cybersource-rest-client-php/blob/master/MLE.md",
+        "environment_property": "runEnvironment",
+        "auth_property": "authenticationType",
+        "merchant_id_property": "merchantID",
+        "key_type_property": "jwtKeyType",
+        "p12_path_property": "keyFileName",
+        "p12_password_property": "keyPass",
+        "key_id_property": "merchantKeyId",
+        "secret_property": "merchantsecretKey"
+      },
+      "ruby": {
+        "label": "Ruby",
+        "minimum_version": "v0.0.81",
+        "install": "The official install page points at GitHub. The confirmed Ruby README prints gem `cybersource_rest_client`.",
+        "readme": "https://github.com/CyberSource/cybersource-rest-client-ruby",
+        "mle_md": "https://github.com/CyberSource/cybersource-rest-client-ruby/blob/master/MLE.md",
+        "environment_property": "runEnvironment",
+        "auth_property": "authenticationType",
+        "merchant_id_property": "merchantID",
+        "key_type_property": "jwtKeyType",
+        "p12_path_property": "keyFilename",
+        "p12_password_property": "keyPass",
+        "key_id_property": "merchantKeyId",
+        "secret_property": "merchantsecretKey"
+      },
+      "dotnet_framework": {
+        "label": ".NET Framework",
+        "minimum_version": "v0.0.1.60",
+        "install": "The official install page points at GitHub. The confirmed .NET README prints `Install-Package CyberSource.Rest.Client`.",
+        "readme": "https://github.com/CyberSource/cybersource-rest-client-dotnet",
+        "mle_md": "https://github.com/CyberSource/cybersource-rest-client-dotnet/blob/master/MLE.md",
+        "environment_property": "runEnvironment",
+        "auth_property": "authenticationType",
+        "merchant_id_property": "merchantID",
+        "key_type_property": "jwtKeyType",
+        "p12_path_property": "keyFilename",
+        "p12_password_property": "keyPass",
+        "key_id_property": "merchantKeyId",
+        "secret_property": "merchantsecretKey"
+      },
+      "dotnet_standard": {
+        "label": ".NET Standard or .NET Core",
+        "minimum_version": "v0.0.1.52",
+        "install": "The official install page points at GitHub. The confirmed .NET Standard README says those packages are retired and points at CyberSource.Rest.Client. Do not invent another package name.",
+        "readme": "https://github.com/CyberSource/cybersource-rest-client-dotnetstandard",
+        "mle_md": "https://github.com/CyberSource/cybersource-rest-client-dotnetstandard/blob/master/cybersource-rest-client-netstandard/MLE.md",
+        "environment_property": "runEnvironment",
+        "auth_property": "authenticationType",
+        "merchant_id_property": "merchantID",
+        "key_type_property": "jwtKeyType",
+        "p12_path_property": "keyFilename",
+        "p12_password_property": "keyPass",
+        "key_id_property": "merchantKeyId",
+        "secret_property": "merchantsecretKey",
+        "retired_note": "The .NET Standard GitHub README says the NetStandard packages are retired. Follow that README. Do not invent a replacement command."
+      }
+    }
   }
 }
