@@ -8,7 +8,7 @@ Inventory decides the companion from code signals. A folder name or a client hin
 
 1. The companion follows the current integration. Hosted checkout still goes to Unified Checkout. A direct API stays on the matching REST path. AVS and CVV stay on that card-payment path.
 2. Call `map_anet_concept` and `get_field_map` for the named companion. Call the companion flow the tools list.
-3. Existing CIM profiles and ARB subscriptions need a manual per-merchant move. Warn that this move is required to continue existing profiles and subscriptions. Do not invent the manual steps.
+3. Existing CIM profiles and ARB subscriptions need a manual per-merchant move. Warn that this move is required to continue existing profiles and subscriptions. The user must acknowledge that requirement before `check_replacement` can pass. Do not invent the manual steps.
 4. For ARB, cover schedule, statuses, interval lock, and same-day first-charge wording from the tools. Do not teach ARB numeric limits.
 5. New CIM work uses the customer-scoped payment-instrument path the tools name.
 6. Reporting uses Transaction Search as the tools describe it. Do not invent a reporting endpoint.

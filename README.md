@@ -12,8 +12,11 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 |------|---------|
 | `get_guidance_identity` | Package version, JWT-only auth paragraph, required tools, identity source stamp, and the official Authorize.Net, VAS, and VAS SMB hubs. Quote this before a scan continues |
 | `inventory_anet_integration` | Identify the Authorize.Net product and companions from excerpts and list open questions |
+| `gather_anet_excerpts` | Accept a local path or public GitHub URL, refuse secret files, build excerpts, then inventory them |
 | `draft_migration_plan` | Scoped build plan from inventory findings and user answers |
-| `check_replacement` | Compare replacement excerpts with the inventoried destination, inventory findings, and the answers |
+| `propose_file_writes` | Opt-in / dry-run file proposals after required answers. Default dry-run. Never auto-writes the merchant tree |
+| `check_replacement` | Compare replacement excerpts with the inventoried destination, inventory findings, and the answers. CIM/ARB acknowledgment required before pass when those companions were detected |
+| `get_compile_test_commands` | Language-aware compile/test commands and expected outcomes only. Does not run them or send a payment |
 | `get_integration_overview` | Platform briefing + workflow |
 | `get_product_mapping_table` | Locked destinations plus products that follow the current integration |
 | `list_blueprints` | Curated hosted/custom blueprints |
@@ -35,7 +38,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_code_template` | Placeholder sketches (env names only). Omitted language asks. |
 | `check_credential_status` | Optional env presence helper |
 
-Required assistant order: `get_guidance_identity` → `inventory_anet_integration` → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_catalog_endpoint` → `get_api_sample` → ask open questions → `draft_migration_plan` → `get_code_template` → `suggest_code_changes` → `check_replacement`. `get_migration_checklist` is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. Leave one `anet-vas-smb-mcp` server connected.
+Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_catalog_endpoint` → `get_api_sample` → ask open questions → `draft_migration_plan` → `get_code_template` → `suggest_code_changes` → optional dry-run `propose_file_writes` → `check_replacement` → `get_compile_test_commands`. `get_migration_checklist` is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
 
 Load the router skill at `skills/anet-to-vas-migration/SKILL.md`. After inventory names the product, open the matching file under `skills/anet-to-vas-migration/references/`. A client that only has the MCP connection can read the same text from resources `skill://anet-to-vas-migration` and one resource per destination reference. Catalog facts stay in the tools. Skill-file packaging waits.
 
