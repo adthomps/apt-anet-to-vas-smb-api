@@ -15,6 +15,13 @@ mcp-env/
 *.p12
 *.pem
 *.key
+.dev.vars
+.dev.vars.*
+!examples/sim-unified-checkout-demo/.dev.vars.example
+
+# SIM demo Worker
+examples/sim-unified-checkout-demo/node_modules/
+examples/sim-unified-checkout-demo/.wrangler/
 
 # IDE / OS
 .idea/
