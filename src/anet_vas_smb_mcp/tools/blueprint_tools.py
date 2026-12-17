@@ -44,7 +44,7 @@ class BlueprintToolHandler:
                 "",
                 f"- ANET production: `{anet_hosts.get('production') or ApiHosts.ANET_PRODUCTION}`",
                 f"- ANET sandbox: `{anet_hosts.get('sandbox') or ApiHosts.ANET_SANDBOX}`",
-                f"- VAS Sandbox: `{vas_hosts.get('sandbox') or vas_hosts.get('cas') or ApiHosts.VAS_CAS}`",
+                f"- VAS Sandbox: `{vas_hosts.get('sandbox') or ApiHosts.VAS_CAS}`",
                 f"- VAS Production: `{vas_hosts.get('production') or ApiHosts.VAS_PRODUCTION}`",
                 f"- VAS SMB Sandbox portal: `{(hosts.get('portals') or {}).get('vas_smb_sandbox') or 'https://cte.acceptance.visa.com/'}`",
                 f"- VAS SMB Production portal: `{(hosts.get('portals') or {}).get('vas_smb_production') or 'https://acceptance.visa.com/'}`",
@@ -67,7 +67,7 @@ class BlueprintToolHandler:
                 f"- ANET production stays `{ApiHosts.ANET_PRODUCTION}`\n"
                 f"- VAS production stays `{ApiHosts.VAS_PRODUCTION}`\n\n"
                 "Use `anet_sandbox` or `anet_production` for Authorize.Net XML hosts. "
-                "Use `cas` / `sandbox` or `production` for VAS REST hosts."
+                "Use `sandbox` or `production` for VAS REST hosts."
             )
 
         match = _find_environment(envs + anet_envs, key)
@@ -464,7 +464,11 @@ def _render_environment_block(env: dict[str, Any]) -> list[str]:
     if env.get("env_var"):
         lines.append(f"- Set via: `{env.get('env_var')}`")
     lines.append(f"- Notes: {env.get('notes')}")
-    aliases = env.get("aliases") or []
+    aliases = [
+        alias
+        for alias in (env.get("aliases") or [])
+        if str(alias).strip().lower() != "cas"
+    ]
     if aliases:
         lines.append(f"- Aliases: {', '.join(f'`{a}`' for a in aliases)}")
     lines.append("")
@@ -655,7 +659,8 @@ def _custom_code_changes(focus: str, language: str, stack: str) -> list[str]:
                 "### Payments",
                 "- `charge` → `POST /pts/v2/payments` (`processingInformation.capture` true/false as needed).",
                 "- `priorAuthCapture` → `POST /pts/v2/payments/{id}/captures`.",
-                "- `refund` / `void` → matching `/refunds`, `/voids`, or `/reversals` endpoints.",
+                "- `refund` → `POST /pts/v2/payments/{id}/refunds`. `{id}` is the transaction ID returned in the capture or sale response.",
+                "- `void` → matching `/voids` or `/reversals` endpoints.",
                 "",
             ]
         )

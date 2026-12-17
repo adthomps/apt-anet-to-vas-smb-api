@@ -48,7 +48,11 @@ class MigrationToolHandler:
 
     def list_vas_smb_apis(self, detailed: bool = False) -> str:
         catalog = load_api_catalog()
-        apis = catalog.get("apis", [])
+        apis = [
+            api
+            for api in catalog.get("apis", [])
+            if str(api.get("id") or "").strip().lower() != "boarding"
+        ]
         if not detailed:
             compact = [
                 {"id": a.get("id"), "name": a.get("name"), "base_path": a.get("base_path")}

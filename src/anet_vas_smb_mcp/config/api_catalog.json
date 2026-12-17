@@ -9,6 +9,20 @@
     "anet_integration_toolbox": "https://apt-anet-integration-toolbox.pages.dev/",
     "visa_agent_toolkit": "https://developer.visaacceptance.com/resources/Agent-Toolkit.html"
   },
+  "source_stamp": {
+    "confirmed_on": "2026-12-17",
+    "authorize_net": "https://developer.authorize.net",
+    "vas": "https://docs.visaacceptance.com/vas/experience/",
+    "vas_smb": "https://docs.visaacceptance.com/smb/experience/",
+    "note": "Official hubs for this identity. Compass stays a naming aid."
+  },
+  "refund_path": {
+    "method": "POST",
+    "path": "/pts/v2/payments/{id}/refunds",
+    "id_from": "transaction ID returned in the capture or sale response",
+    "confirmed_on": "2026-12-17",
+    "source": "https://docs.visaacceptance.com/experience/merchant/payments/payments-enterprise/api/refunds/refund-payments/"
+  },
   "compass_source": {
     "repo": "adthomps/acceptance-journey-compass",
     "content_path": "src/lib/migration/content.ts",
@@ -748,15 +762,6 @@
         "POST /tss/v2/searches",
         "GET /tss/v2/searches/{searchId}",
         "GET /tss/v2/transactions/{id}"
-      ]
-    },
-    {
-      "id": "boarding",
-      "name": "Boarding",
-      "base_path": "/boarding/v1",
-      "key_endpoints": [
-        "POST /boarding/v1/registrations",
-        "GET /boarding/v1/registrations/{registrationId}"
       ]
     },
     {

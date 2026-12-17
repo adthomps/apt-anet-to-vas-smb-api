@@ -56,7 +56,7 @@ class CoverageToolHandler:
         catalog = load_guidance_catalog()
         env = _normalize_env(environment)
         if env is None:
-            return errors.unknown_topic(environment, ["sandbox", "cas", "production", "live"])
+            return errors.unknown_topic(environment, ["sandbox", "production", "live"])
         needle = flow.strip().lower()
         flows: list[dict[str, Any]] = catalog.get("flows") or []
         exact = [row for row in flows if needle == str(row.get("id") or "").lower()]
@@ -99,7 +99,7 @@ class CoverageToolHandler:
         catalog = load_guidance_catalog()
         env = _normalize_env(environment)
         if env is None:
-            return errors.unknown_topic(environment, ["sandbox", "cas", "production", "live"])
+            return errors.unknown_topic(environment, ["sandbox", "production", "live"])
         needle = sample_id.strip().lower()
         samples: list[dict[str, Any]] = catalog.get("samples") or []
         hit = next(
@@ -182,7 +182,7 @@ class CoverageToolHandler:
         catalog = load_guidance_catalog()
         env = _normalize_env(environment)
         if env is None:
-            return errors.unknown_topic(environment, ["sandbox", "cas", "production", "live"])
+            return errors.unknown_topic(environment, ["sandbox", "production", "live"])
         auth_key = auth_mode.strip().lower() or "jwt"
         jwt_aliases = {
             "jwt",
@@ -283,7 +283,7 @@ def _render_http_signature_impl(item: dict[str, Any]) -> list[str]:
         f"- Algorithm: `{item.get('algorithm')}`",
         f"- Clock skew: {item.get('clock_skew')}",
         f"- Secret handling: {item.get('secret')}",
-        f"- VAS sandbox/CAS host header: `{hosts.get('sandbox')}`",
+        f"- VAS Sandbox host header: `{hosts.get('sandbox')}`",
         f"- VAS production host header: `{hosts.get('production')}`",
         "- Common 401 causes:",
     ]
@@ -342,7 +342,7 @@ def _vas_host(catalog: dict[str, Any], env: str) -> str:
     hosts = catalog.get("hosts") or {}
     if env == "production":
         return str(hosts.get("vas_production") or hosts.get("production") or ApiHosts.VAS_PRODUCTION)
-    return str(hosts.get("vas_cas") or hosts.get("sandbox") or ApiHosts.VAS_CAS)
+    return str(hosts.get("sandbox") or hosts.get("vas_cas") or ApiHosts.VAS_CAS)
 
 
 def _normalize_env(environment: str) -> str | None:

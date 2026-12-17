@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Dropped boarding from `list_vas_smb_apis`. `get_guidance_identity` returns the source stamp and the official hubs https://developer.authorize.net, https://docs.visaacceptance.com/vas/experience/, and https://docs.visaacceptance.com/smb/experience/. Tool replies name Sandbox. Locked hosts stay `apitest.visaacceptance.com` and `api.visaacceptance.com`. Follow-on refunds use the confirmed official path `POST /pts/v2/payments/{id}/refunds`.
 - Prototype 0.5.0: inventory and migration-plan tools, checkout questions, JWT form kept on the blueprint, Unified Checkout coding start, and replacement checks. Sample placeholders are not merchant answers. HTTP Signature stays refused. Locked destinations stay in force. The MCP still does not send a payment.
 - Added `examples/sim-unified-checkout-demo/`, a sandbox Authorize.Net SIM Worker the guidance MCP can read. `RUNBOOK.md` now runs the demo locally first, then uses a Cloudflare tunnel or Worker only when Unified Checkout needs an `https` origin. The Worker does not send a payment until sandbox secrets are set.
 - Direct eCheck debit uses POST `/pts/v2/payments` on the locked VAS hosts. The path is cited from the Cybersource-path debit page. VAS-branded debit pages supply the fields. Cybersource hosts are not copied.

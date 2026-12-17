@@ -631,6 +631,73 @@ class GuidanceMcpTests(unittest.TestCase):
         auth_line = next(line for line in identity.splitlines() if line.startswith("- Auth paragraph:"))
         self.assertNotIn("September 2026", auth_line)
         self.assertIn("HTTP Signature is out", auth_line)
+        self.assertIn("Source stamp", identity)
+        self.assertIn("https://developer.authorize.net", identity)
+        self.assertIn("https://docs.visaacceptance.com/vas/experience/", identity)
+        self.assertIn("https://docs.visaacceptance.com/smb/experience/", identity)
+        self.assertNotIn("developer.plus.authorize.net", identity)
+
+    def test_catalog_identity_cleanup(self) -> None:
+        compact = self.migration.list_vas_smb_apis(False)
+        detailed = self.migration.list_vas_smb_apis(True)
+        for out in (compact, detailed):
+            lowered = out.lower()
+            self.assertNotIn("boarding", lowered)
+            self.assertNotIn("/boarding/v1", lowered)
+        self.assertFalse(
+            any(str(row.get("id") or "").lower() == "boarding" for row in self.catalog.get("apis") or [])
+        )
+
+        identity = self.inventory.get_guidance_identity()
+        stamp = self.catalog.get("source_stamp") or {}
+        self.assertEqual(stamp.get("confirmed_on"), "2026-12-17")
+        self.assertIn(str(stamp.get("authorize_net")), identity)
+        self.assertIn(str(stamp.get("vas")), identity)
+        self.assertIn(str(stamp.get("vas_smb")), identity)
+
+        refund_path = "/pts/v2/payments/{id}/refunds"
+        refund_replies = (
+            self.coverage.get_field_map("AIM"),
+            self.coverage.get_integration_flow("aim", "sandbox"),
+            self.coverage.get_api_sample("payment_refund", "sandbox"),
+            self.blueprint.suggest_code_changes(focus="payments"),
+        )
+        for out in refund_replies:
+            self.assertIn(refund_path, out)
+            self.assertNotIn("/pts/v2/captures/{id}/refunds", out)
+            self.assertNotIn("/pts/v2/captures/{captureId}/refunds", out)
+        self.assertEqual((self.catalog.get("refund_path") or {}).get("path"), refund_path)
+
+        unknown = self.coverage.get_integration_flow("aim", "nope")
+        self.assertIn("`sandbox`", unknown)
+        self.assertIn("`production`", unknown)
+        self.assertNotIn("`cas`", unknown)
+        unknown_sample = self.coverage.get_api_sample("payment_refund", "nope")
+        self.assertNotIn("`cas`", unknown_sample)
+
+        env_from_alias = self.blueprint.get_environment_guide("cas")
+        self.assertIn("Sandbox", env_from_alias)
+        self.assertIn("`sandbox`", env_from_alias)
+        self.assertIn(ApiHosts.VAS_CAS, env_from_alias)
+        self.assertNotIn("`cas`", env_from_alias)
+        overview = self.blueprint.get_environment_guide("overview")
+        self.assertNotIn("`cas`", overview)
+        self.assertIn(ApiHosts.VAS_CAS, overview)
+        apitest = self.blueprint.get_environment_guide("apitest")
+        self.assertNotIn("`cas`", apitest)
+        self.assertIn(ApiHosts.VAS_CAS, apitest)
+        self.assertIn(ApiHosts.VAS_PRODUCTION, apitest)
+
+        flow_from_alias = self.coverage.get_integration_flow("flex", "cas")
+        self.assertIn("Sandbox", flow_from_alias)
+        self.assertIn(ApiHosts.VAS_CAS, flow_from_alias)
+        self.assertNotIn("`cas`", flow_from_alias)
+
+        inventory = self.migration.get_host_inventory()
+        self.assertIn("https://apitest.visaacceptance.com", inventory)
+        self.assertIn("https://api.visaacceptance.com", inventory)
+        self.assertEqual((self.catalog.get("hosts") or {}).get("vas", {}).get("sandbox"), ApiHosts.VAS_CAS)
+        self.assertEqual((self.catalog.get("hosts") or {}).get("vas", {}).get("production"), ApiHosts.VAS_PRODUCTION)
         self.assertTrue(WORKFLOW_PROMPT.strip().startswith("You are integrating"))
         self.assertIn("inventory_anet_integration", WORKFLOW_PROMPT)
         self.assertIn("Ask the open questions", WORKFLOW_PROMPT)
