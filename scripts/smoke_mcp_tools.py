@@ -522,8 +522,17 @@ def main() -> int:
         "get_response_code_guide:DECLINED",
         "DECLINED" in codes
         and "https://developer.visaacceptance.com/api/reference/response-codes.html" in codes
+        and "https://developer.visaacceptance.com/hello-world/testing-guide.html" in codes
+        and "https://docs.visaacceptance.com/experience/merchant/payments/payments-enterprise/get-started-payments/"
+        in codes
+        and "https://docs.visaacceptance.com/experience/merchant/checkout/unified-checkout/testing/test-cards/test-cards/"
+        in codes
         and "responseCode 4 stays unpaired" in codes
-        and "AUTHORIZED_PENDING_REVIEW" in codes,
+        and "AUTHORIZED_PENDING_REVIEW" in codes
+        and "does not send a payment" in codes
+        and "4111111111111111" not in codes
+        and "4111 1111 1111 1111" not in codes
+        and "developer.plus.authorize.net" not in codes,
         codes[:200],
     )
 
@@ -635,20 +644,55 @@ def main() -> int:
         and "HTTP Signature is out" in plan,
         plan[:200],
     )
-    sim_suggest = b.suggest_code_changes(style="hosted", auth_mode="jwt", focus="SIM")
+    unanswered_template = m.get_code_template("basic_payment")
+    unanswered_suggest = b.suggest_code_changes(style="custom", auth_mode="jwt", focus="AIM")
+    check(
+        "coding_language:unanswered",
+        "Which language should the coding start use?" in unanswered_template
+        and "```python" not in unanswered_template
+        and "Which language should the coding start use?" in unanswered_suggest
+        and "```python" not in unanswered_suggest,
+        unanswered_template[:200],
+    )
+    sim_suggest = b.suggest_code_changes(
+        style="hosted", auth_mode="jwt", focus="SIM", files=sim_files
+    )
     check(
         "suggest_code_changes:SIM_scoped",
         "POST /uc/v1/sessions" in sim_suggest
         and "Pay by Link" not in sim_suggest
         and "Invoicing" not in sim_suggest
-        and "no dual run" in sim_suggest.lower(),
+        and "no dual run" in sim_suggest.lower()
+        and "`uc_session`" in sim_suggest,
         sim_suggest[:200],
     )
     template = m.get_code_template("uc_session", "node")
+    payment_start = m.get_code_template("basic_payment", language="python")
+    payment_sample = c.get_api_sample("payment_sale", "sandbox")
+    session_sample = c.get_api_sample("uc_session", "sandbox")
+    codes_full = m.get_response_code_guide()
+    placeholder_needles = ("10.00", "21.00", "USD", "4111111111111111", "https://merchant.example")
     check(
         "get_code_template:uc_session",
-        "allowedPaymentTypes" in template and "clientVersion" in template and "v-c-date" not in template,
+        "allowedPaymentTypes" in template
+        and "clientVersion" in template
+        and "v-c-date" not in template
+        and "https://merchant.example" not in template
+        and "21.00" not in template,
         template[:200],
+    )
+    check(
+        "placeholders:templates_and_samples",
+        all(value not in payment_start for value in placeholder_needles)
+        and all(value not in payment_sample for value in placeholder_needles)
+        and all(value not in session_sample for value in placeholder_needles)
+        and "<AMOUNT_FROM_INVENTORY_OR_ANSWER>" in payment_sample
+        and "placeholders are not merchant facts" in payment_sample.lower()
+        and "placeholders are not merchant facts" in session_sample.lower()
+        and "DECLINED" in codes_full
+        and "hello-world/testing-guide.html" in codes_full
+        and "4111 1111 1111 1111" not in codes_full,
+        payment_start[:200],
     )
     refused = b.draft_integration_blueprint(auth_mode="http_signature")
     check(

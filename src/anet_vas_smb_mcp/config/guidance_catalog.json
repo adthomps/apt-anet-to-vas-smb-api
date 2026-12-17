@@ -41,7 +41,7 @@
         "accept ui",
         "accept hosted"
       ],
-      "locked": "SIM, DPM \u2192 Unified Checkout or Flex",
+      "locked": "SIM, DPM → Unified Checkout or Flex",
       "rows": [
         {
           "anet": "x_login",
@@ -70,7 +70,7 @@
         },
         {
           "anet": "x_card_num / x_exp_date (DPM)",
-          "vas": "Flex hosted fields \u2192 transient token; never post PAN to your origin",
+          "vas": "Flex hosted fields → transient token; never post PAN to your origin",
           "notes": "UC widget also replaces DPM fields"
         },
         {
@@ -85,7 +85,7 @@
         },
         {
           "anet": "DPM card inputs",
-          "vas": "POST /microform/v2/sessions \u2192 Flex fields \u2192 transient token \u2192 POST /pts/v2/payments",
+          "vas": "POST /microform/v2/sessions → Flex fields → transient token → POST /pts/v2/payments",
           "notes": "Keep page chrome; SAQ-A"
         },
         {
@@ -206,7 +206,7 @@
         "createtransactionrequest",
         "advanced integration method"
       ],
-      "locked": "AIM, ANET API (XML/JSON/SOAP) \u2192 Direct custom API REST",
+      "locked": "AIM, ANET API (XML/JSON/SOAP) → Direct custom API REST",
       "rows": [
         {
           "anet": "merchantAuthentication.name / transactionKey",
@@ -293,7 +293,7 @@
         "x_relay_url",
         "relay url"
       ],
-      "locked": "Relay Response \u2192 Unified Checkout or Flex and/or Webhooks",
+      "locked": "Relay Response → Unified Checkout or Flex and/or Webhooks",
       "rows": [
         {
           "anet": "x_relay_url",
@@ -324,7 +324,7 @@
         "silent post url",
         "x_silent_post_url"
       ],
-      "locked": "Silent Post \u2192 Webhooks",
+      "locked": "Silent Post → Webhooks",
       "rows": [
         {
           "anet": "x_silent_post_url / Silent Post URL",
@@ -365,7 +365,7 @@
         "invoice",
         "merchant interface invoice"
       ],
-      "locked": "Invoicing \u2192 Invoicing",
+      "locked": "Invoicing → Invoicing",
       "pointer_only": true,
       "rows": [
         {
@@ -397,7 +397,7 @@
         "payment button",
         "authorize.net payment button"
       ],
-      "locked": "Simple Checkout \u2192 Pay by Link",
+      "locked": "Simple Checkout → Pay by Link",
       "pointer_only": true,
       "rows": [
         {
@@ -431,7 +431,7 @@
         "createcustomerprofile",
         "customer information manager"
       ],
-      "locked": "CIM / customer profiles \u2192 TMS. Best fit is customer-scoped POST /tms/v2/customers/{customerTokenId}/payment-instruments. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need a manual per-merchant move. This guide does not invent those steps.",
+      "locked": "CIM / customer profiles → TMS. Best fit is customer-scoped POST /tms/v2/customers/{customerTokenId}/payment-instruments. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need a manual per-merchant move. This guide does not invent those steps.",
       "rows": [
         {
           "anet": "customerProfileId",
@@ -475,7 +475,7 @@
         "rbs",
         "subscription billing"
       ],
-      "locked": "ARB / recurring billing \u2192 Recurring Billing (/rbs/v1). Warning: existing ARB subscriptions need a manual per-merchant move. This guide does not invent those steps. Do not teach ARB numeric limits.",
+      "locked": "ARB / recurring billing → Recurring Billing (/rbs/v1). Warning: existing ARB subscriptions need a manual per-merchant move. This guide does not invent those steps. Do not teach ARB numeric limits.",
       "rows": [
         {
           "anet": "ARBCreateSubscriptionRequest / name",
@@ -510,7 +510,7 @@
         {
           "anet": "merchantAuthentication on ARB SOAP/XML",
           "vas": "JWT on /rbs/v1",
-          "notes": "JSON only \u2014 no SOAP ARB port"
+          "notes": "JSON only — no SOAP ARB port"
         },
         {
           "anet": "interval unit days or months; interval cannot be updated after create",
@@ -532,7 +532,7 @@
         "settled batch",
         "transaction search"
       ],
-      "locked": "Reporting \u2192 Transaction Search POST /tss/v2/searches",
+      "locked": "Reporting → Transaction Search POST /tss/v2/searches",
       "rows": [
         {
           "anet": "getSettledBatchListRequest",
@@ -681,7 +681,7 @@
         "sim",
         "capture context"
       ],
-      "title": "Unified Checkout capture context \u2192 complete",
+      "title": "Unified Checkout capture context → complete",
       "style": "hosted",
       "locked_for": [
         "SIM",
@@ -713,7 +713,7 @@
         "dpm",
         "flex fields"
       ],
-      "title": "Flex fields \u2192 token \u2192 payment",
+      "title": "Flex fields → token → payment",
       "style": "hosted",
       "locked_for": [
         "DPM",
@@ -742,7 +742,7 @@
         "refund",
         "void"
       ],
-      "title": "Custom REST auth \u2192 payment / refund / void",
+      "title": "Custom REST auth → payment / refund / void",
       "style": "custom",
       "locked_for": [
         "AIM",
@@ -750,7 +750,7 @@
       ],
       "steps": [
         "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}). Use JWT and matching REST keys. Request host is `{hostname}`.",
-        "Authenticate every REST call with JWT. JSON body only \u2014 no XML envelope, no merchantAuthentication block.",
+        "Authenticate every REST call with JWT. JSON body only — no XML envelope, no merchantAuthentication block.",
         "Sale or auth: POST /pts/v2/payments. processingInformation.capture true = sale, false = auth-only. Amounts are strings.",
         "Capture: POST /pts/v2/payments/{id}/captures. Refund: POST /pts/v2/payments/{id}/refunds. {id} is the transaction ID returned in the capture or sale response. Void/reversal: /voids or /reversals.",
         "On timeout, look up the payment before retrying. clientReferenceInformation.code is a correlation id, not a lock.",
@@ -768,7 +768,7 @@
         "customer profile",
         "customerpaymentprofile"
       ],
-      "title": "CIM profiles \u2192 TMS vault",
+      "title": "CIM profiles → TMS vault",
       "style": "custom",
       "locked_for": [
         "CIM / Customer Information Manager (companion to custom REST)"
@@ -792,7 +792,7 @@
         "subscription billing",
         "arb subscriptions"
       ],
-      "title": "ARB subscriptions \u2192 Recurring Billing (RBS)",
+      "title": "ARB subscriptions → Recurring Billing (RBS)",
       "style": "custom",
       "locked_for": [
         "ARB / Automatic Recurring Billing (companion to custom REST)"
@@ -884,7 +884,7 @@
         "transaction search",
         "tss"
       ],
-      "title": "Reporting \u2192 Transaction Search",
+      "title": "Reporting → Transaction Search",
       "style": "custom",
       "locked_for": [
         "Reporting"
@@ -912,7 +912,7 @@
       "steps": [
         "Use this flow when the current integration is a direct eCheck debit. A hosted eCheck checkout goes to Unified Checkout CHECK instead.",
         "Send the debit to POST /pts/v2/payments on {host} ({env_label}).",
-        "Set paymentInformation.paymentType.name to check. Send routing number, account number, and account type. Currency is USD.",
+        "Set paymentInformation.paymentType.name to check. Send routing number, account number, and account type. Currency comes from the inventory or an answer.",
         "Sign the request with JWT. Use the VAS-branded eCheck debit fields. The path comes from the Cybersource-path debit page. Do not copy hosts printed on that page.",
         "A successful debit example returns status PENDING. That status is not a card AUTHORIZED status.",
         "Keep eCheck work on {env_label} host {host}."
@@ -932,24 +932,24 @@
       "path": "/uc/v1/sessions",
       "request": {
         "targetOrigins": [
-          "https://merchant.example"
+          "<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>"
         ],
         "allowedPaymentTypes": [
-          "PANENTRY"
+          "<PAYMENT_TYPES_FROM_ANSWER>"
         ],
-        "clientVersion": "0.23",
-        "country": "US",
-        "locale": "en_US",
+        "clientVersion": "<CLIENT_VERSION_FROM_ANSWER>",
+        "country": "<COUNTRY_FROM_CODE_OR_ANSWER>",
+        "locale": "<LOCALE_FROM_ANSWER>",
         "data": {
           "orderInformation": {
             "amountDetails": {
-              "totalAmount": "21.00",
-              "currency": "USD"
+              "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+              "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>"
             }
           }
         }
       },
-      "response_notes": "Required fields are allowedPaymentTypes, clientVersion, country, locale, amount, currency, and targetOrigins. Origins must contain https. Do not copy the minimum example that omits allowedPaymentTypes and clientVersion or that uses http://localhost:8080. Amount 21.00, currency USD, country US, locale en_US, clientVersion 0.23, targetOrigins https://merchant.example, and allowedPaymentTypes PANENTRY are placeholders for the request shape. Use the amount and currency from the inventory. Ask for country, locale, clientVersion, origin, and payment types the code does not show. Body response is a captureContext JWT. The browser loads clientLibrary and clientLibraryIntegrity from the session and calls VAS.UnifiedCheckout. Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT."
+      "response_notes": "Required fields are allowedPaymentTypes, clientVersion, country, locale, amount, currency, and targetOrigins. Origins must contain https. Do not copy the minimum example that omits allowedPaymentTypes and clientVersion or that uses http://localhost:8080. Every merchant value in this body is a placeholder. Placeholders are not merchant facts. Use the amount and currency from the inventory or an answer. Ask for country, locale, clientVersion, origin, and payment types the code does not show. Body response is a captureContext JWT. The browser loads clientLibrary and clientLibraryIntegrity from the session and calls VAS.UnifiedCheckout. Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT."
     },
     {
       "id": "flex_session",
@@ -963,7 +963,7 @@
       "path": "/microform/v2/sessions",
       "request": {
         "targetOrigins": [
-          "https://merchant.example"
+          "<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>"
         ],
         "allowedCardNetworks": [
           "VISA",
@@ -973,7 +973,7 @@
         ],
         "clientVersion": "v2"
       },
-      "response_notes": "Body is a Flex capture-context JWT. Mount Flex fields only. Browser returns a transient token JWT for the server payment call."
+      "response_notes": "Body is a Flex capture-context JWT. Mount Flex fields only. Browser returns a transient token JWT for the server payment call. targetOrigins is a placeholder https origin. Placeholders are not merchant facts."
     },
     {
       "id": "payment_sale",
@@ -988,36 +988,36 @@
       "path": "/pts/v2/payments",
       "request": {
         "clientReferenceInformation": {
-          "code": "ORDER-PLACEHOLDER"
+          "code": "<ORDER_CODE_FROM_CODE_OR_ANSWER>"
         },
         "processingInformation": {
           "capture": true
         },
         "orderInformation": {
           "amountDetails": {
-            "totalAmount": "10.00",
-            "currency": "USD"
+            "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+            "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>"
           },
           "billTo": {
-            "firstName": "Test",
-            "lastName": "Buyer",
-            "address1": "1 Market St",
-            "locality": "San Francisco",
-            "administrativeArea": "CA",
-            "postalCode": "94105",
-            "country": "US",
-            "email": "buyer@example.com"
+            "firstName": "<BILL_TO_FIRST_NAME_FROM_CODE_OR_ANSWER>",
+            "lastName": "<BILL_TO_LAST_NAME_FROM_CODE_OR_ANSWER>",
+            "address1": "<BILL_TO_ADDRESS1_FROM_CODE_OR_ANSWER>",
+            "locality": "<BILL_TO_LOCALITY_FROM_CODE_OR_ANSWER>",
+            "administrativeArea": "<BILL_TO_ADMINISTRATIVE_AREA_FROM_CODE_OR_ANSWER>",
+            "postalCode": "<BILL_TO_POSTAL_CODE_FROM_CODE_OR_ANSWER>",
+            "country": "<BILL_TO_COUNTRY_FROM_CODE_OR_ANSWER>",
+            "email": "<BILL_TO_EMAIL_FROM_CODE_OR_ANSWER>"
           }
         },
         "paymentInformation": {
           "card": {
-            "number": "4111111111111111",
-            "expirationMonth": "12",
-            "expirationYear": "2031"
+            "number": "<CARD_NUMBER_FROM_CODE_OR_ANSWER>",
+            "expirationMonth": "<CARD_EXPIRY_MONTH_FROM_CODE_OR_ANSWER>",
+            "expirationYear": "<CARD_EXPIRY_YEAR_FROM_CODE_OR_ANSWER>"
           }
         }
       },
-      "response_notes": "Success shape: id, status (AUTHORIZED or PENDING/DECLINED), clientReferenceInformation, processorInformation. Store id for capture/refund/void. Test PAN only on sandbox."
+      "response_notes": "Success shape: id, status (AUTHORIZED or PENDING/DECLINED), clientReferenceInformation, processorInformation. Store id for capture/refund/void. Placeholders are not merchant facts. Do not fill a test card number into a replacement. Hosted checkout posts a transient token and carries no card number. This MCP does not send this request."
     },
     {
       "id": "echeck_debit",
@@ -1031,23 +1031,23 @@
       "path": "/pts/v2/payments",
       "request": {
         "clientReferenceInformation": {
-          "code": "ECHECK-PLACEHOLDER"
+          "code": "<ORDER_CODE_FROM_CODE_OR_ANSWER>"
         },
         "orderInformation": {
           "amountDetails": {
-            "currency": "USD",
-            "totalAmount": "12.00"
+            "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+            "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>"
           },
           "billTo": {
-            "firstName": "Test",
-            "lastName": "Buyer",
-            "address1": "1 Market St",
-            "locality": "San Francisco",
-            "administrativeArea": "CA",
-            "postalCode": "94105",
-            "country": "US",
-            "email": "buyer@example.com",
-            "phoneNumber": "4155550100"
+            "firstName": "<BILL_TO_FIRST_NAME_FROM_CODE_OR_ANSWER>",
+            "lastName": "<BILL_TO_LAST_NAME_FROM_CODE_OR_ANSWER>",
+            "address1": "<BILL_TO_ADDRESS1_FROM_CODE_OR_ANSWER>",
+            "locality": "<BILL_TO_LOCALITY_FROM_CODE_OR_ANSWER>",
+            "administrativeArea": "<BILL_TO_ADMINISTRATIVE_AREA_FROM_CODE_OR_ANSWER>",
+            "postalCode": "<BILL_TO_POSTAL_CODE_FROM_CODE_OR_ANSWER>",
+            "country": "<BILL_TO_COUNTRY_FROM_CODE_OR_ANSWER>",
+            "email": "<BILL_TO_EMAIL_FROM_CODE_OR_ANSWER>",
+            "phoneNumber": "<BILL_TO_PHONE_FROM_CODE_OR_ANSWER>"
           }
         },
         "paymentInformation": {
@@ -1063,7 +1063,7 @@
           }
         }
       },
-      "response_notes": "Direct debit posts to /pts/v2/payments on the locked VAS host for this environment. The debit example success status is PENDING. Placeholders only. Do not send this request."
+      "response_notes": "Direct debit posts to /pts/v2/payments on the locked VAS host for this environment. The debit example success status is PENDING. Placeholders only. Placeholders are not merchant facts. Do not send this request."
     },
     {
       "id": "payment_token",
@@ -1077,22 +1077,22 @@
       "path": "/pts/v2/payments",
       "request": {
         "clientReferenceInformation": {
-          "code": "ORDER-PLACEHOLDER"
+          "code": "<ORDER_CODE_FROM_CODE_OR_ANSWER>"
         },
         "processingInformation": {
           "capture": true
         },
         "orderInformation": {
           "amountDetails": {
-            "totalAmount": "21.00",
-            "currency": "USD"
+            "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+            "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>"
           }
         },
         "tokenInformation": {
           "transientTokenJwt": "<TRANSIENT_TOKEN_JWT>"
         }
       },
-      "response_notes": "No PAN on the server. Token JWT is short-lived. ORDER-PLACEHOLDER, 21.00, and USD are placeholders. Use the inventory amount and currency. capture true is the server completion when AUTH_CAPTURE must be completed on the server and the session did not auto-complete the sale."
+      "response_notes": "No PAN on the server. Token JWT is short-lived. Order code, amount, and currency are placeholders. Placeholders are not merchant facts. Use the inventory amount and currency or an answer. capture true is the server completion when AUTH_CAPTURE must be completed on the server and the session did not auto-complete the sale."
     },
     {
       "id": "payment_capture",
@@ -1109,8 +1109,8 @@
         },
         "orderInformation": {
           "amountDetails": {
-            "totalAmount": "10.00",
-            "currency": "USD"
+            "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+            "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>"
           }
         }
       },
@@ -1131,8 +1131,8 @@
         },
         "orderInformation": {
           "amountDetails": {
-            "totalAmount": "10.00",
-            "currency": "USD"
+            "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+            "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>"
           }
         }
       },
@@ -1153,7 +1153,7 @@
         },
         "reversalInformation": {
           "amountDetails": {
-            "totalAmount": "10.00"
+            "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>"
           }
         }
       },
@@ -1172,10 +1172,10 @@
       "request": {
         "buyerInformation": {
           "merchantCustomerID": "CUST-PLACEHOLDER",
-          "email": "buyer@example.com"
+          "email": "<BILL_TO_EMAIL_FROM_CODE_OR_ANSWER>"
         }
       },
-      "response_notes": "Success shape: id (TMS customer id). Persist ANET customerProfileId \u2192 this id during move. Placeholders only."
+      "response_notes": "Success shape: id (TMS customer id). Persist ANET customerProfileId → this id during move. Placeholders only."
     },
     {
       "id": "tms_payment_instrument",
@@ -1189,18 +1189,18 @@
       "path": "/tms/v2/customers/<CUSTOMER_TOKEN_ID>/payment-instruments",
       "request": {
         "card": {
-          "expirationMonth": "12",
-          "expirationYear": "2031",
+          "expirationMonth": "<CARD_EXPIRY_MONTH_FROM_CODE_OR_ANSWER>",
+          "expirationYear": "<CARD_EXPIRY_YEAR_FROM_CODE_OR_ANSWER>",
           "type": "visa"
         },
         "billTo": {
-          "firstName": "Test",
-          "lastName": "Buyer",
-          "address1": "1 Market St",
-          "locality": "San Francisco",
-          "administrativeArea": "CA",
-          "postalCode": "94105",
-          "country": "US"
+          "firstName": "<BILL_TO_FIRST_NAME_FROM_CODE_OR_ANSWER>",
+          "lastName": "<BILL_TO_LAST_NAME_FROM_CODE_OR_ANSWER>",
+          "address1": "<BILL_TO_ADDRESS1_FROM_CODE_OR_ANSWER>",
+          "locality": "<BILL_TO_LOCALITY_FROM_CODE_OR_ANSWER>",
+          "administrativeArea": "<BILL_TO_ADMINISTRATIVE_AREA_FROM_CODE_OR_ANSWER>",
+          "postalCode": "<BILL_TO_POSTAL_CODE_FROM_CODE_OR_ANSWER>",
+          "country": "<BILL_TO_COUNTRY_FROM_CODE_OR_ANSWER>"
         },
         "instrumentIdentifier": {
           "id": "<INSTRUMENT_IDENTIFIER_ID>"
@@ -1231,8 +1231,8 @@
         },
         "orderInformation": {
           "amountDetails": {
-            "billingAmount": "10.00",
-            "currency": "USD"
+            "billingAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+            "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>"
           }
         }
       },
@@ -1255,7 +1255,7 @@
         "subscriptionInformation": {
           "planId": "<RBS_PLAN_ID>",
           "name": "SUB-PLACEHOLDER",
-          "startDate": "2026-12-16"
+          "startDate": "<DATE_FROM_CODE_OR_ANSWER>"
         },
         "paymentInformation": {
           "customer": {
@@ -1263,7 +1263,7 @@
           }
         }
       },
-      "response_notes": "Success shape: id (subscription id), subscriptionInformation.status. Persist ANET ARB subscriptionId \u2192 this id. This MCP does not send the request."
+      "response_notes": "Success shape: id (subscription id), subscriptionInformation.status. Persist ANET ARB subscriptionId → this id. This MCP does not send the request."
     },
     {
       "id": "webhook_subscribe",
@@ -1283,8 +1283,8 @@
           "payments.authorization.status.accepted",
           "payments.capture.status.accepted"
         ],
-        "webhookUrl": "https://merchant.example/vas/webhooks",
-        "healthCheckUrl": "https://merchant.example/vas/webhooks/health",
+        "webhookUrl": "<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>/vas/webhooks",
+        "healthCheckUrl": "<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>/vas/webhooks/health",
         "notificationScope": "SELF"
       },
       "response_notes": "Store webhookId. Verify deliveries with v-c-signature. Use official event names such as payments.authorization.status.accepted. healthCheckUrl is required to auto-activate. Payment events require MLE and a digital signature key. Do not put secrets in this sample. Unified Checkout webhook product id is unifiedCheckout and the event is uc.orders.transactionresults, from the Unified Checkout webhooks page. Use those names only when the question step adds that webhook. Do not invent another product id."
@@ -1346,8 +1346,8 @@
         },
         "orderInformation": {
           "amountDetails": {
-            "totalAmount": "15.00",
-            "currency": "USD"
+            "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+            "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>"
           }
         }
       },
@@ -1364,18 +1364,18 @@
       "path": "/invoicing/v2/invoices",
       "request": {
         "customerInformation": {
-          "name": "Test Buyer",
-          "email": "buyer@example.com"
+          "name": "<BILL_TO_NAME_FROM_CODE_OR_ANSWER>",
+          "email": "<BILL_TO_EMAIL_FROM_CODE_OR_ANSWER>"
         },
         "invoiceInformation": {
           "description": "Placeholder invoice",
-          "dueDate": "2026-12-31",
+          "dueDate": "<DATE_FROM_CODE_OR_ANSWER>",
           "sendImmediately": false
         },
         "orderInformation": {
           "amountDetails": {
-            "totalAmount": "25.00",
-            "currency": "USD"
+            "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+            "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>"
           }
         }
       },
@@ -1391,7 +1391,7 @@
       "method": "POST",
       "path": "/tss/v2/searches",
       "request": {
-        "query": "clientReferenceInformation.code:<ORDER_CODE>",
+        "query": "clientReferenceInformation.code:<ORDER_CODE_FROM_CODE_OR_ANSWER>",
         "offset": 0,
         "limit": 100,
         "sort": "submitTimeUtc:desc"

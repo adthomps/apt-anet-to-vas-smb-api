@@ -31,7 +31,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_auth_guidance` | **JWT only**: P12, shared secret key pair, or REST Client SDK. MLE shapes without crypto samples |
 | `troubleshoot_integration` | Wrong host, auth mismatch, webhook signature, capture-context expiry, Flex vs UC |
 | `get_migration_checklist` | Modify-existing vs build-new, Sandbox-then-Production cutover |
-| `get_code_template` | Placeholder sketches (env names only) |
+| `get_code_template` | Placeholder sketches (env names only). Omitted language asks. |
 | `check_credential_status` | Optional env presence helper |
 
 Required assistant order: `get_guidance_identity` → `inventory_anet_integration` → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_api_sample` → ask open questions → `draft_migration_plan` → `get_code_template` → `suggest_code_changes` → `check_replacement`. `get_migration_checklist` is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. Leave one `anet-vas-smb-mcp` server connected.

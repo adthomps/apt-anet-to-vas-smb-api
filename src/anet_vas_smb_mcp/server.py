@@ -130,22 +130,26 @@ def suggest_code_changes(
     style: str = "custom",
     auth_mode: str = "jwt",
     focus: str = "payments",
-    language: str = "python",
+    language: str = "",
     current_stack: str = "anet_xml",
     path_mode: str = "modify_existing",
     answers: str = "",
+    files: str = "",
 ) -> str:
     """Return concrete code-change suggestions for ANET → VAS SMB (what to change in the repo).
 
     Call after draft_migration_plan. A SIM request returns the Unified Checkout change only.
+    An omitted language asks. Inventory excerpts that show one language can supply it.
 
     Args:
         style: hosted | custom
         auth_mode: jwt | p12 | shared_secret | rest_sdk
         focus: Feature focus (payments, cim/tms, arb/subscriptions, …)
-        language: python | node | …
+        language: Implementation language when found or answered. Omitted language asks.
         current_stack: Hint such as anet_xml, accept_js, cim, arb
         path_mode: modify_existing | build_new
+        answers: JSON object of question ids to answers, including language when answered.
+        files: Same JSON excerpts passed to inventory_anet_integration, when the language should come from the source.
     """
     return blueprint_handler.suggest_code_changes(
         style=style,
@@ -155,6 +159,7 @@ def suggest_code_changes(
         current_stack=current_stack,
         path_mode=path_mode,
         answers=answers,
+        files=files,
     )
 
 
@@ -310,17 +315,31 @@ def get_migration_checklist(path_mode: str = "modify_existing") -> str:
 
 
 @mcp.tool()
-def get_code_template(template_type: str = "basic_payment", language: str = "python") -> str:
+def get_code_template(
+    template_type: str = "basic_payment",
+    language: str = "",
+    files: str = "",
+    answers: str = "",
+) -> str:
     """Return a placeholder code/template sketch (env names only — never invent secrets).
 
     Templates: basic_payment | jwt_auth | uc_session | uc_browser | payment_token | partner_solution_id | environment_switch.
     A SIM coding start uses uc_session, not basic_payment.
+    An omitted language asks. Inventory excerpts that show one language can supply it.
+    Placeholders are not merchant facts. jwt still means JWT only.
 
     Args:
         template_type: Which template to return.
-        language: python (default) or node/javascript where applicable.
+        language: Implementation language when found or answered. Omitted language asks.
+        files: Same JSON excerpts passed to inventory_anet_integration, when the language should come from the source.
+        answers: JSON object of question ids to answers, including language when answered.
     """
-    return migration_handler.get_code_template(template_type=template_type, language=language)
+    return migration_handler.get_code_template(
+        template_type=template_type,
+        language=language,
+        files=files,
+        answers=answers,
+    )
 
 
 @mcp.tool()
@@ -401,7 +420,7 @@ def get_response_code_guide(status: str = "", reason: str = "") -> str:
     """Return Visa Acceptance response-code testing guidance from the official page.
 
     Payment decline status is DECLINED. Optional filters: status and reason.
-    This tool does not send charges and does not publish test cards.
+    Points at official Sandbox test-data pages. Does not send a payment and does not paste card tables.
 
     Args:
         status: Optional payment status filter, such as DECLINED or AUTHORIZED.
