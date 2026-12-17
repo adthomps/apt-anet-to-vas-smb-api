@@ -1,14 +1,19 @@
 """Error message templates returned to MCP clients."""
 
+from __future__ import annotations
+
+import json
+
 
 def missing_credentials(missing: list[str]) -> str:
     names = ", ".join(missing) if missing else "(unknown)"
     return (
         "### Credentials not configured\n\n"
         f"Missing environment variables: `{names}`.\n\n"
-        "Copy `.env.example` to `.env` (or set MCP `env` in your client config), "
-        "fill Sandbox JWT values from the VAS SMB Sandbox portal, "
-        "then restart the MCP server. Docs/migration tools work without credentials."
+        "Set the missing names in the secret store this project already uses. "
+        "Do not copy `.env.example` to `.env` unless that is the store already in use. "
+        "MCP `env` in the client config is another option. "
+        "Guidance tools work without credentials."
     )
 
 
@@ -22,5 +27,15 @@ def live_api_disabled() -> str:
 
 
 def unknown_topic(topic: str, available: list[str]) -> str:
-    opts = ", ".join(f"`{t}`" for t in available)
-    return f"Unknown topic `{topic}`. Available: {opts}."
+    names = [str(item) for item in available]
+    opts = ", ".join(f"`{item}`" for item in names)
+    payload = json.dumps(
+        {"unknown": topic, "available": names},
+        separators=(",", ":"),
+    )
+    return (
+        f"Unknown topic `{topic}`. Available: {opts}.\n\n"
+        "```json\n"
+        f"{payload}\n"
+        "```"
+    )

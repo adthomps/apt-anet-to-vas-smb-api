@@ -27,6 +27,7 @@ from anet_vas_smb_mcp.tools import (
 )
 from anet_vas_smb_mcp.utils.constants import EnvNames, PathConstants
 from anet_vas_smb_mcp.utils.path_utils import ensure_app_directories, get_logs_dir
+from anet_vas_smb_mcp.utils.skill_files import SKILL_RESOURCE_URIS, resource_text
 
 logger = logging.getLogger(__name__)
 
@@ -487,6 +488,49 @@ def get_response_code_guide(status: str = "", reason: str = "") -> str:
         reason: Optional reason code filter.
     """
     return migration_handler.get_response_code_guide(status=status, reason=reason)
+
+
+def _register_skill_resources() -> None:
+    """Expose the router skill and destination references as MCP resources."""
+    descriptions = {
+        "skill://anet-to-vas-migration": (
+            "Router skill for an Authorize.Net to VAS SMB migration. "
+            "Same text as skills/anet-to-vas-migration/SKILL.md."
+        ),
+        "skill://anet-to-vas-migration/references/hosted-checkout": (
+            "Hosted-checkout procedure after inventory. Same text as the matching skill reference."
+        ),
+        "skill://anet-to-vas-migration/references/direct-api": (
+            "Direct API procedure after inventory. Same text as the matching skill reference."
+        ),
+        "skill://anet-to-vas-migration/references/webhooks": (
+            "Webhook procedure after inventory. Same text as the matching skill reference."
+        ),
+        "skill://anet-to-vas-migration/references/companions": (
+            "Companion procedure after inventory names a companion. Same text as the matching skill reference."
+        ),
+        "skill://anet-to-vas-migration/references/pointer-products": (
+            "Pay by Link and Invoicing pointer procedure. Same text as the matching skill reference."
+        ),
+    }
+    for uri in SKILL_RESOURCE_URIS:
+        name = uri.rsplit("/", 1)[-1]
+
+        def _reader(resource_uri: str):
+            def _read() -> str:
+                return resource_text(resource_uri)
+
+            return _read
+
+        mcp.resource(
+            uri,
+            name=name,
+            description=descriptions[uri],
+            mime_type="text/markdown",
+        )(_reader(uri))
+
+
+_register_skill_resources()
 
 
 @mcp.prompt()

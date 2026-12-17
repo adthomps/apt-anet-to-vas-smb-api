@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 import unittest
@@ -27,6 +28,12 @@ from anet_vas_smb_mcp.utils.catalog import (  # noqa: E402
     load_guidance_catalog,
 )
 from anet_vas_smb_mcp.utils.constants import ApiHosts  # noqa: E402
+from anet_vas_smb_mcp.utils.skill_files import (  # noqa: E402
+    REFERENCE_FILES,
+    SKILL_RESOURCE_URIS,
+    read_skill_text,
+    skill_dir,
+)
 
 REQUIRED_TOOLS = (
     "get_field_map",
@@ -709,6 +716,8 @@ class GuidanceMcpTests(unittest.TestCase):
                     "fulfillment_needs_webhook": "wait",
                     "send_receipt_email": "no",
                     "language": "javascript",
+                    "partner_integration": "no",
+                    "secret_store": "process environment variables",
                 }
             ),
         )
@@ -1485,6 +1494,166 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertEqual(source.get("confirmed_on"), "2026-12-17")
         self.assertEqual((source.get("official_hubs") or {}).get("vas"), hubs[1])
         self.assertTrue(self.endpoints.get("endpoints"))
+
+
+    def test_unknown_topic_shape_and_catalog_path_refusal(self) -> None:
+        import json
+
+        unknown_flow = self.coverage.get_integration_flow("not-a-flow", "sandbox")
+        self.assertIn("Unknown topic `not-a-flow`", unknown_flow)
+        payload = json.loads(unknown_flow.split("```json", 1)[1].split("```", 1)[0])
+        self.assertEqual(payload["unknown"], "not-a-flow")
+        self.assertTrue(payload.get("available"))
+        unknown_path = self.coverage.get_api_sample("POST /invented/v9/payments", "sandbox")
+        self.assertIn("Unknown topic `POST /invented/v9/payments`", unknown_path)
+        path_payload = json.loads(unknown_path.split("```json", 1)[1].split("```", 1)[0])
+        self.assertEqual(path_payload["unknown"], "POST /invented/v9/payments")
+        self.assertIn("POST /uc/v1/sessions", path_payload["available"])
+        self.assertNotIn("POST /invented/v9/payments", path_payload["available"])
+
+    def test_partner_ask_secret_store_and_logging(self) -> None:
+        import json
+
+        sim_files = json.dumps(
+            [
+                {
+                    "path": "public/index.html",
+                    "excerpt": "Amount: 1.00 USD. Gateway https://test.authorize.net/gateway/transact.dll",
+                },
+                {
+                    "path": "src/index.js",
+                    "excerpt": 'x_login x_method: "CC" x_type: "AUTH_CAPTURE" x_amount: "1.00" x_fp_hash fingerprint',
+                },
+            ]
+        )
+        inventory = self.inventory.inventory_anet_integration(files=sim_files)
+        self.assertIn("## Partner integration", inventory)
+        self.assertIn("Ask whether this is a partner", inventory)
+        self.assertIn("## Secret store", inventory)
+        self.assertIn("Do not log the capture-context JWT", inventory)
+        partner_ask = self.migration.get_code_template("partner_solution_id")
+        self.assertIn("Ask whether this is a partner", partner_ask)
+        self.assertNotIn("4111111111111111", partner_ask)
+
+    def test_router_skill_and_mcp_resources(self) -> None:
+        folder = skill_dir()
+        self.assertEqual(folder, ROOT / "skills" / "anet-to-vas-migration")
+        self.assertTrue((folder / "SKILL.md").is_file())
+        self.assertFalse((ROOT / "skills" / "SKILL.md").exists())
+        self.assertFalse((folder / "migration-skills.md").exists())
+        for relative in REFERENCE_FILES:
+            self.assertTrue((folder / relative).is_file(), relative)
+
+        skill = read_skill_text()
+        self.assertTrue(skill.startswith("---\n"))
+        self.assertIn("name: anet-to-vas-migration", skill)
+        for needle in (
+            "Authorize.Net",
+            "ANET",
+            "x_fp_hash",
+            "createTransactionRequest",
+            "Accept.js",
+            "Unified Checkout migration",
+            "SIM",
+            "AIM",
+            "Silent Post",
+            "CIM",
+            "ARB",
+        ):
+            self.assertIn(needle, skill)
+        self.assertIn("get_catalog_endpoint", skill)
+        identity_at = skill.index("get_guidance_identity")
+        inventory_at = skill.index("inventory_anet_integration")
+        mapping_at = skill.index("map_anet_concept")
+        check_at = skill.index("check_replacement")
+        self.assertLess(identity_at, inventory_at)
+        self.assertLess(inventory_at, mapping_at)
+        self.assertLess(mapping_at, check_at)
+        for needle in (
+            "Ask and wait",
+            "Ask the questions `inventory_anet_integration` returned",
+            "sample, a usual option, and silence are not answers",
+            "JWT only",
+            "HTTP Signature is out",
+            "no dual run",
+            "Catalog facts stay in the MCP tools",
+            "references/hosted-checkout.md",
+            "references/direct-api.md",
+            "references/webhooks.md",
+            "references/companions.md",
+            "references/pointer-products.md",
+            "Do not load every destination reference at the start",
+            "MCP tool replies and the project locks",
+            "does not send a payment",
+        ):
+            self.assertIn(needle, skill)
+
+        hosted = read_skill_text("references/hosted-checkout.md")
+        self.assertIn("uc_session", hosted)
+        self.assertIn("not `basic_payment`", hosted)
+        self.assertIn("capture-context JWT", hosted)
+        self.assertIn("complete-result JWT", hosted)
+        direct = read_skill_text("references/direct-api.md")
+        self.assertIn("matching REST path", direct)
+        self.assertIn("placeholder", direct)
+        webhooks = read_skill_text("references/webhooks.md")
+        self.assertIn("official names", webhooks)
+        self.assertIn("Do not invent", webhooks)
+        companions = read_skill_text("references/companions.md")
+        self.assertIn("manual per-merchant move", companions)
+        self.assertIn("Do not teach ARB numeric limits", companions)
+        pointers = read_skill_text("references/pointer-products.md")
+        self.assertIn("@visaacceptance/mcp", pointers)
+
+        blob = skill
+        for relative in REFERENCE_FILES:
+            blob += "\n" + read_skill_text(relative)
+        lowered = blob.lower()
+        for forbidden in (
+            "4111111111111111",
+            "api.cybersource.com",
+            "apitest.cybersource.com",
+            "businesscenter",
+            "-----begin",
+            "agentic-commerce",
+            "agentic commerce",
+            ".dev.vars",
+            "anet demos",
+            "openssl",
+            "hmac",
+            "createauthheaders",
+            "v-c-date",
+            "apitest.visaacceptance.com",
+            "api.visaacceptance.com",
+            '"amount"',
+        ):
+            self.assertNotIn(forbidden, lowered, forbidden)
+
+        prompt_names = set(getattr(mcp._prompt_manager, "_prompts", {}).keys())  # noqa: SLF001
+        self.assertIn("anet_to_vas_workflow", prompt_names)
+        self.assertIn("troubleshoot_vas_smb", prompt_names)
+
+        async def _read_resources() -> dict[str, str]:
+            listed = {str(item.uri) for item in await mcp.list_resources()}
+            self.assertEqual(listed, set(SKILL_RESOURCE_URIS))
+            out: dict[str, str] = {}
+            for uri, relative in SKILL_RESOURCE_URIS.items():
+                contents = await mcp.read_resource(uri)
+                text = contents[0].content
+                if isinstance(text, bytes):
+                    text = text.decode("utf-8")
+                self.assertEqual(contents[0].mime_type, "text/markdown")
+                self.assertEqual(text, read_skill_text(relative), uri)
+                out[uri] = text
+            return out
+
+        resources = asyncio.run(_read_resources())
+        self.assertEqual(resources["skill://anet-to-vas-migration"], skill)
+
+        package_data = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn('anet_vas_smb_mcp = ["config/*.json", "static/templates/**/*"]', package_data)
+        self.assertNotIn("skills/", package_data)
+
 
 def json_dumps_catalogs(*catalogs: object) -> str:
     import json

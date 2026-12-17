@@ -1,0 +1,28 @@
+# Hosted checkout
+
+Open this reference when inventory names SIM, DPM, Accept Hosted, Accept.js, Accept UI, or the checkout half of Relay Response.
+
+The locked destination is Unified Checkout. Flex is the fallback only when Unified Checkout cannot do the job. Confirm that locked fit with the user before the plan treats it as chosen. Do not reopen destination fit.
+
+## Procedure
+
+1. Call `map_anet_concept`, `get_field_map`, `get_integration_flow` for the Unified Checkout flow, `get_api_sample` for the session sample, and `get_code_template` with `uc_session`.
+2. Create the session on the server. Use the session field list the tools return. This guide's Unified Checkout required-field lock wins when an official page omits a required field. Do not copy a minimum example that drops those fields.
+3. The browser mounts Unified Checkout from the session result the tools describe.
+4. The server confirms payment on the completion path the flow returns.
+5. Add receipt and cancel routes from the inventory or the user's answers. Ask when those routes are missing.
+6. A decline retry follows `get_response_code_guide`. Payment decline status stays `DECLINED`. The developer runs the Sandbox check. This MCP does not send a payment.
+7. Subscribe to webhooks only when fulfillment cannot wait for the shopper. Then open `references/webhooks.md`.
+8. The coding start is `uc_session`, not `basic_payment`. A hosted path does not post a card number to the payments endpoint.
+
+## Ask and wait
+
+Ask for amount, currency, country, locale, origins, payment types, client version, receipt, cancel, and JWT form when the inventory did not show them. Use the questions the inventory returned. A sample, a usual option, and silence are not answers.
+
+## Logging
+
+The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV.
+
+## Facts that stay in tools
+
+Session fields, the field map, the Unified Checkout flow, samples, and MLE rows stay in the catalog tools. Call those tools. Do not copy their replies into a replacement from memory.

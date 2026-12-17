@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -21,6 +22,12 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
 )
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog  # noqa: E402
 from anet_vas_smb_mcp.utils.constants import ApiHosts  # noqa: E402
+from anet_vas_smb_mcp.utils.skill_files import (  # noqa: E402
+    REFERENCE_FILES,
+    SKILL_RESOURCE_URIS,
+    read_skill_text,
+    skill_dir,
+)
 
 
 def main() -> int:
@@ -87,6 +94,66 @@ def main() -> int:
         "mcp_prompt_registry",
         "anet_to_vas_workflow" in prompt_names and "troubleshoot_vas_smb" in prompt_names,
         f"prompts={prompt_names}",
+    )
+
+    folder = skill_dir()
+    skill = read_skill_text()
+    check(
+        "router_skill_loadable",
+        folder == ROOT / "skills" / "anet-to-vas-migration"
+        and (folder / "SKILL.md").is_file()
+        and "name: anet-to-vas-migration" in skill
+        and "get_guidance_identity" in skill
+        and "inventory_anet_integration" in skill
+        and "check_replacement" in skill
+        and "references/hosted-checkout.md" in skill
+        and not (ROOT / "skills" / "SKILL.md").exists()
+        and all((folder / relative).is_file() for relative in REFERENCE_FILES),
+        f"skill={folder}",
+    )
+
+    async def _resource_texts() -> dict[str, str]:
+        listed = {str(item.uri) for item in await mcp.list_resources()}
+        texts: dict[str, str] = {"_listed": ",".join(sorted(listed))}
+        for uri, relative in SKILL_RESOURCE_URIS.items():
+            contents = await mcp.read_resource(uri)
+            text = contents[0].content
+            if isinstance(text, bytes):
+                text = text.decode("utf-8")
+            texts[uri] = text
+            texts[f"{uri}:match"] = "yes" if text == read_skill_text(relative) else "no"
+        return texts
+
+    resource_texts = asyncio.run(_resource_texts())
+    listed = set(resource_texts.get("_listed", "").split(",")) if resource_texts.get("_listed") else set()
+    resource_ok = listed == set(SKILL_RESOURCE_URIS) and all(
+        resource_texts.get(f"{uri}:match") == "yes" for uri in SKILL_RESOURCE_URIS
+    )
+    check(
+        "mcp_skill_resources_match_files",
+        resource_ok,
+        "listed=" + ",".join(sorted(listed)),
+    )
+
+    skill_blob = skill + "".join(read_skill_text(relative) for relative in REFERENCE_FILES)
+    lowered = skill_blob.lower()
+    forbidden = (
+        "4111111111111111",
+        "api.cybersource.com",
+        "businesscenter",
+        "-----begin",
+        "agentic-commerce",
+        ".dev.vars",
+        "anet demos",
+        "openssl",
+        "hmac",
+        "apitest.visaacceptance.com",
+    )
+    hits = [item for item in forbidden if item in lowered]
+    check(
+        "skill_keeps_catalog_facts_out",
+        not hits and "Catalog facts stay in the MCP tools" in skill,
+        "forbidden hits=" + ",".join(hits) if hits else "no copied catalog facts",
     )
 
     check(
@@ -929,6 +996,34 @@ def main() -> int:
         and "products.productId" in webhook_endpoint
         and "Ready for coding start: `no`" in webhook_endpoint,
         webhook_endpoint[:200],
+    )
+
+
+    unknown = c.get_integration_flow("not-a-flow", "sandbox")
+    check(
+        "unknown_topic:stable_shape",
+        "Unknown topic `not-a-flow`" in unknown
+        and '"unknown":"not-a-flow"' in unknown.replace(" ", "")
+        and '"available":' in unknown.replace(" ", ""),
+        unknown[:200],
+    )
+    unknown_path = c.get_api_sample("POST /invented/v9/payments", "sandbox")
+    path_payload = json.loads(unknown_path.split("```json", 1)[1].split("```", 1)[0])
+    check(
+        "unknown_catalog_path:refused",
+        "Unknown topic `POST /invented/v9/payments`" in unknown_path
+        and path_payload.get("unknown") == "POST /invented/v9/payments"
+        and "POST /uc/v1/sessions" in (path_payload.get("available") or [])
+        and "POST /invented/v9/payments" not in (path_payload.get("available") or []),
+        unknown_path[:200],
+    )
+    partner_ask = m.get_code_template("partner_solution_id")
+    check(
+        "partner_logging_secrets",
+        "Ask whether this is a partner" in partner_ask
+        and "Do not log the capture-context JWT" in partner_ask + m.get_code_template("basic_payment", language="python", answers=json.dumps({"language":"python"}))
+        and "4111111111111111" not in partner_ask,
+        partner_ask[:200],
     )
 
     refused = b.draft_integration_blueprint(auth_mode="http_signature")

@@ -17,8 +17,16 @@ from anet_vas_smb_mcp.services.jwt_auth import (
     shared_secret_setup_steps,
     unanswered_form_overview,
 )
-from anet_vas_smb_mcp.tools.inventory_tools import resolve_coding_language
-from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
+from anet_vas_smb_mcp.tools.inventory_tools import (
+    replacement_constraint_lines,
+    resolve_coding_language,
+)
+from anet_vas_smb_mcp.utils.catalog import (
+    known_catalog_endpoints,
+    load_api_catalog,
+    load_guidance_catalog,
+    looks_like_catalog_endpoint,
+)
 
 
 def load_guidance_catalog_mle() -> str:
@@ -474,7 +482,14 @@ class MigrationToolHandler:
                 + jwt_code_change_suggestions(language.strip().lower(), jwt_form)
             )
         if key not in templates:
-            return errors.unknown_topic(template_type, list(templates.keys()))
+            known = list(templates.keys())
+            if looks_like_catalog_endpoint(template_type):
+                known = known_catalog_endpoints()
+            return errors.unknown_topic(template_type, known)
+
+        constraints = replacement_constraint_lines(files, answers)
+        if isinstance(constraints, str):
+            return constraints
 
         if key in {"jwt_auth", "jwt"}:
             form = normalize_jwt_form(jwt_form)
@@ -483,37 +498,53 @@ class MigrationToolHandler:
             lang, language_error = resolve_coding_language(language, files, answers)
             if language_error:
                 return language_error
-            return jwt_auth_template(lang, jwt_form)
+            body = jwt_auth_template(lang, jwt_form)
+            return body + "\n\n" + "\n".join(constraints) + "\n- " + security.LOGGING_RULE
 
-        if key in {"uc_browser", "environment_switch"}:
+        if key in {"uc_browser", "environment_switch", "partner_solution_id"}:
             lang = language.strip().lower()
         else:
             lang, language_error = resolve_coding_language(language, files, answers)
             if language_error:
                 return language_error
         if key == "basic_payment":
-            return _basic_payment_template(lang)
-        if key == "uc_session":
-            return _uc_session_template(lang)
-        if key == "uc_browser":
-            return _uc_browser_template()
-        if key == "payment_token":
-            return _payment_token_template(lang)
-        if key == "partner_solution_id":
-            return _partner_solution_template(lang)
-        if key == "environment_switch":
-            return _environment_switch_template()
-        return errors.unknown_topic(template_type, list(templates.keys()))
+            body = _basic_payment_template(lang, constraints)
+        elif key == "uc_session":
+            body = _uc_session_template(lang)
+        elif key == "uc_browser":
+            body = _uc_browser_template()
+        elif key == "payment_token":
+            body = _payment_token_template(lang)
+        elif key == "partner_solution_id":
+            body = _partner_solution_template(lang, constraints)
+        elif key == "environment_switch":
+            body = _environment_switch_template()
+        else:
+            return errors.unknown_topic(template_type, list(templates.keys()))
+        return body + "\n\n" + "\n".join(constraints) + "\n- " + security.LOGGING_RULE
 
 
-def _basic_payment_template(language: str) -> str:
+def _partner_shown_in_constraints(constraints: list[str]) -> bool:
+    return any("Partner integration: yes." in line for line in constraints)
+
+
+def _basic_payment_template(language: str, constraints: list[str] | None = None) -> str:
+    partner = _partner_shown_in_constraints(constraints or [])
+    node_partner = (
+        "\n    partner: { solutionId: process.env.VAS_SMB_SOLUTION_ID }" if partner else ""
+    )
+    python_partner = (
+        ',\n        "partner": {"solutionId": os.getenv("VAS_SMB_SOLUTION_ID")}' if partner else ""
+    )
     if language in {"node", "nodejs", "javascript", "ts", "typescript"}:
-        return """### basic_payment (Node.js sketch — placeholders only)
+        return f"""### basic_payment (Node.js sketch — placeholders only)
 
 AIM coding start. Names `POST /pts/v2/payments`. Placeholders are not merchant facts.
 A SIM coding start uses `uc_session`, not `basic_payment`.
 Hosted checkout completes with a transient token and posts no card number.
 Do not include a card number until the code or the user supplied one.
+Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed.
+{security.LOGGING_RULE}
 
 ```js
 // Fill from env — never hardcode secrets
@@ -522,30 +553,31 @@ const apiKeyId = process.env.VAS_SMB_API_KEY_ID;
 const secretKey = process.env.VAS_SMB_SECRET_KEY;
 const baseUrl = process.env.VAS_SMB_RUN_ENVIRONMENT;
 
-const body = {
-  clientReferenceInformation: {
-    code: "<ORDER_CODE_FROM_CODE_OR_ANSWER>",
-    partner: { solutionId: process.env.VAS_SMB_SOLUTION_ID } // if partner
-  },
-  processingInformation: { capture: "<CAPTURE_FROM_INVENTORY_SALE_TYPE>" },
-  orderInformation: {
-    amountDetails: {
+const body = {{
+  clientReferenceInformation: {{
+    code: "<ORDER_CODE_FROM_CODE_OR_ANSWER>",{node_partner}
+  }},
+  processingInformation: {{ capture: "<CAPTURE_FROM_INVENTORY_SALE_TYPE>" }},
+  orderInformation: {{
+    amountDetails: {{
       totalAmount: "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
       currency: "<CURRENCY_FROM_INVENTORY_OR_ANSWER>"
-    }
-  }
-};
+    }}
+  }}
+}};
 
-// POST `${baseUrl}/pts/v2/payments` with JWT Authorization Bearer headers
+// POST `${{baseUrl}}/pts/v2/payments` with JWT Authorization Bearer headers
 ```
 """.strip()
 
-    return """### basic_payment (Python sketch — placeholders only)
+    return f"""### basic_payment (Python sketch — placeholders only)
 
 AIM coding start. Names `POST /pts/v2/payments`. Placeholders are not merchant facts.
 A SIM coding start uses `uc_session`, not `basic_payment`.
 Hosted checkout completes with a transient token and posts no card number.
 Do not include a card number until the code or the user supplied one.
+Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed.
+{security.LOGGING_RULE}
 
 ```python
 import os
@@ -556,21 +588,20 @@ p12_path = os.environ.get("VAS_SMB_P12_PATH")  # P12 JWT form
 secret_key = os.environ.get("VAS_SMB_SECRET_KEY")  # shared secret key pair JWT form
 base_url = os.environ.get("VAS_SMB_RUN_ENVIRONMENT")  # locked VAS host for the answered environment
 
-body = {
-    "clientReferenceInformation": {
-        "code": "<ORDER_CODE_FROM_CODE_OR_ANSWER>",
-        "partner": {"solutionId": os.getenv("VAS_SMB_SOLUTION_ID")},  # if partner
-    },
-    "processingInformation": {"capture": "<CAPTURE_FROM_INVENTORY_SALE_TYPE>"},
-    "orderInformation": {
-        "amountDetails": {
+body = {{
+    "clientReferenceInformation": {{
+        "code": "<ORDER_CODE_FROM_CODE_OR_ANSWER>"{python_partner}
+    }},
+    "processingInformation": {{"capture": "<CAPTURE_FROM_INVENTORY_SALE_TYPE>"}},
+    "orderInformation": {{
+        "amountDetails": {{
             "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
             "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
-        },
-    },
-}
+        }},
+    }},
+}}
 
-# POST f"{base_url}/pts/v2/payments" with JWT Authorization Bearer headers
+# POST f"{{base_url}}/pts/v2/payments" with JWT Authorization Bearer headers
 # Do not print secret_key / P12 password.
 ```
 """.strip()
@@ -612,10 +643,19 @@ No card number belongs in this start.
 """.strip()
 
 
-def _partner_solution_template(language: str) -> str:
+def _partner_solution_template(language: str, constraints: list[str] | None = None) -> str:
+    partner = _partner_shown_in_constraints(constraints or [])
+    unanswered = any("Partner integration: unanswered." in line for line in (constraints or []))
+    if unanswered and not partner:
+        return """### partner_solution_id
+
+Ask whether this is a partner or technology-partner integration when the code and the answers do not show one.
+Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists.
+OAuth stays out.
+""".strip()
     return """### partner_solution_id
 
-Include on payment (and related) requests when acting as a tech partner / ISV:
+Include on payment (and related) requests when this is a partner or technology-partner integration:
 
 ```json
 {
@@ -627,6 +667,7 @@ Include on payment (and related) requests when acting as a tech partner / ISV:
 }
 ```
 
+Keep `VAS_SMB_SOLUTION_ID` as a placeholder. Do not invent the value. OAuth stays out.
 Also ensure JWT `v-c-merchant-id` / merchant claims target the **transacting merchant MID**,
 not the portfolio org, when processing on behalf of a boarded merchant.
 """.strip()
