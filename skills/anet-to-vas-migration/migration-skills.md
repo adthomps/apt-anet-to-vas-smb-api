@@ -15,6 +15,7 @@
 | ARB | `/rbs/v1/plans`, `/rbs/v1/subscriptions` |
 | Accept.js / Accept Hosted | Unified Checkout first |
 | Reporting / unsettled | Transaction Search `POST /tss/v2/searches` |
+| Direct eCheck debit | `POST /pts/v2/payments` on the locked VAS hosts, `paymentType.name` `check` |
 | API Login + Transaction Key | MID + REST Key ID + JWT |
 
 Existing CIM profiles and ARB subscriptions need a manual per-merchant move. Do not invent those steps.

@@ -125,6 +125,7 @@ class GuidanceMcpTests(unittest.TestCase):
             ("AcceptUI", "Unified Checkout"),
             ("Reporting", "/tss/v2/searches"),
             ("ACH", "CHECK"),
+            ("ACH", "/pts/v2/payments"),
             ("Apple Pay", "APPLEPAY"),
             ("Google Pay", "GOOGLEPAY"),
             ("PayPal", "PAYPAL"),
@@ -177,9 +178,15 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("/tss/v2/searches", reporting)
         self.assertIn("Sandbox", reporting)
         self.assertNotIn("sandbox/CAS", reporting)
+        echeck = self.coverage.get_integration_flow("echeck", "sandbox")
+        self.assertIn("/pts/v2/payments", echeck)
+        self.assertIn("paymentType.name", echeck)
+        self.assertIn("check", echeck)
+        self.assertIn("apitest.visaacceptance.com", echeck)
+        self.assertNotIn("api.cybersource.com", echeck)
 
     def test_production_flows_omit_sandbox_host(self) -> None:
-        for flow in ("aim", "uc", "flex", "webhook", "cim", "arb", "invoicing", "pay by link"):
+        for flow in ("aim", "uc", "flex", "webhook", "cim", "arb", "invoicing", "pay by link", "echeck"):
             for env in ("production", "live"):
                 out = self.coverage.get_integration_flow(flow, env)
                 self.assertNotIn(
@@ -431,12 +438,24 @@ class GuidanceMcpTests(unittest.TestCase):
             "https://jstest.authorize.net/v1/Accept.js",
             "https://js.authorize.net/v3/AcceptUI.js",
             "https://test.authorize.net/gateway/transact.dll",
+            "POST https://apitest.authorize.net/rest/v1/webhooks",
+            "POST https://api.authorize.net/rest/v1/webhooks",
+            "live host api.authorize.net plus the printed Sandbox path",
         ):
             self.assertIn(needle, inventory)
         self.assertNotIn("developer.plus.authorize.net", inventory)
         codes = self.migration.get_response_code_guide()
         self.assertIn("DECLINED", codes)
         self.assertIn("https://developer.visaacceptance.com/api/reference/response-codes.html", codes)
+        self.assertIn("responseCode 4 stays unpaired", codes)
+        self.assertIn("AUTHORIZED_PENDING_REVIEW", codes)
+        self.assertIn("payments.authorization.status.reviewed", codes)
+        self.assertIn("Payment Center status Held for Review", codes)
+        echeck_sample = self.coverage.get_api_sample("echeck_debit", "sandbox")
+        self.assertIn("/pts/v2/payments", echeck_sample)
+        self.assertIn('"name": "check"', echeck_sample)
+        self.assertIn("apitest.visaacceptance.com", echeck_sample)
+        self.assertNotIn("cybersource.com", echeck_sample)
         declined = self.migration.get_response_code_guide(status="DECLINED")
         self.assertIn("DECLINED", declined)
         docs = self.catalog.get("docs") or {}

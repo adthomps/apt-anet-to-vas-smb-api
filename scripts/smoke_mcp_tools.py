@@ -355,7 +355,7 @@ def main() -> int:
         ("AIM", "merchantAuthentication", "/pts/v2/payments"),
         ("SOAP", "merchantAuthentication", "JWT"),
         ("Reporting", "/tss/v2/searches", "query"),
-        ("ACH", "CHECK", "WEB"),
+        ("ACH", "CHECK", "/pts/v2/payments"),
         ("Apple Pay", "APPLEPAY", "001"),
         ("Google Pay", "GOOGLEPAY", "012"),
         ("PayPal", "PAYPAL", "eWallet"),
@@ -388,6 +388,7 @@ def main() -> int:
         ("cim", "sandbox", "/tms/v2/customers"),
         ("arb", "production", "/rbs/v1/plans"),
         ("reporting", "sandbox", "/tss/v2/searches"),
+        ("echeck", "sandbox", "/pts/v2/payments"),
         ("aim", "live", "/pts/v2/payments"),
     ]
     for flow, env, needle in flow_cases:
@@ -504,6 +505,8 @@ def main() -> int:
         and "https://acceptance.visa.com/" in inventory
         and ApiHosts.VAS_CAS in inventory
         and ApiHosts.VAS_PRODUCTION in inventory
+        and "POST https://api.authorize.net/rest/v1/webhooks" in inventory
+        and "POST https://apitest.authorize.net/rest/v1/webhooks" in inventory
         and "Sandbox" in inventory
         and "Production" in inventory,
         inventory[:200],
@@ -512,7 +515,9 @@ def main() -> int:
     check(
         "get_response_code_guide:DECLINED",
         "DECLINED" in codes
-        and "https://developer.visaacceptance.com/api/reference/response-codes.html" in codes,
+        and "https://developer.visaacceptance.com/api/reference/response-codes.html" in codes
+        and "responseCode 4 stays unpaired" in codes
+        and "AUTHORIZED_PENDING_REVIEW" in codes,
         codes[:200],
     )
 

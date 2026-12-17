@@ -115,8 +115,8 @@ Optional extra Cursor checks:
 - `map_anet_concept` `AIM`
 - `get_field_map` `AIM`
 - `get_auth_guidance` `jwt` (must mention JWT claims `request-method`, `request-resource-path`, and `v-c-jwt-version`; must say HTTP Signature is out)
-- `get_host_inventory` (Production and Sandbox hosts plus the two VAS SMB portals)
-- `get_response_code_guide` with status `DECLINED`
+- `get_host_inventory` (Production and Sandbox hosts, the two VAS SMB portals, and Authorize.Net webhook management URLs)
+- `get_response_code_guide` with status `DECLINED` (held-for-review labels stay separate and unpaired)
 - `get_api_sample` `uc_session` (must include `allowedPaymentTypes`, `clientVersion`, and an `https` origin)
 
 ## 5. Local tests

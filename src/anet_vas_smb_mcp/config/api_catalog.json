@@ -655,8 +655,8 @@
     },
     {
       "anet": "ACH / eCheck",
-      "vas": "Follow the current integration: hosted checkout to Unified Checkout CHECK; direct API to the eCheck REST debit guide",
-      "notes": "Hosted path uses paymentType.name CHECK and a SEC code such as WEB. Direct debit guide uses paymentType.name check. Fetched debit pages did not print the endpoint URL, so this guide does not invent it."
+      "vas": "Follow the current integration: hosted checkout to Unified Checkout CHECK; direct API to POST /pts/v2/payments on the locked VAS hosts",
+      "notes": "Hosted path uses paymentType.name CHECK and a SEC code such as WEB. Direct debit uses paymentType.name check and POST /pts/v2/payments on https://apitest.visaacceptance.com in Sandbox and https://api.visaacceptance.com in Production. The path comes from the Cybersource-path eCheck debit page. The VAS-branded debit pages supply the fields. Do not copy hosts printed on the Cybersource-path page."
     },
     {
       "anet": "Apple Pay",
@@ -955,8 +955,8 @@
     },
     {
       "anet": "ACH / eCheck",
-      "vas": "Follow the current integration: hosted checkout to Unified Checkout CHECK; direct API to the eCheck REST debit guide",
-      "notes": "Hosted path uses paymentType.name CHECK and a SEC code such as WEB. Direct debit guide uses paymentType.name check. Fetched debit pages did not print the endpoint URL, so this guide does not invent it."
+      "vas": "Follow the current integration: hosted checkout to Unified Checkout CHECK; direct API to POST /pts/v2/payments on the locked VAS hosts",
+      "notes": "Hosted path uses paymentType.name CHECK and a SEC code such as WEB. Direct debit uses paymentType.name check and POST /pts/v2/payments on https://apitest.visaacceptance.com in Sandbox and https://api.visaacceptance.com in Production. The path comes from the Cybersource-path eCheck debit page. The VAS-branded debit pages supply the fields. Do not copy hosts printed on the Cybersource-path page."
     },
     {
       "anet": "Apple Pay",
@@ -1023,11 +1023,16 @@
       "accept_js_production": "https://js.authorize.net/v1/Accept.js",
       "accept_ui_production": "https://js.authorize.net/v3/AcceptUI.js"
     },
+    "anet_webhook_management": {
+      "sandbox": "POST https://apitest.authorize.net/rest/v1/webhooks",
+      "production": "POST https://api.authorize.net/rest/v1/webhooks",
+      "production_label": "Live host api.authorize.net plus the printed Sandbox path /rest/v1/webhooks"
+    },
     "notes": [
       "API hosts and portal URLs are different. Do not send VAS SMB users to Business Center URLs.",
       "JSON and XML share the locked Authorize.Net API hosts. JSON uses application/json. XML uses text/xml.",
       "secure2.authorize.net is not a host this guide uses.",
-      "The production Authorize.Net webhook page says live requests use api.authorize.net and prints Sandbox examples under /rest/v1/webhooks. It does not print the full production webhook URL."
+      "Authorize.Net webhook management uses the printed Sandbox URL POST https://apitest.authorize.net/rest/v1/webhooks. Production webhook management is POST https://api.authorize.net/rest/v1/webhooks, labeled as the live host api.authorize.net plus the printed Sandbox path /rest/v1/webhooks. The webhook page does not print that production URL as one string."
     ]
   },
   "response_codes": {
@@ -1038,7 +1043,10 @@
     "best_supported_map": [
       "Authorize.Net success responseCode 1 maps to Visa Acceptance status AUTHORIZED.",
       "Authorize.Net decline maps to Visa Acceptance status DECLINED on the response-code page.",
-      "Authorize.Net held for review has no official Visa Acceptance pair. Leave it unmarked.",
+      "Authorize.Net responseCode 4 stays unpaired as an API crosswalk. Describe each published held-for-review label separately. Do not call those labels an official pairing.",
+      "Authorize.Net responseCode 4 is Held for Review. Accept Hosted uses responseCode 4 when an AFDS filter holds the transaction. The fraud webhook net.authorize.payment.fraud.held carries responseCode 4.",
+      "Visa Acceptance Payment Center status Held for Review requires fraud review. That portal status is not an API pairing for responseCode 4. Source: https://docs.visaacceptance.com/experience/merchant/payments/payments-vassmb/transactions-payments-vassmb/",
+      "Visa Acceptance webhook event payments.authorization.status.reviewed carries status AUTHORIZED_PENDING_REVIEW. The response-code download includes AUTHORIZED_PENDING_REVIEW rows. Those labels are not an official crosswalk to Authorize.Net responseCode 4.",
       "The payment-card tutorial lists response codes 1 Approved, 2 Declined, 3 Error, and 4 Held for Review. The response-code table says reason codes 3 and 4 are declined. Those two Authorize.Net pages disagree."
     ],
     "payment": [

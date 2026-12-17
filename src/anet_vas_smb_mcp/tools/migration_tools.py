@@ -264,6 +264,7 @@ class MigrationToolHandler:
         vas = inventory.get("vas_api") or {}
         portals = inventory.get("vas_smb_portals") or {}
         forms = inventory.get("anet_forms_and_scripts") or {}
+        webhooks = inventory.get("anet_webhook_management") or {}
         lines.extend(
             [
                 "",
@@ -288,7 +289,18 @@ class MigrationToolHandler:
         )
         for key, value in forms.items():
             lines.append(f"- `{key}`: `{value}`")
-        lines.extend(["", "## Notes", ""])
+        lines.extend(
+            [
+                "",
+                "## Authorize.Net webhook management",
+                "",
+                f"- Sandbox: `{webhooks.get('sandbox')}`",
+                f"- Production: `{webhooks.get('production')}`",
+                f"- Production label: {webhooks.get('production_label')}",
+                "",
+            ]
+        )
+        lines.extend(["## Notes", ""])
         for note in inventory.get("notes") or []:
             lines.append(f"- {note}")
         return "\n".join(lines).strip()
@@ -342,7 +354,7 @@ class MigrationToolHandler:
             [
                 "",
                 "Do not merge unpublished Authorize.Net testing-card tables into this page.",
-                "Authorize.Net held for review has no official Visa Acceptance pair.",
+                "Authorize.Net responseCode 4 stays unpaired as an API crosswalk. Describe each published held-for-review label separately.",
             ]
         )
         return "\n".join(lines).strip()

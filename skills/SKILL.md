@@ -48,7 +48,7 @@ Always call tools in this order. Do not draft code changes from memory.
 
 1. Use JWT only: P12 certificate, shared secret key pair, or REST Client SDK. Do not offer HTTP Signature.
 2. Cover **VAS Sandbox** (`https://apitest.visaacceptance.com`) and **VAS Production** (`https://api.visaacceptance.com`). ANET XML stays on `https://apitest.authorize.net/xml/v1/request.api` (Sandbox) and `https://api.authorize.net/xml/v1/request.api` (Production). Do not treat `apitest` as a VAS-only alias.
-3. VAS SMB portals: Sandbox `https://cte.acceptance.visa.com/`, Production `https://acceptance.visa.com/`.
+3. VAS SMB portals: Sandbox `https://cte.acceptance.visa.com/`, Production `https://acceptance.visa.com/`. Direct eCheck debit uses `POST /pts/v2/payments` on the locked VAS hosts. Authorize.Net production webhook management is `POST https://api.authorize.net/rest/v1/webhooks`. Held-for-review labels stay separate and `responseCode` 4 stays unpaired.
 4. Cover **hosted + custom**. Hosted checkout goes to Unified Checkout.
 5. Pay by Link and Invoicing live execution stays on `@visaacceptance/mcp`. This MCP only drafts those moves.
 6. Never invent credentials; use env placeholders only.

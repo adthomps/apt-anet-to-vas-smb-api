@@ -172,7 +172,7 @@
         {
           "anet": "responseCode 1/2/3/4 + transId",
           "vas": "id + status (AUTHORIZED, DECLINED, PENDING) + errorInformation",
-          "notes": "No 1:1 numeric map"
+          "notes": "No 1:1 numeric map. responseCode 4 stays unpaired as an API crosswalk. Describe Held for Review labels separately."
         },
         {
           "anet": "SOAP ARBCreateSubscription",
@@ -251,6 +251,11 @@
           "anet": "Duplicate Silent Post retries",
           "vas": "Dedup on webhookId; route on organizationId",
           "notes": "Handlers must be idempotent"
+        },
+        {
+          "anet": "Authorize.Net webhook management",
+          "vas": "VAS webhook subscription on POST /notification-subscriptions/v2/webhooks",
+          "notes": "Retired Authorize.Net management: Sandbox POST https://apitest.authorize.net/rest/v1/webhooks. Production POST https://api.authorize.net/rest/v1/webhooks, labeled as live host api.authorize.net plus the printed Sandbox path /rest/v1/webhooks. HTTP Basic and X-ANET-Signature do not carry over."
         }
       ]
     },
@@ -475,8 +480,8 @@
         },
         {
           "anet": "direct eCheck debit",
-          "vas": "eCheck REST debit guide, paymentType.name check, bank routing and account fields",
-          "notes": "Fetched debit pages did not print the endpoint URL. Do not invent it."
+          "vas": "POST /pts/v2/payments on the locked VAS hosts, paymentType.name check, bank routing and account fields",
+          "notes": "Sandbox POST https://apitest.visaacceptance.com/pts/v2/payments. Production POST https://api.visaacceptance.com/pts/v2/payments. Path from the Cybersource-path eCheck debit page. Fields from the VAS-branded debit pages. Do not copy hosts printed on the Cybersource-path page. Success status in the debit example is PENDING."
         },
         {
           "anet": "AVS / CVV",
@@ -714,6 +719,7 @@
       ],
       "steps": [
         "Move Silent Post, Relay Response, and existing Authorize.Net webhooks to VAS Webhooks. There is no dual run.",
+        "Retired Authorize.Net webhook management URLs are in get_host_inventory. Those Authorize.Net URLs are not VAS subscription URLs.",
         "Expose an HTTPS webhook URL for this {env_label} environment. Subscription APIs use {host}.",
         "Create a digital signature key with POST /kms/egress/v2/keys-sym and keyType sharedSecret. This key is separate from the REST key used to call the API.",
         "Sign the subscription request with JWT. Use official product ids and event types only.",
@@ -784,6 +790,28 @@
         "POST /tss/v2/searches. Required field: query.",
         "Search by VAS id or clientReferenceInformation.code. Do not look up an Authorize.Net transId as the VAS id.",
         "Sign the search with JWT."
+      ]
+    },
+    {
+      "id": "echeck_debit",
+      "aliases": [
+        "echeck",
+        "eCheck",
+        "ach",
+        "direct echeck"
+      ],
+      "title": "Direct eCheck debit",
+      "style": "custom",
+      "locked_for": [
+        "ACH/eCheck direct API"
+      ],
+      "steps": [
+        "Use this flow when the current integration is a direct eCheck debit. A hosted eCheck checkout goes to Unified Checkout CHECK instead.",
+        "Send the debit to POST /pts/v2/payments on {host} ({env_label}).",
+        "Set paymentInformation.paymentType.name to check. Send routing number, account number, and account type. Currency is USD.",
+        "Sign the request with JWT. Use the VAS-branded eCheck debit fields. The path comes from the Cybersource-path debit page. Do not copy hosts printed on that page.",
+        "A successful debit example returns status PENDING. That status is not a card AUTHORIZED status.",
+        "Keep eCheck work on {env_label} host {host}."
       ]
     }
   ],
@@ -886,6 +914,52 @@
         }
       },
       "response_notes": "Success shape: id, status (AUTHORIZED or PENDING/DECLINED), clientReferenceInformation, processorInformation. Store id for capture/refund/void. Test PAN only on sandbox."
+    },
+    {
+      "id": "echeck_debit",
+      "aliases": [
+        "echeck debit",
+        "direct echeck",
+        "ach debit"
+      ],
+      "title": "Direct eCheck debit (placeholders)",
+      "method": "POST",
+      "path": "/pts/v2/payments",
+      "request": {
+        "clientReferenceInformation": {
+          "code": "ECHECK-PLACEHOLDER"
+        },
+        "orderInformation": {
+          "amountDetails": {
+            "currency": "USD",
+            "totalAmount": "12.00"
+          },
+          "billTo": {
+            "firstName": "Test",
+            "lastName": "Buyer",
+            "address1": "1 Market St",
+            "locality": "San Francisco",
+            "administrativeArea": "CA",
+            "postalCode": "94105",
+            "country": "US",
+            "email": "buyer@example.com",
+            "phoneNumber": "4155550100"
+          }
+        },
+        "paymentInformation": {
+          "bank": {
+            "routingNumber": "<ROUTING_NUMBER>",
+            "account": {
+              "number": "<ACCOUNT_NUMBER>",
+              "type": "C"
+            }
+          },
+          "paymentType": {
+            "name": "check"
+          }
+        }
+      },
+      "response_notes": "Direct debit posts to /pts/v2/payments on the locked VAS host for this environment. The debit example success status is PENDING. Placeholders only. Do not send this request."
     },
     {
       "id": "payment_token",

@@ -16,8 +16,8 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `draft_integration_blueprint` | Markdown blueprint for a style/env/JWT form/focus |
 | `suggest_code_changes` | File-level change suggestions |
 | `get_environment_guide` | ANET XML hosts and VAS Sandbox vs Production hosts and portals |
-| `get_host_inventory` | One Production/Sandbox inventory of API hosts, portals, and Accept.js URLs |
-| `get_response_code_guide` | Testing outcomes from the official response-code page. Payment decline status is `DECLINED` |
+| `get_host_inventory` | One Production/Sandbox inventory of API hosts, portals, Accept.js URLs, and Authorize.Net webhook management URLs |
+| `get_response_code_guide` | Testing outcomes from the official response-code page. Payment decline status is `DECLINED`. Held-for-review labels are described separately and are not an official pairing |
 | `get_integration_style_guide` | Hosted vs custom |
 | `list_vas_smb_apis` | Curated API catalog |
 | `map_anet_concept` | SIM/DPM/AIM/… → VAS with mapping depth |
@@ -47,7 +47,7 @@ Unified Checkout is the preferred hosted destination. Reference Flex only when t
 
 Additional products follow the current integration: Payments, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, and CVV. Hosted checkout goes to Unified Checkout. A direct API goes to the matching REST path. AVS and CVV stay on that card-payment path.
 
-ANET XML hosts stay separate: Production `https://api.authorize.net/xml/v1/request.api`, Sandbox `https://apitest.authorize.net/xml/v1/request.api`. The prefix `apitest` is shared and is not a VAS-only alias.
+ANET XML hosts stay separate: Production `https://api.authorize.net/xml/v1/request.api`, Sandbox `https://apitest.authorize.net/xml/v1/request.api`. The prefix `apitest` is shared and is not a VAS-only alias. Direct eCheck debit uses `POST /pts/v2/payments` on the locked VAS hosts. Authorize.Net webhook management uses Sandbox `POST https://apitest.authorize.net/rest/v1/webhooks` and Production `POST https://api.authorize.net/rest/v1/webhooks`.
 
 Official docs:
 

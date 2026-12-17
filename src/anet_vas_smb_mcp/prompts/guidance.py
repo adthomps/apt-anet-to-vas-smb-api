@@ -131,7 +131,7 @@ MIGRATION_CHECKLIST = """
 4. Create VAS SMB **Sandbox** REST keys for JWT: P12 certificate, shared secret key pair, or REST Client SDK.
 5. None of the ANET credentials carry over. Map API Login/Transaction Key to Merchant ID + Key ID + JWT.
 6. Draft blueprint via MCP (`draft_integration_blueprint`) and apply `suggest_code_changes`.
-7. Replace custom payment flows with `/pts/v2/payments` (or hosted Unified Checkout / Pay by Link / Invoicing as mapped).
+7. Replace custom payment flows with `/pts/v2/payments` (or hosted Unified Checkout / Pay by Link / Invoicing as mapped). Direct eCheck debit uses that same path on the locked VAS hosts, with `paymentType.name` `check`.
 8. Warn that existing CIM profiles and ARB subscriptions need a manual per-merchant move. Do not invent those steps. New CIM work uses customer-scoped TMS payment instruments. New ARB work uses `/rbs/v1`.
 9. Move Silent Post, Relay Response, and existing ANET webhooks to VAS Webhooks. Use official event names only.
 10. Sandbox tests follow the Visa Acceptance response-code page. The payment decline status is `DECLINED`. Then create **Production** keys and cut over hosts and secrets.
