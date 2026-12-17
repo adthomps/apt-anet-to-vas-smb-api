@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from anet_vas_smb_mcp import __version__
 from anet_vas_smb_mcp.prompts import errors
+from anet_vas_smb_mcp.services.jwt_auth import detect_jwt_form
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 
@@ -27,6 +28,7 @@ JWT_FORMS = {
     "shared secret": "shared secret key pair",
     "rest_sdk": "REST Client SDK",
     "rest client sdk": "REST Client SDK",
+    "sdk": "REST Client SDK",
 }
 
 HTTP_SIGNATURE_KEYS = {
@@ -89,12 +91,6 @@ SIM_QUESTIONS = (
         "Confirm the destination. The code shows a hosted card form with no card inputs. "
         "The locked fit is Unified Checkout. Flex stays available only when Unified Checkout cannot do the job. "
         "A recommendation is not an answer. Reply with the destination to use.",
-        True,
-    ),
-    (
-        "jwt_form",
-        "Which JWT form should the replacement use: P12 certificate, shared secret key pair, or REST Client SDK? "
-        "JWT is the only auth. No form is assumed.",
         True,
     ),
     (
@@ -278,6 +274,7 @@ class InventoryToolHandler:
             "relay",
             "language",
             "environment",
+            "jwt_form",
         ):
             value = facts.get(key)
             lines.append(f"- {key}: {value if value else '(not shown)'}")
@@ -371,6 +368,9 @@ class InventoryToolHandler:
             facts = _collect_facts(usable)
             product, evidence, _missing = _detect_product(facts, "")
             facts["companions"] = _detect_companions(facts, "")
+        shown_form = str(facts.get("jwt_form") or "").strip().lower()
+        if shown_form and "jwt_form" not in answer_map:
+            answer_map["jwt_form"] = shown_form
         questions = _open_questions(product, facts, answer_map)
         required_open = [item for item in questions if item.get("required")]
         optional_open = [item for item in questions if not item.get("required")]
@@ -449,6 +449,9 @@ class InventoryToolHandler:
         lines.append("- Session response field source: Unified Checkout Get Started page.")
         if form_label:
             lines.append(f"- JWT form: {form_label}")
+            if form_key in {"rest_sdk", "sdk", "rest client sdk"}:
+                lines.append("- REST Client SDK setup: call `get_auth_guidance` with mode=`rest_sdk`.")
+                lines.append("- This plan does not fill SDK config from a sample.")
         else:
             lines.append("- JWT form: unanswered. Do not choose P12, shared secret, or REST Client SDK.")
         lines.append("- MLE shapes: encryptedRequest and encryptedResponse. RSA is RSA-OAEP-256. Do not copy crypto samples.")
@@ -743,6 +746,7 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "hosts": hosts,
         "language": language,
         "environment": environment,
+        "jwt_form": detect_jwt_form(blob),
         "card_inputs": bool(re.search(r"\bx_card_num\b|name=[\"']card", blob, re.I)),
         "scan_complete": bool(page and server and payment and not notes_only),
         "truncated": any(item.get("truncated") for item in items),
@@ -920,6 +924,31 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
         add("environment", "The source does not show Sandbox or Production. Which environment should the replacement draft first?", True)
     if not facts.get("language") and "language" not in answered:
         add("language", "The source does not show the implementation language. Which language should the coding start use?", True)
+    if not facts.get("jwt_form") and "jwt_form" not in answered:
+        add(
+            "jwt_form",
+            "Which JWT form should the replacement use: P12 certificate, shared secret key pair, or REST Client SDK? "
+            "JWT is the only auth. No form is assumed. The code did not show the form.",
+            True,
+        )
+    form_answer = str(answers.get("jwt_form") or facts.get("jwt_form") or "").strip().lower()
+    if form_answer in {"rest_sdk", "sdk", "rest client sdk"}:
+        add(
+            "sdk_signing_key",
+            "Which signing key should the REST Client SDK use: P12 certificate or shared secret key pair? "
+            "The SDK does not replace those keys. Ask and wait.",
+            True,
+        )
+        add(
+            "sdk_new_package",
+            "Does this environment ban a new package? Answer yes or no. Wait before the coding start assumes the REST Client SDK can be installed.",
+            True,
+        )
+        add(
+            "sdk_tls_proxy",
+            "Does this environment use a TLS-inspecting proxy? Answer yes or no. Wait before the coding start assumes the REST Client SDK can reach the locked host.",
+            True,
+        )
     if product in {"SIM", "DPM", "Accept Hosted", "Accept.js"}:
         fields = set(facts.get("fields_present") or [])
         for qid, text, required in SIM_QUESTIONS:

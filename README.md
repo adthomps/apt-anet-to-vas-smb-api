@@ -28,7 +28,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_field_map` | ANET fields → VAS fields, including Reporting, ACH/eCheck, wallets, PayPal, 3DS, AVS, CVV |
 | `get_integration_flow` | Step flows on Sandbox or Production |
 | `get_api_sample` | Minimal request/response samples with placeholders only |
-| `get_auth_guidance` | **JWT only**: P12, shared secret key pair, or REST Client SDK. MLE shapes without crypto samples |
+| `get_auth_guidance` | **JWT only**: setup steps for P12, shared secret key pair, or REST Client SDK after that form is answered. Unanswered `jwt` asks. REST Client SDK install and config wait for `rest_sdk`. MLE shapes without crypto samples |
 | `troubleshoot_integration` | Wrong host, auth mismatch, webhook signature, capture-context expiry, Flex vs UC |
 | `get_migration_checklist` | Modify-existing vs build-new, Sandbox-then-Production cutover |
 | `get_code_template` | Placeholder sketches (env names only). Omitted language asks. |
@@ -111,11 +111,13 @@ Open this repo root in Cursor → **Customize → MCPs** → enable **`anet-vas-
 
 ## Auth
 
-JWT only. Three forms stay available:
+JWT only. Three forms stay available. No one form is the default. Ask when the code does not show the form.
 
 - P12 certificate
 - shared secret key pair
 - REST Client SDK
+
+Create Sandbox keys on `https://cte.acceptance.visa.com/`. Create Production keys on `https://acceptance.visa.com/`. Call `get_auth_guidance` with the answered form. REST Client SDK install and config help is returned only after `rest_sdk` is answered.
 
 HTTP Signature is out of this guide. Finish the JWT and MLE update by March 2027. Treat Optional request and response MLE as required.
 

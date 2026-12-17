@@ -6,7 +6,11 @@ import json
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors, guidance
-from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
+from anet_vas_smb_mcp.services.jwt_auth import (
+    describe_jwt_plan,
+    jwt_code_change_suggestions,
+    normalize_jwt_form,
+)
 from anet_vas_smb_mcp.tools.inventory_tools import (
     JWT_FORMS,
     http_signature_refusal,
@@ -158,7 +162,10 @@ class BlueprintToolHandler:
             "p12",
             "certificate",
             "shared_secret",
+            "shared secret",
             "rest_sdk",
+            "rest client sdk",
+            "sdk",
             "both",
             "overview",
             "",
@@ -167,8 +174,9 @@ class BlueprintToolHandler:
             return errors.unknown_topic(
                 auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
             )
-        form_label = JWT_FORMS.get(auth_key, "")
-        auth_display = auth_key if form_label else "jwt"
+        form_key = normalize_jwt_form(auth_key)
+        form_label = JWT_FORMS.get(form_key, "")
+        auth_display = form_key if form_label else "jwt"
 
         env = _find_environment(catalog.get("environments", []), env_key)
         if env is None:
@@ -344,7 +352,15 @@ class BlueprintToolHandler:
                 "",
                 f"- `suggest_code_changes` with style=`{style_key}`, auth_mode=`{auth_display}`, focus=`{focus_key}`, path_mode=`{path_key}`",
                 "- `get_field_map`, `get_integration_flow`, `get_api_sample`",
-                "- `get_auth_guidance` with mode=`jwt`",
+                (
+                    "- `get_auth_guidance` with mode=`rest_sdk`"
+                    if form_key == "rest_sdk"
+                    else (
+                        f"- `get_auth_guidance` with mode=`{form_key}`"
+                        if form_key
+                        else "- `get_auth_guidance` with mode=`jwt`. Ask which JWT form to use."
+                    )
+                ),
                 "- `get_host_inventory` and `get_response_code_guide`",
                 "- `troubleshoot_integration` if host/auth/webhook/session issues appear",
                 (
@@ -426,7 +442,10 @@ class BlueprintToolHandler:
             "p12",
             "certificate",
             "shared_secret",
+            "shared secret",
             "rest_sdk",
+            "rest client sdk",
+            "sdk",
             "both",
             "overview",
             "",
@@ -435,12 +454,13 @@ class BlueprintToolHandler:
             return errors.unknown_topic(
                 auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
             )
-        form_label = JWT_FORMS.get(auth_key, "")
+        form_key = normalize_jwt_form(auth_key)
+        form_label = JWT_FORMS.get(form_key, "")
         if form_label:
             lines.append(f"JWT form: {form_label}.")
         else:
             lines.append("JWT form is unanswered. Ask before the coding start chooses P12, shared secret, or REST Client SDK.")
-        lines.append(jwt_code_change_suggestions(lang))
+        lines.append(jwt_code_change_suggestions(lang, form_key))
         lines.append("")
 
         lines.extend(

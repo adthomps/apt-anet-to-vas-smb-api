@@ -6,8 +6,17 @@ import json
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors, guidance, security
-from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
-from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
+from anet_vas_smb_mcp.services.jwt_auth import (
+    describe_jwt_plan,
+    jwt_auth_template,
+    jwt_code_change_suggestions,
+    normalize_jwt_form,
+    parse_auth_answers,
+    p12_setup_steps,
+    rest_sdk_setup_reply,
+    shared_secret_setup_steps,
+    unanswered_form_overview,
+)
 from anet_vas_smb_mcp.tools.inventory_tools import resolve_coding_language
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
 
@@ -164,11 +173,25 @@ class MigrationToolHandler:
         )
         return "\n".join(lines).strip()
 
-    def get_auth_guidance(self, mode: str = "overview") -> str:
+    def get_auth_guidance(
+        self,
+        mode: str = "overview",
+        language: str = "",
+        environment: str = "",
+        answers: str = "",
+        sdk_signing_key: str = "",
+    ) -> str:
         catalog = load_api_catalog()
         modes = catalog.get("auth_modes", [])
         mode_key = mode.strip().lower()
         out_of_scope = catalog.get("out_of_scope_auth") or {}
+        answer_map = parse_auth_answers(answers)
+        if not language.strip():
+            language = str(answer_map.get("language") or "")
+        if not environment.strip():
+            environment = str(answer_map.get("environment") or "")
+        if not sdk_signing_key.strip():
+            sdk_signing_key = str(answer_map.get("sdk_signing_key") or "")
         if mode_key in {"http_signature", "signature", "shared_secret_headers", "both"}:
             return (
                 "# Authentication guidance\n\n"
@@ -176,7 +199,13 @@ class MigrationToolHandler:
                 "Do not offer it, and do not teach `v-c-date`.\n\n"
                 "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. "
                 "No one form is the only default.\n\n"
-                + self.get_auth_guidance("jwt")
+                + self.get_auth_guidance(
+                    "jwt",
+                    language=language,
+                    environment=environment,
+                    answers=answers,
+                    sdk_signing_key=sdk_signing_key,
+                )
             )
         if mode_key in {"oauth"}:
             return (
@@ -208,6 +237,7 @@ class MigrationToolHandler:
                 ]
                 return errors.unknown_topic(mode, available)
 
+        form = normalize_jwt_form(mode_key) or normalize_jwt_form(str(answer_map.get("jwt_form") or ""))
         jwt_mode = next((m for m in modes if m.get("id") == "jwt"), modes[0] if modes else {})
         blocks = [
             "# Authentication guidance",
@@ -219,35 +249,53 @@ class MigrationToolHandler:
             f"- Best for: {jwt_mode.get('best_for')}",
             f"- Note: {jwt_mode.get('note')}",
         ]
-        creds = jwt_mode.get("credentials") or []
-        if creds:
-            blocks.append(f"- Env: {', '.join(f'`{c}`' for c in creds)}")
         forms = jwt_mode.get("forms") or []
         if forms:
             blocks.append("- Forms: " + "; ".join(forms))
-        if mode_key in {"p12", "certificate"}:
-            blocks.append("- Requested form: P12 certificate JWT.")
-        if mode_key in {"shared_secret", "shared secret"}:
-            blocks.append(
-                "- Requested form: shared secret key pair JWT. "
-                "`VAS_SMB_SECRET_KEY` signs the JWT. It is not an HTTP Signature secret."
+        if not form:
+            blocks.extend(
+                [
+                    "",
+                    unanswered_form_overview(),
+                    "",
+                    security.SECURITY_GUIDELINES,
+                    "",
+                    describe_jwt_plan(),
+                    "",
+                    "Do not dump signing-algorithm construction recipes. Name the required JWT claims and ask which form to use.",
+                ]
             )
-        if mode_key in {"rest_sdk", "rest client sdk", "sdk"}:
-            blocks.append("- Requested form: REST Client SDK JWT.")
+            mle = load_guidance_catalog_mle()
+            if mle:
+                blocks.extend(["", "## MLE", "", mle])
+            return "\n".join(blocks).strip()
+
+        if form == "p12":
+            blocks.extend(["", p12_setup_steps(environment), "", describe_jwt_plan()])
+        elif form == "shared_secret":
+            blocks.extend(["", shared_secret_setup_steps(environment), "", describe_jwt_plan()])
+        else:
+            blocks.extend(
+                [
+                    "",
+                    rest_sdk_setup_reply(
+                        language=language,
+                        environment=environment,
+                        sdk_signing_key=sdk_signing_key,
+                        allow_new_package=str(answer_map.get("sdk_new_package") or ""),
+                        tls_proxy=str(answer_map.get("sdk_tls_proxy") or ""),
+                    ),
+                ]
+            )
         blocks.extend(
             [
                 "",
                 security.SECURITY_GUIDELINES,
                 "",
-                describe_jwt_plan(),
-                "",
-                jwt_code_change_suggestions(""),
-                "",
-                "Language for a coding start stays unanswered until the inventory or the user names it.",
-                "",
-                CoverageToolHandler().render_auth_implementation("jwt"),
+                jwt_code_change_suggestions(language, form),
             ]
         )
+        # Keep structural claim names via describe_jwt_plan. Do not dump signing-algorithm recipes.
         mle = load_guidance_catalog_mle()
         if mle:
             blocks.extend(["", "## MLE", "", mle])
@@ -413,6 +461,7 @@ class MigrationToolHandler:
         language: str = "",
         files: str = "",
         answers: str = "",
+        jwt_form: str = "",
     ) -> str:
         catalog = load_api_catalog()
         templates = catalog.get("templates", {})
@@ -421,9 +470,20 @@ class MigrationToolHandler:
             return (
                 "HTTP Signature is out of this guide. Use JWT only.\n\n"
                 + describe_jwt_plan()
+                + "\n\n"
+                + jwt_code_change_suggestions(language.strip().lower(), jwt_form)
             )
         if key not in templates:
             return errors.unknown_topic(template_type, list(templates.keys()))
+
+        if key in {"jwt_auth", "jwt"}:
+            form = normalize_jwt_form(jwt_form)
+            if not form:
+                return jwt_auth_template("", jwt_form)
+            lang, language_error = resolve_coding_language(language, files, answers)
+            if language_error:
+                return language_error
+            return jwt_auth_template(lang, jwt_form)
 
         if key in {"uc_browser", "environment_switch"}:
             lang = language.strip().lower()
@@ -439,14 +499,6 @@ class MigrationToolHandler:
             return _uc_browser_template()
         if key == "payment_token":
             return _payment_token_template(lang)
-        if key in {"jwt_auth", "jwt"}:
-            return (
-                describe_jwt_plan()
-                + "\n\n"
-                + jwt_code_change_suggestions(lang)
-                + "\n\n"
-                + _jwt_form_sketch(lang)
-            )
         if key == "partner_solution_id":
             return _partner_solution_template(lang)
         if key == "environment_switch":
@@ -521,18 +573,6 @@ body = {
 # POST f"{base_url}/pts/v2/payments" with JWT Authorization Bearer headers
 # Do not print secret_key / P12 password.
 ```
-""".strip()
-
-
-def _jwt_form_sketch(language: str) -> str:
-    if language in {"node", "nodejs", "javascript", "ts", "typescript"}:
-        return """### JWT form sketch (Node.js, placeholders only)
-
-Ask which form to use. Shared secret key pair uses `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, and `VAS_SMB_SECRET_KEY`. Headers are `content-type`, `host`, and `Authorization: Bearer`. The merchant id is a JWT claim. Do not send `v-c-merchant-id` as an HTTP header. Do not use `v-c-date`.
-""".strip()
-    return """### JWT form sketch (Python, placeholders only)
-
-Ask which form to use. Shared secret key pair uses `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, and `VAS_SMB_SECRET_KEY`. Headers are `content-type`, `host`, and `Authorization: Bearer`. The merchant id is a JWT claim. Do not send `v-c-merchant-id` as an HTTP header. Do not use `v-c-date`.
 """.strip()
 
 

@@ -118,7 +118,8 @@ Optional extra Cursor checks:
 
 - `map_anet_concept` `AIM`
 - `get_field_map` `AIM`
-- `get_auth_guidance` `jwt` (must mention JWT claims `request-method`, `request-resource-path`, and `v-c-jwt-version`; must say HTTP Signature is out)
+- `get_auth_guidance` `jwt` (must keep the three JWT forms, ask which form to use, mention JWT claims `request-method`, `request-resource-path`, and `v-c-jwt-version`; must say HTTP Signature is out; must not return REST Client SDK install help)
+- `get_auth_guidance` `p12`, `shared_secret`, and `rest_sdk` (setup steps for that form; SMB portals; locked hosts). `rest_sdk` with no language must ask for language.
 - `get_host_inventory` (Production and Sandbox hosts, the two VAS SMB portals, and Authorize.Net webhook management URLs)
 - `get_response_code_guide` with status `DECLINED` (held-for-review labels stay separate and unpaired; reply points at the official Sandbox test-data and response-code pages and does not paste a test-card table)
 - `get_api_sample` `uc_session` (must include `allowedPaymentTypes`, `clientVersion`, and an `https` origin)

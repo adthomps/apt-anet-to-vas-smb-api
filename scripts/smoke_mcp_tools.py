@@ -341,9 +341,16 @@ def main() -> int:
     )
     check("suggest_code_changes:simple_checkout", "Pay by Link" in sug, sug[:220])
 
-    node_jwt = jwt_code_change_suggestions("node")
+    unanswered_jwt = jwt_code_change_suggestions("node")
+    node_jwt = jwt_code_change_suggestions("node", "shared_secret")
     node_sug = b.suggest_code_changes(
-        style="custom", auth_mode="jwt", focus="AIM", language="node"
+        style="custom", auth_mode="shared_secret", focus="AIM", language="node"
+    )
+    sdk_sug = jwt_code_change_suggestions("node", "rest_sdk")
+    check(
+        "suggest_code_changes:unanswered_jwt_form",
+        "Which JWT form" in unanswered_jwt and "createAuthHeaders" not in unanswered_jwt,
+        unanswered_jwt[:220],
     )
     check(
         "suggest_code_changes:node_jwt_claims",
@@ -352,7 +359,9 @@ def main() -> int:
         and "v-c-jwt-version" in node_jwt
         and "v-c-date" not in node_jwt
         and "request-method" in node_sug
-        and "v-c-date" not in node_sug,
+        and "v-c-date" not in node_sug
+        and "official REST Client SDK" in sdk_sug
+        and "createAuthHeaders" not in sdk_sug,
         node_jwt[:220],
     )
 
@@ -501,8 +510,54 @@ def main() -> int:
         and "jwt" in auth.lower()
         and "request-method" in auth.lower()
         and "http signature is out" in auth.lower()
-        and "encryptedrequest" in auth.lower(),
+        and "encryptedrequest" in auth.lower()
+        and "which jwt form" in auth.lower()
+        and "pip install" not in auth.lower()
+        and "requested form: rest client sdk" not in auth.lower()
+        and "https://cte.acceptance.visa.com/" in auth
+        and "https://acceptance.visa.com/" in auth,
         auth[:200],
+    )
+    p12_auth = m.get_auth_guidance("p12")
+    shared_auth = m.get_auth_guidance("shared_secret")
+    sdk_ask = m.get_auth_guidance("rest_sdk")
+    sdk_auth = m.get_auth_guidance("rest_sdk", language="python", environment="sandbox")
+    check(
+        "get_auth_guidance:p12",
+        "P12 certificate" in p12_auth
+        and "VAS_SMB_P12_PATH" in p12_auth
+        and "https://cte.acceptance.visa.com/" in p12_auth
+        and "pip install" not in p12_auth.lower()
+        and "businesscenter" not in p12_auth.lower(),
+        p12_auth[:200],
+    )
+    check(
+        "get_auth_guidance:shared_secret",
+        "shared secret key pair" in shared_auth
+        and "VAS_SMB_SECRET_KEY" in shared_auth
+        and "signs the JWT" in shared_auth
+        and "pip install" not in shared_auth.lower(),
+        shared_auth[:200],
+    )
+    check(
+        "get_auth_guidance:rest_sdk_asks_language",
+        "language is unanswered" in sdk_ask.lower()
+        and "do not default to python" in sdk_ask.lower()
+        and "pip install" not in sdk_ask.lower(),
+        sdk_ask[:200],
+    )
+    check(
+        "get_auth_guidance:rest_sdk",
+        "official REST Client SDK" in sdk_auth
+        and "constructs the JWT" in sdk_auth
+        and "pip install cybersource-rest-client-python" in sdk_auth
+        and "encryptedRequest" in sdk_auth
+        and "encryptedResponse" in sdk_auth
+        and "Which signing key" in sdk_auth
+        and "4111111111111111" not in sdk_auth
+        and "businesscenter" not in sdk_auth.lower()
+        and "createAuthHeaders" not in sdk_auth,
+        sdk_auth[:200],
     )
     inventory = m.get_host_inventory()
     check(

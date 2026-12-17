@@ -291,18 +291,36 @@ def map_anet_concept(anet_concept: str) -> str:
 
 
 @mcp.tool()
-def get_auth_guidance(mode: str = "overview") -> str:
+def get_auth_guidance(
+    mode: str = "overview",
+    language: str = "",
+    environment: str = "",
+    answers: str = "",
+    sdk_signing_key: str = "",
+) -> str:
     """Explain VAS SMB JWT authentication: P12, shared secret key pair, or REST Client SDK.
 
-    Includes required headers/claims, digest, clock skew, MLE shapes, and common 401 causes.
+    Unanswered `jwt` or overview keeps the three-form overview and asks which form to use.
+    Setup steps for one form appear only after that form is answered.
+    REST Client SDK install and config help appear only after the form is `rest_sdk`.
     HTTP Signature is out of this guide. No secret values.
 
     Modes: overview | jwt | p12 | shared_secret | rest_sdk.
 
     Args:
-        mode: Auth topic to explain. Default overview is JWT only.
+        mode: Auth topic to explain. Default overview is JWT only and does not choose a form.
+        language: Implementation language. Required before REST Client SDK language help.
+        environment: sandbox or production, when known. Do not assume Sandbox.
+        answers: JSON object of answers, including jwt_form, language, environment, sdk_signing_key.
+        sdk_signing_key: p12 or shared_secret, when the REST Client SDK signing key was answered.
     """
-    return migration_handler.get_auth_guidance(mode=mode)
+    return migration_handler.get_auth_guidance(
+        mode=mode,
+        language=language,
+        environment=environment,
+        answers=answers,
+        sdk_signing_key=sdk_signing_key,
+    )
 
 
 @mcp.tool()
@@ -321,6 +339,7 @@ def get_code_template(
     language: str = "",
     files: str = "",
     answers: str = "",
+    jwt_form: str = "",
 ) -> str:
     """Return a placeholder code/template sketch (env names only — never invent secrets).
 
@@ -328,18 +347,21 @@ def get_code_template(
     A SIM coding start uses uc_session, not basic_payment.
     An omitted language asks. Inventory excerpts that show one language can supply it.
     Placeholders are not merchant facts. jwt still means JWT only.
+    jwt_auth asks which JWT form to use when jwt_form is omitted.
 
     Args:
         template_type: Which template to return.
         language: Implementation language when found or answered. Omitted language asks.
         files: Same JSON excerpts passed to inventory_anet_integration, when the language should come from the source.
         answers: JSON object of question ids to answers, including language when answered.
+        jwt_form: p12, shared_secret, or rest_sdk, when answered. Omitted means ask.
     """
     return migration_handler.get_code_template(
         template_type=template_type,
         language=language,
         files=files,
         answers=answers,
+        jwt_form=jwt_form,
     )
 
 
