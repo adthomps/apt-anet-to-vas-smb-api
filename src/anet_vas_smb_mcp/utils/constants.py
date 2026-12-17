@@ -13,6 +13,19 @@ class AuthMode:
     JWT = "jwt"
 
 
+class ApiHosts:
+    """Canonical ANET XML and VAS SMB API hosts. Keep the two systems separate."""
+
+    ANET_PRODUCTION = "https://api.authorize.net/xml/v1/request.api"
+    ANET_SANDBOX = "https://apitest.authorize.net/xml/v1/request.api"
+    VAS_CAS = "https://apitest.visaacceptance.com"
+    VAS_PRODUCTION = "https://api.visaacceptance.com"
+    VAS_CAS_HOSTNAME = "apitest.visaacceptance.com"
+    VAS_PRODUCTION_HOSTNAME = "api.visaacceptance.com"
+    ANET_PRODUCTION_HOSTNAME = "api.authorize.net"
+    ANET_SANDBOX_HOSTNAME = "apitest.authorize.net"
+
+
 class EnvNames:
     MERCHANT_ID = "VAS_SMB_MERCHANT_ID"
     API_KEY_ID = "VAS_SMB_API_KEY_ID"

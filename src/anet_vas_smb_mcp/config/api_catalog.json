@@ -18,22 +18,53 @@
     "http_signature_to_jwt": "2026-09",
     "mle_mandatory": "2027-03-01"
   },
+  "hosts": {
+    "anet": {
+      "production": "https://api.authorize.net/xml/v1/request.api",
+      "sandbox": "https://apitest.authorize.net/xml/v1/request.api"
+    },
+    "vas": {
+      "cas": "https://apitest.visaacceptance.com",
+      "sandbox": "https://apitest.visaacceptance.com",
+      "production": "https://api.visaacceptance.com"
+    }
+  },
   "environments": [
     {
       "id": "sandbox",
-      "aliases": ["cas", "test", "apitest"],
-      "label": "Sandbox / CAS (test)",
+      "system": "vas",
+      "aliases": ["cas", "test"],
+      "label": "VAS sandbox / CAS (test)",
       "host_example": "https://apitest.visaacceptance.com",
       "env_var": "VAS_SMB_RUN_ENVIRONMENT",
-      "notes": "Use separate REST keys from production. Safe for drafting and dual-run validation."
+      "notes": "VAS REST CAS/sandbox host only. Use separate REST keys from production. Safe for drafting and dual-run validation. The hostname prefix apitest is not a VAS-only alias."
     },
     {
       "id": "production",
+      "system": "vas",
       "aliases": ["live", "prod"],
-      "label": "Production / live",
+      "label": "VAS production / live",
       "host_example": "https://api.visaacceptance.com",
       "env_var": "VAS_SMB_RUN_ENVIRONMENT",
-      "notes": "Production MID + REST keys. Cut over only after sandbox checklist passes."
+      "notes": "VAS REST production host only. Production MID + REST keys. Cut over only after sandbox checklist passes."
+    }
+  ],
+  "anet_environments": [
+    {
+      "id": "anet_sandbox",
+      "system": "anet",
+      "aliases": ["anet sandbox", "anet test", "anet apitest"],
+      "label": "Authorize.Net sandbox",
+      "host_example": "https://apitest.authorize.net/xml/v1/request.api",
+      "notes": "Authorize.Net XML API sandbox host. Dual-run only. Do not POST this XML API to a VAS or CyberSource host."
+    },
+    {
+      "id": "anet_production",
+      "system": "anet",
+      "aliases": ["anet production", "anet live", "anet prod"],
+      "label": "Authorize.Net production",
+      "host_example": "https://api.authorize.net/xml/v1/request.api",
+      "notes": "Authorize.Net XML API production host. Dual-run only until cutover. Do not POST this XML API to a VAS or CyberSource host."
     }
   ],
   "integration_styles": [
@@ -97,8 +128,8 @@
         "jwt": "Preferred for new hosted work and MLE. P12 + Key ID signs POST /uc/v1/sessions and Flex session calls. Browser never sees the P12."
       },
       "environments": {
-        "sandbox": "Use https://apitest.visaacceptance.com (CAS/test). Separate REST keys. Test PANs only. Dual-run until SIM/DPM URLs are gone.",
-        "production": "Use https://api.visaacceptance.com with production keys. Cut over hosts, keys, and UC/Flex origins together. Do not reuse sandbox P12 or shared secret."
+        "sandbox": "VAS sandbox/CAS host https://apitest.visaacceptance.com. Separate REST keys. Test PANs only. Dual-run until SIM/DPM URLs are gone. Do not point UC/Flex session calls at an Authorize.Net host.",
+        "production": "VAS production host https://api.visaacceptance.com with production keys. Cut over hosts, keys, and UC/Flex origins together. Do not reuse sandbox P12 or shared secret."
       },
       "code_change_hints": {
         "hosted": "Remove SIM form post and DPM card inputs. Add POST /checkout/session that creates UC or Flex context. Frontend loads clientLibrary from the session. Replace Relay result page with server confirm + optional webhook.",
@@ -126,7 +157,7 @@
         "createTransactionRequest XML and JSON envelopes",
         "SOAP transaction / ARB / CIM endpoints",
         "merchantAuthentication.name and transactionKey inside the request body",
-        "Single host https://api.authorize.net/xml/v1/request.api (and apitest) with operation in the root element",
+        "Authorize.Net XML API hosts https://api.authorize.net/xml/v1/request.api (production) and https://apitest.authorize.net/xml/v1/request.api (sandbox), with the operation in the root element. Do not send this XML API to https://apitest.visaacceptance.com or https://api.visaacceptance.com",
         "Numeric responseCode 1/2/3/4 as a one-to-one map",
         "ANET transId as the only follow-up identifier"
       ],
@@ -143,8 +174,8 @@
         "jwt": "Authorization: Bearer signed JWT from P12. Required direction for MLE. Partners also send clientReferenceInformation.partner.solutionId and the transacting merchant on v-c-merchant-id."
       },
       "environments": {
-        "sandbox": "https://apitest.visaacceptance.com (CAS/test). New sandbox REST keys; ANET sandbox login/key are not reused.",
-        "production": "https://api.visaacceptance.com. Production REST keys. Map both hosts in config; never point CAS keys at the live host."
+        "sandbox": "VAS CAS/sandbox host https://apitest.visaacceptance.com. Dual-run ANET sandbox XML stays on https://apitest.authorize.net/xml/v1/request.api. New sandbox REST keys; ANET sandbox login/key are not reused.",
+        "production": "VAS production host https://api.visaacceptance.com. Dual-run ANET production XML stays on https://api.authorize.net/xml/v1/request.api until cutover. Production REST keys. Never point CAS keys at the VAS live host."
       },
       "code_change_hints": {
         "hosted": "Keep hosted capture on UC/Flex if the shop also uses SIM/DPM. AIM rewrite is the server client, not the checkout widget.",
@@ -181,8 +212,8 @@
         "jwt": "Same invoice APIs with JWT/P12 when the integration is JWT-based. Keep keys server-side."
       },
       "environments": {
-        "sandbox": "Create and send test invoices against CAS/sandbox Portal + https://apitest.visaacceptance.com.",
-        "production": "Production Portal + https://api.visaacceptance.com. Do not mix sandbox invoice IDs into live books."
+        "sandbox": "Create and send test invoices against VAS CAS/sandbox Portal + https://apitest.visaacceptance.com. Do not call VAS Invoicing on an Authorize.Net host.",
+        "production": "VAS production Portal + https://api.visaacceptance.com. Do not mix sandbox invoice IDs into live books."
       },
       "code_change_hints": {
         "hosted": "Ops: recreate templates and open invoices in the SMB Portal. Custom code: swap ANET invoice client for /invoicing/v2.",
@@ -220,8 +251,8 @@
         "jwt": "API-created links with JWT/P12. Same sandbox vs production key split as other REST calls."
       },
       "environments": {
-        "sandbox": "Mint test links on CAS/sandbox against https://apitest.visaacceptance.com. Replace sandbox ANET buttons before production cutover.",
-        "production": "Production links and QR codes on https://api.visaacceptance.com. Reprint or edit any QR/email that still points at Authorize.net."
+        "sandbox": "Mint test links on VAS CAS/sandbox against https://apitest.visaacceptance.com. Replace sandbox ANET buttons before production cutover. Do not mint VAS links against an Authorize.Net host.",
+        "production": "VAS production links and QR codes on https://api.visaacceptance.com. Reprint or edit any QR/email that still points at Authorize.net."
       },
       "code_change_hints": {
         "hosted": "Replace button snippets and printed QRs. Lowest-effort path is Portal Pay by Link with no custom code.",
@@ -262,8 +293,8 @@
         "jwt": "Same server calls with JWT/P12. Prefer JWT when MLE is in scope for webhook or payment payloads."
       },
       "environments": {
-        "sandbox": "Point sandbox UC/Flex and webhook URLs at a CAS-reachable HTTPS endpoint. Session and subscription APIs use https://apitest.visaacceptance.com with sandbox webhook secrets/keys.",
-        "production": "Production return URLs, webhook URLs, and https://api.visaacceptance.com. Separate signing keys. Do not leave x_relay_url live after cutover."
+        "sandbox": "Point sandbox UC/Flex and webhook URLs at a CAS-reachable HTTPS endpoint. VAS session and subscription APIs use https://apitest.visaacceptance.com with sandbox webhook secrets/keys.",
+        "production": "Production return URLs, webhook URLs, and VAS production host https://api.visaacceptance.com. Separate signing keys. Do not leave x_relay_url live after cutover."
       },
       "code_change_hints": {
         "hosted": "Delete the Relay Response page handler. After UC/Flex success, confirm on the server. Subscribe to webhooks if orders fulfill without the shopper returning.",
@@ -303,8 +334,8 @@
         "jwt": "Subscription management can use JWT/P12. MLE may apply to notification payloads; decrypt before parsing ids."
       },
       "environments": {
-        "sandbox": "Sandbox webhook URL must be reachable from CAS. Manage subscriptions on https://apitest.visaacceptance.com with sandbox credentials. Test duplicate and bad-signature deliveries.",
-        "production": "Production webhook URL and keys on https://api.visaacceptance.com. Disable the ANET Silent Post URL after the VAS subscription is verified."
+        "sandbox": "Sandbox webhook URL must be reachable from VAS CAS. Manage subscriptions on https://apitest.visaacceptance.com with sandbox credentials. Test duplicate and bad-signature deliveries.",
+        "production": "Production webhook URL and keys on VAS production host https://api.visaacceptance.com. Disable the ANET Silent Post URL after the VAS subscription is verified."
       },
       "code_change_hints": {
         "hosted": "Keep UC/Flex for capture; move Silent Post side effects onto the webhook handler so checkout is not the source of truth.",

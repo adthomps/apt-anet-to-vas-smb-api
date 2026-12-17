@@ -3,7 +3,11 @@
   "do_not_duplicate": "Pay by Link and Invoicing live execution belongs on @visaacceptance/mcp. This MCP only drafts field maps, flows, samples, and cutover steps.",
   "hosts": {
     "sandbox": "https://apitest.visaacceptance.com",
-    "production": "https://api.visaacceptance.com"
+    "production": "https://api.visaacceptance.com",
+    "vas_cas": "https://apitest.visaacceptance.com",
+    "vas_production": "https://api.visaacceptance.com",
+    "anet_sandbox": "https://apitest.authorize.net/xml/v1/request.api",
+    "anet_production": "https://api.authorize.net/xml/v1/request.api"
   },
   "workflow": [
     "map_anet_concept",
@@ -545,13 +549,15 @@
   "troubleshooting": [
     {
       "id": "wrong_host",
-      "aliases": ["wrong host", "host mismatch", "apitest", "production host", "cas host"],
+      "aliases": ["wrong host", "host mismatch", "apitest", "production host", "cas host", "anet host"],
       "title": "Wrong host or environment mix",
-      "symptoms": ["401", "404", "SSL host errors", "sandbox keys against live host", "UC origins pointing at the wrong environment"],
+      "symptoms": ["401", "404", "SSL host errors", "sandbox keys against live host", "UC origins pointing at the wrong environment", "ANET XML pointed at a VAS host"],
       "checks": [
-        "Confirm VAS_SMB_RUN_ENVIRONMENT is exactly https://apitest.visaacceptance.com for sandbox/CAS or https://api.visaacceptance.com for production.",
-        "HTTP Signature host header must be the hostname only (apitest.visaacceptance.com or api.visaacceptance.com) and must match the URL you POST.",
-        "JWT request-host claim must match the same hostname.",
+        "The alias apitest belongs to both systems. VAS CAS is https://apitest.visaacceptance.com. Authorize.Net sandbox XML is https://apitest.authorize.net/xml/v1/request.api.",
+        "VAS REST uses VAS_SMB_RUN_ENVIRONMENT exactly https://apitest.visaacceptance.com for sandbox/CAS or https://api.visaacceptance.com for production.",
+        "Authorize.Net XML uses https://api.authorize.net/xml/v1/request.api for production or https://apitest.authorize.net/xml/v1/request.api for sandbox. Do not POST ANET XML to a visaacceptance.com or CyberSource host.",
+        "VAS HTTP Signature host header must be the hostname only (apitest.visaacceptance.com or api.visaacceptance.com) and must match the VAS URL you POST. Do not sign a VAS request with an authorize.net host.",
+        "JWT request-host claim must match the same VAS hostname.",
         "Sandbox MID/keys/P12 cannot sign production requests. Production secrets cannot sign sandbox requests.",
         "UC/Flex targetOrigins are https page origins, not the API host. Still, origins and API keys must belong to the same environment cutover.",
         "Webhook URLs and signing keys must match the environment that created the subscription."
@@ -642,8 +648,8 @@
       "clock_skew": "Keep server clock within about 5 minutes of UTC. v-c-date is RFC 1123 GMT and is part of the signed string.",
       "secret": "Base64-decode VAS_SMB_SECRET_KEY before HMAC. Never log the secret.",
       "hosts": {
-        "sandbox": "host: apitest.visaacceptance.com",
-        "production": "host: api.visaacceptance.com"
+        "sandbox": "VAS host: apitest.visaacceptance.com",
+        "production": "VAS host: api.visaacceptance.com"
       },
       "common_401": [
         "Clock skew beyond ~5 minutes",
@@ -663,8 +669,8 @@
       "digest": "Same SHA-256 body hash as HTTP Signature Digest, encoded Base64, placed in the digest claim. Omit for empty GET/DELETE.",
       "clock_skew": "iat/exp must be current. exp cannot exceed about two minutes after iat. Sync NTP; skew also breaks UC session validation.",
       "hosts": {
-        "sandbox": "host / request-host: apitest.visaacceptance.com",
-        "production": "host / request-host: api.visaacceptance.com"
+        "sandbox": "VAS host / request-host: apitest.visaacceptance.com",
+        "production": "VAS host / request-host: api.visaacceptance.com"
       },
       "common_401": [
         "Wrong P12, password, or kid",

@@ -151,10 +151,10 @@ def suggest_code_changes(
 
 @mcp.tool()
 def get_environment_guide(environment: str = "overview") -> str:
-    """Explain sandbox/CAS vs production hosts, keys, and cutover practices.
+    """Explain ANET XML hosts and VAS sandbox/CAS vs production hosts, keys, and cutover practices.
 
     Args:
-        environment: overview | sandbox | cas | production | live
+        environment: overview | sandbox | cas | production | live | anet_sandbox | anet_production | apitest
     """
     return blueprint_handler.get_environment_guide(environment=environment)
 

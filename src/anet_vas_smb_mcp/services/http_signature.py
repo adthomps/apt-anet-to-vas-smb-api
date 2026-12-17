@@ -40,7 +40,7 @@ def describe_http_signature_plan() -> str:
         f"- {plan.notes}\n"
         f"- Clock skew: keep `v-c-date` within about 5 minutes of UTC (RFC 1123 GMT).\n"
         f"- Digest: `SHA-256=` + Base64(SHA-256(exact body bytes)). Omit Digest on GET.\n"
-        f"- Decode the Base64 shared secret before HMAC. Host must be `apitest.visaacceptance.com` or `api.visaacceptance.com`.\n"
+        f"- Decode the Base64 shared secret before HMAC. VAS host must be `apitest.visaacceptance.com` or `api.visaacceptance.com`. Do not sign VAS REST with an authorize.net host.\n"
         f"- Still supported for sandbox POC and dual-run; schedule JWT migration by September 2026.\n"
     )
 

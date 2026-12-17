@@ -21,9 +21,18 @@ an existing Authorize.Net integration or building a new VAS SMB integration. It 
 
 ## Environments
 
-- **Sandbox / CAS (test)** — e.g. `https://apitest.visaacceptance.com`
-- **Production / live** — e.g. `https://api.visaacceptance.com`
-Use separate REST keys per environment.
+Authorize.Net XML API hosts (legacy / dual-run only):
+
+- **ANET production** — `https://api.authorize.net/xml/v1/request.api`
+- **ANET sandbox** — `https://apitest.authorize.net/xml/v1/request.api`
+
+VAS SMB REST hosts (destination):
+
+- **VAS CAS / sandbox** — `https://apitest.visaacceptance.com`
+- **VAS production** — `https://api.visaacceptance.com`
+
+The hostname prefix `apitest` is shared. Authorize.Net sandbox is `apitest.authorize.net`. VAS CAS is `apitest.visaacceptance.com`. Do not point ANET XML at a VAS or CyberSource host, and do not point VAS REST at an Authorize.Net host.
+Use separate REST keys per VAS environment.
 
 ## Integration styles
 
@@ -64,8 +73,15 @@ Do not skip mapping. Always map → field map/flow → blueprint → code change
 """.strip()
 
 ENVIRONMENT_GUIDE = """
-Support **both** sandbox/CAS and production. Always externalize the host with
+Support **both** sandbox/CAS and production. Always externalize the VAS host with
 `VAS_SMB_RUN_ENVIRONMENT` and never reuse keys across environments.
+
+- ANET production: `https://api.authorize.net/xml/v1/request.api`
+- ANET sandbox: `https://apitest.authorize.net/xml/v1/request.api`
+- VAS CAS / sandbox: `https://apitest.visaacceptance.com`
+- VAS production: `https://api.visaacceptance.com`
+
+`apitest` is a shared hostname prefix, not a VAS-only alias.
 """.strip()
 
 STYLE_GUIDE = """
@@ -115,7 +131,7 @@ CHECKLIST_BUILD_NEW = """
 # Path: build a new VAS SMB integration
 
 1. Choose hosted vs custom from locked mappings even for greenfield (UC/Flex vs custom REST vs Pay by Link/Invoicing).
-2. Stand up sandbox/CAS keys and `VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com` first.
+2. Stand up VAS sandbox/CAS keys and `VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com` first. Do not use an Authorize.Net host for VAS REST.
 3. Implement JWT (preferred) or HTTP Signature with one signed HTTP client.
 4. Follow the destination flow (`get_integration_flow`) and placeholder samples (`get_api_sample`).
 5. Add webhook verification before any production order-fulfillment job.
@@ -124,8 +140,9 @@ CHECKLIST_BUILD_NEW = """
 CHECKLIST_CUTOVER = """
 # Sandbox-then-production cutover
 
-1. Prove the full flow on `https://apitest.visaacceptance.com` with sandbox keys, test PANs, and a reachable sandbox webhook URL.
-2. Create production REST keys / P12. Never reuse sandbox secrets or P12 on `https://api.visaacceptance.com`.
+1. Prove the full VAS flow on CAS host `https://apitest.visaacceptance.com` with sandbox keys, test PANs, and a reachable sandbox webhook URL.
+2. Create production REST keys / P12. Never reuse sandbox secrets or P12 on VAS production host `https://api.visaacceptance.com`.
+Dual-run ANET XML stays on `https://apitest.authorize.net/xml/v1/request.api` (sandbox) or `https://api.authorize.net/xml/v1/request.api` (production) until cutover.
 3. Cut over host, keys, UC/Flex `targetOrigins`, webhook URL, and Pay by Link/Invoicing URLs together.
 4. Disable ANET Silent Post / Relay URLs only after VAS webhooks verify in production.
 5. Monitor 401s (clock, digest, host) and capture-context expiry on the first production day.
@@ -148,5 +165,7 @@ Rules:
 - Guidance only. Do not invent charges or secrets.
 - Keep locked destinations.
 - Pay by Link and Invoicing live tools stay on `@visaacceptance/mcp`.
-- Cover sandbox/CAS (`https://apitest.visaacceptance.com`) then production (`https://api.visaacceptance.com`).
+- Cover VAS CAS (`https://apitest.visaacceptance.com`) then VAS production (`https://api.visaacceptance.com`).
+- ANET XML hosts stay separate: sandbox `https://apitest.authorize.net/xml/v1/request.api`, production `https://api.authorize.net/xml/v1/request.api`.
+- Do not treat `apitest` as a VAS-only alias.
 """.strip()

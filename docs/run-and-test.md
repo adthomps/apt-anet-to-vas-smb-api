@@ -83,11 +83,29 @@ Call `get_integration_flow` with flow `aim` and environment `sandbox` (or `cas`)
 
 Pass:
 
-- Host is `https://apitest.visaacceptance.com`
+- VAS CAS host is `https://apitest.visaacceptance.com`
 - Body includes `/pts/v2/payments`
-- Step text does **not** tell you to use the production API host
+- Step text does **not** tell you to use the VAS production API host
+- Flow text does **not** point this VAS call at an Authorize.Net host
 
-Fail: production host appears in this sandbox/CAS flow, or the AIM custom REST path is missing.
+Fail: VAS production host appears in this sandbox/CAS flow, an Authorize.Net XML host is used as the VAS destination, or the AIM custom REST path is missing.
+
+### Hosts (ANET and VAS stay separate)
+
+Call `get_environment_guide` with `overview`.
+
+| System | Environment | Host |
+|--------|-------------|------|
+| Authorize.Net XML | production | `https://api.authorize.net/xml/v1/request.api` |
+| Authorize.Net XML | sandbox | `https://apitest.authorize.net/xml/v1/request.api` |
+| VAS SMB REST | CAS / sandbox | `https://apitest.visaacceptance.com` |
+| VAS SMB REST | production | `https://api.visaacceptance.com` |
+
+`apitest` is a shared hostname prefix. Call `get_environment_guide` with `apitest` and confirm it returns **both** `https://apitest.authorize.net/xml/v1/request.api` and `https://apitest.visaacceptance.com`.
+
+Pass: ANET guidance names only Authorize.Net XML hosts. VAS guidance names only visaacceptance.com hosts.
+
+Fail: an ANET host is a `visaacceptance.com` or CyberSource URL, or a VAS host is an `authorize.net` URL.
 
 Optional extra Cursor checks: `map_anet_concept` `AIM`, `get_field_map` `AIM`, `get_auth_guidance` `both` (must mention `v-c-date`).
 
@@ -105,13 +123,13 @@ Expected on current `main`:
 
 | Command | Pass | Fail |
 |---------|------|------|
-| unittest | **21/21 OK**, exit 0 | any `FAIL` / non-zero exit |
-| smoke | **69 PASS / 0 FAIL**, exit 0 | any `[FAIL]` line or non-zero exit |
+| unittest | **22/22 OK**, exit 0 | any `FAIL` / non-zero exit |
+| smoke | **74 PASS / 0 FAIL**, exit 0 | any `[FAIL]` line or non-zero exit |
 
 ## 6. AIM CAS example
 
 Walkthrough: `examples/aim-cas-spot-check/README.md`  
-Host for this example: `https://apitest.visaacceptance.com` only.
+Host for this VAS example: `https://apitest.visaacceptance.com` only. Authorize.Net sandbox XML stays on `https://apitest.authorize.net/xml/v1/request.api` and is not the VAS CAS host.
 
 This is a CAS sale sketch for AIM → `POST /pts/v2/payments`. Do **not** send a live request unless you later say to.
 
@@ -181,9 +199,11 @@ Pass: exit 0, `PASS:`, and still **No live request was sent.**
 | Cursor MCP | `anet-vas-smb-mcp` listed and On; tools callable | missing server, red status, or tools absent after reload |
 | Cursor SIM map | UC or Flex locked path | wrong product or empty mapping |
 | Cursor SIM field map | `x_tran_key` present | no field map |
-| Cursor CAS AIM flow | CAS host + `/pts/v2/payments` | production host in sandbox/CAS flow text |
-| unittest | 21/21 OK | any failing test |
-| smoke | 69/69 PASS | any FAIL |
+| Cursor CAS AIM flow | VAS CAS host + `/pts/v2/payments` | VAS production host or an Authorize.Net host in sandbox/CAS flow text |
+| Cursor environment guide | four hosts: ANET production/sandbox and VAS CAS/production | ANET host on visaacceptance.com, or VAS host on authorize.net |
+| Cursor `apitest` alias | both ANET sandbox and VAS CAS hosts | alias treated as belonging to only one system |
+| unittest | 22/22 OK | any failing test |
+| smoke | 74/74 PASS | any FAIL |
 | CAS gate on committed example | exit 1, placeholders listed, no POST | exit 0 while placeholders remain, or any network send |
 | CAS gate on filled local copy | exit 0, no POST | leftover placeholders, or production host in the copy |
 | Live CAS payment | not part of this guide | any POST unless you later authorize it |

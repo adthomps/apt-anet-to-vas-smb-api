@@ -12,6 +12,7 @@ from anet_vas_smb_mcp.services.http_signature import (
 )
 from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
+from anet_vas_smb_mcp.utils.constants import ApiHosts
 
 
 class BlueprintToolHandler:
@@ -32,28 +33,60 @@ class BlueprintToolHandler:
         catalog = load_api_catalog()
         envs: list[dict[str, Any]] = catalog.get("environments", [])
         key = environment.strip().lower()
+        anet_envs: list[dict[str, Any]] = catalog.get("anet_environments", [])
+        hosts = catalog.get("hosts") or {}
+        anet_hosts = hosts.get("anet") or {}
+        vas_hosts = hosts.get("vas") or {}
         if key in {"overview", "all", ""}:
-            blocks = ["# Environments: sandbox/CAS and production", "", guidance.ENVIRONMENT_GUIDE, ""]
+            blocks = [
+                "# Environments: ANET XML hosts and VAS SMB hosts",
+                "",
+                guidance.ENVIRONMENT_GUIDE,
+                "",
+                "## Canonical hosts",
+                "",
+                f"- ANET production: `{anet_hosts.get('production') or ApiHosts.ANET_PRODUCTION}`",
+                f"- ANET sandbox: `{anet_hosts.get('sandbox') or ApiHosts.ANET_SANDBOX}`",
+                f"- VAS CAS / sandbox: `{vas_hosts.get('cas') or vas_hosts.get('sandbox') or ApiHosts.VAS_CAS}`",
+                f"- VAS production: `{vas_hosts.get('production') or ApiHosts.VAS_PRODUCTION}`",
+                "",
+                "The hostname prefix `apitest` is shared. Authorize.Net sandbox is `apitest.authorize.net`. VAS CAS is `apitest.visaacceptance.com`.",
+                "",
+            ]
+            for env in anet_envs:
+                blocks.extend(_render_environment_block(env))
             for env in envs:
-                blocks.append(f"## {env.get('label')} (`{env.get('id')}`)")
-                blocks.append(f"- Host example: `{env.get('host_example')}`")
-                blocks.append(f"- Set via: `{env.get('env_var')}`")
-                blocks.append(f"- Notes: {env.get('notes')}")
-                aliases = env.get("aliases") or []
-                if aliases:
-                    blocks.append(f"- Aliases: {', '.join(f'`{a}`' for a in aliases)}")
-                blocks.append("")
+                blocks.extend(_render_environment_block(env))
             return "\n".join(blocks).strip()
 
-        match = _find_environment(envs, key)
+        if key in {"apitest", "apitest host", "apitest hostname"}:
+            return (
+                "# Shared alias: apitest\n\n"
+                "`apitest` is a hostname prefix used by both systems. It does not name one API host by itself.\n\n"
+                f"- ANET sandbox: `{ApiHosts.ANET_SANDBOX}`\n"
+                f"- VAS CAS / sandbox: `{ApiHosts.VAS_CAS}`\n"
+                f"- ANET production stays `{ApiHosts.ANET_PRODUCTION}`\n"
+                f"- VAS production stays `{ApiHosts.VAS_PRODUCTION}`\n\n"
+                "Use `anet_sandbox` or `anet_production` for Authorize.Net XML hosts. "
+                "Use `cas` / `sandbox` or `production` for VAS REST hosts."
+            )
+
+        match = _find_environment(envs + anet_envs, key)
         if not match:
-            available = [str(e.get("id")) for e in envs] + ["overview"]
+            available = [str(e.get("id")) for e in envs + anet_envs] + [
+                "overview",
+                "apitest",
+            ]
             return errors.unknown_topic(environment, available)
+        extra = ""
+        if match.get("env_var"):
+            extra = f"- Env var: `{match.get('env_var')}`\n"
         return (
             f"# {match.get('label')}\n\n"
             f"- id: `{match.get('id')}`\n"
+            f"- System: `{match.get('system')}`\n"
             f"- Host example: `{match.get('host_example')}`\n"
-            f"- Env var: `{match.get('env_var')}`\n"
+            f"{extra}"
             f"- Notes: {match.get('notes')}\n"
         )
 
@@ -251,9 +284,17 @@ class BlueprintToolHandler:
         lines.append("")
 
         lines.extend(["## Environment checklist (sandbox then production)", ""])
-        lines.append(f"- Current draft host: `VAS_SMB_RUN_ENVIRONMENT={env.get('host_example')}`")
-        lines.append("- Sandbox/CAS: `https://apitest.visaacceptance.com` with sandbox keys.")
-        lines.append("- Production: `https://api.visaacceptance.com` with production keys.")
+        lines.append(f"- Current draft VAS host: `VAS_SMB_RUN_ENVIRONMENT={env.get('host_example')}`")
+        lines.append(f"- VAS CAS / sandbox: `{ApiHosts.VAS_CAS}` with sandbox keys.")
+        lines.append(f"- VAS production: `{ApiHosts.VAS_PRODUCTION}` with production keys.")
+        if path_key == "modify_existing":
+            lines.append(
+                f"- Dual-run ANET sandbox XML stays on `{ApiHosts.ANET_SANDBOX}` until cutover."
+            )
+            lines.append(
+                f"- Dual-run ANET production XML stays on `{ApiHosts.ANET_PRODUCTION}` until cutover."
+            )
+            lines.append("- Do not POST Authorize.Net XML to a VAS host, and do not POST VAS REST to an Authorize.Net host.")
         lines.append(f"- {env.get('notes')}")
         lines.append("- Never share keys across sandbox and production.")
         lines.append("- Cut over host, keys, UC/Flex origins, and webhook URLs together.")
@@ -374,6 +415,22 @@ class BlueprintToolHandler:
             ]
         )
         return "\n".join(lines).strip()
+
+
+def _render_environment_block(env: dict[str, Any]) -> list[str]:
+    lines = [
+        f"## {env.get('label')} (`{env.get('id')}`)",
+        f"- System: `{env.get('system')}`",
+        f"- Host example: `{env.get('host_example')}`",
+    ]
+    if env.get("env_var"):
+        lines.append(f"- Set via: `{env.get('env_var')}`")
+    lines.append(f"- Notes: {env.get('notes')}")
+    aliases = env.get("aliases") or []
+    if aliases:
+        lines.append(f"- Aliases: {', '.join(f'`{a}`' for a in aliases)}")
+    lines.append("")
+    return lines
 
 
 def _find_environment(envs: list[dict[str, Any]], key: str) -> dict[str, Any] | None:

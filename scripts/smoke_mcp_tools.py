@@ -21,6 +21,7 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
     MigrationToolHandler,
 )
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog  # noqa: E402
+from anet_vas_smb_mcp.utils.constants import ApiHosts  # noqa: E402
 
 
 def main() -> int:
@@ -90,6 +91,58 @@ def main() -> int:
         "field_maps/flows/samples/troubleshooting counts",
     )
 
+    env_overview = b.get_environment_guide("overview")
+    check(
+        "get_environment_guide:overview_hosts",
+        ApiHosts.ANET_PRODUCTION in env_overview
+        and ApiHosts.ANET_SANDBOX in env_overview
+        and ApiHosts.VAS_CAS in env_overview
+        and ApiHosts.VAS_PRODUCTION in env_overview,
+        env_overview[:220],
+    )
+    env_apitest = b.get_environment_guide("apitest")
+    check(
+        "get_environment_guide:apitest_shared_alias",
+        ApiHosts.ANET_SANDBOX in env_apitest and ApiHosts.VAS_CAS in env_apitest,
+        env_apitest[:220],
+    )
+    anet_sandbox_guide = b.get_environment_guide("anet_sandbox")
+    anet_prod_guide = b.get_environment_guide("anet_production")
+    check(
+        "get_environment_guide:anet_hosts_not_vas",
+        ApiHosts.ANET_SANDBOX in anet_sandbox_guide
+        and "visaacceptance.com" not in anet_sandbox_guide
+        and "cybersource.com" not in anet_sandbox_guide
+        and ApiHosts.ANET_PRODUCTION in anet_prod_guide
+        and "visaacceptance.com" not in anet_prod_guide
+        and "cybersource.com" not in anet_prod_guide,
+        anet_sandbox_guide[:220],
+    )
+    vas_cas_guide = b.get_environment_guide("cas")
+    vas_prod_guide = b.get_environment_guide("production")
+    check(
+        "get_environment_guide:vas_hosts_not_anet",
+        ApiHosts.VAS_CAS in vas_cas_guide
+        and "authorize.net" not in vas_cas_guide
+        and ApiHosts.VAS_PRODUCTION in vas_prod_guide
+        and "authorize.net" not in vas_prod_guide,
+        vas_cas_guide[:220],
+    )
+
+    catalog_hosts = catalog.get("hosts") or {}
+    anet_hosts = catalog_hosts.get("anet") or {}
+    vas_hosts = catalog_hosts.get("vas") or {}
+    check(
+        "catalog_hosts_stay_on_system",
+        anet_hosts.get("production") == ApiHosts.ANET_PRODUCTION
+        and anet_hosts.get("sandbox") == ApiHosts.ANET_SANDBOX
+        and "visaacceptance.com" not in str(anet_hosts)
+        and vas_hosts.get("cas") == ApiHosts.VAS_CAS
+        and vas_hosts.get("production") == ApiHosts.VAS_PRODUCTION
+        and "authorize.net" not in str(vas_hosts),
+        json.dumps({"anet": anet_hosts, "vas": vas_hosts}),
+    )
+
     table = m.get_product_mapping_table()
     check(
         "get_product_mapping_table",
@@ -104,6 +157,8 @@ def main() -> int:
         and "What ANET pieces go away" in table
         and "Do not duplicate" in table
         and "apitest.visaacceptance.com" in table
+        and ApiHosts.ANET_PRODUCTION in table
+        and ApiHosts.ANET_SANDBOX in table
         and "@visaacceptance/mcp" in table,
         table.splitlines()[0] + " … " + str(len(table)) + " chars",
     )
@@ -332,7 +387,10 @@ def main() -> int:
         other = "apitest.visaacceptance.com" if production else "api.visaacceptance.com"
         check(
             f"get_integration_flow:{flow}:{env}",
-            needle.lower() in out.lower() and host in out and other not in out,
+            needle.lower() in out.lower()
+            and host in out
+            and other not in out
+            and "authorize.net" not in out,
             out[:200],
         )
 
@@ -371,6 +429,7 @@ def main() -> int:
             f"get_api_sample:{sample_id}",
             needle.lower() in lowered_sample
             and "apitest.visaacceptance.com" in out
+            and "authorize.net" not in out
             and placeholder_ok
             and no_secrets
             and "does not send this request" in lowered_sample,
@@ -390,6 +449,8 @@ def main() -> int:
             placeholder_failures.append(sample_id + ":prod-host")
         if "apitest.visaacceptance.com" in out:
             placeholder_failures.append(sample_id + ":sandbox-host")
+        if "authorize.net" in out:
+            placeholder_failures.append(sample_id + ":anet-host")
     check(
         "samples_placeholders_only",
         bool(all_sample_ids) and not placeholder_failures,
