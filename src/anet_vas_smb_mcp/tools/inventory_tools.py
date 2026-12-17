@@ -233,9 +233,9 @@ class InventoryToolHandler:
             "- Call the environments Production and Sandbox. Do not lead with CAS.",
             "- Required tools: `inventory_anet_integration`, `map_anet_concept`, `get_field_map`, "
             "`get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, "
-            "`get_response_code_guide`, `get_api_sample`, `get_catalog_endpoint`, "
-            "`draft_migration_plan`, `draft_integration_blueprint`, `suggest_code_changes`, "
-            "`get_code_template`, `check_replacement`.",
+            "`get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`, "
+            "`draft_migration_plan`, `get_code_template`, `draft_integration_blueprint`, "
+            "`suggest_code_changes`, `check_replacement`.",
             f"- Source stamp: official hubs confirmed on `{confirmed_on}`.",
             f"- Authorize.Net hub: {authorize_net}",
             f"- VAS hub: {vas}",
@@ -363,6 +363,7 @@ class InventoryToolHandler:
                 f"- `map_anet_concept` with `{_map_concept(product)}`",
                 f"- `get_field_map` with `{_map_concept(product)}`",
                 *_companion_next_calls(companions),
+                "- `get_catalog_endpoint` for the destination path this inventory named",
                 "- Ask the open questions. Do not fill them with a sample, a usual option, or silence.",
                 "- `draft_migration_plan` with the same excerpts and the user answers",
             ]

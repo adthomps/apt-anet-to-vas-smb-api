@@ -676,11 +676,17 @@ def main() -> int:
 
     identity = inv.get_guidance_identity()
     overview = m.get_integration_overview()
+    required_line = next(line for line in identity.splitlines() if line.startswith("- Required tools:"))
+    catalog_before_sample = required_line.index("`get_catalog_endpoint`") < required_line.index(
+        "`get_api_sample`"
+    )
     check(
         "get_guidance_identity",
         "JWT only" in identity
         and "shared_secret" in identity
         and "check_replacement" in identity
+        and "get_catalog_endpoint" in identity
+        and catalog_before_sample
         and "September 2026" not in identity
         and "September 2026" not in overview
         and "JWT only" in overview
