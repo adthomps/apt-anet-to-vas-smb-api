@@ -1522,6 +1522,7 @@
       ],
       "checks": [
         "Capture context / session JWT is short-lived. Create a new POST /uc/v1/sessions or /microform/v2/sessions; do not cache overnight.",
+        "The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV.",
         "Transient tokens expire about 15 minutes after issuance (exp claim).",
         "Clock skew can make a fresh token look expired.",
         "A session minted on sandbox cannot complete on production hosts."
@@ -1551,6 +1552,28 @@
         "Do not feed a Flex session to the Unified Checkout widget."
       ],
       "fix": "Pick one product with map_anet_concept, then follow get_integration_flow for that product only."
+    },
+    {
+      "id": "session_400",
+      "aliases": [
+        "session 400",
+        "session create 400",
+        "uc 400",
+        "invalid session request"
+      ],
+      "title": "Unified Checkout session 400",
+      "symptoms": [
+        "HTTP 400 on POST /uc/v1/sessions",
+        "session was not created",
+        "INVALID_REQUEST on the session call"
+      ],
+      "checks": [
+        "A session create failure is a session error. It is not a payment decline.",
+        "Required session fields are allowedPaymentTypes, clientVersion, country, locale, amount, currency, and https targetOrigins.",
+        "Ask for any required merchant value the inventory did not show. Do not copy a sample value.",
+        "The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV."
+      ],
+      "fix": "Correct the missing or invalid session field, mint a new session, and keep status and error text only."
     }
   ],
   "auth_implementation": {

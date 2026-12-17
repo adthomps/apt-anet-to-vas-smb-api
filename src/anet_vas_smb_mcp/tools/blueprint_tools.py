@@ -6,8 +6,14 @@ import json
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors, guidance
+from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
-from anet_vas_smb_mcp.tools.inventory_tools import JWT_FORMS, http_signature_refusal, is_http_signature
+from anet_vas_smb_mcp.tools.inventory_tools import (
+    JWT_FORMS,
+    http_signature_refusal,
+    is_http_signature,
+    replacement_constraint_lines,
+)
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 
@@ -129,9 +135,13 @@ class BlueprintToolHandler:
         blueprint_id: str = "",
         path_mode: str = "modify_existing",
         answers: str = "",
+        files: str = "",
     ) -> str:
         """Compose a markdown blueprint for modifying or building an integration."""
         catalog = load_api_catalog()
+        constraints = replacement_constraint_lines(files, answers)
+        if isinstance(constraints, str):
+            return constraints
         style_key = style.strip().lower() or "custom"
         env_key = environment.strip().lower() or "sandbox"
         auth_key = auth_mode.strip().lower() or "jwt"
@@ -327,6 +337,10 @@ class BlueprintToolHandler:
         lines.extend(["## Auth plan", ""])
         lines.append(describe_jwt_plan())
         lines.append("")
+        lines.extend(["## Partner, secrets, and logging", ""])
+        lines.extend(constraints)
+        lines.append(f"- {LOGGING_RULE}")
+        lines.append("")
         lines.append(
             "Treat Optional request and response MLE as required. "
             "GET and DELETE request MLE stays N/A. Finish the JWT and MLE update by March 2027."
@@ -366,6 +380,7 @@ class BlueprintToolHandler:
         current_stack: str = "anet_xml",
         path_mode: str = "modify_existing",
         answers: str = "",
+        files: str = "",
     ) -> str:
         style_key = style.strip().lower() or "custom"
         auth_key = auth_mode.strip().lower() or "jwt"
@@ -384,6 +399,9 @@ class BlueprintToolHandler:
 
         if style_key not in {"hosted", "custom"}:
             return errors.unknown_topic(style, ["hosted", "custom"])
+        constraints = replacement_constraint_lines(files, answers)
+        if isinstance(constraints, str):
+            return constraints
 
         lines = [
             "# Concrete code-change suggestions",
@@ -397,14 +415,18 @@ class BlueprintToolHandler:
             "",
             "## Cross-cutting changes",
             "",
-            "1. Add env-based config (see `.env.example`) — remove hardcoded ANET login/transaction keys.",
+            "1. Keep `VAS_SMB_*` names as placeholders and place them in the secret store the inventory showed.",
             "2. Introduce a single `VasSmbClient` (or official REST SDK wrapper) with pluggable auth.",
             "3. Parameterize base URL for Sandbox vs Production.",
-            "4. Add structured logging that redacts secrets, PANs, and P12 passwords.",
+            f"4. {LOGGING_RULE}",
             "5. Move the ANET path to VAS. There is no dual run. Prove Sandbox before Production.",
             "6. Apply `get_field_map` replacements before deleting ANET request builders.",
             "",
         ]
+        lines.extend(["## Partner, secrets, and logging", ""])
+        lines.extend(constraints)
+        lines.append(f"- {LOGGING_RULE}")
+        lines.append("")
 
         if style_key == "hosted":
             lines.extend(_hosted_code_changes(focus_key, lang))
@@ -432,7 +454,13 @@ class BlueprintToolHandler:
             lines.append(f"JWT form: {form_label}.")
         else:
             lines.append("JWT form is unanswered. Ask before the coding start chooses P12, shared secret, or REST Client SDK.")
-        lines.append(jwt_code_change_suggestions(lang))
+        partner_state = ""
+        for line in constraints:
+            if "Partner integration: yes." in line:
+                partner_state = "yes"
+            elif "Partner integration: no." in line:
+                partner_state = "no"
+        lines.append(jwt_code_change_suggestions(lang, partner_state))
         lines.append("")
 
         lines.extend(
@@ -444,12 +472,7 @@ class BlueprintToolHandler:
                 "- Payment service: charge/capture/refund/void method signatures → `/pts/v2/...`",
                 "- Frontend (if hosted): Accept.js / SIM → UC or Microform session flow",
                 "- Tests: point at sandbox host; use test PANs only",
-                "- Deploy: separate secret stores for sandbox vs production",
-                "",
-                "## Partner extras",
-                "",
-                "- Thread `VAS_SMB_SOLUTION_ID` into `clientReferenceInformation.partner.solutionId`.",
-                "- Ensure merchant id claims are the **transacting** MID.",
+                "- Deploy: keep Sandbox and Production secrets in the store the inventory showed. Use separate values per environment.",
             ]
         )
         return "\n".join(lines).strip()
@@ -588,6 +611,7 @@ def _hosted_code_changes(focus: str, language: str) -> list[str]:
             "9. Coding start: `uc_session`, then `uc_browser`, then `payment_token` if the session did not complete the sale.",
             "10. Webhooks stay optional. Add `uc.orders.transactionresults` only when fulfillment cannot wait for the shopper to return.",
             f"11. Language note (`{language}`): keep secrets server-side only.",
+            f"12. {LOGGING_RULE}",
             "",
         ]
     lines = [
@@ -623,7 +647,7 @@ def _custom_code_changes(focus: str, language: str, stack: str) -> list[str]:
         "1. Delete or isolate XML/SOAP request builders for charge/void/refund.",
         "2. Add REST models for payment, orderInformation, paymentInformation (match `/pts/v2/payments`).",
         "3. Map response fields: ANET `transId` / response codes → VAS `id` / status / error information.",
-        "4. Update idempotency / client reference: use `clientReferenceInformation.code` (and partner `solutionId` if ISV).",
+        "4. Update idempotency / client reference: use `clientReferenceInformation.code`. Ask before adding partner `solutionId` unless the code or the answers show a partner integration.",
         "5. Silent Post → Webhooks: remove Silent Post URL handlers; subscribe to notification webhooks and verify signatures.",
         "6. If Relay Response was used with custom pages, complete via UC/Flex and/or the same webhook path.",
         "",

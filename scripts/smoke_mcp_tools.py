@@ -483,6 +483,7 @@ def main() -> int:
         ("webhook_signature", "v-c-signature"),
         ("capture_context_expiry", "15 minutes"),
         ("flex_uc_mixup", "Unified Checkout"),
+        ("session 400", "Do not log the capture-context JWT"),
     ]
     for symptom, needle in trouble_cases:
         out = c.troubleshoot_integration(symptom, "sandbox", "jwt")
@@ -594,6 +595,37 @@ def main() -> int:
         "get_code_template:uc_session",
         "allowedPaymentTypes" in template and "clientVersion" in template and "v-c-date" not in template,
         template[:200],
+    )
+    unknown = c.get_integration_flow("not-a-flow", "sandbox")
+    check(
+        "unknown_topic:stable_shape",
+        "Unknown topic `not-a-flow`" in unknown
+        and '"unknown":"not-a-flow"' in unknown.replace(" ", "")
+        and '"available":' in unknown.replace(" ", ""),
+        unknown[:200],
+    )
+    unknown_path = c.get_api_sample("POST /invented/v9/payments", "sandbox")
+    path_payload = json.loads(unknown_path.split("```json", 1)[1].split("```", 1)[0])
+    check(
+        "unknown_catalog_path:refused",
+        "Unknown topic `POST /invented/v9/payments`" in unknown_path
+        and path_payload.get("unknown") == "POST /invented/v9/payments"
+        and "POST /uc/v1/sessions" in (path_payload.get("available") or [])
+        and "POST /invented/v9/payments" not in (path_payload.get("available") or []),
+        unknown_path[:200],
+    )
+    partner_ask = m.get_code_template("partner_solution_id")
+    unanswered = b.suggest_code_changes(style="hosted", auth_mode="jwt", focus="SIM")
+    session_400 = c.troubleshoot_integration("session 400", "sandbox", "jwt")
+    check(
+        "partner_logging_secrets",
+        "Ask whether this is a partner" in partner_ask
+        and "Ask before requiring" in unanswered
+        and "Do not log the capture-context JWT" in unanswered
+        and "Do not copy `.env.example` to `.env`" in unanswered
+        and "Do not log the capture-context JWT" in session_400
+        and "OAuth" not in partner_ask.replace("OAuth stays out.", ""),
+        unanswered[:200],
     )
     refused = b.draft_integration_blueprint(auth_mode="http_signature")
     check(

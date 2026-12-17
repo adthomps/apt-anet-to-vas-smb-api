@@ -314,6 +314,7 @@ class GuidanceMcpTests(unittest.TestCase):
             ("webhook_signature", "v-c-signature"),
             ("capture_context_expiry", "15 minutes"),
             ("flex_uc_mixup", "Unified Checkout"),
+            ("session 400", "Do not log the capture-context JWT"),
         )
         for symptom, needle in cases:
             out = self.coverage.troubleshoot_integration(symptom, "sandbox", "jwt")
@@ -568,6 +569,8 @@ class GuidanceMcpTests(unittest.TestCase):
                     "fulfillment_needs_webhook": "wait",
                     "send_receipt_email": "no",
                     "language": "javascript",
+                    "partner_integration": "no",
+                    "secret_store": "Cloudflare Worker env bindings",
                 }
             ),
         )
@@ -637,6 +640,93 @@ class GuidanceMcpTests(unittest.TestCase):
         overview = self.migration.get_integration_overview()
         self.assertNotIn("September 2026", overview)
         self.assertIn("JWT only", overview)
+
+    def test_unknown_topic_shape_and_catalog_path_refusal(self) -> None:
+        import json
+
+        unknown_flow = self.coverage.get_integration_flow("not-a-flow", "sandbox")
+        self.assertIn("Unknown topic `not-a-flow`", unknown_flow)
+        payload = json.loads(unknown_flow.split("```json", 1)[1].split("```", 1)[0])
+        self.assertEqual(payload["unknown"], "not-a-flow")
+        self.assertIn("uc_capture_complete", payload["available"])
+        unknown_path = self.coverage.get_api_sample("POST /invented/v9/payments", "sandbox")
+        self.assertIn("Unknown topic `POST /invented/v9/payments`", unknown_path)
+        path_payload = json.loads(unknown_path.split("```json", 1)[1].split("```", 1)[0])
+        self.assertEqual(path_payload["unknown"], "POST /invented/v9/payments")
+        self.assertIn("POST /uc/v1/sessions", path_payload["available"])
+        self.assertNotIn("POST /invented/v9/payments", path_payload["available"])
+        unknown_env = self.coverage.get_integration_flow("aim", "apitest")
+        env_payload = json.loads(unknown_env.split("```json", 1)[1].split("```", 1)[0])
+        self.assertEqual(env_payload["unknown"], "apitest")
+        self.assertEqual(env_payload["available"], ["sandbox", "cas", "production", "live"])
+
+    def test_partner_logging_and_secret_store(self) -> None:
+        import json
+
+        unanswered = self.blueprint.suggest_code_changes(
+            style="hosted", auth_mode="jwt", focus="SIM", language="node"
+        )
+        self.assertIn("Ask before requiring", unanswered)
+        self.assertIn("secret store", unanswered.lower())
+        self.assertIn("Do not copy `.env.example` to `.env`", unanswered)
+        self.assertIn("Do not log the capture-context JWT", unanswered)
+        self.assertIn("complete-result JWT", unanswered)
+        self.assertNotIn("OAuth 2.0", unanswered)
+        partner_ask = self.migration.get_code_template("partner_solution_id", "node")
+        self.assertIn("Ask whether this is a partner", partner_ask)
+        self.assertNotIn('"solutionId": "<VAS_SMB_SOLUTION_ID>"', partner_ask)
+        partner_yes = self.migration.get_code_template(
+            "partner_solution_id",
+            "node",
+            answers=json.dumps(
+                {
+                    "partner_integration": "yes",
+                    "secret_store": "process environment variables",
+                }
+            ),
+        )
+        self.assertIn("<VAS_SMB_SOLUTION_ID>", partner_yes)
+        worker_files = json.dumps(
+            [
+                {
+                    "path": "src/index.js",
+                    "excerpt": (
+                        "export default { async fetch(request, env) { "
+                        "const loginId = String(env.ANET_API_LOGIN_ID).trim(); } }"
+                    ),
+                },
+                {
+                    "path": "README.md",
+                    "excerpt": "Secrets stay in `.dev.vars` locally and in Worker secrets on Cloudflare.",
+                },
+            ]
+        )
+        inventory = self.inventory.inventory_anet_integration(worker_files)
+        self.assertIn("Cloudflare Worker env bindings", inventory)
+        self.assertIn(".dev.vars", inventory)
+        self.assertNotIn("`secret_store`", inventory)
+        self.assertIn("`partner_integration`", inventory)
+        shown = self.blueprint.suggest_code_changes(
+            style="hosted",
+            auth_mode="jwt",
+            focus="SIM",
+            language="node",
+            files=worker_files,
+            answers=json.dumps({"partner_integration": "no"}),
+        )
+        self.assertIn("Cloudflare Worker env bindings", shown)
+        self.assertIn("Partner integration: no.", shown)
+        self.assertNotIn("VAS_SMB_SOLUTION_ID", shown)
+        self.assertIn("Do not add `clientReferenceInformation.partner.solutionId`", shown)
+        session_400 = self.coverage.troubleshoot_integration("session 400", "sandbox", "jwt")
+        self.assertIn("Do not log the capture-context JWT", session_400)
+        self.assertIn("PAN", session_400)
+        self.assertIn("CVV", session_400)
+        overview = self.migration.get_integration_overview()
+        self.assertIn("OAuth stays out", overview)
+        auth = self.migration.get_auth_guidance("oauth")
+        self.assertIn("OAuth is excluded", auth)
+        self.assertNotIn("token URL", auth.lower())
 
 
 if __name__ == "__main__":

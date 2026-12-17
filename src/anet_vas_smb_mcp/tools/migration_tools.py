@@ -8,7 +8,13 @@ from typing import Any
 from anet_vas_smb_mcp.prompts import errors, guidance, security
 from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
 from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
-from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
+from anet_vas_smb_mcp.tools.inventory_tools import replacement_constraint_lines
+from anet_vas_smb_mcp.utils.catalog import (
+    known_catalog_endpoints,
+    load_api_catalog,
+    load_guidance_catalog,
+    looks_like_catalog_endpoint,
+)
 
 
 def load_guidance_catalog_mle() -> str:
@@ -112,13 +118,15 @@ class MigrationToolHandler:
             locked = []
             for row in catalog.get("product_mappings", []):
                 locked.extend(row.get("anet") or [])
+            available = [str(k) for k in locked] + [str(k) for k in known if k]
             return (
                 f"No direct mapping for `{anet_concept}`.\n\n"
                 "Locked product mappings:\n"
                 + "\n".join(f"- {k}" for k in locked)
                 + "\n\nOther catalog concepts:\n"
                 + "\n".join(f"- {k}" for k in known)
-                + "\n\nTry `SIM`, `DPM`, `AIM`, `Simple Checkout`, `Invoicing`, `CIM`, `ARB`."
+                + "\n\nTry `SIM`, `DPM`, `AIM`, `Simple Checkout`, `Invoicing`, `CIM`, `ARB`.\n\n"
+                + errors.unknown_topic(anet_concept, available)
             )
         lines = ["# ANET → VAS mapping results", ""]
         companion_hits, remaining_hits = _split_companion_hits(needle, hits)
@@ -382,7 +390,13 @@ class MigrationToolHandler:
             + guidance.CHECKLIST_CUTOVER
         )
 
-    def get_code_template(self, template_type: str = "basic_payment", language: str = "python") -> str:
+    def get_code_template(
+        self,
+        template_type: str = "basic_payment",
+        language: str = "python",
+        answers: str = "",
+        files: str = "",
+    ) -> str:
         catalog = load_api_catalog()
         templates = catalog.get("templates", {})
         key = template_type.strip().lower()
@@ -394,103 +408,123 @@ class MigrationToolHandler:
                 + jwt_code_change_suggestions(language.strip().lower())
             )
         if key not in templates:
-            return errors.unknown_topic(template_type, list(templates.keys()))
+            known = list(templates.keys())
+            if looks_like_catalog_endpoint(template_type):
+                known = known_catalog_endpoints()
+            return errors.unknown_topic(template_type, known)
+        constraints = replacement_constraint_lines(files, answers)
+        if isinstance(constraints, str):
+            return constraints
 
         lang = language.strip().lower()
         if key == "basic_payment":
-            return _basic_payment_template(lang)
-        if key == "uc_session":
-            return _uc_session_template(lang)
-        if key == "uc_browser":
-            return _uc_browser_template()
-        if key == "payment_token":
-            return _payment_token_template(lang)
-        if key in {"http_signature_headers", "http_signature"}:
-            return (
-                "HTTP Signature is out of this guide. Use JWT only.\n\n"
-                + describe_jwt_plan()
-                + "\n\n"
-                + jwt_code_change_suggestions(lang)
-            )
-        if key in {"jwt_auth", "jwt"}:
-            return (
+            body = _basic_payment_template(lang, constraints)
+        elif key == "uc_session":
+            body = _uc_session_template(lang)
+        elif key == "uc_browser":
+            body = _uc_browser_template()
+        elif key == "payment_token":
+            body = _payment_token_template(lang)
+        elif key in {"jwt_auth", "jwt"}:
+            body = (
                 describe_jwt_plan()
                 + "\n\n"
                 + jwt_code_change_suggestions(lang)
                 + "\n\n"
                 + _jwt_form_sketch(lang)
             )
-        if key == "partner_solution_id":
-            return _partner_solution_template(lang)
-        if key == "environment_switch":
-            return _environment_switch_template()
-        return errors.unknown_topic(template_type, list(templates.keys()))
+        elif key == "partner_solution_id":
+            body = _partner_solution_template(lang, constraints)
+        elif key == "environment_switch":
+            body = _environment_switch_template()
+        else:
+            return errors.unknown_topic(template_type, list(templates.keys()))
+        return body + "\n\n" + "\n".join(constraints) + "\n- " + security.LOGGING_RULE
 
 
-def _basic_payment_template(language: str) -> str:
+def _partner_shown_in_constraints(constraints: list[str]) -> bool:
+    return any("Partner integration: yes." in line for line in constraints)
+
+
+def _basic_payment_template(language: str, constraints: list[str] | None = None) -> str:
+    partner = _partner_shown_in_constraints(constraints or [])
+    node_partner = (
+        ',\n    partner: { solutionId: process.env.VAS_SMB_SOLUTION_ID }'
+        if partner
+        else ""
+    )
+    python_partner = (
+        ',\n        "partner": {"solutionId": os.getenv("VAS_SMB_SOLUTION_ID")}'
+        if partner
+        else ""
+    )
     if language in {"node", "nodejs", "javascript", "ts", "typescript"}:
-        return """### basic_payment (Node.js sketch — placeholders only)
+        return f"""### basic_payment (Node.js sketch — placeholders only)
+
+Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed. If the excerpts do not show the store, ask. Do not copy `.env.example` to `.env` unless that is the store the inventory showed.
+{security.LOGGING_RULE}
 
 ```js
-// Fill from env — never hardcode secrets
-const merchantId = process.env.VAS_SMB_MERCHANT_ID;
-const apiKeyId = process.env.VAS_SMB_API_KEY_ID;
-const secretKey = process.env.VAS_SMB_SECRET_KEY;
-const baseUrl = process.env.VAS_SMB_RUN_ENVIRONMENT;
+// Fill placeholders from the secret store the inventory showed — never hardcode secrets
+const merchantId = /* VAS_SMB_MERCHANT_ID */;
+const apiKeyId = /* VAS_SMB_API_KEY_ID */;
+const secretKey = /* VAS_SMB_SECRET_KEY */;
+const baseUrl = /* VAS_SMB_RUN_ENVIRONMENT */;
 
-const body = {
-  clientReferenceInformation: {
-    code: "ANET_MIGRATION_DEMO",
-    partner: { solutionId: process.env.VAS_SMB_SOLUTION_ID } // if partner
-  },
-  processingInformation: { capture: false },
-  orderInformation: {
-    amountDetails: { totalAmount: "10.00", currency: "USD" }
-  },
-  paymentInformation: {
-    card: {
+const body = {{
+  clientReferenceInformation: {{
+    code: "ANET_MIGRATION_DEMO"{node_partner}
+  }},
+  processingInformation: {{ capture: false }},
+  orderInformation: {{
+    amountDetails: {{ totalAmount: "10.00", currency: "USD" }}
+  }},
+  paymentInformation: {{
+    card: {{
       number: "4111111111111111", // test PAN only
       expirationMonth: "12",
       expirationYear: "2030"
-    }
-  }
-};
+    }}
+  }}
+}};
 
-// POST `${baseUrl}/pts/v2/payments` with JWT Authorization Bearer headers
+// POST `${{baseUrl}}/pts/v2/payments` with JWT Authorization Bearer headers
 ```
 """.strip()
 
-    return """### basic_payment (Python sketch — placeholders only)
+    return f"""### basic_payment (Python sketch — placeholders only)
+
+Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed. If the excerpts do not show the store, ask. Do not copy `.env.example` to `.env` unless that is the store the inventory showed.
+{security.LOGGING_RULE}
 
 ```python
-import os
+# Fill placeholders from the secret store the inventory showed. Never hardcode secrets.
+merchant_id = "<VAS_SMB_MERCHANT_ID>"
+api_key_id = "<VAS_SMB_API_KEY_ID>"
+p12_path = "<VAS_SMB_P12_PATH>"  # P12 JWT form
+secret_key = "<VAS_SMB_SECRET_KEY>"  # shared secret key pair JWT form
+base_url = "<VAS_SMB_RUN_ENVIRONMENT>"  # answered VAS host
 
-merchant_id = os.environ["VAS_SMB_MERCHANT_ID"]
-api_key_id = os.environ["VAS_SMB_API_KEY_ID"]
-p12_path = os.environ.get("VAS_SMB_P12_PATH")  # P12 JWT form
-secret_key = os.environ.get("VAS_SMB_SECRET_KEY")  # shared secret key pair JWT form
-base_url = os.environ.get("VAS_SMB_RUN_ENVIRONMENT", "https://apitest.visaacceptance.com")  # VAS Sandbox host
-
-body = {
-    "clientReferenceInformation": {
-        "code": "ANET_MIGRATION_DEMO",
-        "partner": {"solutionId": os.getenv("VAS_SMB_SOLUTION_ID")},  # if partner
-    },
-    "processingInformation": {"capture": False},
-    "orderInformation": {
-        "amountDetails": {"totalAmount": "10.00", "currency": "USD"},
-    },
-    "paymentInformation": {
-        "card": {
+body = {{
+    "clientReferenceInformation": {{
+        "code": "ANET_MIGRATION_DEMO"{python_partner}
+    }},
+    "processingInformation": {{"capture": False}},
+    "orderInformation": {{
+        "amountDetails": {{"totalAmount": "10.00", "currency": "USD"}},
+    }},
+    "paymentInformation": {{
+        "card": {{
             "number": "4111111111111111",  # test PAN only
             "expirationMonth": "12",
             "expirationYear": "2030",
-        }
-    },
-}
+        }}
+    }},
+}}
 
-# POST f"{base_url}/pts/v2/payments" with JWT Authorization Bearer headers
+# POST that payment path with JWT Authorization Bearer headers
 # Do not print secret_key / P12 password.
+# {security.LOGGING_RULE}
 ```
 """.strip()
 
@@ -517,6 +551,8 @@ Fill each value from the inventory or the user answer. Do not copy `21.00`, `USD
 JWT headers: `content-type`, `host`, `Authorization: Bearer`.
 MLE shapes: `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256. Do not copy a crypto sample.
 The browser receives the capture context only. Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT.
+Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed. If the excerpts do not show the store, ask.
+{security.LOGGING_RULE}
 """.strip()
 
 
@@ -527,6 +563,7 @@ Load `clientLibrary` with `clientLibraryIntegrity` from the session. Call `VAS.U
 Send the result to the server for confirmation. A browser event is not proof of payment.
 Receipt route waits for server confirmation. Cancel route leaves the order unpaid.
 A declined shopper can retry. A new session is required when the previous session expired.
+{security.LOGGING_RULE}
 """.strip()
 
 
@@ -541,10 +578,12 @@ No card number belongs in this start.
 """.strip()
 
 
-def _partner_solution_template(language: str) -> str:
-    return """### partner_solution_id
+def _partner_solution_template(language: str, constraints: list[str] | None = None) -> str:
+    del language
+    if _partner_shown_in_constraints(constraints or []):
+        return """### partner_solution_id
 
-Include on payment (and related) requests when acting as a tech partner / ISV:
+A partner or technology-partner integration is shown or answered. Keep the value as a placeholder. OAuth stays out.
 
 ```json
 {
@@ -556,8 +595,18 @@ Include on payment (and related) requests when acting as a tech partner / ISV:
 }
 ```
 
-Also ensure JWT `v-c-merchant-id` / merchant claims target the **transacting merchant MID**,
-not the portfolio org, when processing on behalf of a boarded merchant.
+Also ensure JWT merchant claims target the **transacting merchant MID**,
+not the portfolio org, when processing on behalf of that merchant.
+""".strip()
+    if any("Partner integration: no." in line for line in (constraints or [])):
+        return """### partner_solution_id
+
+This is not a partner integration. Do not add `clientReferenceInformation.partner.solutionId`. OAuth stays out.
+""".strip()
+    return """### partner_solution_id
+
+Ask whether this is a partner or technology-partner integration. The code and the answers do not show one.
+Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists. OAuth stays out.
 """.strip()
 
 
@@ -580,7 +629,9 @@ export VAS_SMB_RUN_ENVIRONMENT=https://api.visaacceptance.com
 # There is no dual run.
 ```
 
-Keep two secret sets. Prove Sandbox, then cut over to Production.
+Keep two secret sets. Place the `VAS_SMB_*` names in the secret store the inventory showed.
+If the excerpts do not show the store, ask. Do not write a new secret-file layout.
+Prove Sandbox, then cut over to Production.
 """.strip()
 
 

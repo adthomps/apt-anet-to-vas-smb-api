@@ -56,9 +56,11 @@ Always call tools in this order. Do not draft code changes from memory.
 3. VAS SMB portals: Sandbox `https://cte.acceptance.visa.com/`, Production `https://acceptance.visa.com/`. Direct eCheck debit uses `POST /pts/v2/payments` on the locked VAS hosts. Authorize.Net production webhook management is `POST https://api.authorize.net/rest/v1/webhooks`. Held-for-review labels stay separate and `responseCode` 4 stays unpaired.
 4. Cover **hosted + custom**. Hosted checkout goes to Unified Checkout.
 5. Pay by Link and Invoicing live execution stays on `@visaacceptance/mcp`. This MCP only drafts those moves.
-6. Never invent credentials; use env placeholders only.
-7. Existing CIM profiles and ARB subscriptions need a manual per-merchant move. Do not invent those steps.
-8. Finish the JWT and MLE update by March 2027. Treat Optional MLE as required. Do not copy crypto samples.
+6. Never invent credentials. Keep `VAS_SMB_*` names as placeholders and place them in the secret store the inventory showed. If the excerpts do not show the store, ask. Do not write a new secret-file layout. Do not copy `.env.example` to `.env` unless that is the store the inventory showed.
+7. Ask whether this is a partner or technology-partner integration when the code and the answers do not show one. Do not add `solutionId` because a usual partner option exists. OAuth stays out.
+8. The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV.
+9. Existing CIM profiles and ARB subscriptions need a manual per-merchant move. Do not invent those steps.
+10. Finish the JWT and MLE update by March 2027. Treat Optional MLE as required. Do not copy crypto samples.
 
 ## Related MCP tools
 

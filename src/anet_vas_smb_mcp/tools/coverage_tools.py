@@ -6,7 +6,12 @@ import json
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors
-from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
+from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
+from anet_vas_smb_mcp.utils.catalog import (
+    known_catalog_endpoints,
+    load_guidance_catalog,
+    looks_like_catalog_endpoint,
+)
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 
 
@@ -24,7 +29,8 @@ class CoverageToolHandler:
                 + "\n".join(f"- `{k}`" for k in known)
                 + "\n\nTry `SIM`, `AIM`, `Relay Response`, `Silent Post`, `Invoicing`, "
                 "`Simple Checkout`, `CIM`, `ARB`, `Reporting`, `ACH`, `Apple Pay`, "
-                "`Google Pay`, `PayPal`, `3DS`, `AVS`, `CVV`, or `AcceptUI`."
+                "`Google Pay`, `PayPal`, `3DS`, `AVS`, `CVV`, or `AcceptUI`.\n\n"
+                + errors.unknown_topic(anet_concept, known)
             )
         lines = ["# ANET → VAS field maps", ""]
         for row in hits:
@@ -110,6 +116,8 @@ class CoverageToolHandler:
             hit = next((row for row in samples if _map_hit(row, needle)), None)
         if hit is None:
             known = [str(row.get("id")) for row in samples]
+            if looks_like_catalog_endpoint(sample_id):
+                known = known_catalog_endpoints()
             return errors.unknown_topic(sample_id, known)
         host = _vas_host(catalog, env)
         hostname = str(host).replace("https://", "")
@@ -237,6 +245,8 @@ class CoverageToolHandler:
                 lines.append(f"- {check}")
             lines.append(f"- Fix: {row.get('fix')}")
             lines.append("")
+        lines.append(LOGGING_RULE)
+        lines.append("")
         lines.append(
             "JWT reminder: `exp` is Unix seconds and cannot exceed two minutes after `iat`; "
             "digest is a JWT claim and must match the body. HTTP Signature is out of this guide."

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Ask before requiring partner `solutionId`. Do not add OAuth. Coding starts keep `VAS_SMB_*` placeholders and mirror the secret store the inventory showed, or ask when the excerpts do not show it. Status and error text may stay. Do not log a capture-context JWT, complete-result JWT, PAN, or CVV. Unknown-topic replies keep the prose sentence and also return the unknown name and available names. An unknown catalog path is refused and is not invented.
 - Prototype 0.5.0: inventory and migration-plan tools, checkout questions, JWT form kept on the blueprint, Unified Checkout coding start, and replacement checks. Sample placeholders are not merchant answers. HTTP Signature stays refused. Locked destinations stay in force. The MCP still does not send a payment.
 - Added `examples/sim-unified-checkout-demo/`, a sandbox Authorize.Net SIM Worker the guidance MCP can read. `RUNBOOK.md` now runs the demo locally first, then uses a Cloudflare tunnel or Worker only when Unified Checkout needs an `https` origin. The Worker does not send a payment until sandbox secrets are set.
 - Direct eCheck debit uses POST `/pts/v2/payments` on the locked VAS hosts. The path is cited from the Cybersource-path debit page. VAS-branded debit pages supply the fields. Cybersource hosts are not copied.

@@ -29,5 +29,20 @@ Existing CIM profiles and ARB subscriptions need a manual per-merchant move. Do 
 
 ## Partner specifics
 
-- Set `clientReferenceInformation.partner.solutionId`.
+- Ask whether this is a partner or technology-partner integration when the code and the answers do not show one.
+- Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists.
+- When a partner integration is shown or answered, keep `VAS_SMB_SOLUTION_ID` as a placeholder. OAuth stays out.
 - Merchant claims must identify the **transacting** merchant, not the portfolio org alone.
+
+## Logging
+
+- The developer may keep status and error text.
+- Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV.
+
+## Secrets
+
+- Keep `VAS_SMB_*` names as placeholders.
+- Place them in the secret store the inventory showed.
+- If the excerpts do not show the store, ask.
+- Do not write a new secret-file layout from demo material.
+- Do not copy `.env.example` to `.env` unless that is the store the inventory showed.

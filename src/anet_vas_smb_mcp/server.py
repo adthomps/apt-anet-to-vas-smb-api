@@ -97,6 +97,7 @@ def draft_integration_blueprint(
     blueprint_id: str = "",
     path_mode: str = "modify_existing",
     answers: str = "",
+    files: str = "",
 ) -> str:
     """Draft a markdown blueprint/guide for modifying or building a VAS SMB integration.
 
@@ -120,6 +121,7 @@ def draft_integration_blueprint(
         blueprint_id=blueprint_id,
         path_mode=path_mode,
         answers=answers,
+        files=files,
     )
 
 
@@ -132,6 +134,7 @@ def suggest_code_changes(
     current_stack: str = "anet_xml",
     path_mode: str = "modify_existing",
     answers: str = "",
+    files: str = "",
 ) -> str:
     """Return concrete code-change suggestions for ANET → VAS SMB (what to change in the repo).
 
@@ -153,6 +156,7 @@ def suggest_code_changes(
         current_stack=current_stack,
         path_mode=path_mode,
         answers=answers,
+        files=files,
     )
 
 
@@ -307,17 +311,30 @@ def get_migration_checklist(path_mode: str = "modify_existing") -> str:
 
 
 @mcp.tool()
-def get_code_template(template_type: str = "basic_payment", language: str = "python") -> str:
+def get_code_template(
+    template_type: str = "basic_payment",
+    language: str = "python",
+    answers: str = "",
+    files: str = "",
+) -> str:
     """Return a placeholder code/template sketch (env names only — never invent secrets).
 
     Templates: basic_payment | jwt_auth | uc_session | uc_browser | payment_token | partner_solution_id | environment_switch.
     A SIM coding start uses uc_session, not basic_payment.
+    Ask before partner solutionId. Place VAS_SMB_* names in the secret store the inventory showed.
 
     Args:
         template_type: Which template to return.
         language: python (default) or node/javascript where applicable.
+        answers: JSON object of question ids to answers.
+        files: Same JSON excerpts passed to inventory_anet_integration.
     """
-    return migration_handler.get_code_template(template_type=template_type, language=language)
+    return migration_handler.get_code_template(
+        template_type=template_type,
+        language=language,
+        answers=answers,
+        files=files,
+    )
 
 
 @mcp.tool()

@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from anet_vas_smb_mcp import __version__
 from anet_vas_smb_mcp.prompts import errors
+from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 
 EXCERPT_LIMIT = 12000
@@ -36,6 +37,30 @@ HTTP_SIGNATURE_KEYS = {
 }
 
 SECRET_PATH_NAMES = {".dev.vars", ".env"}
+
+PARTNER_SIGNALS = (
+    r"solutionId",
+    r"solution_id",
+    r"VAS_SMB_SOLUTION_ID",
+    r"technology partner",
+    r"tech partner",
+    r"\bISV\b",
+    r"independent software vendor",
+)
+
+SECRET_STORE_SIGNALS = (
+    ("Cloudflare Worker env bindings", r"async\s+fetch\s*\(\s*request\s*,\s*env\b|\benv\.(?:ANET_|VAS_|DEMO_)"),
+    (".dev.vars", r"(?i)(?<![.\w])\.dev\.vars(?!\.example)\b"),
+    ("Worker secrets", r"(?i)worker secrets"),
+    (".env", r"(?i)(?:load_dotenv|python-dotenv|dotenv\.config|(?<![.\w])\.env\b)"),
+    ("process environment variables", r"process\.env\b|os\.environ\b|os\.getenv\b|System\.getenv\b|Environment\.GetEnvironmentVariable"),
+    ("Kubernetes secrets", r"secretKeyRef|valueFrom:\s*secret"),
+    ("AWS Secrets Manager", r"(?i)secretsmanager|secrets manager"),
+    ("Azure Key Vault", r"(?i)key vault|DefaultAzureCredential"),
+)
+
+YES_ANSWERS = {"yes", "y", "true", "partner", "isv", "technology partner", "tech partner"}
+NO_ANSWERS = {"no", "n", "false", "not a partner", "merchant"}
 
 FIELD_PATTERNS = {
     "x_login": r"\bx_login\b",
@@ -275,6 +300,28 @@ class InventoryToolHandler:
                 "Scan incomplete: excerpts do not include the page, the server route, and the payment fields. "
                 "An earlier notes file is not a source."
             )
+        lines.extend(["", "## Secret store", ""])
+        stores = facts.get("secret_stores") or []
+        if stores:
+            lines.append("- Inventory showed: " + ", ".join(f"`{name}`" for name in stores))
+            lines.append("- Place `VAS_SMB_*` names in that store. Do not write a new secret-file layout.")
+        else:
+            lines.append("- (not shown)")
+            lines.append(
+                "- Ask where this merchant stores secrets. Do not write a new secret-file layout. "
+                "Do not copy `.env.example` to `.env` unless that is the store the inventory showed."
+            )
+        lines.extend(["", "## Partner integration", ""])
+        if facts.get("partner_shown"):
+            lines.append("- The excerpts show a partner or technology-partner integration.")
+            lines.append("- `clientReferenceInformation.partner.solutionId` stays a placeholder until the code or the user supplies the value.")
+        else:
+            lines.append("- The excerpts do not show a partner or technology-partner integration.")
+            lines.append(
+                "- Ask whether this is a partner integration before requiring "
+                "`clientReferenceInformation.partner.solutionId`. OAuth stays out."
+            )
+        lines.extend(["", "## Logging", "", f"- {LOGGING_RULE}"])
         lines.extend(["", "## Hosts found", ""])
         hosts = facts.get("hosts") or []
         if hosts:
@@ -421,6 +468,8 @@ class InventoryToolHandler:
         else:
             lines.append("- JWT form: unanswered. Do not choose P12, shared secret, or REST Client SDK.")
         lines.append("- MLE shapes: encryptedRequest and encryptedResponse. RSA is RSA-OAEP-256. Do not copy crypto samples.")
+        lines.extend(_constraint_lines(facts, answer_map))
+        lines.append(f"- Logging: {LOGGING_RULE}")
         origin = str(answer_map.get("origin") or "")
         if origin:
             origin_error = _origin_error(origin)
@@ -654,6 +703,8 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "truncated": any(item.get("truncated") for item in items),
         "redacted": any(item.get("redacted") for item in items),
         "values": values,
+        "secret_stores": _detect_secret_stores(blob),
+        "partner_shown": _detect_partner(blob),
     }
 
 
@@ -762,6 +813,21 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
         add("health_check_url", "What healthCheckUrl should the subscription use?", True)
     elif product == "unidentified":
         add("product", "The excerpts did not identify the product. Which Authorize.Net integration is this?", True)
+    if not facts.get("partner_shown"):
+        add(
+            "partner_integration",
+            "The code and the answers do not show a partner or technology-partner integration. "
+            "Is this a partner integration? Do not add `clientReferenceInformation.partner.solutionId` "
+            "because a usual partner option exists. OAuth stays out. Answer yes or no.",
+            True,
+        )
+    if not facts.get("secret_stores"):
+        add(
+            "secret_store",
+            "The excerpts do not show the merchant secret store. Where should `VAS_SMB_*` names be placed? "
+            "Do not write a new secret-file layout. Do not copy `.env.example` to `.env` unless that is the store you name.",
+            True,
+        )
     if str(answers.get("fulfillment_needs_webhook") or "").lower() in {"webhook", "yes"}:
         add("webhook_url", "Fulfillment needs a webhook. What https webhook URL should the subscription use?", True)
         add("health_check_url", "What healthCheckUrl should the webhook subscription use?", True)
@@ -806,6 +872,85 @@ def _origin_error(origin: str) -> str:
     if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", host):
         return "Stop. An IP origin is not a valid Unified Checkout target origin."
     return ""
+
+
+def _detect_partner(blob: str) -> bool:
+    return any(re.search(pattern, blob, re.I) for pattern in PARTNER_SIGNALS)
+
+
+def _detect_secret_stores(blob: str) -> list[str]:
+    found: list[str] = []
+    for label, pattern in SECRET_STORE_SIGNALS:
+        if re.search(pattern, blob) and label not in found:
+            found.append(label)
+    return found
+
+
+def partner_decision(facts: dict[str, Any], answers: dict[str, Any]) -> str:
+    if facts.get("partner_shown"):
+        return "yes"
+    raw = str(
+        answers.get("partner_integration")
+        or answers.get("partner")
+        or answers.get("is_partner")
+        or ""
+    ).strip().lower()
+    if raw in YES_ANSWERS:
+        return "yes"
+    if raw in NO_ANSWERS:
+        return "no"
+    return ""
+
+
+def secret_store_decision(facts: dict[str, Any], answers: dict[str, Any]) -> list[str]:
+    answered = str(answers.get("secret_store") or "").strip()
+    if answered:
+        return [answered]
+    return list(facts.get("secret_stores") or [])
+
+
+def _constraint_lines(facts: dict[str, Any], answers: dict[str, Any]) -> list[str]:
+    lines: list[str] = []
+    partner = partner_decision(facts, answers)
+    if partner == "yes":
+        lines.append(
+            "- Partner integration: yes. Keep `VAS_SMB_SOLUTION_ID` as a placeholder on "
+            "`clientReferenceInformation.partner.solutionId`. Do not invent the value."
+        )
+    elif partner == "no":
+        lines.append(
+            "- Partner integration: no. Do not add `clientReferenceInformation.partner.solutionId`."
+        )
+    else:
+        lines.append(
+            "- Partner integration: unanswered. Ask before requiring "
+            "`clientReferenceInformation.partner.solutionId`. OAuth stays out."
+        )
+    stores = secret_store_decision(facts, answers)
+    if stores:
+        lines.append("- Secret store: " + ", ".join(f"`{name}`" for name in stores))
+        lines.append("- Place `VAS_SMB_*` names in that store. Do not write a new secret-file layout.")
+    else:
+        lines.append(
+            "- Secret store: unanswered. Ask before a coding start writes config. "
+            "Do not copy `.env.example` to `.env` unless that is the store the inventory showed."
+        )
+    return lines
+
+
+def replacement_constraint_lines(files: str = "", answers: str = "") -> list[str] | str:
+    answer_map = _parse_answers(answers)
+    if isinstance(answer_map, str):
+        return answer_map
+    facts: dict[str, Any] = {}
+    if files.strip():
+        parsed = _parse_files(files)
+        if isinstance(parsed, str):
+            return parsed
+        usable = [item for item in parsed if not item.get("refused")]
+        if usable:
+            facts = _collect_facts(usable)
+    return _constraint_lines(facts, answer_map)
 
 
 def _map_concept(product: str) -> str:
