@@ -522,8 +522,17 @@ def main() -> int:
         "get_response_code_guide:DECLINED",
         "DECLINED" in codes
         and "https://developer.visaacceptance.com/api/reference/response-codes.html" in codes
+        and "https://developer.visaacceptance.com/hello-world/testing-guide.html" in codes
+        and "https://docs.visaacceptance.com/experience/merchant/payments/payments-enterprise/get-started-payments/"
+        in codes
+        and "https://docs.visaacceptance.com/experience/merchant/checkout/unified-checkout/testing/test-cards/test-cards/"
+        in codes
         and "responseCode 4 stays unpaired" in codes
-        and "AUTHORIZED_PENDING_REVIEW" in codes,
+        and "AUTHORIZED_PENDING_REVIEW" in codes
+        and "does not send a payment" in codes
+        and "4111111111111111" not in codes
+        and "4111 1111 1111 1111" not in codes
+        and "developer.plus.authorize.net" not in codes,
         codes[:200],
     )
 

@@ -454,10 +454,43 @@ class GuidanceMcpTests(unittest.TestCase):
         codes = self.migration.get_response_code_guide()
         self.assertIn("DECLINED", codes)
         self.assertIn("https://developer.visaacceptance.com/api/reference/response-codes.html", codes)
+        self.assertIn("https://developer.visaacceptance.com/hello-world/testing-guide.html", codes)
+        self.assertIn(
+            "https://docs.visaacceptance.com/experience/merchant/payments/payments-enterprise/get-started-payments/",
+            codes,
+        )
+        self.assertIn(
+            "https://docs.visaacceptance.com/experience/merchant/checkout/unified-checkout/testing/test-cards/test-cards/",
+            codes,
+        )
         self.assertIn("responseCode 4 stays unpaired", codes)
         self.assertIn("AUTHORIZED_PENDING_REVIEW", codes)
         self.assertIn("payments.authorization.status.reviewed", codes)
         self.assertIn("Payment Center status Held for Review", codes)
+        self.assertIn("does not send a payment", codes)
+        self.assertIn("does not copy those card tables", codes)
+        self.assertIn("written replacement", codes)
+        self.assertNotIn("developer.plus.authorize.net", codes)
+        for card in (
+            "4111111111111111",
+            "4111 1111 1111 1111",
+            "5555555555554444",
+            "378282246310005",
+            "6011111111111117",
+            "4622943127013705",
+            "42423482938483873",
+            "4111111111111112",
+        ):
+            self.assertNotIn(card, codes)
+        docs = self.catalog.get("docs") or {}
+        self.assertEqual(
+            docs.get("response_codes"),
+            "https://developer.visaacceptance.com/api/reference/response-codes.html",
+        )
+        self.assertEqual(
+            docs.get("sandbox_testing_guide"),
+            "https://developer.visaacceptance.com/hello-world/testing-guide.html",
+        )
         echeck_sample = self.coverage.get_api_sample("echeck_debit", "sandbox")
         self.assertIn("/pts/v2/payments", echeck_sample)
         self.assertIn('"name": "check"', echeck_sample)
@@ -671,7 +704,7 @@ class GuidanceMcpTests(unittest.TestCase):
             self.coverage.get_field_map("AIM"),
             self.coverage.get_integration_flow("aim", "sandbox"),
             self.coverage.get_api_sample("payment_refund", "sandbox"),
-            self.blueprint.suggest_code_changes(focus="payments"),
+            self.blueprint.suggest_code_changes(focus="payments", language="python"),
         )
         for out in refund_replies:
             self.assertIn(refund_path, out)
@@ -817,7 +850,15 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("DECLINED", codes)
         self.assertIn("https://developer.visaacceptance.com/api/reference/response-codes.html", codes)
         self.assertIn("https://developer.visaacceptance.com/hello-world/testing-guide.html", codes)
-        self.assertIn("does not paste the test-card table", codes)
+        self.assertIn(
+            "https://docs.visaacceptance.com/experience/merchant/payments/payments-enterprise/get-started-payments/",
+            codes,
+        )
+        self.assertIn(
+            "https://docs.visaacceptance.com/experience/merchant/checkout/unified-checkout/testing/test-cards/test-cards/",
+            codes,
+        )
+        self.assertIn("does not copy those card tables", codes)
         self.assertNotIn("4111111111111111", codes)
         self.assertNotIn("4111 1111 1111 1111", codes)
         self.assertNotIn("4622 9431 2701 3705", codes)

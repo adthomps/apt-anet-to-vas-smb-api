@@ -315,23 +315,37 @@ class MigrationToolHandler:
     def get_response_code_guide(self, status: str = "", reason: str = "") -> str:
         catalog = load_api_catalog()
         codes = catalog.get("response_codes") or {}
+        test_pages = codes.get("sandbox_test_data") or []
         lines = [
             "# Response-code testing guide",
             "",
             f"- Source: {codes.get('source')}",
             f"- Payment decline status: `{codes.get('payment_decline_status')}`",
+            f"- Response codes: {codes.get('source')}",
             "- Keep these outcomes separate: session was not created; shopper left the payment method or cancelled; payment status DECLINED; INVALID_REQUEST; HTTP 201 with a status that is not approval; held for review, which stays unpaired to a Visa Acceptance status.",
             "- A session create failure is not a payment decline.",
             f"- Authorize.Net success: {codes.get('anet_success')}",
-            "- This MCP does not send charges and does not publish test cards.",
-            "- Sandbox test data for the developer's own check: https://developer.visaacceptance.com/hello-world/testing-guide.html",
-            "- Response codes for the developer's own check: https://developer.visaacceptance.com/api/reference/response-codes.html",
-            "- This pointer does not paste the test-card table. A coding start, a sample body, and a written replacement do not contain a test card number.",
-            "- Decline status stays `DECLINED`. The developer runs the Sandbox check.",
+            "- This MCP does not send a payment. The developer runs the Sandbox check.",
+            "- Look up Sandbox test data on the official pages for that check. This reply does not copy those card tables.",
+            "- Do not fill a test card number from those pages into a coding start, a sample body, or a written replacement.",
+            "- A testing page may still print DECLINE. Follow the response-code page. The payment decline status stays `DECLINED`.",
             "",
-            "## Best supported Authorize.Net map",
+            "## Official pages for the developer's own Sandbox check",
             "",
+            f"- Response codes: {codes.get('source')}",
         ]
+        for page in test_pages:
+            lines.append(f"- {page.get('name')}: {page.get('url')}")
+        if codes.get("confirmed_on"):
+            lines.append(f"- Official pages confirmed on {codes.get('confirmed_on')}.")
+        lines.extend(
+            [
+                "- The published Sandbox test-data lists are not identical. Do not merge them into one table.",
+                "",
+                "## Best supported Authorize.Net map",
+                "",
+            ]
+        )
         for item in codes.get("best_supported_map") or []:
             lines.append(f"- {item}")
         lines.extend(["", "## Other success statuses", ""])
