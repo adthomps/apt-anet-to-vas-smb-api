@@ -14,6 +14,7 @@ from urllib.parse import urlparse
 
 from anet_vas_smb_mcp import __version__
 from anet_vas_smb_mcp.prompts import errors
+from anet_vas_smb_mcp.utils.catalog import load_api_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 
 EXCERPT_LIMIT = 12000
@@ -190,6 +191,13 @@ def is_http_signature(value: str) -> bool:
 
 class InventoryToolHandler:
     def get_guidance_identity(self) -> str:
+        catalog = load_api_catalog()
+        docs = catalog.get("docs") or {}
+        stamp = catalog.get("source_stamp") or {}
+        authorize_net = str(stamp.get("authorize_net") or docs.get("authorize_net") or "https://developer.authorize.net")
+        vas = str(stamp.get("vas") or docs.get("vas") or "https://docs.visaacceptance.com/vas/experience/")
+        vas_smb = str(stamp.get("vas_smb") or docs.get("vas_smb") or "https://docs.visaacceptance.com/smb/experience/")
+        confirmed_on = str(stamp.get("confirmed_on") or "")
         auth = (
             "This guide uses JWT only. HTTP Signature is out of this guide. "
             "shared_secret is accepted as a JWT form. "
@@ -201,10 +209,16 @@ class InventoryToolHandler:
             f"- Package version: `{__version__}`",
             "- Version alone is not enough. Quote the auth paragraph below.",
             f"- Auth paragraph: {auth}",
+            "- Call the environments Production and Sandbox. Do not lead with CAS.",
             "- Required tools: `inventory_anet_integration`, `map_anet_concept`, `get_field_map`, "
             "`get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, "
             "`get_response_code_guide`, `get_api_sample`, `draft_migration_plan`, "
             "`draft_integration_blueprint`, `suggest_code_changes`, `get_code_template`.",
+            f"- Source stamp: official hubs confirmed on `{confirmed_on}`.",
+            f"- Authorize.Net hub: {authorize_net}",
+            f"- VAS hub: {vas}",
+            f"- VAS SMB hub: {vas_smb}",
+            "- Compass stays a naming aid. Official hubs are the identity source for Authorize.Net and VAS methods.",
             "- If the quoted auth paragraph allows HTTP Signature for a sandbox proof of concept, "
             "or it uses the retired sandbox deadline wording, stop and reload `anet-vas-smb-mcp`. Do not continue into a replacement.",
             "- Leave one `anet-vas-smb-mcp` server connected. A stale user-level server can answer while this checkout is current.",
@@ -399,7 +413,12 @@ class InventoryToolHandler:
         lines.extend(["", "## Answers in this plan", ""])
         if answer_map:
             for key in sorted(answer_map):
-                lines.append(f"- {key}: {answer_map[key]}")
+                value = answer_map[key]
+                if key == "environment":
+                    label, _host = _environment(value)
+                    if label:
+                        value = label
+                lines.append(f"- {key}: {value}")
         else:
             lines.append("- No user answers yet.")
         lines.extend(["", "## Session and auth", ""])

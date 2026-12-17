@@ -73,6 +73,8 @@ def get_integration_overview() -> str:
 def list_vas_smb_apis(detailed: bool = False) -> str:
     """List Visa Acceptance SMB API product surfaces from the curated catalog.
 
+    Boarding is out of this guide and is not listed.
+
     Args:
         detailed: When True, include key_endpoints for each API product.
     """
@@ -106,7 +108,7 @@ def draft_integration_blueprint(
 
     Args:
         style: hosted | custom
-        environment: sandbox | cas | production | live (aliases supported)
+        environment: sandbox | production | live
         auth_mode: jwt | p12 | shared_secret | rest_sdk
         focus: payments | cim | arb | invoicing | tms | etc.
         blueprint_id: Optional curated id from list_blueprints
@@ -161,7 +163,7 @@ def get_environment_guide(environment: str = "overview") -> str:
     """Explain ANET XML hosts and VAS Sandbox vs Production hosts, portals, keys, and cutover practices.
 
     Args:
-        environment: overview | sandbox | cas | production | live | anet_sandbox | anet_production | apitest
+        environment: overview | sandbox | production | live | anet_sandbox | anet_production | apitest
     """
     return blueprint_handler.get_environment_guide(environment=environment)
 
@@ -180,7 +182,8 @@ def get_integration_style_guide(style: str = "overview") -> str:
 def get_guidance_identity() -> str:
     """Identify this guidance server before a scan continues.
 
-    Returns the package version, the JWT-only auth paragraph, and the required tools.
+    Returns the package version, the JWT-only auth paragraph, the required tools,
+    the identity source stamp, and the official Authorize.Net, VAS, and VAS SMB hubs.
     Quote this reply. If it is stale, stop and reload the MCP.
     """
     return inventory_handler.get_guidance_identity()
@@ -344,7 +347,7 @@ def get_integration_flow(flow: str, environment: str = "sandbox") -> str:
 
     Args:
         flow: Flow id or alias (uc, flex, aim, webhook, pay by link, invoicing).
-        environment: sandbox | cas | production | live
+        environment: sandbox | production | live
     """
     return coverage_handler.get_integration_flow(flow=flow, environment=environment)
 
@@ -359,7 +362,7 @@ def get_api_sample(sample_id: str, environment: str = "sandbox") -> str:
 
     Args:
         sample_id: Sample id or alias.
-        environment: sandbox | cas | production | live
+        environment: sandbox | production | live
     """
     return coverage_handler.get_api_sample(sample_id=sample_id, environment=environment)
 
@@ -375,7 +378,7 @@ def troubleshoot_integration(
     Args:
         symptom: Symptom or topic id (wrong_host, auth_mismatch, http_401, webhook_signature,
             capture_context_expiry, flex_uc_mixup, or overview).
-        environment: sandbox | cas | production | live
+        environment: sandbox | production | live
         auth_mode: jwt | p12 | shared_secret | rest_sdk
     """
     return coverage_handler.troubleshoot_integration(

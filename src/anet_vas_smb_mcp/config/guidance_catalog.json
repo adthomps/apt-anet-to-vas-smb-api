@@ -230,8 +230,8 @@
         },
         {
           "anet": "CREDIT / refund",
-          "vas": "POST /pts/v2/payments/{id}/refunds or /pts/v2/captures/{id}/refunds",
-          "notes": "Match the original capture"
+          "vas": "POST /pts/v2/payments/{id}/refunds",
+          "notes": "Official VAS follow-on refund. {id} is the transaction ID returned in the capture or sale response."
         },
         {
           "anet": "VOID",
@@ -752,7 +752,7 @@
         "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}). Use JWT and matching REST keys. Request host is `{hostname}`.",
         "Authenticate every REST call with JWT. JSON body only \u2014 no XML envelope, no merchantAuthentication block.",
         "Sale or auth: POST /pts/v2/payments. processingInformation.capture true = sale, false = auth-only. Amounts are strings.",
-        "Capture: POST /pts/v2/payments/{id}/captures. Refund: POST /pts/v2/captures/{id}/refunds or /pts/v2/payments/{id}/refunds. Void/reversal: /voids or /reversals.",
+        "Capture: POST /pts/v2/payments/{id}/captures. Refund: POST /pts/v2/payments/{id}/refunds. {id} is the transaction ID returned in the capture or sale response. Void/reversal: /voids or /reversals.",
         "On timeout, look up the payment before retrying. clientReferenceInformation.code is a correlation id, not a lock.",
         "CIM charges use TMS tokens on the same Payments REST call. See get_integration_flow(`cim_to_tms`) for the vault path.",
         "SOAP ARB becomes /rbs/v1; do not port SOAP. See get_integration_flow(`arb_to_rbs`).",
@@ -1124,7 +1124,7 @@
       ],
       "title": "Refund (placeholders)",
       "method": "POST",
-      "path": "/pts/v2/captures/{captureId}/refunds",
+      "path": "/pts/v2/payments/{id}/refunds",
       "request": {
         "clientReferenceInformation": {
           "code": "REFUND-PLACEHOLDER"
@@ -1136,7 +1136,7 @@
           }
         }
       },
-      "response_notes": "Settled payments refund; unsettled auths/captures void instead."
+      "response_notes": "Official follow-on refund is POST /pts/v2/payments/{id}/refunds. {id} is the transaction ID returned in the capture or sale response. Settled payments refund; unsettled auths/captures void instead."
     },
     {
       "id": "payment_void",
@@ -1157,7 +1157,7 @@
           }
         }
       },
-      "response_notes": "If the payment already settled, use refund endpoints instead."
+      "response_notes": "If the payment already settled, use POST /pts/v2/payments/{id}/refunds instead."
     },
     {
       "id": "tms_customer",

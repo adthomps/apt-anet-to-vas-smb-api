@@ -551,8 +551,63 @@ def main() -> int:
         and "September 2026" not in identity
         and "September 2026" not in overview
         and "JWT only" in overview
-        and "HTTP Signature is out" in overview,
+        and "HTTP Signature is out" in overview
+        and "Source stamp" in identity
+        and "Sandbox" in identity
+        and "Production" in identity
+        and "https://developer.authorize.net" in identity
+        and "https://docs.visaacceptance.com/vas/experience/" in identity
+        and "https://docs.visaacceptance.com/smb/experience/" in identity
+        and "developer.plus.authorize.net" not in identity,
         identity[:200],
+    )
+    sale_sample = c.get_api_sample("payment_sale", "sandbox")
+    check(
+        "get_api_sample:sandbox_label",
+        "Sandbox" in sale_sample
+        and "Environment: Sandbox" in sale_sample
+        and ApiHosts.VAS_CAS in sale_sample,
+        sale_sample[:200],
+    )
+    compact_apis = m.list_vas_smb_apis(False)
+    detailed_apis = m.list_vas_smb_apis(True)
+    check(
+        "list_vas_smb_apis:no_boarding",
+        "boarding" not in compact_apis.lower()
+        and "boarding" not in detailed_apis.lower()
+        and "/boarding/v1" not in compact_apis
+        and "/boarding/v1" not in detailed_apis,
+        compact_apis[:200],
+    )
+    refund_sample = c.get_api_sample("payment_refund", "sandbox")
+    refund_flow = c.get_integration_flow("aim", "sandbox")
+    refund_map = c.get_field_map("AIM")
+    check(
+        "refund_path:official",
+        "/pts/v2/payments/{id}/refunds" in refund_sample
+        and "/pts/v2/payments/{id}/refunds" in refund_flow
+        and "/pts/v2/payments/{id}/refunds" in refund_map
+        and "/pts/v2/captures/" not in refund_sample
+        and "/pts/v2/captures/{id}/refunds" not in refund_flow
+        and "/pts/v2/captures/{id}/refunds" not in refund_map
+        and "/pts/v2/captures/{captureId}/refunds" not in refund_sample,
+        refund_sample[:200],
+    )
+    unknown_env = c.get_integration_flow("aim", "nope")
+    env_alias = b.get_environment_guide("cas")
+    env_overview = b.get_environment_guide("overview")
+    check(
+        "sandbox_keys_in_replies",
+        "`sandbox`" in unknown_env
+        and "`cas`" not in unknown_env
+        and "Sandbox" in env_alias
+        and "`sandbox`" in env_alias
+        and "`cas`" not in env_alias
+        and ApiHosts.VAS_CAS in env_alias
+        and "`cas`" not in env_overview
+        and ApiHosts.VAS_CAS in env_overview
+        and ApiHosts.VAS_PRODUCTION in env_overview,
+        unknown_env[:200],
     )
     sim_files = json.dumps(
         [

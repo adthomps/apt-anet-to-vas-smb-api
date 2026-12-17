@@ -56,7 +56,7 @@ class CoverageToolHandler:
         catalog = load_guidance_catalog()
         env = _normalize_env(environment)
         if env is None:
-            return errors.unknown_topic(environment, ["sandbox", "cas", "production", "live"])
+            return errors.unknown_topic(environment, ["sandbox", "production", "live"])
         needle = flow.strip().lower()
         flows: list[dict[str, Any]] = catalog.get("flows") or []
         exact = [row for row in flows if needle == str(row.get("id") or "").lower()]
@@ -68,8 +68,9 @@ class CoverageToolHandler:
         hostname = str(host).replace("https://", "")
         env_label = "Production" if env == "production" else "Sandbox"
         lines = [
-            f"# Integration flow ({env})",
+            f"# Integration flow ({env_label})",
             "",
+            f"- Environment: {env_label} (`{env}`)",
             f"- VAS host: `{host}`",
             "- Guidance only. This MCP does not execute live charges.",
             "",
@@ -99,7 +100,7 @@ class CoverageToolHandler:
         catalog = load_guidance_catalog()
         env = _normalize_env(environment)
         if env is None:
-            return errors.unknown_topic(environment, ["sandbox", "cas", "production", "live"])
+            return errors.unknown_topic(environment, ["sandbox", "production", "live"])
         needle = sample_id.strip().lower()
         samples: list[dict[str, Any]] = catalog.get("samples") or []
         hit = next(
@@ -118,7 +119,7 @@ class CoverageToolHandler:
             f"# API sample: {hit.get('title')}",
             "",
             f"- Sample id: `{hit.get('id')}`",
-            f"- Environment: `{env}` — VAS host `{host}`",
+            f"- Environment: {env_label} (`{env}`) — VAS host `{host}`",
             f"- `{hit.get('method')} {host}{hit.get('path')}`",
             "- Placeholders only. No secrets. Guidance MCP does not send this request.",
             "",
@@ -182,7 +183,7 @@ class CoverageToolHandler:
         catalog = load_guidance_catalog()
         env = _normalize_env(environment)
         if env is None:
-            return errors.unknown_topic(environment, ["sandbox", "cas", "production", "live"])
+            return errors.unknown_topic(environment, ["sandbox", "production", "live"])
         auth_key = auth_mode.strip().lower() or "jwt"
         jwt_aliases = {
             "jwt",
@@ -219,10 +220,11 @@ class CoverageToolHandler:
             known = [str(row.get("id")) for row in rows] + ["overview"]
             return errors.unknown_topic(symptom, known)
         host = _vas_host(catalog, env)
+        env_label = "Production" if env == "production" else "Sandbox"
         lines = [
             "# Integration troubleshooting",
             "",
-            f"- Environment: `{env}` — VAS host `{host}`",
+            f"- Environment: {env_label} (`{env}`) — VAS host `{host}`",
             f"- Auth mode in scope: `{auth_key}`",
             "- Guidance only. No live API calls and no secret values.",
             "",
@@ -283,7 +285,7 @@ def _render_http_signature_impl(item: dict[str, Any]) -> list[str]:
         f"- Algorithm: `{item.get('algorithm')}`",
         f"- Clock skew: {item.get('clock_skew')}",
         f"- Secret handling: {item.get('secret')}",
-        f"- VAS sandbox/CAS host header: `{hosts.get('sandbox')}`",
+        f"- VAS Sandbox host header: `{hosts.get('sandbox')}`",
         f"- VAS production host header: `{hosts.get('production')}`",
         "- Common 401 causes:",
     ]
@@ -342,7 +344,7 @@ def _vas_host(catalog: dict[str, Any], env: str) -> str:
     hosts = catalog.get("hosts") or {}
     if env == "production":
         return str(hosts.get("vas_production") or hosts.get("production") or ApiHosts.VAS_PRODUCTION)
-    return str(hosts.get("vas_cas") or hosts.get("sandbox") or ApiHosts.VAS_CAS)
+    return str(hosts.get("sandbox") or hosts.get("vas_cas") or ApiHosts.VAS_CAS)
 
 
 def _normalize_env(environment: str) -> str | None:
