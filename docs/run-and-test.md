@@ -64,7 +64,7 @@ Call `map_anet_concept` with `SIM`.
 Pass:
 
 - Locked destination includes **Unified Checkout** and **Flex**
-- Depth sections appear (when to pick, retired ANET pieces, replacements, auth, sandbox/CAS vs production)
+- Depth sections appear (when to pick, retired ANET pieces, replacements, JWT auth, Sandbox vs Production)
 - `get_field_map` is listed as a next call
 
 Fail: destination is Simple Checkout / Pay by Link, or the locked SIM/DPM path is missing.
@@ -77,18 +77,19 @@ Pass: table includes `x_tran_key` and Unified Checkout / Flex replacements.
 
 Fail: `No field map for SIM`.
 
-### CAS AIM flow
+### Sandbox AIM flow
 
 Call `get_integration_flow` with flow `aim` and environment `sandbox` (or `cas`).
 
 Pass:
 
-- VAS CAS host is `https://apitest.visaacceptance.com`
+- VAS Sandbox host is `https://apitest.visaacceptance.com`
 - Body includes `/pts/v2/payments`
-- Step text does **not** tell you to use the VAS production API host
+- Step text does **not** tell you to use the VAS Production API host
 - Flow text does **not** point this VAS call at an Authorize.Net host
+- Environment label is Sandbox
 
-Fail: VAS production host appears in this sandbox/CAS flow, an Authorize.Net XML host is used as the VAS destination, or the AIM custom REST path is missing.
+Fail: VAS Production host appears in this Sandbox flow, an Authorize.Net XML host is used as the VAS destination, or the AIM custom REST path is missing.
 
 ### Hosts (ANET and VAS stay separate)
 
@@ -98,8 +99,10 @@ Call `get_environment_guide` with `overview`.
 |--------|-------------|------|
 | Authorize.Net XML | production | `https://api.authorize.net/xml/v1/request.api` |
 | Authorize.Net XML | sandbox | `https://apitest.authorize.net/xml/v1/request.api` |
-| VAS SMB REST | CAS / sandbox | `https://apitest.visaacceptance.com` |
-| VAS SMB REST | production | `https://api.visaacceptance.com` |
+| VAS SMB REST | Sandbox | `https://apitest.visaacceptance.com` |
+| VAS SMB REST | Production | `https://api.visaacceptance.com` |
+| VAS SMB portal | Sandbox | `https://cte.acceptance.visa.com/` |
+| VAS SMB portal | Production | `https://acceptance.visa.com/` |
 
 `apitest` is a shared hostname prefix. Call `get_environment_guide` with `apitest` and confirm it returns **both** `https://apitest.authorize.net/xml/v1/request.api` and `https://apitest.visaacceptance.com`.
 
@@ -107,7 +110,14 @@ Pass: ANET guidance names only Authorize.Net XML hosts. VAS guidance names only 
 
 Fail: an ANET host is a `visaacceptance.com` or CyberSource URL, or a VAS host is an `authorize.net` URL.
 
-Optional extra Cursor checks: `map_anet_concept` `AIM`, `get_field_map` `AIM`, `get_auth_guidance` `both` (must mention `v-c-date`).
+Optional extra Cursor checks:
+
+- `map_anet_concept` `AIM`
+- `get_field_map` `AIM`
+- `get_auth_guidance` `jwt` (must mention JWT claims `request-method`, `request-resource-path`, and `v-c-jwt-version`; must say HTTP Signature is out)
+- `get_host_inventory` (Production and Sandbox hosts plus the two VAS SMB portals)
+- `get_response_code_guide` with status `DECLINED`
+- `get_api_sample` `uc_session` (must include `allowedPaymentTypes`, `clientVersion`, and an `https` origin)
 
 ## 5. Local tests
 
@@ -119,29 +129,29 @@ cd "C:\Users\sanch\Documents\Github-New\APT ANET to VAS SMB MCP API"
 .\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py
 ```
 
-Expected on current `main`:
+Expected on this prototype branch:
 
 | Command | Pass | Fail |
 |---------|------|------|
-| unittest | **22/22 OK**, exit 0 | any `FAIL` / non-zero exit |
-| smoke | **74 PASS / 0 FAIL**, exit 0 | any `[FAIL]` line or non-zero exit |
+| unittest | all tests OK, exit 0 | any `FAIL` / non-zero exit |
+| smoke | every check PASS, exit 0 | any `[FAIL]` line or non-zero exit |
 
-## 6. AIM CAS example
+## 6. AIM Sandbox example
 
 Walkthrough: `examples/aim-cas-spot-check/README.md`  
-Host for this VAS example: `https://apitest.visaacceptance.com` only. Authorize.Net sandbox XML stays on `https://apitest.authorize.net/xml/v1/request.api` and is not the VAS CAS host.
+Host for this VAS example: `https://apitest.visaacceptance.com` only. Authorize.Net Sandbox XML stays on `https://apitest.authorize.net/xml/v1/request.api` and is not the VAS Sandbox host.
 
-This is a CAS sale sketch for AIM → `POST /pts/v2/payments`. Do **not** send a live request unless you later say to.
+This is a Sandbox sale sketch for AIM → `POST /pts/v2/payments`. Do **not** send a live request unless you later say to.
 
 ### Placeholders you must replace (local copy only)
 
 Replace these in a **local** copy. Do not commit the replacements.
 
-- `<VAS_SMB_MERCHANT_ID>` — CAS merchant id
-- `<VAS_SMB_API_KEY_ID>` — CAS REST Key ID
-- `<VAS_SMB_SECRET_KEY>` — CAS HTTP Signature shared secret
-- `<VAS_SMB_P12_PATH>` — local CAS P12 path
-- `<VAS_SMB_P12_PASSWORD>` — CAS P12 password
+- `<VAS_SMB_MERCHANT_ID>` — Sandbox merchant id
+- `<VAS_SMB_API_KEY_ID>` — Sandbox REST Key ID
+- `<VAS_SMB_SECRET_KEY>` — Sandbox shared secret key pair value for JWT
+- `<VAS_SMB_P12_PATH>` — local Sandbox P12 path
+- `<VAS_SMB_P12_PASSWORD>` — Sandbox P12 password
 - `<P12_KEY_ID>` — JWT `kid`
 - `<JWS_FROM_P12>` — JWT signed locally from that P12
 - `<CARD_NUMBER>`
@@ -151,18 +161,16 @@ Replace these in a **local** copy. Do not commit the replacements.
 
 Then fill local signing values:
 
-- `<V_C_DATE_RFC1123_GMT>`
 - `<DIGEST_SHA256_BASE64>`
-- `<HTTP_SIGNATURE_HMAC>`
 - `<JWT_IAT_UNIX>`
 - `<JWT_EXP_UNIX>`
 - `<JWT_JTI_UUID>`
 
-Use HTTP Signature **or** JWT for a given request. HTTP Signature date header is `v-c-date`.
+Authentication is JWT only. JWT request headers do not include `v-c-date`.
 
 ### ANET login and key stay retired
 
-ANET API Login ID and Transaction Key are **not** on the provide list for the VAS CAS call.
+ANET API Login ID and Transaction Key are **not** on the provide list for the VAS Sandbox call.
 
 They remain retired placeholders in `examples/aim-cas-spot-check/retired-aim-request.json`:
 
@@ -199,14 +207,14 @@ Pass: exit 0, `PASS:`, and still **No live request was sent.**
 | Cursor MCP | `anet-vas-smb-mcp` listed and On; tools callable | missing server, red status, or tools absent after reload |
 | Cursor SIM map | UC or Flex locked path | wrong product or empty mapping |
 | Cursor SIM field map | `x_tran_key` present | no field map |
-| Cursor CAS AIM flow | VAS CAS host + `/pts/v2/payments` | VAS production host or an Authorize.Net host in sandbox/CAS flow text |
-| Cursor environment guide | four hosts: ANET production/sandbox and VAS CAS/production | ANET host on visaacceptance.com, or VAS host on authorize.net |
-| Cursor `apitest` alias | both ANET sandbox and VAS CAS hosts | alias treated as belonging to only one system |
-| unittest | 22/22 OK | any failing test |
-| smoke | 74/74 PASS | any FAIL |
-| CAS gate on committed example | exit 1, placeholders listed, no POST | exit 0 while placeholders remain, or any network send |
-| CAS gate on filled local copy | exit 0, no POST | leftover placeholders, or production host in the copy |
-| Live CAS payment | not part of this guide | any POST unless you later authorize it |
+| Cursor Sandbox AIM flow | VAS Sandbox host + `/pts/v2/payments` | VAS Production host or an Authorize.Net host in Sandbox flow text |
+| Cursor environment guide | four API hosts: ANET Production/Sandbox and VAS Sandbox/Production, plus SMB portals | ANET host on visaacceptance.com, or VAS host on authorize.net |
+| Cursor `apitest` alias | both ANET Sandbox and VAS Sandbox hosts | alias treated as belonging to only one system |
+| unittest | 23/23 OK | any failing test |
+| smoke | 85/85 PASS | any FAIL |
+| Sandbox gate on committed example | exit 1, placeholders listed, no POST | exit 0 while placeholders remain, or any network send |
+| Sandbox gate on filled local copy | exit 0, no POST | leftover placeholders, or Production host in the copy |
+| Live Sandbox payment | not part of this guide | any POST unless you later authorize it |
 
 ## 8. What is not published yet
 
@@ -215,7 +223,7 @@ Still unpublished / not done:
 - PyPI / pipx / uvx package
 - GitHub Release or installer
 - Live charge, invoice, or Pay by Link execution in this MCP (`@visaacceptance/mcp` owns live invoice/link tools)
-- Live CAS POST from `scripts/spot_check_aim_cas.py`
+- Live Sandbox POST from `scripts/spot_check_aim_cas.py`
 - Review items 6–8 (deadline wording, workflow-order unification, credential-helper defaults)
 
 Local editable install + Cursor `mcp.json` is the supported run path until packaging is explicitly requested.

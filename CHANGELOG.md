@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Separated Authorize.Net XML hosts from VAS SMB hosts. ANET production is `https://api.authorize.net/xml/v1/request.api`; ANET sandbox is `https://apitest.authorize.net/xml/v1/request.api`. VAS CAS stays `https://apitest.visaacceptance.com`; VAS production stays `https://api.visaacceptance.com`.
+- Prototype 0.4.0: JWT-only guidance (P12, shared secret key pair, REST Client SDK), MLE shapes without crypto samples, Production/Sandbox host and portal inventory, response-code testing guide, companion product maps, Unified Checkout required fields with https origins, customer-scoped CIM path, official webhook event names, and no dual-run wording.
+- Added `get_host_inventory` and `get_response_code_guide`.
+- Separated Authorize.Net XML hosts from VAS SMB hosts. ANET production is `https://api.authorize.net/xml/v1/request.api`; ANET sandbox is `https://apitest.authorize.net/xml/v1/request.api`. VAS Sandbox stays `https://apitest.visaacceptance.com`; VAS production stays `https://api.visaacceptance.com`.
 - `get_environment_guide` returns both systems. The alias `apitest` is shared, not VAS-only.
 - Tests fail if an ANET host is a visaacceptance.com URL or a VAS host is an authorize.net URL.
 - Added `docs/run-and-test.md` with Windows steps to install, wire Cursor MCP, smoke tools, run tests, and use the AIM CAS example.

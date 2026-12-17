@@ -2,8 +2,8 @@
 """ANET → VAS SMB MCP server (FastMCP / stdio).
 
 Guidance/blueprint MCP: draft integration guides and code-change suggestions
-for hosted + custom paths across sandbox/CAS and production. Auth guidance for
-both JWT and HTTP Signature. Not a live transaction executor.
+for hosted + custom paths across Sandbox and Production. Auth guidance is JWT
+only. Not a live transaction executor.
 """
 
 from __future__ import annotations
@@ -97,13 +97,13 @@ def draft_integration_blueprint(
     """Draft a markdown blueprint/guide for modifying or building a VAS SMB integration.
 
     Call after map_anet_concept / get_field_map / get_integration_flow.
-    Covers hosted or custom style, sandbox/CAS or production, JWT and/or HTTP Signature,
-    and modify-existing vs build-new including sandbox-then-production cutover.
+    Covers hosted or custom style, Sandbox or Production, JWT, and modify-existing
+    vs build-new including Sandbox-then-Production cutover.
 
     Args:
         style: hosted | custom
         environment: sandbox | cas | production | live (aliases supported)
-        auth_mode: jwt | http_signature | both
+        auth_mode: jwt | p12 | shared_secret | rest_sdk
         focus: payments | cim | arb | invoicing | tms | etc.
         blueprint_id: Optional curated id from list_blueprints
         path_mode: modify_existing | build_new
@@ -121,7 +121,7 @@ def draft_integration_blueprint(
 @mcp.tool()
 def suggest_code_changes(
     style: str = "custom",
-    auth_mode: str = "both",
+    auth_mode: str = "jwt",
     focus: str = "payments",
     language: str = "python",
     current_stack: str = "anet_xml",
@@ -133,7 +133,7 @@ def suggest_code_changes(
 
     Args:
         style: hosted | custom
-        auth_mode: jwt | http_signature | both
+        auth_mode: jwt | p12 | shared_secret | rest_sdk
         focus: Feature focus (payments, cim/tms, arb/subscriptions, …)
         language: python | node | …
         current_stack: Hint such as anet_xml, accept_js, cim, arb
@@ -151,7 +151,7 @@ def suggest_code_changes(
 
 @mcp.tool()
 def get_environment_guide(environment: str = "overview") -> str:
-    """Explain ANET XML hosts and VAS sandbox/CAS vs production hosts, keys, and cutover practices.
+    """Explain ANET XML hosts and VAS Sandbox vs Production hosts, portals, keys, and cutover practices.
 
     Args:
         environment: overview | sandbox | cas | production | live | anet_sandbox | anet_production | apitest
@@ -174,8 +174,8 @@ def get_product_mapping_table() -> str:
     """Return the locked ANET → VAS product mappings with decision depth.
 
     Destinations stay locked. Each path also returns when to pick UC vs Flex,
-    when Webhooks are required, retired ANET pieces, replacements, JWT and
-    HTTP Signature notes, sandbox/CAS vs production, hosted vs custom hints,
+    when Webhooks are required, retired ANET pieces, replacements, JWT notes,
+    Sandbox vs Production, hosted vs custom hints,
     and what not to duplicate (@visaacceptance/mcp).
     """
     return migration_handler.get_product_mapping_table()
@@ -191,6 +191,7 @@ def map_anet_concept(anet_concept: str) -> str:
     Locked destinations: SIM/DPM → UC or Flex; AIM/ANET API → custom REST;
     Relay Response → UC/Flex and/or Webhooks; Silent Post → Webhooks;
     Invoicing → Invoicing; Simple Checkout → Pay by Link.
+    Additional products follow the current integration.
 
     Args:
         anet_concept: Legacy ANET feature, API name, or keyword (e.g. SIM, Relay Response).
@@ -200,14 +201,15 @@ def map_anet_concept(anet_concept: str) -> str:
 
 @mcp.tool()
 def get_auth_guidance(mode: str = "overview") -> str:
-    """Explain VAS SMB authentication for both JWT and HTTP Signature (plus OAuth/partner notes).
+    """Explain VAS SMB JWT authentication: P12, shared secret key pair, or REST Client SDK.
 
-    Includes required headers/claims, digest, clock skew, and common 401 causes. No secret values.
+    Includes required headers/claims, digest, clock skew, MLE shapes, and common 401 causes.
+    HTTP Signature is out of this guide. No secret values.
 
-    Modes: overview | both | http_signature | jwt | oauth | partner_solution_key.
+    Modes: overview | jwt | p12 | shared_secret | rest_sdk.
 
     Args:
-        mode: Auth topic to explain (default overview includes both JWT and HTTP Signature).
+        mode: Auth topic to explain. Default overview is JWT only.
     """
     return migration_handler.get_auth_guidance(mode=mode)
 
@@ -226,7 +228,7 @@ def get_migration_checklist(path_mode: str = "modify_existing") -> str:
 def get_code_template(template_type: str = "basic_payment", language: str = "python") -> str:
     """Return a placeholder code/template sketch (env names only — never invent secrets).
 
-    Templates: basic_payment | http_signature_headers | jwt_auth | partner_solution_id | environment_switch.
+    Templates: basic_payment | jwt_auth | partner_solution_id | environment_switch.
 
     Args:
         template_type: Which template to return.
@@ -240,7 +242,8 @@ def get_field_map(anet_concept: str) -> str:
     """Map ANET fields/concepts to VAS fields for a locked product path.
 
     Covers SIM/DPM, AIM and ANET API (XML/JSON/SOAP), Relay Response, Silent Post,
-    Invoicing, Simple Checkout, and CIM/customer profiles. Call after map_anet_concept.
+    Invoicing, Simple Checkout, CIM/customer profiles, ARB, Reporting, ACH/eCheck,
+    wallets, PayPal, 3DS/Payer Auth, AVS, and CVV. Call after map_anet_concept.
 
     Args:
         anet_concept: Product or field concept (e.g. SIM, AIM, CIM, Silent Post).
@@ -250,7 +253,7 @@ def get_field_map(anet_concept: str) -> str:
 
 @mcp.tool()
 def get_integration_flow(flow: str, environment: str = "sandbox") -> str:
-    """Return a step flow for a locked destination on sandbox/CAS or production.
+    """Return a step flow for a locked destination on Sandbox or Production.
 
     Flows: uc_capture_complete | flex_token_payment | custom_rest_payment_refund_void |
     webhook_subscribe_verify | pay_by_link_pointer | invoicing_pointer.
@@ -268,8 +271,8 @@ def get_api_sample(sample_id: str, environment: str = "sandbox") -> str:
     """Return a minimal request/response sample with placeholders only (no secrets).
 
     Samples: uc_session | flex_session | payment_sale | payment_token | payment_capture |
-    payment_refund | payment_void | webhook_subscribe | http_signature_headers |
-    jwt_headers | pay_by_link_pointer | invoice_pointer.
+    payment_refund | payment_void |     webhook_subscribe | jwt_headers | tss_search |
+    pay_by_link_pointer | invoice_pointer.
 
     Args:
         sample_id: Sample id or alias.
@@ -282,7 +285,7 @@ def get_api_sample(sample_id: str, environment: str = "sandbox") -> str:
 def troubleshoot_integration(
     symptom: str,
     environment: str = "sandbox",
-    auth_mode: str = "both",
+    auth_mode: str = "jwt",
 ) -> str:
     """Troubleshoot wrong host, auth mismatch, 401s, webhook signature, capture-context expiry, Flex vs UC mixups.
 
@@ -290,11 +293,35 @@ def troubleshoot_integration(
         symptom: Symptom or topic id (wrong_host, auth_mismatch, http_401, webhook_signature,
             capture_context_expiry, flex_uc_mixup, or overview).
         environment: sandbox | cas | production | live
-        auth_mode: jwt | http_signature | both
+        auth_mode: jwt | p12 | shared_secret | rest_sdk
     """
     return coverage_handler.troubleshoot_integration(
         symptom=symptom, environment=environment, auth_mode=auth_mode
     )
+
+
+@mcp.tool()
+def get_host_inventory() -> str:
+    """Return the Production and Sandbox host and portal inventory for humans and AI readers.
+
+    Includes Authorize.Net API hosts, VAS API hosts, VAS SMB portals, and Authorize.Net
+    form and script URLs. API hosts and portal URLs are different.
+    """
+    return migration_handler.get_host_inventory()
+
+
+@mcp.tool()
+def get_response_code_guide(status: str = "", reason: str = "") -> str:
+    """Return Visa Acceptance response-code testing guidance from the official page.
+
+    Payment decline status is DECLINED. Optional filters: status and reason.
+    This tool does not send charges and does not publish test cards.
+
+    Args:
+        status: Optional payment status filter, such as DECLINED or AUTHORIZED.
+        reason: Optional reason code filter.
+    """
+    return migration_handler.get_response_code_guide(status=status, reason=reason)
 
 
 @mcp.prompt()
@@ -313,9 +340,9 @@ def troubleshoot_vas_smb(symptom: str = "http_401") -> str:
     return (
         "Diagnose a VAS SMB integration issue using MCP tools only.\n"
         f"1. Call troubleshoot_integration with symptom=`{symptom}`.\n"
-        "2. Call get_auth_guidance for JWT and HTTP Signature.\n"
-        "3. Call get_api_sample for http_signature_headers or jwt_headers.\n"
-        "4. Call get_environment_guide if the host may be wrong.\n"
+        "2. Call get_auth_guidance for JWT.\n"
+        "3. Call get_api_sample for jwt_headers.\n"
+        "4. Call get_host_inventory or get_environment_guide if the host may be wrong.\n"
         "Do not invent secrets or execute live charges."
     )
 

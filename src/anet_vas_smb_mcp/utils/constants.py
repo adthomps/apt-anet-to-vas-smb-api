@@ -11,6 +11,9 @@ class PathConstants:
 class AuthMode:
     HTTP_SIGNATURE = "http_signature"
     JWT = "jwt"
+    P12 = "p12"
+    SHARED_SECRET = "shared_secret"
+    REST_SDK = "rest_sdk"
 
 
 class ApiHosts:

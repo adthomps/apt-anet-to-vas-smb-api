@@ -12,9 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
-from anet_vas_smb_mcp.services.http_signature import (  # noqa: E402
-    http_signature_code_change_suggestions,
-)
+from anet_vas_smb_mcp.services.jwt_auth import jwt_code_change_suggestions  # noqa: E402
 from anet_vas_smb_mcp.tools import (  # noqa: E402
     BlueprintToolHandler,
     CoverageToolHandler,
@@ -67,6 +65,8 @@ def main() -> int:
         "suggest_code_changes",
         "get_auth_guidance",
         "get_migration_checklist",
+        "get_host_inventory",
+        "get_response_code_guide",
     ]
     missing_tools = [name for name in required_tools if name not in tool_names]
     check(
@@ -84,9 +84,9 @@ def main() -> int:
 
     check(
         "guidance_catalog_coverage",
-        len(guidance_catalog.get("field_maps") or []) >= 8
-        and len(guidance_catalog.get("flows") or []) >= 8
-        and len(guidance_catalog.get("samples") or []) >= 14
+        len(guidance_catalog.get("field_maps") or []) >= 14
+        and len(guidance_catalog.get("flows") or []) >= 9
+        and len(guidance_catalog.get("samples") or []) >= 15
         and len(guidance_catalog.get("troubleshooting") or []) >= 6,
         "field_maps/flows/samples/troubleshooting counts",
     )
@@ -167,8 +167,8 @@ def main() -> int:
         "when to pick which product",
         "what anet pieces go away",
         "what replaces them",
-        "auth (jwt and http signature)",
-        "sandbox / cas",
+        "auth (jwt)",
+        "sandbox:",
         "production",
         "code-change hints",
         "hosted:",
@@ -177,7 +177,6 @@ def main() -> int:
         "@visaacceptance/mcp",
         "apitest.visaacceptance.com",
         "api.visaacceptance.com",
-        "http signature",
         "jwt",
     ]
 
@@ -249,7 +248,7 @@ def main() -> int:
     bp = b.draft_integration_blueprint(
         style="hosted",
         environment="sandbox",
-        auth_mode="both",
+        auth_mode="jwt",
         focus="SIM",
         blueprint_id="hosted_sim_dpm_to_uc_flex",
     )
@@ -293,7 +292,7 @@ def main() -> int:
     bp_hosted_default = b.draft_integration_blueprint(
         style="hosted",
         environment="sandbox",
-        auth_mode="both",
+        auth_mode="jwt",
         focus="payments",
     )
     check(
@@ -332,27 +331,37 @@ def main() -> int:
     )
 
     sug = b.suggest_code_changes(
-        style="hosted", auth_mode="both", focus="Simple Checkout", language="python"
+        style="hosted", auth_mode="jwt", focus="Simple Checkout", language="python"
     )
     check("suggest_code_changes:simple_checkout", "Pay by Link" in sug, sug[:220])
 
-    node_sig = http_signature_code_change_suggestions("node")
+    node_jwt = jwt_code_change_suggestions("node")
     node_sug = b.suggest_code_changes(
-        style="custom", auth_mode="http_signature", focus="AIM", language="node"
+        style="custom", auth_mode="jwt", focus="AIM", language="node"
     )
     check(
-        "suggest_code_changes:node_v_c_date",
-        "v-c-date" in node_sig
-        and "`Date`" not in node_sig
-        and "v-c-date" in node_sug
-        and "`Date`" not in node_sug,
-        node_sig[:220],
+        "suggest_code_changes:node_jwt_claims",
+        "request-method" in node_jwt
+        and "request-resource-path" in node_jwt
+        and "v-c-jwt-version" in node_jwt
+        and "v-c-date" not in node_jwt
+        and "request-method" in node_sug
+        and "v-c-date" not in node_sug,
+        node_jwt[:220],
     )
 
     field_cases = [
         ("SIM", "x_tran_key", "Unified Checkout"),
         ("AIM", "merchantAuthentication", "/pts/v2/payments"),
-        ("SOAP", "merchantAuthentication", "HTTP Signature"),
+        ("SOAP", "merchantAuthentication", "JWT"),
+        ("Reporting", "/tss/v2/searches", "query"),
+        ("ACH", "CHECK", "WEB"),
+        ("Apple Pay", "APPLEPAY", "001"),
+        ("Google Pay", "GOOGLEPAY", "012"),
+        ("PayPal", "PAYPAL", "eWallet"),
+        ("3DS", "authentication-setups", "3DS"),
+        ("AVS", "billTo", "avs"),
+        ("CVV", "securityCode", "authorization"),
         ("Relay Response", "x_relay_url", "Webhooks"),
         ("Silent Post", "x_silent_post_url", "v-c-signature"),
         ("Invoicing", "/invoicing/v2", "@visaacceptance/mcp"),
@@ -378,6 +387,7 @@ def main() -> int:
         ("invoicing", "production", "@visaacceptance/mcp"),
         ("cim", "sandbox", "/tms/v2/customers"),
         ("arb", "production", "/rbs/v1/plans"),
+        ("reporting", "sandbox", "/tss/v2/searches"),
         ("aim", "live", "/pts/v2/payments"),
     ]
     for flow, env, needle in flow_cases:
@@ -400,8 +410,8 @@ def main() -> int:
         ("payment_sale", "processingInformation"),
         ("payment_refund", "refund"),
         ("payment_void", "reversal"),
-        ("http_signature_headers", "v-c-date"),
-        ("jwt_headers", "digestAlgorithm"),
+        ("jwt_headers", "v-c-jwt-version"),
+        ("tss_search", "/tss/v2/searches"),
         ("webhook_subscribe", "webhookUrl"),
         ("pay_by_link_pointer", "@visaacceptance/mcp"),
         ("invoice_pointer", "@visaacceptance/mcp"),
@@ -461,30 +471,49 @@ def main() -> int:
 
     trouble_cases = [
         ("wrong_host", "apitest.visaacceptance.com"),
-        ("auth_mismatch", "HTTP Signature"),
+        ("auth_mismatch", "JWT"),
         ("http_401", "Clock skew"),
         ("webhook_signature", "v-c-signature"),
         ("capture_context_expiry", "15 minutes"),
         ("flex_uc_mixup", "Unified Checkout"),
     ]
     for symptom, needle in trouble_cases:
-        out = c.troubleshoot_integration(symptom, "sandbox", "both")
+        out = c.troubleshoot_integration(symptom, "sandbox", "jwt")
         check(
             f"troubleshoot_integration:{symptom}",
             needle.lower() in out.lower(),
             out[:200],
         )
 
-    auth = m.get_auth_guidance("both")
+    auth = m.get_auth_guidance("jwt")
     check(
-        "get_auth_guidance:both",
+        "get_auth_guidance:jwt",
         "digest" in auth.lower()
         and "clock" in auth.lower()
         and "401" in auth
-        and "http signature" in auth.lower()
         and "jwt" in auth.lower()
-        and "v-c-date" in auth.lower(),
+        and "request-method" in auth.lower()
+        and "http signature is out" in auth.lower()
+        and "encryptedrequest" in auth.lower(),
         auth[:200],
+    )
+    inventory = m.get_host_inventory()
+    check(
+        "get_host_inventory",
+        "https://cte.acceptance.visa.com/" in inventory
+        and "https://acceptance.visa.com/" in inventory
+        and ApiHosts.VAS_CAS in inventory
+        and ApiHosts.VAS_PRODUCTION in inventory
+        and "Sandbox" in inventory
+        and "Production" in inventory,
+        inventory[:200],
+    )
+    codes = m.get_response_code_guide(status="DECLINED")
+    check(
+        "get_response_code_guide:DECLINED",
+        "DECLINED" in codes
+        and "https://developer.visaacceptance.com/api/reference/response-codes.html" in codes,
+        codes[:200],
     )
 
     checklist_mod = m.get_migration_checklist("modify_existing")
