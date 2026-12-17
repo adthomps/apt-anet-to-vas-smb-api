@@ -6,13 +6,29 @@ import json
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors, guidance, security
-from anet_vas_smb_mcp.services.http_signature import (
-    describe_http_signature_plan,
-    http_signature_code_change_suggestions,
-)
 from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
 from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
-from anet_vas_smb_mcp.utils.catalog import load_api_catalog
+from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
+
+
+def load_guidance_catalog_mle() -> str:
+    catalog = load_guidance_catalog()
+    mle = catalog.get("mle") or {}
+    if not mle:
+        return ""
+    request = mle.get("request_body") or {}
+    response = mle.get("response_body") or {}
+    return "\n".join(
+        [
+            f"- Rule: {mle.get('rule')}",
+            f"- Request body: `{json.dumps(request)}`",
+            f"- Response body: `{json.dumps(response)}`",
+            f"- RSA: `{mle.get('rsa')}`",
+            f"- Docs: {mle.get('docs')}",
+            f"- Webhook MLE: {mle.get('webhook_mle')}",
+            "- Do not copy crypto samples. Name the keys and encrypted shapes only.",
+        ]
+    )
 
 
 class MigrationToolHandler:
@@ -24,7 +40,7 @@ class MigrationToolHandler:
         return (
             f"{guidance.OVERVIEW}\n\n"
             f"## Deadlines\n"
-            f"- HTTP Signature → JWT: `{deadlines.get('http_signature_to_jwt')}`\n"
+            f"- Finish JWT and MLE update: `{deadlines.get('jwt_and_mle_update')}`\n"
             f"- MLE mandatory: `{deadlines.get('mle_mandatory')}`\n\n"
             f"## Official docs\n{links}\n\n"
             f"{security.SECURITY_GUIDELINES}"
@@ -59,6 +75,14 @@ class MigrationToolHandler:
         for row in rows:
             lines.extend(_render_locked_mapping(row))
             lines.append("")
+        companions = catalog.get("companion_mappings") or []
+        if companions:
+            lines.extend(["## Products that follow the current integration", ""])
+            for row in companions:
+                lines.append(f"### {row.get('anet')}")
+                lines.append(f"- **VAS**: {row.get('vas')}")
+                lines.append(f"- **Notes**: {row.get('notes')}")
+                lines.append("")
         compass_meta = catalog.get("compass_source") or {}
         if compass_meta:
             lines.extend(
@@ -126,7 +150,9 @@ class MigrationToolHandler:
                 "",
                 f"- `get_field_map` with anet_concept=`{anet_concept}`",
                 "- `get_integration_flow` for the locked destination (UC, Flex, custom REST, CIM→TMS, ARB→RBS, webhooks, or pointers)",
-                "- `get_auth_guidance` for JWT and HTTP Signature",
+                "- `get_auth_guidance` for JWT",
+                "- `get_host_inventory`",
+                "- `get_response_code_guide`",
                 "- `get_api_sample` for placeholder request/response shapes",
                 "- `draft_integration_blueprint` then `suggest_code_changes`",
             ]
@@ -137,62 +163,201 @@ class MigrationToolHandler:
         catalog = load_api_catalog()
         modes = catalog.get("auth_modes", [])
         mode_key = mode.strip().lower()
-        if mode_key in {"overview", "all", "both", ""}:
-            blocks = [
-                "# Authentication guidance",
+        out_of_scope = catalog.get("out_of_scope_auth") or {}
+        if mode_key in {"http_signature", "signature", "shared_secret_headers", "both"}:
+            return (
+                "# Authentication guidance\n\n"
+                "This guide uses JWT only. HTTP Signature is out of this guide. "
+                "Do not offer it, and do not teach `v-c-date`.\n\n"
+                "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. "
+                "No one form is the only default.\n\n"
+                + self.get_auth_guidance("jwt")
+            )
+        if mode_key in {"oauth"}:
+            return (
+                "# Authentication guidance\n\n"
+                f"{out_of_scope.get('oauth') or 'OAuth is excluded for now.'}\n\n"
+                "This guide uses JWT only."
+            )
+        jwt_aliases = {
+            "overview",
+            "all",
+            "",
+            "jwt",
+            "p12",
+            "certificate",
+            "shared_secret",
+            "shared secret",
+            "rest_sdk",
+            "rest client sdk",
+            "sdk",
+        }
+        if mode_key not in jwt_aliases:
+            match = next((m for m in modes if m.get("id") == mode_key), None)
+            if not match:
+                available = [str(m.get("id")) for m in modes] + [
+                    "overview",
+                    "p12",
+                    "shared_secret",
+                    "rest_sdk",
+                ]
+                return errors.unknown_topic(mode, available)
+
+        jwt_mode = next((m for m in modes if m.get("id") == "jwt"), modes[0] if modes else {})
+        blocks = [
+            "# Authentication guidance",
+            "",
+            "This guide uses **JWT only**. HTTP Signature is out. OAuth is excluded for now.",
+            "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default.",
+            "",
+            f"## {jwt_mode.get('label')} (`{jwt_mode.get('id')}`)",
+            f"- Best for: {jwt_mode.get('best_for')}",
+            f"- Note: {jwt_mode.get('note')}",
+        ]
+        creds = jwt_mode.get("credentials") or []
+        if creds:
+            blocks.append(f"- Env: {', '.join(f'`{c}`' for c in creds)}")
+        forms = jwt_mode.get("forms") or []
+        if forms:
+            blocks.append("- Forms: " + "; ".join(forms))
+        if mode_key in {"p12", "certificate"}:
+            blocks.append("- Requested form: P12 certificate JWT.")
+        if mode_key in {"shared_secret", "shared secret"}:
+            blocks.append(
+                "- Requested form: shared secret key pair JWT. "
+                "`VAS_SMB_SECRET_KEY` signs the JWT. It is not an HTTP Signature secret."
+            )
+        if mode_key in {"rest_sdk", "rest client sdk", "sdk"}:
+            blocks.append("- Requested form: REST Client SDK JWT.")
+        blocks.extend(
+            [
                 "",
-                "This MCP supports **both** HTTP Signature and JWT for guidance and code-change suggestions.",
-                "Greenfield preference: JWT. Fast sandbox POC: HTTP Signature is fine if JWT migration is planned.",
+                security.SECURITY_GUIDELINES,
+                "",
+                describe_jwt_plan(),
+                "",
+                jwt_code_change_suggestions("python"),
+                "",
+                CoverageToolHandler().render_auth_implementation("jwt"),
+            ]
+        )
+        mle = load_guidance_catalog_mle()
+        if mle:
+            blocks.extend(["", "## MLE", "", mle])
+        return "\n".join(blocks).strip()
+
+    def get_host_inventory(self) -> str:
+        catalog = load_api_catalog()
+        inventory = catalog.get("host_inventory") or {}
+        lines = [
+            "# Production and Sandbox host inventory",
+            "",
+            "One inventory for human users and AI/LLM readers.",
+            "Call the environments Production and Sandbox. Do not lead with CAS.",
+            "",
+            "## Labels",
+            "",
+        ]
+        for label in inventory.get("labels") or ["Production", "Sandbox"]:
+            lines.append(f"- {label}")
+        anet = inventory.get("anet_api") or {}
+        vas = inventory.get("vas_api") or {}
+        portals = inventory.get("vas_smb_portals") or {}
+        forms = inventory.get("anet_forms_and_scripts") or {}
+        webhooks = inventory.get("anet_webhook_management") or {}
+        lines.extend(
+            [
+                "",
+                "## Authorize.Net API hosts",
+                "",
+                f"- Production: `{anet.get('production')}`",
+                f"- Sandbox: `{anet.get('sandbox')}`",
+                "",
+                "## VAS API hosts",
+                "",
+                f"- Sandbox: `{vas.get('sandbox')}`",
+                f"- Production: `{vas.get('production')}`",
+                "",
+                "## VAS SMB portals",
+                "",
+                f"- Sandbox: `{portals.get('vas_smb_sandbox')}`",
+                f"- Production: `{portals.get('vas_smb_production')}`",
+                "",
+                "## Authorize.Net forms and scripts",
                 "",
             ]
-            for item in modes:
-                blocks.append(f"## {item.get('label')} (`{item.get('id')}`)")
-                blocks.append(f"- Best for: {item.get('best_for')}")
-                blocks.append(f"- Note: {item.get('note')}")
-                creds = item.get("credentials") or []
-                if creds:
-                    blocks.append(f"- Env: {', '.join(f'`{c}`' for c in creds)}")
-                blocks.append("")
-            blocks.append(security.SECURITY_GUIDELINES)
-            blocks.extend(["", describe_http_signature_plan(), "", describe_jwt_plan()])
-            blocks.extend(["", CoverageToolHandler().render_auth_implementation("both")])
-            return "\n".join(blocks).strip()
+        )
+        for key, value in forms.items():
+            lines.append(f"- `{key}`: `{value}`")
+        lines.extend(
+            [
+                "",
+                "## Authorize.Net webhook management",
+                "",
+                f"- Sandbox: `{webhooks.get('sandbox')}`",
+                f"- Production: `{webhooks.get('production')}`",
+                f"- Production label: {webhooks.get('production_label')}",
+                "",
+            ]
+        )
+        lines.extend(["## Notes", ""])
+        for note in inventory.get("notes") or []:
+            lines.append(f"- {note}")
+        return "\n".join(lines).strip()
 
-        match = next((m for m in modes if m.get("id") == mode_key), None)
-        if not match:
-            available = [str(m.get("id")) for m in modes] + ["overview", "both"]
-            return errors.unknown_topic(mode, available)
-        out = [
-            f"# {match.get('label')}",
-            f"- id: `{match.get('id')}`",
-            f"- Best for: {match.get('best_for')}",
-            f"- Note: {match.get('note')}",
+    def get_response_code_guide(self, status: str = "", reason: str = "") -> str:
+        catalog = load_api_catalog()
+        codes = catalog.get("response_codes") or {}
+        lines = [
+            "# Response-code testing guide",
             "",
-            security.SECURITY_GUIDELINES,
+            f"- Source: {codes.get('source')}",
+            f"- Payment decline status: `{codes.get('payment_decline_status')}`",
+            f"- Authorize.Net success: {codes.get('anet_success')}",
+            "- This MCP does not send charges and does not publish test cards.",
+            "",
+            "## Best supported Authorize.Net map",
+            "",
         ]
-        if mode_key == "http_signature":
-            out.extend(
+        for item in codes.get("best_supported_map") or []:
+            lines.append(f"- {item}")
+        lines.extend(["", "## Other success statuses", ""])
+        for name, value in (codes.get("other_success_statuses") or {}).items():
+            lines.append(f"- {name}: `{value}`")
+        payment = list(codes.get("payment") or [])
+        needle_status = status.strip().upper()
+        needle_reason = reason.strip().upper()
+        if needle_status or needle_reason:
+            payment = [
+                row
+                for row in payment
+                if (not needle_status or str(row.get("status") or "").upper() == needle_status)
+                and (not needle_reason or str(row.get("reason") or "").upper() == needle_reason)
+            ]
+            lines.extend(
                 [
                     "",
-                    describe_http_signature_plan(),
+                    f"## Filtered payment rows ({len(payment)})",
                     "",
-                    http_signature_code_change_suggestions("python"),
-                    "",
-                    CoverageToolHandler().render_auth_implementation("http_signature"),
                 ]
             )
-        elif mode_key == "jwt":
-            out.extend(
-                [
-                    "",
-                    describe_jwt_plan(),
-                    "",
-                    jwt_code_change_suggestions("python"),
-                    "",
-                    CoverageToolHandler().render_auth_implementation("jwt"),
-                ]
+        else:
+            lines.extend(["", f"## Payment rows ({len(payment)})", ""])
+        if not payment:
+            lines.append("No payment rows matched that status or reason.")
+        for row in payment:
+            lines.append(
+                f"- HTTP `{row.get('http')}` status `{row.get('status')}` "
+                f"reason `{row.get('reason')}` — {row.get('message')}"
             )
-        return "\n".join(out)
+        lines.extend(
+            [
+                "",
+                "Do not merge unpublished Authorize.Net testing-card tables into this page.",
+                "Authorize.Net responseCode 4 stays unpaired as an API crosswalk. Describe each published held-for-review label separately.",
+            ]
+        )
+        return "\n".join(lines).strip()
 
     def get_migration_checklist(self, path_mode: str = "modify_existing") -> str:
         key = path_mode.strip().lower() or "modify_existing"
@@ -219,19 +384,27 @@ class MigrationToolHandler:
         catalog = load_api_catalog()
         templates = catalog.get("templates", {})
         key = template_type.strip().lower()
+        if key in {"http_signature_headers", "http_signature"}:
+            return (
+                "HTTP Signature is out of this guide. Use JWT only.\n\n"
+                + describe_jwt_plan()
+                + "\n\n"
+                + jwt_code_change_suggestions(language.strip().lower())
+            )
         if key not in templates:
             return errors.unknown_topic(template_type, list(templates.keys()))
 
         lang = language.strip().lower()
         if key == "basic_payment":
             return _basic_payment_template(lang)
-        if key == "http_signature_headers":
+        if key in {"http_signature_headers", "http_signature"}:
             return (
-                describe_http_signature_plan()
+                "HTTP Signature is out of this guide. Use JWT only.\n\n"
+                + describe_jwt_plan()
                 + "\n\n"
-                + http_signature_code_change_suggestions(lang)
+                + jwt_code_change_suggestions(lang)
             )
-        if key == "jwt_auth":
+        if key in {"jwt_auth", "jwt"}:
             return describe_jwt_plan() + "\n\n" + jwt_code_change_suggestions(lang)
         if key == "partner_solution_id":
             return _partner_solution_template(lang)
@@ -269,7 +442,7 @@ const body = {
   }
 };
 
-// POST `${baseUrl}/pts/v2/payments` with HTTP Signature or JWT headers
+// POST `${baseUrl}/pts/v2/payments` with JWT Authorization Bearer headers
 ```
 """.strip()
 
@@ -280,8 +453,9 @@ import os
 
 merchant_id = os.environ["VAS_SMB_MERCHANT_ID"]
 api_key_id = os.environ["VAS_SMB_API_KEY_ID"]
-secret_key = os.environ["VAS_SMB_SECRET_KEY"]  # http_signature mode
-base_url = os.environ.get("VAS_SMB_RUN_ENVIRONMENT", "https://apitest.visaacceptance.com")  # VAS CAS host
+p12_path = os.environ.get("VAS_SMB_P12_PATH")  # P12 JWT form
+secret_key = os.environ.get("VAS_SMB_SECRET_KEY")  # shared secret key pair JWT form
+base_url = os.environ.get("VAS_SMB_RUN_ENVIRONMENT", "https://apitest.visaacceptance.com")  # VAS Sandbox host
 
 body = {
     "clientReferenceInformation": {
@@ -301,7 +475,7 @@ body = {
     },
 }
 
-# POST f"{base_url}/pts/v2/payments" with HTTP Signature or JWT headers
+# POST f"{base_url}/pts/v2/payments" with JWT Authorization Bearer headers
 # Do not print secret_key / P12 password.
 ```
 """.strip()
@@ -331,21 +505,22 @@ def _environment_switch_template() -> str:
     return """### environment_switch
 
 ```bash
-# VAS sandbox / CAS
+# VAS Sandbox
 export VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com
-# use sandbox MID + REST keys
+# use Sandbox MID + REST keys
 
-# VAS production / live
+# VAS Production
 export VAS_SMB_RUN_ENVIRONMENT=https://api.visaacceptance.com
-# use production MID + REST keys (never the sandbox secret/P12)
+# use Production MID + REST keys (never the Sandbox secret/P12)
 
-# Authorize.Net XML hosts stay separate during dual-run:
-# ANET sandbox:    https://apitest.authorize.net/xml/v1/request.api
-# ANET production: https://api.authorize.net/xml/v1/request.api
+# Authorize.Net XML hosts stay on the old integration being replaced:
+# ANET Sandbox:    https://apitest.authorize.net/xml/v1/request.api
+# ANET Production: https://api.authorize.net/xml/v1/request.api
 # Do not point VAS REST at an Authorize.Net host, and do not point ANET XML at a VAS host.
+# There is no dual run.
 ```
 
-Keep two secret sets. Dual-run in sandbox until capture/refund/void/reporting parity is verified.
+Keep two secret sets. Prove Sandbox, then cut over to Production.
 """.strip()
 
 
@@ -379,12 +554,11 @@ def _render_locked_mapping(row: dict[str, Any]) -> list[str]:
     lines.extend(
         [
             "",
-            "#### Auth (JWT and HTTP Signature)",
-            f"- HTTP Signature: {auth.get('http_signature') or '(not specified)'}",
+            "#### Auth (JWT)",
             f"- JWT: {auth.get('jwt') or '(not specified)'}",
             "",
             "#### Environments",
-            f"- Sandbox / CAS: {envs.get('sandbox') or '(not specified)'}",
+            f"- Sandbox: {envs.get('sandbox') or '(not specified)'}",
             f"- Production: {envs.get('production') or '(not specified)'}",
             "",
             "#### Code-change hints",

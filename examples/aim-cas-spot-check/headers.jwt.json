@@ -19,11 +19,18 @@
     "digest": "<DIGEST_SHA256_BASE64>",
     "digestAlgorithm": "SHA-256",
     "request-host": "apitest.visaacceptance.com",
-    "v-c-merchant-id": "<VAS_SMB_MERCHANT_ID>"
+    "request-method": "post",
+    "request-resource-path": "/pts/v2/payments",
+    "v-c-merchant-id": "<VAS_SMB_MERCHANT_ID>",
+    "v-c-jwt-version": "2"
   },
   "p12": {
     "path": "<VAS_SMB_P12_PATH>",
     "password": "<VAS_SMB_P12_PASSWORD>"
   },
-  "notes": "JWT alternative to HTTP Signature. Sign the JWS from the CAS P12 locally. Never commit P12 bytes or the password. exp should be at most about 120 seconds after iat."
+  "shared_secret_jwt": {
+    "secret": "<VAS_SMB_SECRET_KEY>",
+    "notes": "Shared secret key pair JWT form. This secret signs the JWT. It is not an HTTP Signature secret."
+  },
+  "notes": "JWT request headers are content-type, host, and Authorization Bearer. Do not send signature, digest, v-c-date, or v-c-merchant-id as HTTP headers. Sign locally. Never commit P12 bytes or the password. exp is Unix seconds and cannot exceed two minutes after iat. Forms: P12, shared secret key pair, or REST Client SDK."
 }

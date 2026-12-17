@@ -12,9 +12,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
-from anet_vas_smb_mcp.services.http_signature import (  # noqa: E402
-    http_signature_code_change_suggestions,
-)
+from anet_vas_smb_mcp.services.jwt_auth import jwt_code_change_suggestions  # noqa: E402
 from anet_vas_smb_mcp.tools import (  # noqa: E402
     BlueprintToolHandler,
     CoverageToolHandler,
@@ -37,6 +35,8 @@ REQUIRED_TOOLS = (
     "suggest_code_changes",
     "get_auth_guidance",
     "get_migration_checklist",
+    "get_host_inventory",
+    "get_response_code_guide",
 )
 
 LOCKED_DESTINATIONS = (
@@ -105,7 +105,7 @@ class GuidanceMcpTests(unittest.TestCase):
             "when to pick which product",
             "what anet pieces go away",
             "what replaces them",
-            "auth (jwt and http signature)",
+            "auth (jwt)",
             "apitest.visaacceptance.com",
             "api.visaacceptance.com",
             "@visaacceptance/mcp",
@@ -123,15 +123,41 @@ class GuidanceMcpTests(unittest.TestCase):
             ("CIM", "customerProfileId"),
             ("ARB", "/rbs/v1"),
             ("AcceptUI", "Unified Checkout"),
+            ("Reporting", "/tss/v2/searches"),
+            ("ACH", "CHECK"),
+            ("ACH", "/pts/v2/payments"),
+            ("Apple Pay", "APPLEPAY"),
+            ("Google Pay", "GOOGLEPAY"),
+            ("PayPal", "PAYPAL"),
+            ("3DS", "authentication-setups"),
+            ("AVS", "billTo"),
+            ("CVV", "securityCode"),
         )
         for concept, needle in cases:
             out = self.coverage.get_field_map(concept)
             self.assertIn(needle.lower(), out.lower(), concept)
 
     def test_auth_guidance(self) -> None:
-        out = self.migration.get_auth_guidance("both").lower()
-        for needle in ("http signature", "jwt", "digest", "clock", "401", "v-c-date"):
+        out = self.migration.get_auth_guidance("jwt").lower()
+        for needle in (
+            "jwt",
+            "digest",
+            "clock",
+            "401",
+            "request-method",
+            "request-resource-path",
+            "v-c-jwt-version",
+            "p12",
+            "shared secret",
+            "rest client sdk",
+            "encryptedrequest",
+            "rsa-oaep-256",
+        ):
             self.assertIn(needle, out)
+        self.assertIn("http signature is out", out)
+        refused = self.migration.get_auth_guidance("http_signature").lower()
+        self.assertIn("http signature is out", refused)
+        self.assertIn("jwt", refused)
 
     def test_integration_flows(self) -> None:
         sandbox = self.coverage.get_integration_flow("uc", "sandbox")
@@ -148,9 +174,19 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("@visaacceptance/mcp", paylink)
         invoice = self.coverage.get_integration_flow("invoicing", "production")
         self.assertIn("@visaacceptance/mcp", invoice)
+        reporting = self.coverage.get_integration_flow("reporting", "sandbox")
+        self.assertIn("/tss/v2/searches", reporting)
+        self.assertIn("Sandbox", reporting)
+        self.assertNotIn("sandbox/CAS", reporting)
+        echeck = self.coverage.get_integration_flow("echeck", "sandbox")
+        self.assertIn("/pts/v2/payments", echeck)
+        self.assertIn("paymentType.name", echeck)
+        self.assertIn("check", echeck)
+        self.assertIn("apitest.visaacceptance.com", echeck)
+        self.assertNotIn("api.cybersource.com", echeck)
 
     def test_production_flows_omit_sandbox_host(self) -> None:
-        for flow in ("aim", "uc", "flex", "webhook", "cim", "arb", "invoicing", "pay by link"):
+        for flow in ("aim", "uc", "flex", "webhook", "cim", "arb", "invoicing", "pay by link", "echeck"):
             for env in ("production", "live"):
                 out = self.coverage.get_integration_flow(flow, env)
                 self.assertNotIn(
@@ -167,7 +203,7 @@ class GuidanceMcpTests(unittest.TestCase):
         hosted = self.blueprint.draft_integration_blueprint(
             style="hosted",
             environment="sandbox",
-            auth_mode="both",
+            auth_mode="jwt",
             focus="payments",
         )
         self.assertIn("hosted_sim_dpm_to_uc_flex", hosted)
@@ -240,33 +276,40 @@ class GuidanceMcpTests(unittest.TestCase):
         cim_name = self.migration.map_anet_concept("Customer Information Manager")
         self.assertIn("TMS", cim_name)
 
-    def test_http_signature_suggestions_use_v_c_date(self) -> None:
-        node = http_signature_code_change_suggestions("node")
-        python = http_signature_code_change_suggestions("python")
-        self.assertIn("v-c-date", node)
-        self.assertNotIn("`Date`", node)
-        self.assertNotRegex(node, r"sets `Date`")
-        self.assertIn("v-c-date", python)
+    def test_jwt_suggestions_use_current_claims(self) -> None:
+        node = jwt_code_change_suggestions("node")
+        python = jwt_code_change_suggestions("python")
+        for blob in (node, python):
+            self.assertIn("request-method", blob)
+            self.assertIn("request-resource-path", blob)
+            self.assertIn("v-c-jwt-version", blob)
+            self.assertNotIn("v-c-date", blob)
         suggested = self.blueprint.suggest_code_changes(
             style="custom",
-            auth_mode="http_signature",
+            auth_mode="jwt",
             focus="AIM",
             language="node",
         )
-        self.assertIn("v-c-date", suggested)
-        self.assertNotIn("`Date`", suggested)
+        self.assertIn("request-method", suggested)
+        self.assertNotIn("v-c-date", suggested)
+        sample = self.coverage.get_api_sample("jwt_headers", "sandbox")
+        self.assertIn("request-method", sample)
+        self.assertIn("v-c-jwt-version", sample)
+        headers = next(row for row in self.guidance.get("samples") or [] if row.get("id") == "jwt_headers")
+        self.assertNotIn("v-c-date", headers.get("request_headers") or {})
+        self.assertNotIn("v-c-date", headers.get("jwt_claims") or {})
 
     def test_troubleshooting_tools(self) -> None:
         cases = (
             ("wrong_host", "apitest.visaacceptance.com"),
-            ("auth_mismatch", "HTTP Signature"),
+            ("auth_mismatch", "JWT"),
             ("http_401", "Clock skew"),
             ("webhook_signature", "v-c-signature"),
             ("capture_context_expiry", "15 minutes"),
             ("flex_uc_mixup", "Unified Checkout"),
         )
         for symptom, needle in cases:
-            out = self.coverage.troubleshoot_integration(symptom, "sandbox", "both")
+            out = self.coverage.troubleshoot_integration(symptom, "sandbox", "jwt")
             self.assertIn(needle.lower(), out.lower(), symptom)
 
     def test_anet_and_vas_hosts_stay_on_their_systems(self) -> None:
@@ -382,6 +425,60 @@ class GuidanceMcpTests(unittest.TestCase):
             for token in SECRETISH:
                 self.assertNotIn(token, lowered, sample_id)
             self.assertIn("apitest.visaacceptance.com", out, sample_id)
+
+    def test_host_inventory_and_response_codes(self) -> None:
+        inventory = self.migration.get_host_inventory()
+        for needle in (
+            "Production",
+            "Sandbox",
+            "https://apitest.visaacceptance.com",
+            "https://api.visaacceptance.com",
+            "https://cte.acceptance.visa.com/",
+            "https://acceptance.visa.com/",
+            "https://jstest.authorize.net/v1/Accept.js",
+            "https://js.authorize.net/v3/AcceptUI.js",
+            "https://test.authorize.net/gateway/transact.dll",
+            "POST https://apitest.authorize.net/rest/v1/webhooks",
+            "POST https://api.authorize.net/rest/v1/webhooks",
+            "live host api.authorize.net plus the printed Sandbox path",
+        ):
+            self.assertIn(needle, inventory)
+        self.assertNotIn("developer.plus.authorize.net", inventory)
+        codes = self.migration.get_response_code_guide()
+        self.assertIn("DECLINED", codes)
+        self.assertIn("https://developer.visaacceptance.com/api/reference/response-codes.html", codes)
+        self.assertIn("responseCode 4 stays unpaired", codes)
+        self.assertIn("AUTHORIZED_PENDING_REVIEW", codes)
+        self.assertIn("payments.authorization.status.reviewed", codes)
+        self.assertIn("Payment Center status Held for Review", codes)
+        echeck_sample = self.coverage.get_api_sample("echeck_debit", "sandbox")
+        self.assertIn("/pts/v2/payments", echeck_sample)
+        self.assertIn('"name": "check"', echeck_sample)
+        self.assertIn("apitest.visaacceptance.com", echeck_sample)
+        self.assertNotIn("cybersource.com", echeck_sample)
+        declined = self.migration.get_response_code_guide(status="DECLINED")
+        self.assertIn("DECLINED", declined)
+        docs = self.catalog.get("docs") or {}
+        self.assertEqual(docs.get("authorize_net"), "https://developer.authorize.net")
+        self.assertEqual(docs.get("vas"), "https://docs.visaacceptance.com/vas/experience/")
+        self.assertEqual(docs.get("vas_smb"), "https://docs.visaacceptance.com/smb/experience/")
+        self.assertEqual([mode.get("id") for mode in self.catalog.get("auth_modes") or []], ["jwt"])
+        uc = self.coverage.get_api_sample("uc_session", "sandbox")
+        for needle in (
+            "allowedPaymentTypes",
+            "clientVersion",
+            "https://merchant.example",
+        ):
+            self.assertIn(needle, uc)
+        request = self.guidance
+        uc_sample = next(row for row in request.get("samples") or [] if row.get("id") == "uc_session")
+        origins = (uc_sample.get("request") or {}).get("targetOrigins") or []
+        self.assertTrue(origins and all(str(item).startswith("https://") for item in origins))
+        self.assertIn("allowedPaymentTypes", uc_sample.get("request") or {})
+        self.assertIn("clientVersion", uc_sample.get("request") or {})
+        cim = self.coverage.get_field_map("CIM")
+        self.assertIn("/tms/v2/customers/{customerTokenId}/payment-instruments", cim)
+        self.assertIn("manual", cim.lower())
 
 
 if __name__ == "__main__":

@@ -6,10 +6,6 @@ import json
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors, guidance
-from anet_vas_smb_mcp.services.http_signature import (
-    describe_http_signature_plan,
-    http_signature_code_change_suggestions,
-)
 from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
@@ -47,10 +43,12 @@ class BlueprintToolHandler:
                 "",
                 f"- ANET production: `{anet_hosts.get('production') or ApiHosts.ANET_PRODUCTION}`",
                 f"- ANET sandbox: `{anet_hosts.get('sandbox') or ApiHosts.ANET_SANDBOX}`",
-                f"- VAS CAS / sandbox: `{vas_hosts.get('cas') or vas_hosts.get('sandbox') or ApiHosts.VAS_CAS}`",
-                f"- VAS production: `{vas_hosts.get('production') or ApiHosts.VAS_PRODUCTION}`",
+                f"- VAS Sandbox: `{vas_hosts.get('sandbox') or vas_hosts.get('cas') or ApiHosts.VAS_CAS}`",
+                f"- VAS Production: `{vas_hosts.get('production') or ApiHosts.VAS_PRODUCTION}`",
+                f"- VAS SMB Sandbox portal: `{(hosts.get('portals') or {}).get('vas_smb_sandbox') or 'https://cte.acceptance.visa.com/'}`",
+                f"- VAS SMB Production portal: `{(hosts.get('portals') or {}).get('vas_smb_production') or 'https://acceptance.visa.com/'}`",
                 "",
-                "The hostname prefix `apitest` is shared. Authorize.Net sandbox is `apitest.authorize.net`. VAS CAS is `apitest.visaacceptance.com`.",
+                "The hostname prefix `apitest` is shared. Authorize.Net Sandbox is `apitest.authorize.net`. VAS Sandbox is `apitest.visaacceptance.com`. Call the environments Sandbox and Production.",
                 "",
             ]
             for env in anet_envs:
@@ -64,7 +62,7 @@ class BlueprintToolHandler:
                 "# Shared alias: apitest\n\n"
                 "`apitest` is a hostname prefix used by both systems. It does not name one API host by itself.\n\n"
                 f"- ANET sandbox: `{ApiHosts.ANET_SANDBOX}`\n"
-                f"- VAS CAS / sandbox: `{ApiHosts.VAS_CAS}`\n"
+                f"- VAS Sandbox: `{ApiHosts.VAS_CAS}`\n"
                 f"- ANET production stays `{ApiHosts.ANET_PRODUCTION}`\n"
                 f"- VAS production stays `{ApiHosts.VAS_PRODUCTION}`\n\n"
                 "Use `anet_sandbox` or `anet_production` for Authorize.Net XML hosts. "
@@ -146,8 +144,22 @@ class BlueprintToolHandler:
 
         if style_key not in {"hosted", "custom"}:
             return errors.unknown_topic(style, ["hosted", "custom"])
-        if auth_key not in {"jwt", "http_signature", "both"}:
-            return errors.unknown_topic(auth_mode, ["jwt", "http_signature", "both"])
+        jwt_aliases = {
+            "jwt",
+            "p12",
+            "certificate",
+            "shared_secret",
+            "rest_sdk",
+            "both",
+            "http_signature",
+            "overview",
+            "",
+        }
+        if auth_key not in jwt_aliases:
+            return errors.unknown_topic(
+                auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
+            )
+        auth_key = "jwt"
 
         env = _find_environment(catalog.get("environments", []), env_key)
         if env is None:
@@ -219,14 +231,14 @@ class BlueprintToolHandler:
         if path_key == "modify_existing":
             lines.extend(
                 [
-                    "Modify-existing: inventory current ANET products, keep a dual-run flag, and replace adapters without dropping `transId` until VAS ids are stored.",
+                    "Modify-existing: inventory current ANET products and replace adapters. Store VAS ids. There is no dual run. Existing CIM profiles and ARB subscriptions need a manual per-merchant move.",
                     "",
                 ]
             )
         else:
             lines.extend(
                 [
-                    "Build-new: start on sandbox/CAS with one signed client and the locked destination flow. Skip ANET dual-run, still cut over sandbox → production.",
+                    "Build-new: start on Sandbox with one JWT client and the locked destination flow, then cut over Sandbox → Production.",
                     "",
                 ]
             )
@@ -234,8 +246,8 @@ class BlueprintToolHandler:
         if style_key == "hosted":
             lines.extend(
                 [
-                    "1. Keep card entry in hosted UI (Unified Checkout, Flex, Pay by Link, or Invoicing).",
-                    "2. Locked: SIM/DPM → UC or Flex; Simple Checkout → Pay by Link; Invoicing → Invoicing.",
+                    "1. Keep card entry in hosted UI. Unified Checkout is first. Reference Flex only when there is no other option. Pay by Link and Invoicing stay on their locked destinations.",
+                    "2. Locked: SIM/DPM → UC or Flex; Simple Checkout → Pay by Link; Invoicing → Invoicing. Hosted checkout for added products goes to Unified Checkout.",
                     "3. Server only stores transient session/order ids — not raw PANs.",
                     "4. Configure sandbox keys first; mirror config for production with separate credentials.",
                     "",
@@ -245,9 +257,9 @@ class BlueprintToolHandler:
             lines.extend(
                 [
                     "1. Locked: AIM and ANET API (XML/JSON/SOAP) → direct custom API REST (`/pts/v2/payments` family).",
-                    "2. Swap ANET auth (API Login + Transaction Key) for HTTP Signature **and/or** JWT (P12).",
-                    "3. Remap CIM → TMS and ARB → RBS where used.",
-                    "4. Externalize host via `VAS_SMB_RUN_ENVIRONMENT`; dual-run sandbox before production cutover.",
+                    "2. Swap ANET auth (API Login + Transaction Key) for JWT. Forms: P12 certificate, shared secret key pair, or REST Client SDK.",
+                    "3. Warn that existing CIM profiles and ARB subscriptions need a manual per-merchant move. New vault work uses customer-scoped TMS instruments. New recurring work uses `/rbs/v1`.",
+                    "4. Externalize host via `VAS_SMB_RUN_ENVIRONMENT`. Prove Sandbox, then cut over to Production. There is no dual run.",
                     "",
                 ]
             )
@@ -285,15 +297,18 @@ class BlueprintToolHandler:
 
         lines.extend(["## Environment checklist (sandbox then production)", ""])
         lines.append(f"- Current draft VAS host: `VAS_SMB_RUN_ENVIRONMENT={env.get('host_example')}`")
-        lines.append(f"- VAS CAS / sandbox: `{ApiHosts.VAS_CAS}` with sandbox keys.")
-        lines.append(f"- VAS production: `{ApiHosts.VAS_PRODUCTION}` with production keys.")
+        lines.append(f"- VAS Sandbox: `{ApiHosts.VAS_CAS}` with Sandbox keys.")
+        lines.append(f"- VAS Production: `{ApiHosts.VAS_PRODUCTION}` with Production keys.")
+        lines.append("- VAS SMB Sandbox portal: `https://cte.acceptance.visa.com/`.")
+        lines.append("- VAS SMB Production portal: `https://acceptance.visa.com/`.")
         if path_key == "modify_existing":
             lines.append(
-                f"- Dual-run ANET sandbox XML stays on `{ApiHosts.ANET_SANDBOX}` until cutover."
+                f"- ANET Sandbox XML stays on `{ApiHosts.ANET_SANDBOX}` while the old integration is being replaced."
             )
             lines.append(
-                f"- Dual-run ANET production XML stays on `{ApiHosts.ANET_PRODUCTION}` until cutover."
+                f"- ANET Production XML stays on `{ApiHosts.ANET_PRODUCTION}` while the old integration is being replaced."
             )
+            lines.append("- There is no dual run.")
             lines.append("- Do not POST Authorize.Net XML to a VAS host, and do not POST VAS REST to an Authorize.Net host.")
         lines.append(f"- {env.get('notes')}")
         lines.append("- Never share keys across sandbox and production.")
@@ -301,18 +316,13 @@ class BlueprintToolHandler:
         lines.append("")
 
         lines.extend(["## Auth plan", ""])
-        if auth_key in {"http_signature", "both"}:
-            lines.append(describe_http_signature_plan())
-            lines.append("")
-        if auth_key in {"jwt", "both"}:
-            lines.append(describe_jwt_plan())
-            lines.append("")
-        if auth_key == "both":
-            lines.append(
-                "POC tip: HTTP Signature is often fastest to wire for sandbox demos; "
-                "keep JWT on the roadmap (required direction by Sep 2026 / MLE)."
-            )
-            lines.append("")
+        lines.append(describe_jwt_plan())
+        lines.append("")
+        lines.append(
+            "Treat Optional request and response MLE as required. "
+            "GET and DELETE request MLE stays N/A. Finish the JWT and MLE update by March 2027."
+        )
+        lines.append("")
 
         lines.extend(
             [
@@ -320,9 +330,10 @@ class BlueprintToolHandler:
                 "",
                 f"- `suggest_code_changes` with style=`{style_key}`, auth_mode=`{auth_key}`, focus=`{focus_key}`, path_mode=`{path_key}`",
                 "- `get_field_map`, `get_integration_flow`, `get_api_sample`",
-                "- `get_auth_guidance` with mode=`jwt` and/or `http_signature`",
+                "- `get_auth_guidance` with mode=`jwt`",
+                "- `get_host_inventory` and `get_response_code_guide`",
                 "- `troubleshoot_integration` if host/auth/webhook/session issues appear",
-                "- `get_code_template` for `basic_payment`, `jwt_auth`, or `http_signature_headers`",
+                "- `get_code_template` for `basic_payment` or `jwt_auth`",
                 f"- `get_migration_checklist` with path_mode=`{path_key}` before production cutover",
                 "",
                 "## Out of scope for this MCP",
@@ -343,7 +354,7 @@ class BlueprintToolHandler:
         path_mode: str = "modify_existing",
     ) -> str:
         style_key = style.strip().lower() or "custom"
-        auth_key = auth_mode.strip().lower() or "both"
+        auth_key = auth_mode.strip().lower() or "jwt"
         focus_key = focus.strip().lower() or "payments"
         lang = language.strip().lower() or "python"
         stack = current_stack.strip().lower() or "anet_xml"
@@ -372,11 +383,9 @@ class BlueprintToolHandler:
             "",
             "1. Add env-based config (see `.env.example`) — remove hardcoded ANET login/transaction keys.",
             "2. Introduce a single `VasSmbClient` (or official REST SDK wrapper) with pluggable auth.",
-            "3. Parameterize base URL for sandbox/CAS vs production.",
+            "3. Parameterize base URL for Sandbox vs Production.",
             "4. Add structured logging that redacts secrets, PANs, and P12 passwords.",
-            "5. Feature-flag dual-run: keep ANET path until VAS sandbox parity is proven."
-            if path_key == "modify_existing"
-            else "5. Build-new: no ANET dual-run, but still prove sandbox/CAS before production.",
+            "5. Move the ANET path to VAS. There is no dual run. Prove Sandbox before Production.",
             "6. Apply `get_field_map` replacements before deleting ANET request builders.",
             "",
         ]
@@ -388,14 +397,23 @@ class BlueprintToolHandler:
 
         lines.append("## Auth-specific changes")
         lines.append("")
-        if auth_key in {"http_signature", "both"}:
-            lines.append(http_signature_code_change_suggestions(lang))
-            lines.append("")
-        if auth_key in {"jwt", "both"}:
-            lines.append(jwt_code_change_suggestions(lang))
-            lines.append("")
-        if auth_key not in {"jwt", "http_signature", "both"}:
-            return errors.unknown_topic(auth_mode, ["jwt", "http_signature", "both"])
+        jwt_aliases = {
+            "jwt",
+            "p12",
+            "certificate",
+            "shared_secret",
+            "rest_sdk",
+            "both",
+            "http_signature",
+            "overview",
+            "",
+        }
+        if auth_key not in jwt_aliases:
+            return errors.unknown_topic(
+                auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
+            )
+        lines.append(jwt_code_change_suggestions(lang))
+        lines.append("")
 
         lines.extend(
             [
@@ -537,7 +555,7 @@ def _hosted_code_changes(focus: str, language: str) -> list[str]:
     lines = [
         "## Hosted integration changes",
         "",
-        "1. SIM/DPM: replace hosted form posts with Unified Checkout (`POST /uc/v1/sessions`) or Flex.",
+        "1. SIM/DPM: replace hosted form posts with Unified Checkout (`POST /uc/v1/sessions`). Reference Flex only when there is no other option.",
         "2. Simple Checkout: replace with Pay by Link (`POST /ipl/v2/payment-links`).",
         "3. Invoicing: use VAS Invoicing (`/invoicing/v2`) — same product family.",
         "4. Relay Response: retire `x_relay_url` pages; complete via UC/Flex and/or subscribe to Webhooks.",
@@ -576,8 +594,9 @@ def _custom_code_changes(focus: str, language: str, stack: str) -> list[str]:
         lines.extend(
             [
                 "### CIM → TMS",
-                "- Replace createCustomerProfile* with TMS customer + payment-instrument creates.",
-                "- Persist new TMS ids; plan a one-time migration job from CIM profile ids.",
+                "- Warn that existing CIM profiles need a manual per-merchant move. Do not invent those steps.",
+                "- New vault work: POST /tms/v2/customers then POST /tms/v2/customers/{customerTokenId}/payment-instruments.",
+                "- Persist new TMS ids. A standalone instrument cannot be attached to a customer.",
                 "",
             ]
         )
@@ -585,8 +604,10 @@ def _custom_code_changes(focus: str, language: str, stack: str) -> list[str]:
         lines.extend(
             [
                 "### ARB → RBS",
-                "- Map ARB subscription create to `/rbs/v1/plans` + `/rbs/v1/subscriptions`.",
-                "- Re-test billing cycles in sandbox before production cutover.",
+                "- Warn that existing ARB subscriptions need a manual per-merchant move. Do not invent those steps.",
+                "- New recurring work: `/rbs/v1/plans` + `/rbs/v1/subscriptions`.",
+                "- Point out interval differences. Do not teach ARB numeric limits.",
+                "- Re-test billing cycles in Sandbox before Production cutover.",
                 "",
             ]
         )

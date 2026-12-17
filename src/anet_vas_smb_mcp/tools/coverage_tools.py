@@ -23,7 +23,8 @@ class CoverageToolHandler:
                 "Available field maps:\n"
                 + "\n".join(f"- `{k}`" for k in known)
                 + "\n\nTry `SIM`, `AIM`, `Relay Response`, `Silent Post`, `Invoicing`, "
-                "`Simple Checkout`, `CIM`, `ARB`, or `AcceptUI`."
+                "`Simple Checkout`, `CIM`, `ARB`, `Reporting`, `ACH`, `Apple Pay`, "
+                "`Google Pay`, `PayPal`, `3DS`, `AVS`, `CVV`, or `AcceptUI`."
             )
         lines = ["# ANET → VAS field maps", ""]
         for row in hits:
@@ -65,7 +66,7 @@ class CoverageToolHandler:
             return errors.unknown_topic(flow, known)
         host = _vas_host(catalog, env)
         hostname = str(host).replace("https://", "")
-        env_label = "production" if env == "production" else "sandbox/CAS"
+        env_label = "Production" if env == "production" else "Sandbox"
         lines = [
             f"# Integration flow ({env})",
             "",
@@ -112,7 +113,7 @@ class CoverageToolHandler:
             return errors.unknown_topic(sample_id, known)
         host = _vas_host(catalog, env)
         hostname = str(host).replace("https://", "")
-        env_label = "production" if env == "production" else "sandbox/CAS"
+        env_label = "Production" if env == "production" else "Sandbox"
         lines = [
             f"# API sample: {hit.get('title')}",
             "",
@@ -182,9 +183,23 @@ class CoverageToolHandler:
         env = _normalize_env(environment)
         if env is None:
             return errors.unknown_topic(environment, ["sandbox", "cas", "production", "live"])
-        auth_key = auth_mode.strip().lower() or "both"
-        if auth_key not in {"jwt", "http_signature", "both"}:
-            return errors.unknown_topic(auth_mode, ["jwt", "http_signature", "both"])
+        auth_key = auth_mode.strip().lower() or "jwt"
+        jwt_aliases = {
+            "jwt",
+            "p12",
+            "certificate",
+            "shared_secret",
+            "rest_sdk",
+            "both",
+            "http_signature",
+            "overview",
+            "",
+        }
+        if auth_key not in jwt_aliases:
+            return errors.unknown_topic(
+                auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
+            )
+        auth_key = "jwt"
         needle = symptom.strip().lower()
         rows: list[dict[str, Any]] = catalog.get("troubleshooting") or []
         if needle in {"", "overview", "all"}:
@@ -222,28 +237,35 @@ class CoverageToolHandler:
                 lines.append(f"- {check}")
             lines.append(f"- Fix: {row.get('fix')}")
             lines.append("")
-        if auth_key in {"http_signature", "both"}:
-            lines.append("HTTP Signature reminder: Digest must match the exact body; `v-c-date` within ~5 minutes of UTC.")
-        if auth_key in {"jwt", "both"}:
-            lines.append("JWT reminder: `exp` about 120 seconds after `iat`; digest claim must match the body.")
+        lines.append(
+            "JWT reminder: `exp` is Unix seconds and cannot exceed two minutes after `iat`; "
+            "digest is a JWT claim and must match the body. HTTP Signature is out of this guide."
+        )
         lines.append("")
         lines.append("Related: `get_auth_guidance`, `get_api_sample`, `get_environment_guide`.")
         return "\n".join(lines).strip()
 
-    def render_auth_implementation(self, mode: str = "both") -> str:
+    def render_auth_implementation(self, mode: str = "jwt") -> str:
         catalog = load_guidance_catalog()
         impl = catalog.get("auth_implementation") or {}
-        mode_key = mode.strip().lower() or "both"
+        mode_key = mode.strip().lower() or "jwt"
         blocks = ["# Auth implementation guidance (no secret values)", ""]
-        if mode_key in {"overview", "both", "all", ""}:
-            blocks.extend(_render_http_signature_impl(impl.get("http_signature") or {}))
-            blocks.append("")
-            blocks.extend(_render_jwt_impl(impl.get("jwt") or {}))
-            return "\n".join(blocks).strip()
-        if mode_key in {"http_signature", "signature", "shared_secret"}:
-            blocks.extend(_render_http_signature_impl(impl.get("http_signature") or {}))
-            return "\n".join(blocks).strip()
-        if mode_key == "jwt":
+        if mode_key in {
+            "overview",
+            "both",
+            "all",
+            "",
+            "jwt",
+            "p12",
+            "certificate",
+            "shared_secret",
+            "rest_sdk",
+            "http_signature",
+            "signature",
+        }:
+            if mode_key in {"http_signature", "signature", "both"}:
+                blocks.append("HTTP Signature is out of this guide. JWT implementation follows.")
+                blocks.append("")
             blocks.extend(_render_jwt_impl(impl.get("jwt") or {}))
             return "\n".join(blocks).strip()
         return ""
@@ -280,8 +302,10 @@ def _render_jwt_impl(item: dict[str, Any]) -> list[str]:
         f"- Current claims: {', '.join(item.get('claims_current') or [])}",
         f"- Digest: {item.get('digest')}",
         f"- Clock skew: {item.get('clock_skew')}",
+        f"- Forms: {'; '.join(item.get('forms') or [])}",
+        f"- MLE: {item.get('mle')}",
         f"- Legacy note: {item.get('legacy_note')}",
-        f"- VAS sandbox/CAS: `{hosts.get('sandbox')}`",
+        f"- VAS Sandbox: `{hosts.get('sandbox')}`",
         f"- VAS production: `{hosts.get('production')}`",
         "- Common 401 causes:",
     ]

@@ -20,9 +20,11 @@ class Settings:
     solution_id: str | None
 
     def credentials_present(self) -> bool:
-        if self.auth_mode == AuthMode.JWT:
-            return bool(self.merchant_id and self.api_key_id and self.p12_path)
-        return bool(self.merchant_id and self.api_key_id and self.secret_key)
+        if not (self.merchant_id and self.api_key_id):
+            return False
+        if self.p12_path or self.secret_key:
+            return True
+        return False
 
     def missing_credential_names(self) -> list[str]:
         missing: list[str] = []
@@ -30,18 +32,21 @@ class Settings:
             missing.append(EnvNames.MERCHANT_ID)
         if not self.api_key_id:
             missing.append(EnvNames.API_KEY_ID)
-        if self.auth_mode == AuthMode.JWT:
-            if not self.p12_path:
-                missing.append(EnvNames.P12_PATH)
-        elif not self.secret_key:
+        if not self.p12_path and not self.secret_key:
+            missing.append(EnvNames.P12_PATH)
             missing.append(EnvNames.SECRET_KEY)
         return missing
 
 
 def load_settings() -> Settings:
-    auth_mode = (os.getenv(EnvNames.AUTH_MODE) or AuthMode.HTTP_SIGNATURE).strip().lower()
-    if auth_mode not in {AuthMode.HTTP_SIGNATURE, AuthMode.JWT}:
-        auth_mode = AuthMode.HTTP_SIGNATURE
+    auth_mode = (os.getenv(EnvNames.AUTH_MODE) or AuthMode.JWT).strip().lower()
+    if auth_mode not in {
+        AuthMode.JWT,
+        AuthMode.P12,
+        AuthMode.SHARED_SECRET,
+        AuthMode.REST_SDK,
+    }:
+        auth_mode = AuthMode.JWT
     return Settings(
         merchant_id=_empty_to_none(os.getenv(EnvNames.MERCHANT_ID)),
         api_key_id=_empty_to_none(os.getenv(EnvNames.API_KEY_ID)),

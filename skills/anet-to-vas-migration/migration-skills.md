@@ -2,7 +2,7 @@
 
 ## Required MCP order
 
-`map_anet_concept` → `get_field_map` → `get_integration_flow` → `draft_integration_blueprint` → `suggest_code_changes`.
+`map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_api_sample` → `draft_integration_blueprint` → `suggest_code_changes`.
 
 ## Feature mapping cheat sheet
 
@@ -11,18 +11,21 @@
 | AIM / createTransaction charge | `POST /pts/v2/payments` |
 | Capture / priorAuthCapture | `POST /pts/v2/payments/{id}/captures` |
 | Refund / void | `.../refunds`, `.../voids`, `.../reversals` |
-| CIM customer profiles | TMS `/tms/v2/customers`, payment-instruments |
+| CIM customer profiles | TMS `/tms/v2/customers` and `POST /tms/v2/customers/{customerTokenId}/payment-instruments` |
 | ARB | `/rbs/v1/plans`, `/rbs/v1/subscriptions` |
-| Accept.js | Microform / Unified Checkout |
-| Unsettled / reporting | TSS `/tss/v2/searches` |
-| API Login + Transaction Key | MID + REST Key ID + Shared Secret or P12 |
+| Accept.js / Accept Hosted | Unified Checkout first |
+| Reporting / unsettled | Transaction Search `POST /tss/v2/searches` |
+| Direct eCheck debit | `POST /pts/v2/payments` on the locked VAS hosts, `paymentType.name` `check` |
+| API Login + Transaction Key | MID + REST Key ID + JWT |
+
+Existing CIM profiles and ARB subscriptions need a manual per-merchant move. Do not invent those steps.
 
 ## Auth cutover
 
-1. Create sandbox REST keys (Shared Secret or Certificate).
-2. Implement HTTP Signature **or** JWT signing (JWT preferred).
-3. Dual-run critical payment paths.
-4. Schedule JWT + MLE before platform deadlines.
+1. Create Sandbox JWT keys: P12 certificate, shared secret key pair, or REST Client SDK.
+2. Implement JWT signing. HTTP Signature is out of this guide.
+3. Move the ANET path to VAS. There is no dual run.
+4. Finish the JWT and MLE update by March 2027.
 
 ## Partner specifics
 

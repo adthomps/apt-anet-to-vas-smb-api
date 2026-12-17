@@ -11,7 +11,10 @@ OVERVIEW = """
 
 Authorize.Net merchants and partners move from legacy XML/SOAP (AIM, CIM, ARB, etc.)
 to Visa Acceptance Solutions for SMB REST APIs (Payments, TMS, TSS, Invoicing, Pay by Link, RBS,
-Unified Checkout, Microform).
+Unified Checkout). Flex is referenced only when there is no other option.
+
+This guide is for moving from Authorize.Net to VAS. There is no dual run.
+Boarding and account setup are separate and are not part of this guide.
 
 ## Product intent
 
@@ -21,25 +24,33 @@ an existing Authorize.Net integration or building a new VAS SMB integration. It 
 
 ## Environments
 
-Authorize.Net XML API hosts (legacy / dual-run only):
+Call the environments **Production** and **Sandbox**. Do not lead with CAS.
 
-- **ANET production** — `https://api.authorize.net/xml/v1/request.api`
-- **ANET sandbox** — `https://apitest.authorize.net/xml/v1/request.api`
+Authorize.Net XML API hosts (the integration being replaced):
+
+- **ANET Production** — `https://api.authorize.net/xml/v1/request.api`
+- **ANET Sandbox** — `https://apitest.authorize.net/xml/v1/request.api`
 
 VAS SMB REST hosts (destination):
 
-- **VAS CAS / sandbox** — `https://apitest.visaacceptance.com`
-- **VAS production** — `https://api.visaacceptance.com`
+- **VAS Sandbox** — `https://apitest.visaacceptance.com`
+- **VAS Production** — `https://api.visaacceptance.com`
 
-The hostname prefix `apitest` is shared. Authorize.Net sandbox is `apitest.authorize.net`. VAS CAS is `apitest.visaacceptance.com`. Do not point ANET XML at a VAS or CyberSource host, and do not point VAS REST at an Authorize.Net host.
+VAS SMB portals:
+
+- **Sandbox** — `https://cte.acceptance.visa.com/`
+- **Production** — `https://acceptance.visa.com/`
+
+The hostname prefix `apitest` is shared. Authorize.Net Sandbox is `apitest.authorize.net`. VAS Sandbox is `apitest.visaacceptance.com`. Do not point ANET XML at a VAS host, and do not point VAS REST at an Authorize.Net host.
 Use separate REST keys per VAS environment.
+API hosts and portal URLs are different. Do not send SMB users to Business Center URLs.
 
 ## Integration styles
 
-- **Hosted** — Unified Checkout, Flex, Pay by Link, Invoicing
+- **Hosted** — Unified Checkout first, then Pay by Link or Invoicing. Reference Flex only when there is no other option.
 - **Custom** — direct REST Payments / TMS / RBS / TSS from your backend
 
-## Locked product mappings (Adam)
+## Locked product mappings
 
 | ANET | VAS |
 |------|-----|
@@ -50,19 +61,23 @@ Use separate REST keys per VAS environment.
 | Relay Response | Unified Checkout or Flex and/or Webhooks |
 | Silent Post | Webhooks |
 
-Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick rules, retired ANET fields, replacements, JWT/HTTP Signature notes, sandbox/CAS vs production, hosted vs custom hints, and `@visaacceptance/mcp` non-duplication.
+Additional products follow the current integration: Payments, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, and CVV. Hosted checkout goes to Unified Checkout. A direct API goes to the matching REST path. AVS and CVV stay on that card-payment path.
+
+Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick rules, retired ANET fields, replacements, JWT notes, Sandbox vs Production, hosted vs custom hints, and `@visaacceptance/mcp` non-duplication.
 
 ## Recommended assistant workflow (required)
 
 1. Call `get_product_mapping_table` / `map_anet_concept` for locked ANET → VAS products.
 2. Call `get_field_map` for ANET fields → VAS fields (include CIM when profiles exist).
-3. Call `get_integration_flow` for the destination path on sandbox/CAS or production.
-4. Call `get_auth_guidance` for **both** JWT and HTTP Signature (headers, digest, clock skew, 401 causes).
-5. Call `get_api_sample` for placeholder request/response shapes.
-6. Call `draft_integration_blueprint` (`path_mode=modify_existing` or `build_new`).
-7. Call `suggest_code_changes` for file-level edits.
-8. Call `troubleshoot_integration` when a symptom is known (host, auth, webhook, expiry, Flex vs UC).
-9. Call `get_migration_checklist` before production cutover.
+3. Call `get_integration_flow` for the destination path on Sandbox or Production.
+4. Call `get_auth_guidance` for JWT (P12, shared secret key pair, or REST Client SDK).
+5. Call `get_host_inventory` for Production and Sandbox hosts and portals.
+6. Call `get_response_code_guide` for testing outcomes.
+7. Call `get_api_sample` for placeholder request/response shapes.
+8. Call `draft_integration_blueprint` (`path_mode=modify_existing` or `build_new`).
+9. Call `suggest_code_changes` for file-level edits.
+10. Call `troubleshoot_integration` when a symptom is known (host, auth, webhook, expiry, Flex vs UC).
+11. Call `get_migration_checklist` before Production cutover.
 
 Do not skip mapping. Always map → field map/flow → blueprint → code changes.
 
@@ -73,20 +88,24 @@ Do not skip mapping. Always map → field map/flow → blueprint → code change
 """.strip()
 
 ENVIRONMENT_GUIDE = """
-Support **both** sandbox/CAS and production. Always externalize the VAS host with
+Support **Sandbox** and **Production**. Always externalize the VAS host with
 `VAS_SMB_RUN_ENVIRONMENT` and never reuse keys across environments.
 
-- ANET production: `https://api.authorize.net/xml/v1/request.api`
-- ANET sandbox: `https://apitest.authorize.net/xml/v1/request.api`
-- VAS CAS / sandbox: `https://apitest.visaacceptance.com`
-- VAS production: `https://api.visaacceptance.com`
+- ANET Production: `https://api.authorize.net/xml/v1/request.api`
+- ANET Sandbox: `https://apitest.authorize.net/xml/v1/request.api`
+- VAS Sandbox: `https://apitest.visaacceptance.com`
+- VAS Production: `https://api.visaacceptance.com`
+- VAS SMB Sandbox portal: `https://cte.acceptance.visa.com/`
+- VAS SMB Production portal: `https://acceptance.visa.com/`
 
 `apitest` is a shared hostname prefix, not a VAS-only alias.
+There is no dual run. Call this environment Sandbox; do not lead with CAS.
 """.strip()
 
 STYLE_GUIDE = """
 Cover **hosted** (browser/Visa-hosted capture) and **custom** (server-signed REST) paths.
-Pick hosted to reduce PCI scope; pick custom when you already own server-side card/token flows.
+Hosted checkout goes to Unified Checkout. A direct API goes to the matching REST path.
+Reference Flex only when there is no other option.
 """.strip()
 
 PRODUCT_MAPPING_TABLE = """
@@ -100,52 +119,55 @@ PRODUCT_MAPPING_TABLE = """
 | Silent Post | Webhooks |
 
 Naming and path detail strengthened from `adthomps/acceptance-journey-compass` (`src/lib/migration/content.ts`); locked targets above win if compass lists alternatives.
+Unified Checkout is the preferred hosted destination. Reference Flex only when there is no other option.
 """.strip()
 
 MIGRATION_CHECKLIST = """
 # Migration checklist
 
-1. Inventory ANET products in use (SIM, DPM, AIM, ANET API XML/JSON/SOAP, Invoicing, Simple Checkout, Relay Response, Silent Post, CIM, ARB, …).
-2. Apply locked mappings: SIM/DPM→UC|Flex; AIM/ANET API→custom REST; Invoicing→Invoicing; Simple Checkout→Pay by Link; Relay Response→UC|Flex and/or Webhooks; Silent Post→Webhooks.
-3. Choose style: hosted vs custom (or hybrid).
-4. Create VAS SMB **sandbox/CAS** org and REST keys (Shared Secret and/or Certificate).
-5. Map auth: API Login/Transaction Key → Merchant ID + Key ID + Secret **and/or** P12 (JWT).
+1. Inventory ANET products in use (SIM, DPM, AIM, ANET API XML/JSON/SOAP, Invoicing, Simple Checkout, Relay Response, Silent Post, CIM, ARB, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, CVV, webhooks).
+2. Apply locked mappings: SIM/DPM→UC|Flex; AIM/ANET API→custom REST; Invoicing→Invoicing; Simple Checkout→Pay by Link; Relay Response→UC|Flex and/or Webhooks; Silent Post→Webhooks. Additional products follow the current integration.
+3. Choose style: hosted vs custom (or hybrid). Hosted checkout goes to Unified Checkout first.
+4. Create VAS SMB **Sandbox** REST keys for JWT: P12 certificate, shared secret key pair, or REST Client SDK.
+5. None of the ANET credentials carry over. Map API Login/Transaction Key to Merchant ID + Key ID + JWT.
 6. Draft blueprint via MCP (`draft_integration_blueprint`) and apply `suggest_code_changes`.
-7. Replace custom payment flows with `/pts/v2/payments` (or hosted UC/Flex/Pay by Link/Invoicing as mapped).
-8. Replace CIM with TMS; ARB with `/rbs/v1` where used.
-9. Dual-run sandbox tests, then create **production** keys and cut over hosts/secrets.
-10. Schedule JWT + MLE work ahead of platform deadlines (even if POC started on HTTP Signature).
+7. Replace custom payment flows with `/pts/v2/payments` (or hosted Unified Checkout / Pay by Link / Invoicing as mapped). Direct eCheck debit uses that same path on the locked VAS hosts, with `paymentType.name` `check`.
+8. Warn that existing CIM profiles and ARB subscriptions need a manual per-merchant move. Do not invent those steps. New CIM work uses customer-scoped TMS payment instruments. New ARB work uses `/rbs/v1`.
+9. Move Silent Post, Relay Response, and existing ANET webhooks to VAS Webhooks. Use official event names only.
+10. Sandbox tests follow the Visa Acceptance response-code page. The payment decline status is `DECLINED`. Then create **Production** keys and cut over hosts and secrets.
+11. Finish the JWT and MLE update by March 2027. Treat Optional request and response MLE as required.
 """.strip()
 
 CHECKLIST_MODIFY_EXISTING = """
 # Path: modify existing ANET integration
 
-1. Inventory live ANET products, redirect URLs, Silent Post, CIM ids, and jobs that read `transId`.
+1. Inventory live ANET products, redirect URLs, Silent Post, CIM ids, ARB subscriptions, and jobs that read `transId`.
 2. Map fields with `get_field_map` before rewriting adapters.
-3. Keep ANET running behind a feature flag until VAS sandbox parity (sale, capture, refund, void, webhook).
-4. Dual-write payment ids during dual-run; do not delete ANET `transId` until production cutover is proven.
-5. Replace browser form posts and Silent Post URLs last, after server REST auth works on sandbox/CAS.
+3. This is a move from ANET to VAS. There is no dual run.
+4. Store VAS payment ids. Do not treat ANET `transId` as the VAS follow-up id.
+5. Replace browser form posts and Silent Post URLs after server REST JWT auth works on Sandbox.
+6. Existing CIM profiles and ARB subscriptions need a manual per-merchant move to continue. This guide does not invent those steps.
 """.strip()
 
 CHECKLIST_BUILD_NEW = """
 # Path: build a new VAS SMB integration
 
-1. Choose hosted vs custom from locked mappings even for greenfield (UC/Flex vs custom REST vs Pay by Link/Invoicing).
-2. Stand up VAS sandbox/CAS keys and `VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com` first. Do not use an Authorize.Net host for VAS REST.
-3. Implement JWT (preferred) or HTTP Signature with one signed HTTP client.
+1. Choose hosted vs custom from locked mappings even for greenfield (Unified Checkout vs custom REST vs Pay by Link/Invoicing). Reference Flex only when there is no other option.
+2. Stand up VAS Sandbox keys and `VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com` first. Do not use an Authorize.Net host for VAS REST.
+3. Implement JWT with one signed HTTP client. Forms: P12 certificate, shared secret key pair, or REST Client SDK.
 4. Follow the destination flow (`get_integration_flow`) and placeholder samples (`get_api_sample`).
-5. Add webhook verification before any production order-fulfillment job.
+5. Add webhook verification before any Production order-fulfillment job.
 """.strip()
 
 CHECKLIST_CUTOVER = """
 # Sandbox-then-production cutover
 
-1. Prove the full VAS flow on CAS host `https://apitest.visaacceptance.com` with sandbox keys, test PANs, and a reachable sandbox webhook URL.
-2. Create production REST keys / P12. Never reuse sandbox secrets or P12 on VAS production host `https://api.visaacceptance.com`.
-Dual-run ANET XML stays on `https://apitest.authorize.net/xml/v1/request.api` (sandbox) or `https://api.authorize.net/xml/v1/request.api` (production) until cutover.
-3. Cut over host, keys, UC/Flex `targetOrigins`, webhook URL, and Pay by Link/Invoicing URLs together.
-4. Disable ANET Silent Post / Relay URLs only after VAS webhooks verify in production.
-5. Monitor 401s (clock, digest, host) and capture-context expiry on the first production day.
+1. Prove the full VAS flow on Sandbox host `https://apitest.visaacceptance.com` with Sandbox keys, test outcomes from the response-code page, and a reachable Sandbox webhook URL.
+2. Create Production REST keys / P12 or shared secret key pair. Never reuse Sandbox secrets on VAS Production host `https://api.visaacceptance.com`.
+3. ANET XML stays on `https://apitest.authorize.net/xml/v1/request.api` (Sandbox) or `https://api.authorize.net/xml/v1/request.api` (Production) while the old integration is being replaced. There is no dual run.
+4. Cut over host, keys, UC `targetOrigins`, webhook URL, and Pay by Link/Invoicing URLs together.
+5. Disable ANET Silent Post / Relay URLs after VAS webhooks verify in Production.
+6. Monitor 401s (JWT `iat`/`exp`, digest claim, host) and capture-context expiry on the first Production day.
 """.strip()
 
 WORKFLOW_PROMPT = """
@@ -155,17 +177,21 @@ Required tool order:
 1. `map_anet_concept` (and `get_product_mapping_table` if the product set is unclear)
 2. `get_field_map`
 3. `get_integration_flow`
-4. `get_auth_guidance` for JWT and HTTP Signature
-5. `get_api_sample`
-6. `draft_integration_blueprint` with path_mode modify_existing or build_new
-7. `suggest_code_changes`
-8. `get_migration_checklist`
+4. `get_auth_guidance` for JWT
+5. `get_host_inventory`
+6. `get_response_code_guide`
+7. `get_api_sample`
+8. `draft_integration_blueprint` with path_mode modify_existing or build_new
+9. `suggest_code_changes`
+10. `get_migration_checklist`
 
 Rules:
 - Guidance only. Do not invent charges or secrets.
-- Keep locked destinations.
+- Keep locked destinations. Additional products follow the current integration.
 - Pay by Link and Invoicing live tools stay on `@visaacceptance/mcp`.
-- Cover VAS CAS (`https://apitest.visaacceptance.com`) then VAS production (`https://api.visaacceptance.com`).
-- ANET XML hosts stay separate: sandbox `https://apitest.authorize.net/xml/v1/request.api`, production `https://api.authorize.net/xml/v1/request.api`.
+- Cover VAS Sandbox (`https://apitest.visaacceptance.com`) then VAS Production (`https://api.visaacceptance.com`).
+- ANET XML hosts stay separate: Sandbox `https://apitest.authorize.net/xml/v1/request.api`, Production `https://api.authorize.net/xml/v1/request.api`.
 - Do not treat `apitest` as a VAS-only alias.
+- Authentication is JWT only. Do not offer HTTP Signature.
+- There is no dual run.
 """.strip()

@@ -7,7 +7,7 @@ def missing_credentials(missing: list[str]) -> str:
         "### Credentials not configured\n\n"
         f"Missing environment variables: `{names}`.\n\n"
         "Copy `.env.example` to `.env` (or set MCP `env` in your client config), "
-        "fill sandbox values from Business Center → Settings → Integrations, "
+        "fill Sandbox JWT values from the VAS SMB Sandbox portal, "
         "then restart the MCP server. Docs/migration tools work without credentials."
     )
 

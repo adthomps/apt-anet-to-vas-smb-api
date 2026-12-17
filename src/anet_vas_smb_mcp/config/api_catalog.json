@@ -2,12 +2,12 @@
   "product": "Visa Acceptance Solutions for SMB (Authorize.Net lineage)",
   "product_scope": "guidance_blueprint_mcp",
   "docs": {
-    "integrations_overview": "https://developer.plus.authorize.net/docs/anetvap/en-us/smb-partner/merchant-boarding/all/na/vas-smb-settings-user-guide/vas-smb-integrations-overview.html",
-    "platform_integration": "https://developer.plus.authorize.net/products/authentication.html",
-    "visa_agent_toolkit": "https://developer.visaacceptance.com/resources/Agent-Toolkit.html",
-    "cybersource_developer_mcp": "https://github.com/CyberSource/cybersource-developer-mcp",
-    "acceptance_journey_compass": "https://github.com/adthomps/acceptance-journey-compass",
-    "smb_docs_hub": "https://docs.visaacceptance.com/smb/experience/"
+    "authorize_net": "https://developer.authorize.net",
+    "vas": "https://docs.visaacceptance.com/vas/experience/",
+    "vas_smb": "https://docs.visaacceptance.com/smb/experience/",
+    "response_codes": "https://developer.visaacceptance.com/api/reference/response-codes.html",
+    "anet_integration_toolbox": "https://apt-anet-integration-toolbox.pages.dev/",
+    "visa_agent_toolkit": "https://developer.visaacceptance.com/resources/Agent-Toolkit.html"
   },
   "compass_source": {
     "repo": "adthomps/acceptance-journey-compass",
@@ -15,7 +15,7 @@
     "note": "Naming, effort hints, and path detail borrowed from compass mappings; Adam locked product targets take precedence when compass lists alternatives (e.g. Microform / Secure Acceptance)."
   },
   "deadlines": {
-    "http_signature_to_jwt": "2026-09",
+    "jwt_and_mle_update": "2027-03",
     "mle_mandatory": "2027-03-01"
   },
   "hosts": {
@@ -27,60 +27,111 @@
       "cas": "https://apitest.visaacceptance.com",
       "sandbox": "https://apitest.visaacceptance.com",
       "production": "https://api.visaacceptance.com"
+    },
+    "portals": {
+      "vas_smb_sandbox": "https://cte.acceptance.visa.com/",
+      "vas_smb_production": "https://acceptance.visa.com/"
+    },
+    "anet_forms": {
+      "sandbox_form_post": "https://test.authorize.net/gateway/transact.dll",
+      "production_form_post": "https://secure.authorize.net/gateway/transact.dll",
+      "accept_hosted_sandbox": "https://test.authorize.net/payment/payment",
+      "accept_hosted_production": "https://accept.authorize.net/payment/payment",
+      "accept_customer_sandbox": "https://test.authorize.net/customer/",
+      "accept_customer_production": "https://accept.authorize.net/customer/",
+      "accept_js_sandbox": "https://jstest.authorize.net/v1/Accept.js",
+      "accept_ui_sandbox": "https://jstest.authorize.net/v3/AcceptUI.js",
+      "accept_js_production": "https://js.authorize.net/v1/Accept.js",
+      "accept_ui_production": "https://js.authorize.net/v3/AcceptUI.js"
     }
   },
   "environments": [
     {
       "id": "sandbox",
       "system": "vas",
-      "aliases": ["cas", "test"],
-      "label": "VAS sandbox / CAS (test)",
+      "aliases": [
+        "cas",
+        "test"
+      ],
+      "label": "VAS Sandbox",
       "host_example": "https://apitest.visaacceptance.com",
       "env_var": "VAS_SMB_RUN_ENVIRONMENT",
-      "notes": "VAS REST CAS/sandbox host only. Use separate REST keys from production. Safe for drafting and dual-run validation. The hostname prefix apitest is not a VAS-only alias."
+      "notes": "VAS REST Sandbox host only. Use separate REST keys from production. Call this environment Sandbox. Do not lead with CAS. The hostname prefix apitest is not a VAS-only alias. There is no dual run."
     },
     {
       "id": "production",
       "system": "vas",
-      "aliases": ["live", "prod"],
-      "label": "VAS production / live",
+      "aliases": [
+        "live",
+        "prod"
+      ],
+      "label": "VAS Production",
       "host_example": "https://api.visaacceptance.com",
       "env_var": "VAS_SMB_RUN_ENVIRONMENT",
-      "notes": "VAS REST production host only. Production MID + REST keys. Cut over only after sandbox checklist passes."
+      "notes": "VAS REST Production host only. Production merchant ID and REST keys. Cut over after the Sandbox checklist passes."
     }
   ],
   "anet_environments": [
     {
       "id": "anet_sandbox",
       "system": "anet",
-      "aliases": ["anet sandbox", "anet test", "anet apitest"],
+      "aliases": [
+        "anet sandbox",
+        "anet test",
+        "anet apitest"
+      ],
       "label": "Authorize.Net sandbox",
       "host_example": "https://apitest.authorize.net/xml/v1/request.api",
-      "notes": "Authorize.Net XML API sandbox host. Dual-run only. Do not POST this XML API to a VAS or CyberSource host."
+      "notes": "Authorize.Net XML API host for the integration being replaced. This guide moves the merchant to VAS. Do not POST this XML API to a VAS host."
     },
     {
       "id": "anet_production",
       "system": "anet",
-      "aliases": ["anet production", "anet live", "anet prod"],
+      "aliases": [
+        "anet production",
+        "anet live",
+        "anet prod"
+      ],
       "label": "Authorize.Net production",
       "host_example": "https://api.authorize.net/xml/v1/request.api",
-      "notes": "Authorize.Net XML API production host. Dual-run only until cutover. Do not POST this XML API to a VAS or CyberSource host."
+      "notes": "Authorize.Net XML API host for the integration being replaced. This guide moves the merchant to VAS. Do not POST this XML API to a VAS host."
     }
   ],
   "integration_styles": [
     {
       "id": "hosted",
       "label": "Hosted integration",
-      "examples": ["Unified Checkout", "Flex", "Pay by Link", "Invoicing"],
-      "summary": "Browser or Visa-hosted capture; your server handles session create / confirm / fulfillment.",
-      "primary_apis": ["unified_checkout", "flex", "payment_links", "invoicing", "payments"]
+      "examples": [
+        "Unified Checkout",
+        "Flex",
+        "Pay by Link",
+        "Invoicing"
+      ],
+      "summary": "Browser or Visa-hosted capture. Use Unified Checkout first. Reference Flex only when there is no other option. Your server creates the session and confirms the result.",
+      "primary_apis": [
+        "unified_checkout",
+        "flex",
+        "payment_links",
+        "invoicing",
+        "payments"
+      ]
     },
     {
       "id": "custom",
       "label": "Custom / direct REST integration",
-      "examples": ["Server-side Payments API", "TMS vaulting", "ARB→RBS", "TSS reporting"],
-      "summary": "Your backend builds REST JSON, signs with HTTP Signature or JWT, and owns PCI scope carefully.",
-      "primary_apis": ["payments", "tms", "transaction_search", "subscriptions", "boarding"]
+      "examples": [
+        "Server-side Payments API",
+        "TMS vaulting",
+        "ARB\u2192RBS",
+        "TSS reporting"
+      ],
+      "summary": "Your backend builds REST JSON and signs with JWT. Boarding and account setup are separate and are not part of this guide.",
+      "primary_apis": [
+        "payments",
+        "tms",
+        "transaction_search",
+        "subscriptions"
+      ]
     }
   ],
   "mapping_depth_fields": [
@@ -95,16 +146,35 @@
   "product_mappings": [
     {
       "id": "sim_dpm_to_uc_flex",
-      "anet": ["SIM", "DPM", "SIM / Hosted Payment Form", "DPM / Direct Post Method", "AcceptUI", "Accept UI", "Accept.js", "Accept Hosted"],
-      "vas": ["Unified Checkout", "Flex"],
-      "vas_apis": ["unified_checkout", "flex"],
+      "anet": [
+        "SIM",
+        "DPM",
+        "SIM / Hosted Payment Form",
+        "DPM / Direct Post Method",
+        "AcceptUI",
+        "Accept UI",
+        "Accept.js",
+        "Accept Hosted"
+      ],
+      "vas": [
+        "Unified Checkout",
+        "Flex"
+      ],
+      "vas_apis": [
+        "unified_checkout",
+        "flex"
+      ],
       "style": "hosted",
-      "compass_ids": ["sim", "dpm", "int-checkout"],
+      "compass_ids": [
+        "sim",
+        "dpm",
+        "int-checkout"
+      ],
       "effort": "Medium",
-      "notes": "Locked: SIM/DPM → Unified Checkout or Flex. Compass: SIM is a legacy hosted form with fingerprinted fields; DPM posts card fields that must move to hosted/tokenized capture. Integrator path uses POST /uc/v1/sessions + VAS.UnifiedCheckout(sessionJWT). Compass also lists Secure Acceptance (SIM) and Microform (DPM); locked MCP target stays UC or Flex.",
+      "notes": "Locked: SIM/DPM \u2192 Unified Checkout or Flex. Compass: SIM is a legacy hosted form with fingerprinted fields; DPM posts card fields that must move to hosted/tokenized capture. Integrator path uses POST /uc/v1/sessions + VAS.UnifiedCheckout(sessionJWT). Compass also lists Secure Acceptance (SIM) and Microform (DPM); locked MCP target stays UC or Flex.",
       "when_to_pick": {
-        "unified_checkout": "Pick Unified Checkout when you want a Visa-hosted checkout widget (cart, wallets, 3-D Secure) and can make a small server call to create a capture context. This is the default for SIM-style hosted forms.",
-        "flex": "Pick Flex when you must keep your own page chrome and only need tokenized card fields (Flex Microform). Use Flex if PCI scope on your page should stay SAQ-A and you do not want a full UC widget.",
+        "unified_checkout": "Use Unified Checkout first for SIM, DPM, Accept Hosted, Accept.js, and AcceptUI. Newest path: POST /uc/v1/sessions. Session request follows the required-field list and uses https origins.",
+        "flex": "Reference Flex only when there is no other option. Do not start a hosted move on Flex when Unified Checkout can do the job.",
         "webhooks_required": "Webhooks are not required for checkout completion if your server reads the UC/Flex result and confirms on a return URL you own. Add Webhooks when fulfillment must not depend on the browser return (order confirmation, delayed capture, missed redirect)."
       },
       "anet_retired": [
@@ -117,43 +187,64 @@
         "x_receipt_link_url as the only success path"
       ],
       "replacements": [
-        "Server: POST /uc/v1/sessions → capture context / session JWT (Unified Checkout)",
+        "Server: POST /uc/v1/sessions \u2192 capture context / session JWT (Unified Checkout)",
         "Browser: VAS.UnifiedCheckout(sessionJWT) or Flex hosted fields + Flex JWT",
         "Transient token / Flex payment-details instead of raw PAN on your server",
-        "Optional Webhooks (unifiedCheckout / uc.orders.transactionresults) for server confirmation",
-        "REST auth (HTTP Signature or JWT) for every server call — never sign in the browser"
+        "Optional Webhooks (uc.orders.transactionresults) for server confirmation",
+        "REST auth (JWT) for every server call \u2014 never sign in the browser"
       ],
       "auth_notes": {
-        "http_signature": "Sandbox/CAS or production REST Shared Secret (merchant ID + Key ID + shared secret). Use only on the server that creates the UC session or Flex context. Acceptable for POC; plan JWT by September 2026.",
-        "jwt": "Preferred for new hosted work and MLE. P12 + Key ID signs POST /uc/v1/sessions and Flex session calls. Browser never sees the P12."
+        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
       },
       "environments": {
-        "sandbox": "VAS sandbox/CAS host https://apitest.visaacceptance.com. Separate REST keys. Test PANs only. Dual-run until SIM/DPM URLs are gone. Do not point UC/Flex session calls at an Authorize.Net host.",
+        "sandbox": "VAS Sandbox host https://apitest.visaacceptance.com. Separate REST keys. Test PANs only. Move until SIM/DPM URLs are gone. Do not point UC/Flex session calls at an Authorize.Net host.",
         "production": "VAS production host https://api.visaacceptance.com with production keys. Cut over hosts, keys, and UC/Flex origins together. Do not reuse sandbox P12 or shared secret."
       },
       "code_change_hints": {
         "hosted": "Remove SIM form post and DPM card inputs. Add POST /checkout/session that creates UC or Flex context. Frontend loads clientLibrary from the session. Replace Relay result page with server confirm + optional webhook.",
         "custom": "If the same app also charges server-side, keep Payments REST for AIM separately. Do not POST DPM card data to /pts/v2/payments from the browser."
       },
-      "do_not_duplicate": "This MCP drafts the SIM/DPM → UC/Flex blueprint only. Do not treat it as a live checkout executor. Invoicing and Pay by Link live tools already exist on @visaacceptance/mcp — do not rebuild those here."
+      "do_not_duplicate": "This MCP drafts the SIM/DPM \u2192 UC/Flex blueprint only. Do not treat it as a live checkout executor. Invoicing and Pay by Link live tools already exist on @visaacceptance/mcp \u2014 do not rebuild those here."
     },
     {
       "id": "aim_anet_api_to_custom_rest",
-      "anet": ["AIM", "ANET API", "ANET API XML", "ANET API JSON", "ANET API SOAP", "XML", "JSON", "SOAP", "createTransactionRequest", "Advanced Integration Method"],
-      "vas": ["Direct custom API REST", "Payments REST"],
+      "anet": [
+        "AIM",
+        "ANET API",
+        "ANET API XML",
+        "ANET API JSON",
+        "ANET API SOAP",
+        "XML",
+        "JSON",
+        "SOAP",
+        "createTransactionRequest",
+        "Advanced Integration Method"
+      ],
+      "vas": [
+        "Direct custom API REST",
+        "Payments REST"
+      ],
       "vas_heading": "Direct custom API REST",
-      "vas_apis": ["payments"],
+      "vas_apis": [
+        "payments"
+      ],
       "style": "custom",
-      "compass_ids": ["aim", "xml-json", "soap", "int-multi"],
+      "compass_ids": [
+        "aim",
+        "xml-json",
+        "soap",
+        "int-multi"
+      ],
       "effort": "High",
-      "notes": "Locked: AIM + ANET API (XML/JSON/SOAP) → direct custom REST. Compass: AIM x_ name-value posts have no VAS equivalent — rewrite to POST /pts/v2/payments; XML/JSON createTransactionRequest needs new shapes/status codes; SOAP ARB/CIM should rewrite to REST Payments + RBS + TMS rather than porting SOAP. Credentials move from merchantAuthentication in the body to HTTP headers.",
+      "notes": "Locked: AIM + ANET API (XML/JSON/SOAP) \u2192 direct custom REST. Compass: AIM x_ name-value posts have no VAS equivalent \u2014 rewrite to POST /pts/v2/payments; XML/JSON createTransactionRequest needs new shapes/status codes; SOAP ARB/CIM should rewrite to REST Payments + RBS + TMS rather than porting SOAP. Credentials move from merchantAuthentication in the body to HTTP headers.",
       "when_to_pick": {
         "unified_checkout": "Do not replace AIM with UC unless you are changing the product to hosted capture. AIM is a server API and stays on custom REST.",
         "flex": "Not the AIM destination. Flex is for browser card fields, not server charge/void/refund.",
         "webhooks_required": "Optional for request/response AIM today. Add Webhooks if you currently rely on Silent Post for settlement or auth-result jobs."
       },
       "anet_retired": [
-        "AIM x_ name-value posts (x_login, x_tran_key, x_type, x_amount, …)",
+        "AIM x_ name-value posts (x_login, x_tran_key, x_type, x_amount, \u2026)",
         "createTransactionRequest XML and JSON envelopes",
         "SOAP transaction / ARB / CIM endpoints",
         "merchantAuthentication.name and transactionKey inside the request body",
@@ -166,32 +257,41 @@
         "POST /pts/v2/payments/{id}/captures, /refunds, /reversals; POST /pts/v2/captures/{id}/voids",
         "clientReferenceInformation.code instead of refId (not a duplicate-charge lock by itself)",
         "Response id + status (AUTHORIZED, DECLINED, PENDING) instead of transId + responseCode",
-        "HTTP Signature or JWT headers; v-c-merchant-id is the transacting MID",
-        "SOAP ARB → /rbs/v1; SOAP CIM charge → TMS customer token on /pts/v2/payments"
+        "JWT headers; v-c-merchant-id is the transacting MID",
+        "SOAP ARB \u2192 /rbs/v1; SOAP CIM charge \u2192 TMS customer token on /pts/v2/payments"
       ],
       "auth_notes": {
-        "http_signature": "Replace API Login + Transaction Key with merchant ID + REST Key ID + shared secret. Sign host, v-c-date, request-target, digest, v-c-merchant-id. JSON only — no XML body.",
-        "jwt": "Authorization: Bearer signed JWT from P12. Required direction for MLE. Partners also send clientReferenceInformation.partner.solutionId and the transacting merchant on v-c-merchant-id."
+        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
       },
       "environments": {
-        "sandbox": "VAS CAS/sandbox host https://apitest.visaacceptance.com. Dual-run ANET sandbox XML stays on https://apitest.authorize.net/xml/v1/request.api. New sandbox REST keys; ANET sandbox login/key are not reused.",
-        "production": "VAS production host https://api.visaacceptance.com. Dual-run ANET production XML stays on https://api.authorize.net/xml/v1/request.api until cutover. Production REST keys. Never point CAS keys at the VAS live host."
+        "sandbox": "VAS Sandbox host https://apitest.visaacceptance.com. ANET sandbox XML stays on https://apitest.authorize.net/xml/v1/request.api. New sandbox REST keys; ANET sandbox login/key are not reused.",
+        "production": "VAS production host https://api.visaacceptance.com. ANET production XML stays on https://api.authorize.net/xml/v1/request.api while the old integration is being replaced. There is no dual run. Production REST keys. Never reuse Sandbox keys on Production."
       },
       "code_change_hints": {
         "hosted": "Keep hosted capture on UC/Flex if the shop also uses SIM/DPM. AIM rewrite is the server client, not the checkout widget.",
         "custom": "One gateway adapter: drop XML/SOAP builders, map sale/auth/capture/refund/void, store VAS ids, look up before retry on timeout. Official REST SDK preferred for signing."
       },
-      "do_not_duplicate": "Do not implement live Payments calls in this MCP. @visaacceptance/mcp covers live Invoicing and Pay by Link only — it is not a substitute for custom REST Payments guidance."
+      "do_not_duplicate": "Do not implement live Payments calls in this MCP. @visaacceptance/mcp covers live Invoicing and Pay by Link only \u2014 it is not a substitute for custom REST Payments guidance."
     },
     {
       "id": "invoicing_to_invoicing",
-      "anet": ["Invoicing", "Invoicing (Merchant Interface)"],
-      "vas": ["Invoicing"],
-      "vas_apis": ["invoicing"],
+      "anet": [
+        "Invoicing",
+        "Invoicing (Merchant Interface)"
+      ],
+      "vas": [
+        "Invoicing"
+      ],
+      "vas_apis": [
+        "invoicing"
+      ],
       "style": "hosted",
-      "compass_ids": ["invoicing"],
+      "compass_ids": [
+        "invoicing"
+      ],
       "effort": "Low",
-      "notes": "Locked: Invoicing → Invoicing (Visa Acceptance for SMB Portal + Invoicing API /invoicing/v2). Compass: on by default in new accounts; main work is moving open invoices, templates, branding, and reminders. Recreate open ANET invoices, then cancel the originals.",
+      "notes": "Locked: Invoicing \u2192 Invoicing (Visa Acceptance for SMB Portal + Invoicing API /invoicing/v2). Compass: on by default in new accounts; main work is moving open invoices, templates, branding, and reminders. Recreate open ANET invoices, then cancel the originals.",
       "when_to_pick": {
         "unified_checkout": "Not the invoicing destination. Use UC only if the merchant is abandoning invoices for on-site checkout.",
         "flex": "Not used for invoicing.",
@@ -208,11 +308,11 @@
         "Open-invoice move: recreate in VAS, then cancel the ANET invoice"
       ],
       "auth_notes": {
-        "http_signature": "Portal invoicing needs no API signing. Custom invoice automation signs /invoicing/v2 with HTTP Signature using sandbox or production REST keys.",
-        "jwt": "Same invoice APIs with JWT/P12 when the integration is JWT-based. Keep keys server-side."
+        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
       },
       "environments": {
-        "sandbox": "Create and send test invoices against VAS CAS/sandbox Portal + https://apitest.visaacceptance.com. Do not call VAS Invoicing on an Authorize.Net host.",
+        "sandbox": "Create and send test invoices against VAS Sandbox Portal + https://apitest.visaacceptance.com. Do not call VAS Invoicing on an Authorize.Net host.",
         "production": "VAS production Portal + https://api.visaacceptance.com. Do not mix sandbox invoice IDs into live books."
       },
       "code_change_hints": {
@@ -223,13 +323,25 @@
     },
     {
       "id": "simple_checkout_to_pay_by_link",
-      "anet": ["Simple Checkout", "Authorize.net Payment Button", "Payment Button"],
-      "vas": ["Pay by Link"],
-      "vas_apis": ["payment_links"],
+      "anet": [
+        "Simple Checkout",
+        "Authorize.net Payment Button",
+        "Payment Button"
+      ],
+      "vas": [
+        "Pay by Link"
+      ],
+      "vas_apis": [
+        "payment_links"
+      ],
       "style": "hosted",
-      "compass_ids": ["simple-checkout", "paylink", "int-paylink"],
+      "compass_ids": [
+        "simple-checkout",
+        "paylink",
+        "int-paylink"
+      ],
       "effort": "Low",
-      "notes": "Locked: Simple Checkout → Pay by Link (POST /ipl/v2/payment-links). Compass: recreate buttons/links/QR as Pay by Link (fixed or customer-set price); share as URL, QR, or HTML button. UC remains available later if a full cart/wallets checkout is needed — that is a later product choice, not a change to this lock.",
+      "notes": "Locked: Simple Checkout \u2192 Pay by Link (POST /ipl/v2/payment-links). Compass: recreate buttons/links/QR as Pay by Link (fixed or customer-set price); share as URL, QR, or HTML button. UC remains available later if a full cart/wallets checkout is needed \u2014 that is a later product choice, not a change to this lock.",
       "when_to_pick": {
         "unified_checkout": "Stay on Pay by Link for button/link/QR collection. Move to Unified Checkout later only if the merchant needs an on-site cart and wallets.",
         "flex": "Not the Simple Checkout destination.",
@@ -247,11 +359,11 @@
         "Optional Webhooks when a paid-link event must update the order"
       ],
       "auth_notes": {
-        "http_signature": "No-code Portal links need no API auth. API-created links sign /ipl/v2 with HTTP Signature.",
-        "jwt": "API-created links with JWT/P12. Same sandbox vs production key split as other REST calls."
+        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
       },
       "environments": {
-        "sandbox": "Mint test links on VAS CAS/sandbox against https://apitest.visaacceptance.com. Replace sandbox ANET buttons before production cutover. Do not mint VAS links against an Authorize.Net host.",
+        "sandbox": "Mint test links on VAS Sandbox against https://apitest.visaacceptance.com. Replace sandbox ANET buttons before production cutover. Do not mint VAS links against an Authorize.Net host.",
         "production": "VAS production links and QR codes on https://api.visaacceptance.com. Reprint or edit any QR/email that still points at Authorize.net."
       },
       "code_change_hints": {
@@ -262,14 +374,31 @@
     },
     {
       "id": "relay_response_to_uc_flex_webhooks",
-      "anet": ["Relay Response", "x_relay_url", "Relay URL"],
-      "vas": ["Unified Checkout", "Flex", "Webhooks"],
+      "anet": [
+        "Relay Response",
+        "x_relay_url",
+        "Relay URL"
+      ],
+      "vas": [
+        "Unified Checkout",
+        "Flex",
+        "Webhooks"
+      ],
       "vas_heading": "Unified Checkout or Flex and/or Webhooks",
-      "vas_apis": ["unified_checkout", "flex", "webhooks"],
+      "vas_apis": [
+        "unified_checkout",
+        "flex",
+        "webhooks"
+      ],
       "style": "hosted",
-      "compass_ids": ["sim", "int-checkout", "webhooks", "int-webhooks"],
+      "compass_ids": [
+        "sim",
+        "int-checkout",
+        "webhooks",
+        "int-webhooks"
+      ],
       "effort": "Medium",
-      "notes": "Locked: Relay Response → Unified Checkout or Flex and/or Webhooks. Replace browser relay return pages with UC/Flex completion and/or signed webhook subscriptions. Do not keep posting silent form fields to x_relay_url. Compass: Unified Checkout result events use unifiedCheckout and uc.orders.transactionresults.",
+      "notes": "Locked: Relay Response \u2192 Unified Checkout or Flex and/or Webhooks. Replace browser relay return pages with UC/Flex completion and/or signed webhook subscriptions. Do not keep posting silent form fields to x_relay_url. Official Unified Checkout event: uc.orders.transactionresults.",
       "when_to_pick": {
         "unified_checkout": "Use UC when Relay Response was the SIM success page after a hosted form. UC gives the browser a completion event and a server-readable result.",
         "flex": "Use Flex when Relay Response sat on a custom card page and you are keeping that page with Flex fields.",
@@ -284,33 +413,44 @@
       ],
       "replacements": [
         "UC or Flex completion callback / transient-token result on your return route",
-        "Webhook endpoint that verifies signatures (unifiedCheckout, payments.payments.accept, uc.orders.transactionresults)",
+        "Webhook endpoint that verifies signatures (uc.orders.transactionresults and official payment events)",
         "Server lookup of the VAS payment id before fulfill",
         "REST auth on session-create and any capture follow-up"
       ],
       "auth_notes": {
-        "http_signature": "Session create and webhook subscription APIs use HTTP Signature with the environment’s REST keys. Webhook receiver verifies the platform signature; it does not reuse the ANET MD5 hash.",
-        "jwt": "Same server calls with JWT/P12. Prefer JWT when MLE is in scope for webhook or payment payloads."
+        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
       },
       "environments": {
-        "sandbox": "Point sandbox UC/Flex and webhook URLs at a CAS-reachable HTTPS endpoint. VAS session and subscription APIs use https://apitest.visaacceptance.com with sandbox webhook secrets/keys.",
+        "sandbox": "Point sandbox UC/Flex and webhook URLs at a Sandbox-reachable HTTPS endpoint. VAS session and subscription APIs use https://apitest.visaacceptance.com with sandbox webhook secrets/keys.",
         "production": "Production return URLs, webhook URLs, and VAS production host https://api.visaacceptance.com. Separate signing keys. Do not leave x_relay_url live after cutover."
       },
       "code_change_hints": {
         "hosted": "Delete the Relay Response page handler. After UC/Flex success, confirm on the server. Subscribe to webhooks if orders fulfill without the shopper returning.",
-        "custom": "If Relay was only a redirect after AIM, replace with the Payments REST response plus optional webhooks — still no x_relay_url."
+        "custom": "If Relay was only a redirect after AIM, replace with the Payments REST response plus optional webhooks \u2014 still no x_relay_url."
       },
       "do_not_duplicate": "Do not add a live webhook-delivery product here. @visaacceptance/mcp is for Invoicing and Pay by Link, not a Relay Response emulator. This MCP only drafts the replacement."
     },
     {
       "id": "silent_post_to_webhooks",
-      "anet": ["Silent Post", "Silent Post URL", "x_silent_post_url"],
-      "vas": ["Webhooks"],
-      "vas_apis": ["webhooks"],
+      "anet": [
+        "Silent Post",
+        "Silent Post URL",
+        "x_silent_post_url"
+      ],
+      "vas": [
+        "Webhooks"
+      ],
+      "vas_apis": [
+        "webhooks"
+      ],
       "style": "custom",
-      "compass_ids": ["webhooks", "int-webhooks"],
+      "compass_ids": [
+        "webhooks",
+        "int-webhooks"
+      ],
       "effort": "Medium",
-      "notes": "Locked: Silent Post → Webhooks (notification subscriptions). Re-subscribe events, verify signatures server-side, use organizationId for routing and webhookId for deduplication; configure MLE where required. Compass event examples: payments.payments.accept, payments.refunds.accept, recurringBilling.subscriptions.create.",
+      "notes": "Locked: Silent Post \u2192 Webhooks (notification subscriptions). Re-subscribe events, verify signatures server-side, use organizationId for routing and webhookId for deduplication. Payment and Unified Checkout events require MLE. Official payment events include payments.authorization.status.accepted, payments.authorization.status.reviewed, payments.authorization.status.rejected, payments.authorization.status.partiallyApproved, payments.capture.status.accepted, payments.capture.status.updated. Unified Checkout event is uc.orders.transactionresults. Recurring success event is rbs.subscriptions.charge.created.",
       "when_to_pick": {
         "unified_checkout": "UC does not replace Silent Post. Checkout widgets still need Webhooks (or polling) for server-side paid events.",
         "flex": "Flex does not replace Silent Post.",
@@ -327,14 +467,14 @@
         "Notification subscription for the events you actually handle",
         "Signature verification on every delivery",
         "Dedup on webhookId; route on organizationId / merchant id",
-        "Map events such as payments.payments.accept and payments.refunds.accept"
+        "Subscribe to official VAS webhook events only: payments.authorization.status.accepted, payments.authorization.status.reviewed, payments.authorization.status.rejected, payments.authorization.status.partiallyApproved, payments.capture.status.accepted, payments.capture.status.updated, uc.orders.transactionresults, rbs.subscriptions.charge.created."
       ],
       "auth_notes": {
-        "http_signature": "Creating or updating webhook subscriptions is a signed REST call (HTTP Signature). Inbound deliveries are verified with the webhook signature scheme — not ANET Silent Post fields.",
-        "jwt": "Subscription management can use JWT/P12. MLE may apply to notification payloads; decrypt before parsing ids."
+        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
       },
       "environments": {
-        "sandbox": "Sandbox webhook URL must be reachable from VAS CAS. Manage subscriptions on https://apitest.visaacceptance.com with sandbox credentials. Test duplicate and bad-signature deliveries.",
+        "sandbox": "Sandbox webhook URL must be reachable from VAS Sandbox. Manage subscriptions on https://apitest.visaacceptance.com with sandbox credentials. Test duplicate and bad-signature deliveries.",
         "production": "Production webhook URL and keys on VAS production host https://api.visaacceptance.com. Disable the ANET Silent Post URL after the VAS subscription is verified."
       },
       "code_change_hints": {
@@ -346,104 +486,113 @@
   ],
   "auth_modes": [
     {
-      "id": "http_signature",
-      "label": "REST Shared Secret (HTTP Signature)",
-      "best_for": "Existing server-side integrations and quick sandbox POC",
-      "note": "Supported for guidance and dual-run; plan JWT migration by September 2026 for MLE readiness",
-      "credentials": ["VAS_SMB_MERCHANT_ID", "VAS_SMB_API_KEY_ID", "VAS_SMB_SECRET_KEY"]
-    },
-    {
       "id": "jwt",
-      "label": "REST Certificate (JWT)",
-      "best_for": "New integrations, MLE, longer-term production posture",
-      "note": "Preferred for greenfield; uses Key ID + .p12 (+ password)",
-      "credentials": ["VAS_SMB_MERCHANT_ID", "VAS_SMB_API_KEY_ID", "VAS_SMB_P12_PATH", "VAS_SMB_P12_PASSWORD"]
-    },
-    {
-      "id": "oauth",
-      "label": "OAuth 2.0",
-      "best_for": "Apps acting on behalf of individual merchants",
-      "note": "Partner/tech-partner flows; not the primary POC path",
-      "credentials": []
-    },
-    {
-      "id": "partner_solution_key",
-      "label": "Partner Solution Key",
-      "best_for": "Resellers managing merchant portfolios",
-      "note": "Include solutionId on payment requests; set merchant claims to transacting MID",
-      "credentials": ["VAS_SMB_SOLUTION_ID"]
+      "label": "JWT",
+      "best_for": "The authentication path for this guide",
+      "note": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide.",
+      "credentials": [
+        "VAS_SMB_MERCHANT_ID",
+        "VAS_SMB_API_KEY_ID",
+        "VAS_SMB_P12_PATH",
+        "VAS_SMB_P12_PASSWORD",
+        "VAS_SMB_SECRET_KEY"
+      ],
+      "forms": [
+        "P12 certificate",
+        "shared secret key pair",
+        "REST Client SDK"
+      ]
     }
   ],
   "anet_to_vas_mappings": [
     {
       "anet": "SIM / Hosted Payment Form (legacy)",
       "vas": "Unified Checkout or Flex",
-      "notes": "Locked: SIM → UC or Flex. Compass id=sim: replace fingerprinted hosted form posts with hosted checkout (UC session or Flex).",
-      "styles": ["hosted"],
+      "notes": "Locked: SIM \u2192 UC or Flex. Compass id=sim: replace fingerprinted hosted form posts with hosted checkout (UC session or Flex).",
+      "styles": [
+        "hosted"
+      ],
       "product_mapping_id": "sim_dpm_to_uc_flex",
       "compass_id": "sim"
     },
     {
       "anet": "DPM / Direct Post Method (legacy)",
       "vas": "Unified Checkout or Flex",
-      "notes": "Locked: DPM → UC or Flex. Compass id=dpm notes Microform as related tokenized-field option; locked MCP target remains UC or Flex.",
-      "styles": ["hosted"],
+      "notes": "Locked: DPM \u2192 UC or Flex. Compass id=dpm notes Microform as related tokenized-field option; locked MCP target remains UC or Flex.",
+      "styles": [
+        "hosted"
+      ],
       "product_mapping_id": "sim_dpm_to_uc_flex",
       "compass_id": "dpm"
     },
     {
       "anet": "AIM (Advanced Integration Method)",
       "vas": "Direct custom API REST (POST /pts/v2/payments)",
-      "notes": "Locked: AIM → custom REST. Compass id=aim: x_ name-value posts have no VAS equivalent — rewrite as REST payment calls.",
-      "styles": ["custom"],
+      "notes": "Locked: AIM \u2192 custom REST. Compass id=aim: x_ name-value posts have no VAS equivalent \u2014 rewrite as REST payment calls.",
+      "styles": [
+        "custom"
+      ],
       "product_mapping_id": "aim_anet_api_to_custom_rest",
       "compass_id": "aim"
     },
     {
       "anet": "ANET API (XML/JSON createTransactionRequest)",
       "vas": "Direct custom API REST (POST /pts/v2/payments)",
-      "notes": "Locked: ANET API XML/JSON → custom REST. Compass id=xml-json: new request shapes, status codes, decline reasons.",
-      "styles": ["custom"],
+      "notes": "Locked: ANET API XML/JSON \u2192 custom REST. Compass id=xml-json: new request shapes, status codes, decline reasons.",
+      "styles": [
+        "custom"
+      ],
       "product_mapping_id": "aim_anet_api_to_custom_rest",
       "compass_id": "xml-json"
     },
     {
       "anet": "SOAP API (ARB / CIM SOAP)",
       "vas": "Direct custom API REST (Payments, Recurring Billing, TMS)",
-      "notes": "Locked under ANET API → custom REST. Compass id=soap: rewrite to REST rather than porting SOAP.",
-      "styles": ["custom"],
+      "notes": "Locked under ANET API \u2192 custom REST. Compass id=soap: rewrite to REST rather than porting SOAP.",
+      "styles": [
+        "custom"
+      ],
       "product_mapping_id": "aim_anet_api_to_custom_rest",
       "compass_id": "soap"
     },
     {
       "anet": "Invoicing (Merchant Interface)",
       "vas": "Invoicing (SMB Portal + /invoicing/v2)",
-      "notes": "Locked: Invoicing → Invoicing. Compass id=invoicing: recreate open invoices/templates; cancel ANET originals after cutover.",
-      "styles": ["hosted"],
+      "notes": "Locked: Invoicing \u2192 Invoicing. Compass id=invoicing: recreate open invoices/templates; cancel ANET originals after cutover.",
+      "styles": [
+        "hosted"
+      ],
       "product_mapping_id": "invoicing_to_invoicing",
       "compass_id": "invoicing"
     },
     {
       "anet": "Simple Checkout / Payment Button",
       "vas": "Pay by Link (/ipl/v2)",
-      "notes": "Locked: Simple Checkout → Pay by Link. Compass id=simple-checkout / int-paylink: recreate buttons, links, QR; store hosted URL.",
-      "styles": ["hosted"],
+      "notes": "Locked: Simple Checkout \u2192 Pay by Link. Compass id=simple-checkout / int-paylink: recreate buttons, links, QR; store hosted URL.",
+      "styles": [
+        "hosted"
+      ],
       "product_mapping_id": "simple_checkout_to_pay_by_link",
       "compass_id": "simple-checkout"
     },
     {
       "anet": "Relay Response",
       "vas": "Unified Checkout or Flex and/or Webhooks",
-      "notes": "Locked: Relay Response → UC/Flex and/or Webhooks. Compass: SIM/hosted stacks used relay return URLs; move browser completion to UC/Flex and server notifies via webhooks.",
-      "styles": ["hosted", "custom"],
+      "notes": "Locked: Relay Response \u2192 UC/Flex and/or Webhooks. Compass: SIM/hosted stacks used relay return URLs; move browser completion to UC/Flex and server notifies via webhooks.",
+      "styles": [
+        "hosted",
+        "custom"
+      ],
       "product_mapping_id": "relay_response_to_uc_flex_webhooks",
       "compass_id": "webhooks"
     },
     {
       "anet": "Silent Post",
       "vas": "Webhooks (notification subscriptions)",
-      "notes": "Locked: Silent Post → Webhooks. Compass id=webhooks / int-webhooks: signed subscriptions; Unified Checkout result events use unifiedCheckout and uc.orders.transactionresults.",
-      "styles": ["custom"],
+      "notes": "Locked: Silent Post \u2192 Webhooks. Use official event names. Unified Checkout event: uc.orders.transactionresults. Payment events include payments.authorization.status.accepted.",
+      "styles": [
+        "custom"
+      ],
       "product_mapping_id": "silent_post_to_webhooks",
       "compass_id": "webhooks"
     },
@@ -451,40 +600,98 @@
       "anet": "Accept Hosted",
       "vas": "Unified Checkout",
       "notes": "Compass id=accept-hosted: capture context replaces getHostedPaymentPageRequest; aligns with hosted UC path (not a conflict with SIM/DPM lock).",
-      "styles": ["hosted"],
+      "styles": [
+        "hosted"
+      ],
       "compass_id": "accept-hosted"
     },
     {
       "anet": "Customer / CIM profiles / Customer Information Manager",
-      "vas": "TMS /tms/v2/customers and payment-instruments",
-      "notes": "Compass id=cim: Token Management Service replaces CIM; card move needs secure provider export/import",
-      "styles": ["custom"],
+      "vas": "TMS /tms/v2/customers and POST /tms/v2/customers/{customerTokenId}/payment-instruments",
+      "notes": "CIM best fit is the customer-scoped payment-instrument path. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need a manual per-merchant move. This guide does not invent those steps.",
+      "styles": [
+        "custom"
+      ],
       "compass_id": "cim"
     },
     {
       "anet": "Accept.js / Accept UI",
-      "vas": "Microform Integration or Unified Checkout (transient token)",
-      "notes": "Compass id=acceptjs: keeps PCI SAQ-A; token single-use. Prefer UC/Flex when migrating SIM/DPM stacks.",
-      "styles": ["hosted"],
+      "vas": "Unified Checkout (preferred Accept Hosted destination)",
+      "notes": "Unified Checkout is the preferred Accept Hosted destination. Reference Flex only when there is no other option. Sandbox scripts: https://jstest.authorize.net/v1/Accept.js and https://jstest.authorize.net/v3/AcceptUI.js. Production scripts: https://js.authorize.net/v1/Accept.js and https://js.authorize.net/v3/AcceptUI.js.",
+      "styles": [
+        "hosted"
+      ],
       "compass_id": "acceptjs"
     },
     {
       "anet": "Transaction reporting / unsettled",
-      "vas": "Transaction Search /tss/v2/searches",
-      "notes": "Query via TSS REST APIs",
-      "styles": ["custom"]
+      "vas": "Transaction Search POST /tss/v2/searches",
+      "notes": "First-class reporting move. Required search field is query. Authorize.Net requests include getSettledBatchListRequest, getTransactionListRequest, getUnsettledTransactionListRequest, and getTransactionDetailsRequest.",
+      "styles": [
+        "custom"
+      ]
     },
     {
       "anet": "API Login ID + Transaction Key",
-      "vas": "Merchant ID + REST Key ID + Shared Secret or P12",
-      "notes": "Create keys in Business Center → Settings → Integrations",
-      "styles": ["custom", "hosted"]
+      "vas": "Merchant ID + REST Key ID + JWT (P12, shared secret key pair, or REST Client SDK)",
+      "notes": "No Authorize.Net credential carries over. Create JWT keys for the VAS SMB account. Do not send SMB users to Business Center URLs. Sandbox portal: https://cte.acceptance.visa.com/. Production portal: https://acceptance.visa.com/.",
+      "styles": [
+        "custom",
+        "hosted"
+      ]
     },
     {
       "anet": "ARB subscriptions / Automatic Recurring Billing",
       "vas": "Subscription Billing /rbs/v1/*",
-      "notes": "Plans + subscriptions REST resources. Companion to custom REST; do not port SOAP ARB.",
-      "styles": ["custom"]
+      "notes": "Plans + subscriptions REST resources. Warning: existing ARB subscriptions need a manual per-merchant move. This guide does not invent those steps. Do not teach ARB numeric limits.",
+      "styles": [
+        "custom"
+      ]
+    },
+    {
+      "anet": "Reporting",
+      "vas": "Transaction Search POST /tss/v2/searches",
+      "notes": "First-class reporting move. Required search field is query. Authorize.Net requests include getSettledBatchListRequest, getTransactionListRequest, getUnsettledTransactionListRequest, and getTransactionDetailsRequest."
+    },
+    {
+      "anet": "ACH / eCheck",
+      "vas": "Follow the current integration: hosted checkout to Unified Checkout CHECK; direct API to POST /pts/v2/payments on the locked VAS hosts",
+      "notes": "Hosted path uses paymentType.name CHECK and a SEC code such as WEB. Direct debit uses paymentType.name check and POST /pts/v2/payments on https://apitest.visaacceptance.com in Sandbox and https://api.visaacceptance.com in Production. The path comes from the Cybersource-path eCheck debit page. The VAS-branded debit pages supply the fields. Do not copy hosts printed on the Cybersource-path page."
+    },
+    {
+      "anet": "Apple Pay",
+      "vas": "Follow the current integration: hosted checkout to Unified Checkout APPLEPAY; direct API to Apple Pay REST POST /pts/v2/payments",
+      "notes": "Direct Apple Pay authorization sets processingInformation.paymentSolution to 001 and sends the wallet payload in paymentInformation.fluidData."
+    },
+    {
+      "anet": "Google Pay",
+      "vas": "Follow the current integration: hosted checkout to Unified Checkout GOOGLEPAY; direct API to Google Pay REST POST /pts/v2/payments",
+      "notes": "Direct Google Pay authorization sets processingInformation.paymentSolution to 012 and paymentInformation.fluidData.value to the full wallet response."
+    },
+    {
+      "anet": "PayPal",
+      "vas": "Follow the current integration: hosted checkout to Unified Checkout PAYPAL; direct follow-on sale or capture on POST /pts/v2/payments",
+      "notes": "Developer Unified Checkout page includes PAYPAL. The docs.visaacceptance.com sessions page listed allowed payment types without PAYPAL. Cite the page that matches the path being described. Direct sale uses paymentType.name eWallet, method payPal, and action AP_SALE."
+    },
+    {
+      "anet": "3DS / Payer Auth",
+      "vas": "Follow the current integration: hosted checkout can run 3-D Secure in Unified Checkout; direct API uses payer-authentication endpoints then POST /pts/v2/payments",
+      "notes": "Direct path: POST /risk/v1/authentication-setups, POST /risk/v1/authentications, POST /risk/v1/authentication-results. Unified Checkout completeMandate consumerAuthentication 3DS applies to PANENTRY, Click to Pay, and Google Pay when Google did not authenticate."
+    },
+    {
+      "anet": "AVS",
+      "vas": "Card-payment field on the destination already chosen for that integration",
+      "notes": "AVS is not a separate destination. Billing address fields travel with the card payment. A successful wallet authorization example returns processorInformation.avs."
+    },
+    {
+      "anet": "CVV",
+      "vas": "Card-payment field on the destination already chosen for that integration",
+      "notes": "CVV is not a separate destination. Card security code is paymentInformation.card.securityCode on a direct card payment. Do not store the CVV after authorization."
+    },
+    {
+      "anet": "Authorize.Net webhooks",
+      "vas": "VAS Webhooks",
+      "notes": "Existing Authorize.Net webhooks move to VAS Webhooks, alongside Silent Post and Relay Response. Use only official product and event names. Payment and Unified Checkout events require MLE."
     }
   ],
   "apis": [
@@ -565,19 +772,25 @@
       "id": "unified_checkout",
       "name": "Unified Checkout",
       "base_path": "/uc/v1",
-      "key_endpoints": ["POST /uc/v1/sessions"]
+      "key_endpoints": [
+        "POST /uc/v1/sessions"
+      ]
     },
     {
       "id": "flex",
       "name": "Flex",
       "base_path": "/flex/v2",
-      "key_endpoints": ["GET /flex/v2/payment-details/{jti}"]
+      "key_endpoints": [
+        "GET /flex/v2/payment-details/{jti}"
+      ]
     },
     {
       "id": "microform",
       "name": "Microform",
       "base_path": "/microform/v2",
-      "key_endpoints": ["POST /microform/v2/sessions"]
+      "key_endpoints": [
+        "POST /microform/v2/sessions"
+      ]
     },
     {
       "id": "webhooks",
@@ -595,8 +808,13 @@
       "id": "hosted_relay_to_uc_flex_webhooks",
       "title": "Migrate Relay Response to UC/Flex and/or Webhooks",
       "style": "hosted",
-      "environments": ["sandbox", "production"],
-      "auth": ["jwt", "http_signature"],
+      "environments": [
+        "sandbox",
+        "production"
+      ],
+      "auth": [
+        "jwt"
+      ],
       "goal": "Replace Relay Response return URLs with Unified Checkout or Flex completion and/or webhook notifications",
       "product_mapping_id": "relay_response_to_uc_flex_webhooks"
     },
@@ -604,8 +822,13 @@
       "id": "custom_silent_post_to_webhooks",
       "title": "Migrate Silent Post to Webhooks",
       "style": "custom",
-      "environments": ["sandbox", "production"],
-      "auth": ["jwt", "http_signature"],
+      "environments": [
+        "sandbox",
+        "production"
+      ],
+      "auth": [
+        "jwt"
+      ],
       "goal": "Replace Silent Post URLs with signed VAS webhook subscriptions",
       "product_mapping_id": "silent_post_to_webhooks"
     },
@@ -613,8 +836,13 @@
       "id": "hosted_sim_dpm_to_uc_flex",
       "title": "Migrate SIM/DPM to Unified Checkout or Flex",
       "style": "hosted",
-      "environments": ["sandbox", "production"],
-      "auth": ["jwt", "http_signature"],
+      "environments": [
+        "sandbox",
+        "production"
+      ],
+      "auth": [
+        "jwt"
+      ],
       "goal": "Replace SIM/DPM hosted forms with Unified Checkout or Flex",
       "product_mapping_id": "sim_dpm_to_uc_flex"
     },
@@ -622,8 +850,13 @@
       "id": "hosted_simple_checkout_to_pay_by_link",
       "title": "Migrate Simple Checkout to Pay by Link",
       "style": "hosted",
-      "environments": ["sandbox", "production"],
-      "auth": ["jwt", "http_signature"],
+      "environments": [
+        "sandbox",
+        "production"
+      ],
+      "auth": [
+        "jwt"
+      ],
       "goal": "Replace Simple Checkout with Pay by Link",
       "product_mapping_id": "simple_checkout_to_pay_by_link"
     },
@@ -631,8 +864,13 @@
       "id": "hosted_invoicing",
       "title": "Migrate Invoicing to VAS Invoicing",
       "style": "hosted",
-      "environments": ["sandbox", "production"],
-      "auth": ["jwt", "http_signature"],
+      "environments": [
+        "sandbox",
+        "production"
+      ],
+      "auth": [
+        "jwt"
+      ],
       "goal": "Keep invoicing on VAS SMB Invoicing APIs (/invoicing/v2)",
       "product_mapping_id": "invoicing_to_invoicing"
     },
@@ -640,8 +878,13 @@
       "id": "custom_aim_anet_api_to_rest",
       "title": "Migrate AIM / ANET API to direct custom REST",
       "style": "custom",
-      "environments": ["sandbox", "production"],
-      "auth": ["jwt", "http_signature"],
+      "environments": [
+        "sandbox",
+        "production"
+      ],
+      "auth": [
+        "jwt"
+      ],
       "goal": "Replace AIM and ANET API (XML/JSON/SOAP) with direct custom Payments REST",
       "product_mapping_id": "aim_anet_api_to_custom_rest"
     },
@@ -649,24 +892,39 @@
       "id": "hosted_checkout_new",
       "title": "New hosted checkout (Unified Checkout / Flex)",
       "style": "hosted",
-      "environments": ["sandbox", "production"],
-      "auth": ["jwt", "http_signature"],
+      "environments": [
+        "sandbox",
+        "production"
+      ],
+      "auth": [
+        "jwt"
+      ],
       "goal": "Stand up a browser-hosted capture with server session create + payment confirm"
     },
     {
       "id": "custom_cim_to_tms",
       "title": "Migrate CIM profiles to TMS",
       "style": "custom",
-      "environments": ["sandbox", "production"],
-      "auth": ["jwt", "http_signature"],
+      "environments": [
+        "sandbox",
+        "production"
+      ],
+      "auth": [
+        "jwt"
+      ],
       "goal": "Replace customer profile IDs with TMS customers / instruments / tokens"
     },
     {
       "id": "custom_arb_to_rbs",
       "title": "Migrate ARB to Subscription Billing (RBS)",
       "style": "custom",
-      "environments": ["sandbox", "production"],
-      "auth": ["jwt", "http_signature"],
+      "environments": [
+        "sandbox",
+        "production"
+      ],
+      "auth": [
+        "jwt"
+      ],
       "goal": "Replace ARB subscription create/update with /rbs/v1 plans and subscriptions"
     }
   ],
@@ -675,9 +933,6 @@
       "description": "Minimal payment authorization sketch (placeholders only)",
       "language_default": "python"
     },
-    "http_signature_headers": {
-      "description": "HTTP Signature header construction outline (no secrets)"
-    },
     "jwt_auth": {
       "description": "JWT / P12 authentication outline (no secrets)"
     },
@@ -685,7 +940,369 @@
       "description": "How to attach clientReferenceInformation.partner.solutionId"
     },
     "environment_switch": {
-      "description": "Sandbox/CAS vs production host and key separation"
+      "description": "Sandbox vs production host and key separation"
+    }
+  },
+  "out_of_scope_auth": {
+    "http_signature": "HTTP Signature is out of this guide. Do not offer it, and do not teach v-c-date as a header.",
+    "oauth": "OAuth is excluded for now."
+  },
+  "companion_mappings": [
+    {
+      "anet": "Reporting",
+      "vas": "Transaction Search POST /tss/v2/searches",
+      "notes": "First-class reporting move. Authorize.Net requests include getSettledBatchListRequest, getTransactionListRequest, getUnsettledTransactionListRequest, and getTransactionDetailsRequest. Required search field is query."
+    },
+    {
+      "anet": "ACH / eCheck",
+      "vas": "Follow the current integration: hosted checkout to Unified Checkout CHECK; direct API to POST /pts/v2/payments on the locked VAS hosts",
+      "notes": "Hosted path uses paymentType.name CHECK and a SEC code such as WEB. Direct debit uses paymentType.name check and POST /pts/v2/payments on https://apitest.visaacceptance.com in Sandbox and https://api.visaacceptance.com in Production. The path comes from the Cybersource-path eCheck debit page. The VAS-branded debit pages supply the fields. Do not copy hosts printed on the Cybersource-path page."
+    },
+    {
+      "anet": "Apple Pay",
+      "vas": "Follow the current integration: hosted checkout to Unified Checkout APPLEPAY; direct API to Apple Pay REST POST /pts/v2/payments",
+      "notes": "Direct Apple Pay authorization sets processingInformation.paymentSolution to 001 and sends the wallet payload in paymentInformation.fluidData."
+    },
+    {
+      "anet": "Google Pay",
+      "vas": "Follow the current integration: hosted checkout to Unified Checkout GOOGLEPAY; direct API to Google Pay REST POST /pts/v2/payments",
+      "notes": "Direct Google Pay authorization sets processingInformation.paymentSolution to 012 and paymentInformation.fluidData.value to the full wallet response."
+    },
+    {
+      "anet": "PayPal",
+      "vas": "Follow the current integration: hosted checkout to Unified Checkout PAYPAL; direct follow-on sale or capture on POST /pts/v2/payments",
+      "notes": "Developer Unified Checkout page includes PAYPAL. The docs.visaacceptance.com sessions page listed allowed payment types without PAYPAL. Cite the page that matches the path being described. Direct sale uses paymentType.name eWallet, method payPal, and action AP_SALE."
+    },
+    {
+      "anet": "3DS / Payer Auth",
+      "vas": "Follow the current integration: hosted checkout can run 3-D Secure in Unified Checkout; direct API uses payer-authentication endpoints then POST /pts/v2/payments",
+      "notes": "Direct path: POST /risk/v1/authentication-setups, POST /risk/v1/authentications, POST /risk/v1/authentication-results. Unified Checkout completeMandate consumerAuthentication 3DS applies to PANENTRY, Click to Pay, and Google Pay when Google did not authenticate."
+    },
+    {
+      "anet": "AVS",
+      "vas": "Card-payment field on the destination already chosen for that integration",
+      "notes": "AVS is not a separate destination. Billing address fields travel with the card payment. A successful wallet authorization example returns processorInformation.avs."
+    },
+    {
+      "anet": "CVV",
+      "vas": "Card-payment field on the destination already chosen for that integration",
+      "notes": "CVV is not a separate destination. Card security code is paymentInformation.card.securityCode on a direct card payment. Do not store the CVV after authorization."
+    },
+    {
+      "anet": "Authorize.Net webhooks",
+      "vas": "VAS Webhooks",
+      "notes": "Existing Authorize.Net webhooks move to VAS Webhooks, alongside Silent Post and Relay Response. Use only official product and event names. Payment and Unified Checkout events require MLE."
+    }
+  ],
+  "host_inventory": {
+    "labels": [
+      "Production",
+      "Sandbox"
+    ],
+    "anet_api": {
+      "production": "https://api.authorize.net/xml/v1/request.api",
+      "sandbox": "https://apitest.authorize.net/xml/v1/request.api"
+    },
+    "vas_api": {
+      "sandbox": "https://apitest.visaacceptance.com",
+      "production": "https://api.visaacceptance.com"
+    },
+    "vas_smb_portals": {
+      "vas_smb_sandbox": "https://cte.acceptance.visa.com/",
+      "vas_smb_production": "https://acceptance.visa.com/"
+    },
+    "anet_forms_and_scripts": {
+      "sandbox_form_post": "https://test.authorize.net/gateway/transact.dll",
+      "production_form_post": "https://secure.authorize.net/gateway/transact.dll",
+      "accept_hosted_sandbox": "https://test.authorize.net/payment/payment",
+      "accept_hosted_production": "https://accept.authorize.net/payment/payment",
+      "accept_customer_sandbox": "https://test.authorize.net/customer/",
+      "accept_customer_production": "https://accept.authorize.net/customer/",
+      "accept_js_sandbox": "https://jstest.authorize.net/v1/Accept.js",
+      "accept_ui_sandbox": "https://jstest.authorize.net/v3/AcceptUI.js",
+      "accept_js_production": "https://js.authorize.net/v1/Accept.js",
+      "accept_ui_production": "https://js.authorize.net/v3/AcceptUI.js"
+    },
+    "anet_webhook_management": {
+      "sandbox": "POST https://apitest.authorize.net/rest/v1/webhooks",
+      "production": "POST https://api.authorize.net/rest/v1/webhooks",
+      "production_label": "Live host api.authorize.net plus the printed Sandbox path /rest/v1/webhooks"
+    },
+    "notes": [
+      "API hosts and portal URLs are different. Do not send VAS SMB users to Business Center URLs.",
+      "JSON and XML share the locked Authorize.Net API hosts. JSON uses application/json. XML uses text/xml.",
+      "secure2.authorize.net is not a host this guide uses.",
+      "Authorize.Net webhook management uses the printed Sandbox URL POST https://apitest.authorize.net/rest/v1/webhooks. Production webhook management is POST https://api.authorize.net/rest/v1/webhooks, labeled as the live host api.authorize.net plus the printed Sandbox path /rest/v1/webhooks. The webhook page does not print that production URL as one string."
+    ]
+  },
+  "response_codes": {
+    "source": "https://developer.visaacceptance.com/api/reference/response-codes.html",
+    "download": "https://developer.visaacceptance.com/content/dam/cybsdeveloper2021/responsecode.json",
+    "payment_decline_status": "DECLINED",
+    "anet_success": "resultCode Ok and responseCode 1",
+    "best_supported_map": [
+      "Authorize.Net success responseCode 1 maps to Visa Acceptance status AUTHORIZED.",
+      "Authorize.Net decline maps to Visa Acceptance status DECLINED on the response-code page.",
+      "Authorize.Net responseCode 4 stays unpaired as an API crosswalk. Describe each published held-for-review label separately. Do not call those labels an official pairing.",
+      "Authorize.Net responseCode 4 is Held for Review. Accept Hosted uses responseCode 4 when an AFDS filter holds the transaction. The fraud webhook net.authorize.payment.fraud.held carries responseCode 4.",
+      "Visa Acceptance Payment Center status Held for Review requires fraud review. That portal status is not an API pairing for responseCode 4. Source: https://docs.visaacceptance.com/experience/merchant/payments/payments-vassmb/transactions-payments-vassmb/",
+      "Visa Acceptance webhook event payments.authorization.status.reviewed carries status AUTHORIZED_PENDING_REVIEW. The response-code download includes AUTHORIZED_PENDING_REVIEW rows. Those labels are not an official crosswalk to Authorize.Net responseCode 4.",
+      "The payment-card tutorial lists response codes 1 Approved, 2 Declined, 3 Error, and 4 Held for Review. The response-code table says reason codes 3 and 4 are declined. Those two Authorize.Net pages disagree."
+    ],
+    "payment": [
+      {
+        "http": "201",
+        "status": "AUTHORIZED",
+        "reason": "N/A",
+        "message": "Successful transaction."
+      },
+      {
+        "http": "201",
+        "status": "PARTIAL_AUTHORIZED",
+        "reason": "N/A",
+        "message": "Partial amount was approved."
+      },
+      {
+        "http": "201",
+        "status": "AUTHORIZED_PENDING_REVIEW",
+        "reason": "AVS_FAILED",
+        "message": "The authorization request was approved by the issuing bank but declined by CyberSource because it\ndid not pass the Address Verification Service (AVS) check."
+      },
+      {
+        "http": "201",
+        "status": "AUTHORIZED_PENDING_REVIEW",
+        "reason": "CONTACT_PROCESSOR",
+        "message": "The issuing bank has questions about the request. You do not receive an authorization code\nprogrammatically, but you might receive one verbally by calling the processor."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "EXPIRED_CARD",
+        "message": "Expired card. You might also receive this if the expiration date you provided does not match the date the\nissuing bank has on file.\n\nNote: The ccCreditService does not check the expiration date; instead, it passes the request to the payment\nprocessor. If the payment processor allows issuance of credits to expired cards, CyberSource does not limit this\nfunctionality."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "PROCESSOR_DECLINED",
+        "message": "General decline of the card. No other information provided by the issuing bank."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "PROCESSOR_ERROR",
+        "message": "Unauthorized Transaction: Pick up card"
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "INSUFFICIENT_FUND",
+        "message": "Insufficient funds in the account."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "STOLEN_LOST_CARD",
+        "message": "Stolen or lost card."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "ISSUER_UNAVAILABLE",
+        "message": "Issuing bank unavailable."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "UNAUTHORIZED_CARD",
+        "message": "Inactive card or card not authorized for card-not-present transactions."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "CVN_NOT_MATCH",
+        "message": "Card verification number (CVN) did not match."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "EXCEEDS_CREDIT_LIMIT",
+        "message": "The card has reached the credit limit."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "INVALID_CVN",
+        "message": "Invalid Card Verification Number (CVN)."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "DECLINED_CHECK",
+        "message": "Generic Decline."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "BLACKLISTED_CUSTOMER",
+        "message": "For eCheck payment, the customer matched an entry on the processor's negative file."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "SUSPENDED_ACCOUNT",
+        "message": "For eCheck payment, Customer's account is frozen."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "PAYMENT_REFUSED",
+        "message": "Decline - (A) Merchant account or payer\u2019s account is not set up to process such transactions. (B) Insufficient\nfunds in the payer\u2019s funding source associated with the account, or transaction declined by bank. (C) A\nparticular action is not permitted, for example: capture refused, or the authorization has already been\ncaptured. (D) Fraud setting for the seller is blocking such payments."
+      },
+      {
+        "http": "201",
+        "status": "AUTHORIZED_PENDING_REVIEW",
+        "reason": "CV_FAILED",
+        "message": "The authorization request was approved by the issuing bank but declined by CyberSource because it\ndid not pass the card verification number (CVN) check."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "INVALID_ACCOUNT",
+        "message": "Invalid account number."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "GENERAL_DECLINE",
+        "message": "General decline by the processor."
+      },
+      {
+        "http": "201",
+        "status": "INVALID_REQUEST",
+        "reason": "INVALID_MERCHANT_CONFIGURATION",
+        "message": "There is a problem with your CyberSource merchant configuration."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "BOLETO_DECLINED",
+        "message": "The boleto request was declined by your processor."
+      },
+      {
+        "http": "201",
+        "status": "SERVER_ERROR",
+        "reason": "PROCESSOR_TIMEOUT",
+        "message": "The request was received, but there was a timeout at the payment processor."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "DEBIT_CARD_USAGE_LIMIT_EXCEEDED",
+        "message": "The Pinless Debit card's use frequency or maximum amount per use has been exceeded."
+      },
+      {
+        "http": "201",
+        "status": "AUTHORIZED_RISK_DECLINED",
+        "reason": "SCORE_EXCEEDS_THRESHOLD",
+        "message": "Soft Decline - Fraud score exceeds threshold."
+      },
+      {
+        "http": "201",
+        "status": "PENDING_AUTHENTICATION",
+        "reason": "CONSUMER_AUTHENTICATION_REQUIRED",
+        "message": "The cardholder is enrolled in [[payerAuthentication]]. Please authenticate the cardholder before continuing with the transaction."
+      },
+      {
+        "http": "201",
+        "status": "DECLINED",
+        "reason": "CONSUMER_AUTHENTICATION_FAILED",
+        "message": "Encountered a [[payerAuthentication]] problem. Payer could not be authenticated."
+      },
+      {
+        "http": "201",
+        "status": "AUTHORIZED_PENDING_REVIEW",
+        "reason": "DECISION_PROFILE_REVIEW",
+        "message": "The order is marked for review by [[decisionManager]]"
+      },
+      {
+        "http": "201",
+        "status": "AUTHORIZED_RISK_DECLINED",
+        "reason": "DECISION_PROFILE_REJECT",
+        "message": "The order has been rejected by [[decisionManager]]"
+      },
+      {
+        "http": "400",
+        "status": "INVALID_REQUEST",
+        "reason": "MISSING_FIELD",
+        "message": "The request is missing one or more fields."
+      },
+      {
+        "http": "400",
+        "status": "INVALID_REQUEST",
+        "reason": "INVALID_DATA",
+        "message": "One or more fields in the request contains invalid data."
+      },
+      {
+        "http": "400",
+        "status": "INVALID_REQUEST",
+        "reason": "DUPLICATE_REQUEST",
+        "message": "The merchantReferenceCode sent with this authorization request matches the merchantReferenceCode of another\nauthorization request that you sent in the last 15 minutes."
+      },
+      {
+        "http": "400",
+        "status": "INVALID_REQUEST",
+        "reason": "CARD_TYPE_NOT_ACCEPTED",
+        "message": "The card type is not accepted by the payment processor."
+      },
+      {
+        "http": "400",
+        "status": "INVALID_REQUEST",
+        "reason": "PROCESSOR_UNAVAILABLE",
+        "message": "Processor failure."
+      },
+      {
+        "http": "400",
+        "status": "INVALID_REQUEST",
+        "reason": "INVALID_AMOUNT",
+        "message": "The requested transaction amount must match the previous transaction amount."
+      },
+      {
+        "http": "400",
+        "status": "INVALID_REQUEST",
+        "reason": "INVALID_CARD_TYPE",
+        "message": "The card type sent is invalid or does not correlate with the credit card number."
+      },
+      {
+        "http": "502",
+        "status": "SERVER_ERROR",
+        "reason": "SYSTEM_ERROR",
+        "message": "General system failure."
+      },
+      {
+        "http": "502",
+        "status": "SERVER_ERROR",
+        "reason": "SERVER_TIMEOUT",
+        "message": "The request was received but there was a server timeout. This error does not include timeouts between the client\nand the server."
+      },
+      {
+        "http": "502",
+        "status": "SERVER_ERROR",
+        "reason": "SERVICE_TIMEOUT",
+        "message": "The request was received, but a service did not finish running in time."
+      },
+      {
+        "http": "502",
+        "status": "SERVER_ERROR",
+        "reason": "INVALID_OR_MISSING_CONFIG",
+        "message": "Error - Invalid or missing merchant configuration"
+      }
+    ],
+    "other_success_statuses": {
+      "Capture": "PENDING",
+      "Reversal": "REVERSED",
+      "Refund": "PENDING",
+      "Credit": "PENDING",
+      "Void": "VOIDED"
     }
   }
 }

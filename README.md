@@ -1,34 +1,36 @@
 # ANET → VAS SMB Guidance/Blueprint MCP
 
-Local **Model Context Protocol** server that helps AI assistants **draft blueprints/guides** and **concrete code-change suggestions** for migrating or building integrations from **Authorize.Net (ANET)** to **Visa Acceptance Solutions for SMB**.
+Local **Model Context Protocol** server that helps AI assistants **draft blueprints/guides** and **concrete code-change suggestions** for moving integrations from **Authorize.Net (ANET)** to **Visa Acceptance Solutions for SMB**.
 
 Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersource-developer-mcp): Python **FastMCP**, **stdio**, light deps (`mcp`, `requests`), env-based config (no secrets in repo).
 
-**Primary product:** guidance — not live transaction execution.
+**Primary product:** guidance — not live transaction execution. There is no dual run.
 
-## What it does (0.3.1)
+## What it does (0.4.0 prototype)
 
 | Tool | Purpose |
 |------|---------|
 | `get_integration_overview` | Platform briefing + workflow |
-| `get_product_mapping_table` | Locked destinations plus pick rules, retired ANET pieces, replacements, auth, env, hosted/custom hints, `@visaacceptance/mcp` non-duplication |
+| `get_product_mapping_table` | Locked destinations plus products that follow the current integration |
 | `list_blueprints` | Curated hosted/custom blueprints |
-| `draft_integration_blueprint` | Markdown blueprint for a style/env/auth/focus |
+| `draft_integration_blueprint` | Markdown blueprint for a style/env/JWT form/focus |
 | `suggest_code_changes` | File-level change suggestions |
-| `get_environment_guide` | ANET XML hosts and VAS sandbox/CAS vs production |
+| `get_environment_guide` | ANET XML hosts and VAS Sandbox vs Production hosts and portals |
+| `get_host_inventory` | One Production/Sandbox inventory of API hosts, portals, Accept.js URLs, and Authorize.Net webhook management URLs |
+| `get_response_code_guide` | Testing outcomes from the official response-code page. Payment decline status is `DECLINED`. Held-for-review labels are described separately and are not an official pairing |
 | `get_integration_style_guide` | Hosted vs custom |
 | `list_vas_smb_apis` | Curated API catalog |
-| `map_anet_concept` | SIM/DPM/AIM/… → VAS with the same mapping depth as the table |
-| `get_field_map` | ANET fields → VAS fields (SIM/DPM, AIM/API, Relay, Silent Post, Invoicing, Simple Checkout, CIM, ARB) |
-| `get_integration_flow` | Step flows on sandbox/CAS or production (UC, Flex, custom REST, CIM→TMS, ARB→RBS, webhooks; Pay by Link/Invoicing pointers) |
+| `map_anet_concept` | SIM/DPM/AIM/… → VAS with mapping depth |
+| `get_field_map` | ANET fields → VAS fields, including Reporting, ACH/eCheck, wallets, PayPal, 3DS, AVS, CVV |
+| `get_integration_flow` | Step flows on Sandbox or Production |
 | `get_api_sample` | Minimal request/response samples with placeholders only |
-| `get_auth_guidance` | **JWT and HTTP Signature**: headers/claims, digest, clock skew, common 401 causes |
+| `get_auth_guidance` | **JWT only**: P12, shared secret key pair, or REST Client SDK. MLE shapes without crypto samples |
 | `troubleshoot_integration` | Wrong host, auth mismatch, webhook signature, capture-context expiry, Flex vs UC |
-| `get_migration_checklist` | Modify-existing vs build-new, sandbox-then-production cutover |
+| `get_migration_checklist` | Modify-existing vs build-new, Sandbox-then-Production cutover |
 | `get_code_template` | Placeholder sketches (env names only) |
 | `check_credential_status` | Optional env presence helper |
 
-Required assistant order: `map_anet_concept` → `get_field_map` → `get_integration_flow` → `draft_integration_blueprint` → `suggest_code_changes`. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence.
+Required assistant order: `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_api_sample` → `draft_integration_blueprint` → `suggest_code_changes`. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence.
 
 ### Locked product mappings
 
@@ -41,14 +43,23 @@ Required assistant order: `map_anet_concept` → `get_field_map` → `get_integr
 | Relay Response | Unified Checkout or Flex and/or Webhooks |
 | Silent Post | Webhooks |
 
-Each locked path also returns: when to pick UC vs Flex (and when Webhooks are required with Relay Response); ANET pieces that go away; replacements; JWT and HTTP Signature notes; VAS sandbox/CAS (`https://apitest.visaacceptance.com`) vs VAS production (`https://api.visaacceptance.com`); hosted vs custom code-change hints; and a reminder not to duplicate `@visaacceptance/mcp` for Invoicing / Pay by Link.
+Unified Checkout is the preferred hosted destination. Reference Flex only when there is no other option.
 
-ANET XML hosts stay separate: production `https://api.authorize.net/xml/v1/request.api`, sandbox `https://apitest.authorize.net/xml/v1/request.api`. The prefix `apitest` is shared and is not a VAS-only alias.
+Additional products follow the current integration: Payments, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, and CVV. Hosted checkout goes to Unified Checkout. A direct API goes to the matching REST path. AVS and CVV stay on that card-payment path.
+
+ANET XML hosts stay separate: Production `https://api.authorize.net/xml/v1/request.api`, Sandbox `https://apitest.authorize.net/xml/v1/request.api`. The prefix `apitest` is shared and is not a VAS-only alias. Direct eCheck debit uses `POST /pts/v2/payments` on the locked VAS hosts. Authorize.Net webhook management uses Sandbox `POST https://apitest.authorize.net/rest/v1/webhooks` and Production `POST https://api.authorize.net/rest/v1/webhooks`.
+
+Official docs:
+
+- Authorize.Net: https://developer.authorize.net
+- VAS: https://docs.visaacceptance.com/vas/experience/
+- VAS SMB: https://docs.visaacceptance.com/smb/experience/
+- Response codes: https://developer.visaacceptance.com/api/reference/response-codes.html
 
 ## Run and test
 
 Step-by-step Windows guide: **[`docs/run-and-test.md`](docs/run-and-test.md)**  
-(prerequisites, editable venv, Cursor MCP reload, Cursor smoke, unittest/smoke, AIM CAS placeholders, expected pass/fail, what is not published yet).
+(prerequisites, editable venv, Cursor MCP reload, Cursor smoke, unittest/smoke, AIM Sandbox placeholders, expected pass/fail, what is not published yet).
 
 ## Quick start (light POC)
 
@@ -70,13 +81,13 @@ Guidance tools need **no credentials**. Copy `.env.example` only when documentin
 
 Optional broader smoke: `.\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py`
 
-AIM CAS spot-check example (placeholders only, no live POST): `examples/aim-cas-spot-check/README.md`
+AIM Sandbox spot-check example (placeholders only, no live POST): `examples/aim-cas-spot-check/README.md`
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\spot_check_aim_cas.py
 ```
 
-That gate fails while placeholders remain and never sends a CAS payment.
+That gate fails while placeholders remain and never sends a Sandbox payment.
 
 ### Cursor MCP config (Windows)
 
@@ -86,16 +97,20 @@ Open this repo root in Cursor → **Customize → MCPs** → enable **`anet-vas-
 
 ## Environments & styles
 
-- **VAS CAS/sandbox** (`https://apitest.visaacceptance.com`) and **VAS production** (`https://api.visaacceptance.com`) via `VAS_SMB_RUN_ENVIRONMENT`
-- **ANET sandbox** (`https://apitest.authorize.net/xml/v1/request.api`) and **ANET production** (`https://api.authorize.net/xml/v1/request.api`) for dual-run XML only
-- **Hosted** (UC / Microform / Pay by Link / Invoicing) and **custom** (direct REST)
+- **VAS Sandbox** (`https://apitest.visaacceptance.com`) and **VAS Production** (`https://api.visaacceptance.com`) via `VAS_SMB_RUN_ENVIRONMENT`
+- **VAS SMB portals**: Sandbox `https://cte.acceptance.visa.com/`, Production `https://acceptance.visa.com/`
+- **ANET Sandbox** (`https://apitest.authorize.net/xml/v1/request.api`) and **ANET Production** (`https://api.authorize.net/xml/v1/request.api`) name the old XML hosts only
+- **Hosted** (Unified Checkout first, Pay by Link, Invoicing) and **custom** (direct REST)
 
 ## Auth
 
-Supports guidance for **both**:
+JWT only. Three forms stay available:
 
-- HTTP Signature (shared secret) — fast sandbox POC
-- JWT (certificate / P12) — preferred for new / MLE-ready work
+- P12 certificate
+- shared secret key pair
+- REST Client SDK
+
+HTTP Signature is out of this guide. Finish the JWT and MLE update by March 2027. Treat Optional request and response MLE as required.
 
 ## Layout
 
@@ -106,7 +121,7 @@ src/anet_vas_smb_mcp/
   config/guidance_catalog.json   # field maps, flows, samples, troubleshooting
   prompts/
   tools/                    # migration + blueprint (+ credential helper)
-  services/                 # JWT + HTTP Signature guidance helpers
+  services/                 # JWT guidance helpers
 skills/
 tests/                        # stdlib unittest, no network / no secrets
 ```

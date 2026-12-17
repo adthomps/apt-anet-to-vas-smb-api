@@ -22,7 +22,6 @@ SCAN_FILES = (
     "placeholders.json",
     "retired-aim-request.json",
     "request.payment.json",
-    "headers.http-signature.json",
     "headers.jwt.json",
     "response.success.json",
     "response.declined.json",
@@ -49,14 +48,14 @@ def _iter_example_text(example_dir: Path) -> list[tuple[str, str]]:
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if any(flag in argv for flag in LIVE_FLAGS):
-        print("FAIL: live CAS send is disabled in this example.")
+        print("FAIL: live Sandbox send is disabled in this example.")
         print("This script never POSTs /pts/v2/payments.")
-        print("Adam must later say to enable a live CAS request.")
+        print("A later live Sandbox request is out of this prototype.")
         print("No live request was sent.")
         return 2
 
     parser = argparse.ArgumentParser(
-        description="Check the AIM CAS example for leftover placeholders. Does not send a request."
+        description="Check the AIM Sandbox example for leftover placeholders. Does not send a request."
     )
     parser.add_argument(
         "--dir",
@@ -77,9 +76,9 @@ def main(argv: list[str] | None = None) -> int:
 
     joined = "\n".join(text for _, text in texts)
     if CAS_HOST not in joined:
-        failures.append(f"CAS host {CAS_HOST} is missing")
+        failures.append(f"Sandbox host {CAS_HOST} is missing")
     if CAS_HOSTNAME not in joined:
-        failures.append(f"CAS hostname {CAS_HOSTNAME} is missing")
+        failures.append(f"Sandbox hostname {CAS_HOSTNAME} is missing")
     for marker in PRODUCTION_MARKERS:
         if marker in joined:
             failures.append(f"production host marker present: {marker}")
@@ -98,13 +97,13 @@ def main(argv: list[str] | None = None) -> int:
         if hits:
             remaining.append(f"{token} in {', '.join(hits)}")
 
-    print("AIM CAS spot-check gate")
+    print("AIM Sandbox spot-check gate")
     print(f"- Directory: {example_dir}")
     print(f"- Required host: {CAS_HOST}")
     print("- Live POST: disabled")
 
     if remaining:
-        print("FAIL: placeholders are still present. Replace them in a local copy before any later CAS call.")
+        print("FAIL: placeholders are still present. Replace them in a local copy before any later Sandbox call.")
         for item in remaining:
             print(f"  - {item}")
         failures.append("placeholders remain")
@@ -116,8 +115,8 @@ def main(argv: list[str] | None = None) -> int:
         print("No live request was sent.")
         return 1
 
-    print("PASS: placeholders replaced and CAS host is the only API host in this copy.")
-    print("No live request was sent. Wait until Adam authorizes a CAS POST.")
+    print("PASS: placeholders replaced and Sandbox host is the only API host in this copy.")
+    print("No live request was sent. This prototype does not authorize a Sandbox POST.")
     return 0
 
 
