@@ -26,6 +26,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `list_vas_smb_apis` | Curated API catalog |
 | `map_anet_concept` | SIM/DPM/AIM/… → VAS with mapping depth |
 | `get_field_map` | ANET fields → VAS fields, including Reporting, ACH/eCheck, wallets, PayPal, 3DS, AVS, CVV |
+| `get_catalog_endpoint` | Required and optional properties for a catalog path this MCP already names, with source stamps and official hubs. Missing merchant values stay questions |
 | `get_integration_flow` | Step flows on Sandbox or Production |
 | `get_api_sample` | Minimal request/response samples with placeholders only |
 | `get_auth_guidance` | **JWT only**: setup steps for P12, shared secret key pair, or REST Client SDK after that form is answered. Unanswered `jwt` asks. REST Client SDK install and config wait for `rest_sdk`. MLE shapes without crypto samples |

@@ -58,6 +58,7 @@ def main() -> int:
     tool_names = sorted(mcp._tool_manager._tools.keys())  # noqa: SLF001
     required_tools = [
         "get_field_map",
+        "get_catalog_endpoint",
         "get_integration_flow",
         "get_api_sample",
         "troubleshoot_integration",
@@ -855,6 +856,42 @@ def main() -> int:
         and "4111111111111111" not in leftover,
         leftover[:200],
     )
+
+    uc_endpoint = c.get_catalog_endpoint("POST /uc/v1/sessions")
+    check(
+        "get_catalog_endpoint:uc_session",
+        "allowedPaymentTypes" in uc_endpoint
+        and "clientVersion" in uc_endpoint
+        and "required by this guide" in uc_endpoint
+        and "https://developer.authorize.net" in uc_endpoint
+        and "https://docs.visaacceptance.com/vas/experience/" in uc_endpoint
+        and "https://docs.visaacceptance.com/smb/experience/" in uc_endpoint
+        and "Do not copy the minimum example" in uc_endpoint
+        and '"targetOrigins": ["http://localhost:8080"]' not in uc_endpoint
+        and "Ready for coding start: `no`" in uc_endpoint,
+        uc_endpoint[:200],
+    )
+
+    unknown_endpoint = c.get_catalog_endpoint("POST /invented/path")
+    check(
+        "get_catalog_endpoint:unknown",
+        "Unknown topic" in unknown_endpoint and "does not invent a path" in unknown_endpoint,
+        unknown_endpoint[:200],
+    )
+
+    rbs_endpoint = c.get_catalog_endpoint("rbs_plan")
+    tss_endpoint = c.get_catalog_endpoint("tss_search")
+    webhook_endpoint = c.get_catalog_endpoint("webhook_subscribe")
+    check(
+        "get_catalog_endpoint:companions",
+        "buyerInformation.merchantCustomerID" in tms_endpoint
+        and "planInformation.name" in rbs_endpoint
+        and "`query`" in tss_endpoint
+        and "products.productId" in webhook_endpoint
+        and "Ready for coding start: `no`" in webhook_endpoint,
+        webhook_endpoint[:200],
+    )
+
     refused = b.draft_integration_blueprint(auth_mode="http_signature")
     check(
         "draft_integration_blueprint:http_signature_refused",

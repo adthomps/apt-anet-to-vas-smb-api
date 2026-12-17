@@ -30,6 +30,7 @@ from anet_vas_smb_mcp.utils.constants import ApiHosts  # noqa: E402
 REQUIRED_TOOLS = (
     "get_field_map",
     "get_integration_flow",
+    "get_catalog_endpoint",
     "get_api_sample",
     "troubleshoot_integration",
     "get_product_mapping_table",
@@ -1297,6 +1298,170 @@ def json_dumps_catalogs(*catalogs: object) -> str:
 
     return json.dumps(list(catalogs))
 
+
+    def test_catalog_endpoint_detail(self) -> None:
+        import json
+
+        hubs = (
+            "https://developer.authorize.net",
+            "https://docs.visaacceptance.com/vas/experience/",
+            "https://docs.visaacceptance.com/smb/experience/",
+        )
+        uc = self.coverage.get_catalog_endpoint("POST /uc/v1/sessions")
+        for needle in (
+            "allowedPaymentTypes",
+            "clientVersion",
+            "country",
+            "locale",
+            "totalAmount",
+            "currency",
+            "targetOrigins",
+            "required by this guide",
+            "https",
+            "capture-context JWT",
+            "clientLibrary",
+            "clientLibraryIntegrity",
+            "Ready for coding start: `no`",
+            "Confirmed on: 2026-12-17",
+        ):
+            self.assertIn(needle, uc)
+        for hub in hubs:
+            self.assertIn(hub, uc)
+        self.assertIn("Do not copy the minimum example", uc)
+        self.assertIn("http://localhost:8080", uc)
+        self.assertNotIn('"targetOrigins": ["http://localhost:8080"]', uc)
+        self.assertNotIn("21.00", uc)
+        self.assertIn("ask", uc.lower())
+
+        answered = self.coverage.get_catalog_endpoint(
+            "uc_session",
+            answers=json.dumps(
+                {
+                    "country": "CA",
+                    "locale": "en_CA",
+                    "origin": "https://checkout.example",
+                    "client_version": "1.0",
+                    "allowedPaymentTypes": ["PANENTRY"],
+                    "amount": "1.00",
+                    "currency": "USD",
+                }
+            ),
+        )
+        self.assertIn("from answer", answered)
+        self.assertIn("https://checkout.example", answered)
+        self.assertIn("Ready for coding start: `yes`", answered)
+        self.assertIn("Do not copy the minimum example", answered)
+        self.assertNotIn('"targetOrigins": ["http://localhost:8080"]', answered)
+
+        bad_origin = self.coverage.get_catalog_endpoint(
+            "uc_session",
+            answers=json.dumps({"origin": "http://localhost:8080"}),
+        )
+        self.assertIn("https", bad_origin)
+        self.assertIn("Ready for coding start: `no`", bad_origin)
+
+        sim_files = json.dumps(
+            [
+                {
+                    "path": "public/index.html",
+                    "excerpt": "Amount: 1.00 USD. Gateway https://test.authorize.net/gateway/transact.dll",
+                },
+                {
+                    "path": "src/index.js",
+                    "excerpt": 'x_amount: "1.00" x_type: "AUTH_CAPTURE" fingerprint x_fp_hash',
+                },
+            ]
+        )
+        inventoried = self.coverage.get_catalog_endpoint("uc_session", files=sim_files)
+        self.assertIn("from inventory", inventoried)
+        self.assertIn("1.00", inventoried)
+        self.assertIn("Ready for coding start: `no`", inventoried)
+        self.assertIn("country", inventoried.lower())
+
+        payment = self.coverage.get_catalog_endpoint("payment_sale")
+        for needle in (
+            "orderInformation.amountDetails.totalAmount",
+            "orderInformation.amountDetails.currency",
+            "orderInformation.billTo.email",
+            "paymentInformation.card.number",
+            "processingInformation.capture",
+            "Ready for coding start: `no`",
+            "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/ctv/rest/payments/payments-processing-basic-intro/payments-processing-basic-sale-intro/payments-processing-basic-sale-reqfields.html",
+        ):
+            self.assertIn(needle, payment)
+        self.assertNotIn("4111111111111111", payment)
+        self.assertIn("ask", payment.lower())
+
+        auth_only = self.coverage.get_catalog_endpoint(
+            "payment_sale",
+            answers=json.dumps({"sale_type": "AUTH_ONLY"}),
+        )
+        self.assertIn("processingInformation.capture", auth_only)
+        self.assertIn("false", auth_only)
+
+        token = self.coverage.get_catalog_endpoint("payment_token")
+        self.assertIn("tokenInformation.transientTokenJwt", token)
+        self.assertIn("does not post a PAN", token)
+
+        echeck = self.coverage.get_catalog_endpoint("echeck_debit")
+        self.assertIn("paymentInformation.paymentType.name", echeck)
+        self.assertIn("check", echeck)
+        self.assertNotIn("cybersource.com", echeck)
+
+        tms = self.coverage.get_catalog_endpoint("POST /tms/v2/customers")
+        self.assertIn("buyerInformation.merchantCustomerID", tms)
+        self.assertIn("manual", tms.lower())
+        instrument = self.coverage.get_catalog_endpoint("tms_payment_instrument")
+        self.assertIn("card.type", instrument)
+        self.assertIn("/tms/v2/customers/{customerTokenId}/payment-instruments", instrument)
+
+        plan = self.coverage.get_catalog_endpoint("POST /rbs/v1/plans")
+        self.assertIn("planInformation.billingPeriod.unit", plan)
+        self.assertIn("Do not teach ARB numeric limits", plan)
+        subscription = self.coverage.get_catalog_endpoint("rbs_subscription")
+        self.assertIn("subscriptionInformation.startDate", subscription)
+        self.assertIn("paymentInformation.customer.id", subscription)
+
+        search = self.coverage.get_catalog_endpoint("POST /tss/v2/searches")
+        self.assertIn("`query`", search)
+        self.assertIn("`sort`", search)
+        details = self.coverage.get_catalog_endpoint("GET /tss/v2/transactions/{id}")
+        self.assertIn("{id}", details)
+
+        webhook = self.coverage.get_catalog_endpoint("webhook_subscribe")
+        for needle in (
+            "description",
+            "organizationId",
+            "products.productId",
+            "products.eventTypes",
+            "securityPolicy.securityType",
+            "webhookUrl",
+            "healthCheckUrl",
+            "payments.authorization.status.accepted",
+            "uc.orders.transactionresults",
+            "Do not invent a webhook product id",
+        ):
+            self.assertIn(needle, webhook)
+
+        paylink = self.coverage.get_catalog_endpoint("pay_by_link_pointer")
+        self.assertIn("@visaacceptance/mcp", paylink)
+        self.assertIn("Pointer only", paylink)
+        invoice = self.coverage.get_catalog_endpoint("invoice_pointer")
+        self.assertIn("@visaacceptance/mcp", invoice)
+
+        unknown = self.coverage.get_catalog_endpoint("POST /not-a-catalog-path")
+        self.assertIn("Unknown topic", unknown)
+        self.assertIn("does not invent a path", unknown)
+        self.assertIn("uc_session", unknown)
+        self.assertNotIn("Invented endpoint", unknown)
+
+        boarding = self.coverage.get_catalog_endpoint("POST /boarding/v1/registrations")
+        self.assertIn("out of this guide", boarding.lower())
+
+        source = self.guidance.get("catalog_source") or {}
+        self.assertEqual(source.get("confirmed_on"), "2026-12-17")
+        self.assertEqual((source.get("official_hubs") or {}).get("vas"), hubs[1])
+        self.assertTrue(self.endpoints.get("endpoints"))
 
 if __name__ == "__main__":
     unittest.main()

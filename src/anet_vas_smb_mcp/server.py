@@ -413,6 +413,24 @@ def get_integration_flow(flow: str, environment: str = "sandbox") -> str:
 
 
 @mcp.tool()
+def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> str:
+    """Return required and optional properties for a catalog path this MCP already names.
+
+    Call after get_field_map and before the coding start. Resolves only paths and sample ids
+    already listed in the catalog. Unknown paths are refused. Missing merchant values stay
+    questions. Unified Checkout session requests keep allowedPaymentTypes, clientVersion,
+    country, locale, amount, currency, and https origins.
+
+    Args:
+        endpoint: Catalog path or sample id, such as POST /uc/v1/sessions, uc_session,
+            payment_sale, POST /tms/v2/customers, or webhook_subscribe.
+        answers: Optional JSON object of question ids to answers.
+        files: Optional inventory excerpts. Values found there are from inventory.
+    """
+    return coverage_handler.get_catalog_endpoint(endpoint=endpoint, answers=answers, files=files)
+
+
+@mcp.tool()
 def get_api_sample(sample_id: str, environment: str = "sandbox") -> str:
     """Return a minimal request/response sample with placeholders only (no secrets).
 
