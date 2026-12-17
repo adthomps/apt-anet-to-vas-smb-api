@@ -13,7 +13,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_guidance_identity` | Package version, JWT-only auth paragraph, required tools, identity source stamp, and the official Authorize.Net, VAS, and VAS SMB hubs. Quote this before a scan continues |
 | `inventory_anet_integration` | Identify the Authorize.Net product and companions from excerpts and list open questions |
 | `draft_migration_plan` | Scoped build plan from inventory findings and user answers |
-| `check_replacement` | Compare replacement excerpts with the inventory and the answers |
+| `check_replacement` | Compare replacement excerpts with the inventoried destination, inventory findings, and the answers |
 | `get_integration_overview` | Platform briefing + workflow |
 | `get_product_mapping_table` | Locked destinations plus products that follow the current integration |
 | `list_blueprints` | Curated hosted/custom blueprints |

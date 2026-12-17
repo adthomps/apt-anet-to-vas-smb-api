@@ -612,6 +612,7 @@ def main() -> int:
         "get_guidance_identity",
         "JWT only" in identity
         and "shared_secret" in identity
+        and "check_replacement" in identity
         and "September 2026" not in identity
         and "September 2026" not in overview
         and "JWT only" in overview
@@ -787,6 +788,72 @@ def main() -> int:
         and "hello-world/testing-guide.html" in codes_full
         and "4111 1111 1111 1111" not in codes_full,
         payment_start[:200],
+    )
+    aim_source = json.dumps(
+        [
+            {
+                "path": "charge.xml",
+                "excerpt": "<createTransactionRequest><transactionType>authCaptureTransaction</transactionType><amount>4.50</amount></createTransactionRequest>",
+            }
+        ]
+    )
+    aim_check = inv.check_replacement(
+        files=json.dumps(
+            [
+                {
+                    "path": "charge.js",
+                    "excerpt": "POST https://apitest.visaacceptance.com/pts/v2/payments processingInformation.capture true amount 4.50. There is no dual run.",
+                }
+            ]
+        ),
+        product="AIM",
+        source_files=aim_source,
+        answers=json.dumps({"amount": "4.50"}),
+    )
+    check(
+        "check_replacement:AIM_not_uc_session",
+        "Session field missing" not in aim_check
+        and "Unified Checkout session checks: not applied" in aim_check
+        and "No replacement flags" in aim_check,
+        aim_check[:200],
+    )
+    wording = inv.check_replacement(
+        files=json.dumps(
+            [
+                {
+                    "path": "charge.js",
+                    "excerpt": "POST https://apitest.visaacceptance.com/pts/v2/payments processingInformation.capture true amount 4.50. There is no dual run.",
+                }
+            ]
+        ),
+        product="AIM",
+        answers=json.dumps({"amount": "4.50"}),
+    )
+    check(
+        "check_replacement:no_dual_run_words",
+        "mentions a dual run" not in wording and "No replacement flags" in wording,
+        wording[:200],
+    )
+    leftover = inv.check_replacement(
+        files=json.dumps(
+            [
+                {
+                    "path": "charge.js",
+                    "excerpt": (
+                        "POST https://apitest.visaacceptance.com/pts/v2/payments processingInformation.capture true amount 4.50 "
+                        "createTransactionRequest https://apitest.authorize.net/xml/v1/request.api"
+                    ),
+                }
+            ]
+        ),
+        product="AIM",
+        answers=json.dumps({"amount": "4.50"}),
+    )
+    check(
+        "check_replacement:remaining_anet_path",
+        "Remaining Authorize.Net payment path is still beside the VAS path." in leftover
+        and "4111111111111111" not in leftover,
+        leftover[:200],
     )
     refused = b.draft_integration_blueprint(auth_mode="http_signature")
     check(

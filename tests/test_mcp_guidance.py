@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -764,6 +765,7 @@ class GuidanceMcpTests(unittest.TestCase):
         identity = self.inventory.get_guidance_identity()
         self.assertIn("JWT only", identity)
         self.assertIn("shared_secret", identity)
+        self.assertIn("check_replacement", identity)
         auth_line = next(line for line in identity.splitlines() if line.startswith("- Auth paragraph:"))
         self.assertNotIn("September 2026", auth_line)
         self.assertIn("HTTP Signature is out", auth_line)
@@ -1098,6 +1100,196 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertEqual(detection.get("source_url"), "https://developer.authorize.net/api/reference/index.html")
         avs = next(row for row in detection.get("companions") or [] if row.get("id") == "AVS")
         self.assertNotIn("billTo", avs.get("signals") or [])
+
+    def test_scoped_replacement_check(self) -> None:
+        sim_source = json.dumps(
+            [
+                {
+                    "path": "public/index.html",
+                    "excerpt": "Amount: 1.00 USD. Gateway https://test.authorize.net/gateway/transact.dll",
+                },
+                {
+                    "path": "src/index.js",
+                    "excerpt": (
+                        'x_login, x_method: "CC", x_type: "AUTH_CAPTURE", x_amount: "1.00", '
+                        "x_fp_sequence, x_fp_timestamp, x_fp_hash, fingerprint"
+                    ),
+                },
+            ]
+        )
+        aim_source = json.dumps(
+            [
+                {
+                    "path": "charge.xml",
+                    "excerpt": (
+                        "<createTransactionRequest><transactionType>authCaptureTransaction</transactionType>"
+                        "<amount>4.50</amount></createTransactionRequest>"
+                    ),
+                }
+            ]
+        )
+        aim_replacement = json.dumps(
+            [
+                {
+                    "path": "charge.js",
+                    "excerpt": (
+                        "POST https://apitest.visaacceptance.com/pts/v2/payments "
+                        "processingInformation.capture true amount 4.50 currency from answer. "
+                        "There is no dual run."
+                    ),
+                }
+            ]
+        )
+        aim = self.inventory.check_replacement(
+            files=aim_replacement,
+            product="AIM",
+            source_files=aim_source,
+            answers=json.dumps({"amount": "4.50", "follow_on": "none"}),
+        )
+        self.assertIn("Unified Checkout session checks: not applied", aim)
+        self.assertIn("Payment follow-on checks: applied", aim)
+        self.assertNotIn("Session field missing", aim)
+        self.assertNotIn("MLE shapes missing", aim)
+        self.assertNotIn("dual run", aim.lower().split("## flags", 1)[-1] if "## flags" in aim.lower() else "")
+        self.assertIn("No replacement flags", aim)
+
+        sim_ok = self.inventory.check_replacement(
+            files=json.dumps(
+                [
+                    {
+                        "path": "session.js",
+                        "excerpt": (
+                            "POST https://apitest.visaacceptance.com/uc/v1/sessions "
+                            "allowedPaymentTypes clientVersion country locale "
+                            "targetOrigins https://checkout.example amount 1.00 "
+                            "encryptedRequest encryptedResponse RSA-OAEP-256 "
+                            "processingInformation.capture true AUTH_CAPTURE "
+                            "https://checkout.example/receipt https://checkout.example/cancel "
+                            "There is no dual run."
+                        ),
+                    }
+                ]
+            ),
+            product="SIM",
+            source_files=sim_source,
+            answers=json.dumps(
+                {
+                    "amount": "1.00",
+                    "origin": "https://checkout.example",
+                    "receipt_url": "https://checkout.example/receipt",
+                    "cancel_url": "https://checkout.example/cancel",
+                }
+            ),
+        )
+        self.assertIn("Unified Checkout session checks: applied", sim_ok)
+        self.assertIn("No replacement flags", sim_ok)
+        self.assertNotIn("mentions a dual run", sim_ok)
+
+        sim_missing = self.inventory.check_replacement(
+            files=json.dumps(
+                [
+                    {
+                        "path": "session.js",
+                        "excerpt": (
+                            "POST https://apitest.visaacceptance.com/uc/v1/sessions amount 1.00. "
+                            "There is no dual run."
+                        ),
+                    }
+                ]
+            ),
+            source_files=sim_source,
+            answers=json.dumps({"amount": "1.00"}),
+        )
+        self.assertIn("Session field missing: allowedpaymenttypes.", sim_missing)
+        self.assertIn("Session field missing: clientversion.", sim_missing)
+        self.assertIn("MLE shapes missing on the session POST.", sim_missing)
+
+        leftover = self.inventory.check_replacement(
+            files=json.dumps(
+                [
+                    {
+                        "path": "charge.js",
+                        "excerpt": (
+                            "POST https://apitest.visaacceptance.com/pts/v2/payments "
+                            "processingInformation.capture true amount 4.50 "
+                            "createTransactionRequest still posts to https://apitest.authorize.net/xml/v1/request.api "
+                            "There is no dual run."
+                        ),
+                    }
+                ]
+            ),
+            product="AIM",
+            source_files=aim_source,
+            answers=json.dumps({"amount": "4.50"}),
+        )
+        self.assertIn("Remaining Authorize.Net payment path is still beside the VAS path.", leftover)
+        self.assertNotIn("mentions a dual run", leftover)
+
+        signature = self.inventory.check_replacement(
+            files=json.dumps(
+                [
+                    {
+                        "path": "charge.js",
+                        "excerpt": (
+                            "POST https://apitest.visaacceptance.com/pts/v2/payments "
+                            "v-c-date HTTP Signature amount 4.50 capture true"
+                        ),
+                    }
+                ]
+            ),
+            product="AIM",
+            answers=json.dumps({"amount": "4.50"}),
+        )
+        self.assertIn("HTTP Signature", signature)
+
+        refused = self.inventory.check_replacement(
+            files=aim_replacement,
+            product="AIM",
+            answers=json.dumps({"jwt_form": "http_signature", "amount": "4.50"}),
+        )
+        self.assertIn("HTTP Signature is out", refused)
+        self.assertNotIn("Replacement check", refused)
+
+        assumed = self.inventory.check_replacement(
+            files=json.dumps(
+                [
+                    {
+                        "path": "charge.js",
+                        "excerpt": (
+                            "POST https://apitest.visaacceptance.com/pts/v2/payments "
+                            'totalAmount "10.00" currency "USD" card 4111111111111111 '
+                            "processingInformation.capture true There is no dual run."
+                        ),
+                    }
+                ]
+            ),
+            product="AIM",
+            source_files=aim_source,
+        )
+        self.assertIn("Merchant value was not supplied: sample amount.", assumed)
+        self.assertIn("Merchant value was not supplied: a currency code.", assumed)
+        self.assertIn("Merchant value was not supplied: a card number.", assumed)
+        self.assertNotIn("4111111111111111", assumed)
+        self.assertNotIn("`10.00`", assumed)
+        self.assertNotIn("`USD`", assumed)
+
+        webhook = self.inventory.check_replacement(
+            files=json.dumps(
+                [
+                    {
+                        "path": "webhooks.js",
+                        "excerpt": (
+                            "Subscribe POST https://apitest.visaacceptance.com/notification-subscriptions/v2/webhooks "
+                            "There is no dual run."
+                        ),
+                    }
+                ]
+            ),
+            product="Silent Post",
+        )
+        self.assertIn("Unified Checkout session checks: not applied", webhook)
+        self.assertNotIn("Session field missing", webhook)
+        self.assertIn("No replacement flags", webhook)
 
 
 def json_dumps_catalogs(*catalogs: object) -> str:

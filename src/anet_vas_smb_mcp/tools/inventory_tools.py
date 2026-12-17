@@ -209,7 +209,8 @@ class InventoryToolHandler:
             "- Required tools: `inventory_anet_integration`, `map_anet_concept`, `get_field_map`, "
             "`get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, "
             "`get_response_code_guide`, `get_api_sample`, `draft_migration_plan`, "
-            "`draft_integration_blueprint`, `suggest_code_changes`, `get_code_template`.",
+            "`draft_integration_blueprint`, `suggest_code_changes`, `get_code_template`, "
+            "`check_replacement`.",
             f"- Source stamp: official hubs confirmed on `{confirmed_on}`.",
             f"- Authorize.Net hub: {authorize_net}",
             f"- VAS hub: {vas}",
@@ -499,51 +500,119 @@ class InventoryToolHandler:
         )
         return "\n".join(lines)
 
-    def check_replacement(self, files: str, answers: str = "") -> str:
+    def check_replacement(
+        self,
+        files: str,
+        answers: str = "",
+        product: str = "",
+        source_files: str = "",
+        destination: str = "",
+    ) -> str:
         parsed = _parse_files(files)
         if isinstance(parsed, str):
             return parsed
         answer_map = _parse_answers(answers)
         if isinstance(answer_map, str):
             return answer_map
+        if is_http_signature(destination) or is_http_signature(str(answer_map.get("destination") or "")):
+            return http_signature_refusal()
+        if is_http_signature(str(answer_map.get("jwt_form") or "")):
+            return http_signature_refusal()
+        if destination.strip():
+            answer_map.setdefault("destination", destination.strip())
+        if product.strip():
+            answer_map.setdefault("product", product.strip())
+
+        source_facts: dict[str, Any] = {}
+        inventoried = _normalize_product(str(answer_map.get("product") or product or ""))
+        if source_files.strip():
+            source_parsed = _parse_files(source_files)
+            if isinstance(source_parsed, str):
+                return source_parsed
+            source_usable = [item for item in source_parsed if not item.get("refused")]
+            if source_usable:
+                source_facts = _collect_facts(source_usable)
+                detected, _evidence, _missing = _detect_product(source_facts, "")
+                if not inventoried:
+                    inventoried = _normalize_product(detected)
+
         usable = [item for item in parsed if not item.get("refused")]
         blob = "\n".join(str(item.get("excerpt") or "") for item in usable)
         lowered = blob.lower()
+        locked = _locked_destination(inventoried) if inventoried else "Unidentified. Do not invent a destination."
+        resolved = _resolved_destination(answer_map.get("destination"), locked, inventoried)
+        kind = _destination_kind(resolved, inventoried)
+        source_blob = str(source_facts.get("blob") or "")
         flags: list[str] = []
-        if "auth_capture" not in lowered and "capture" not in lowered:
-            flags.append("Sale type dropped. AUTH_CAPTURE is not in the replacement excerpts.")
+
         if "v-c-date" in lowered or "http signature" in lowered or "signature keyid" in lowered:
             flags.append("HTTP Signature, v-c-date, or signature headers are present.")
         if re.search(r"v-c-merchant-id\s*[:=]", lowered) and "authorization" not in lowered:
             flags.append("v-c-merchant-id appears as a header. The merchant id is a JWT claim.")
-        for field in ("allowedpaymenttypes", "clientversion", "https://"):
-            if field not in lowered and field != "https://":
-                flags.append(f"Session field missing: {field}.")
-        if "targetorigins" in lowered and "https://" not in lowered:
-            flags.append("targetOrigins does not show an https origin.")
-        if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
-            flags.append("MLE shapes missing on the session POST.")
-        if "rsa-oaep-256" not in lowered:
-            flags.append("RSA-OAEP-256 is not named.")
-        if "transact.dll" in lowered or "x_fp_hash" in lowered:
+        if _has_form_post(lowered):
             flags.append("Authorize.Net form post or SIM fingerprint is still present.")
-        if "dual run" in lowered:
-            flags.append("Replacement text still mentions a dual run.")
-        receipt = str(answer_map.get("receipt_url") or "")
-        cancel = str(answer_map.get("cancel_url") or "")
-        if receipt and receipt not in blob:
-            flags.append("Receipt route missing after the receipt URL was answered.")
-        if cancel and cancel not in blob:
-            flags.append("Cancel route missing after the cancel URL was answered.")
-        amount = str(answer_map.get("amount") or "")
+        if _has_silent_post(lowered):
+            flags.append("Authorize.Net Silent Post is still present.")
+        if _has_vas_path(lowered) and _has_anet_payment_path(lowered):
+            flags.append("Remaining Authorize.Net payment path is still beside the VAS path.")
+
+        if kind == "uc":
+            for field in ("allowedpaymenttypes", "clientversion"):
+                if field not in lowered:
+                    flags.append(f"Session field missing: {field}.")
+            if "https://" not in lowered:
+                flags.append("Session field missing: https://.")
+            if "targetorigins" in lowered and "https://" not in lowered:
+                flags.append("targetOrigins does not show an https origin.")
+            if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
+                flags.append("MLE shapes missing on the session POST.")
+            if "rsa-oaep-256" not in lowered:
+                flags.append("RSA-OAEP-256 is not named.")
+            receipt = str(answer_map.get("receipt_url") or "")
+            cancel = str(answer_map.get("cancel_url") or "")
+            if receipt and receipt not in blob:
+                flags.append("Receipt route missing after the receipt URL was answered.")
+            if cancel and cancel not in blob:
+                flags.append("Cancel route missing after the cancel URL was answered.")
+            if _inventory_sale_type(source_facts, answer_map) and not _replacement_keeps_sale(lowered):
+                flags.append("Sale type dropped. AUTH_CAPTURE is not in the replacement excerpts.")
+        elif kind == "payment":
+            if "/pts/v2/payments" not in lowered and "pts/v2/payments" not in lowered:
+                flags.append("Payment path missing. Direct API destination uses POST /pts/v2/payments.")
+            if _inventory_sale_type(source_facts, answer_map) and not _replacement_keeps_sale(lowered):
+                flags.append("Sale type dropped. AUTH_CAPTURE is not in the replacement excerpts.")
+            follow_on = str(answer_map.get("follow_on") or "").lower()
+            if "capture" in follow_on and "/captures" not in lowered:
+                flags.append("Follow-on capture path missing after capture was answered.")
+            if "refund" in follow_on and "/refunds" not in lowered:
+                flags.append("Follow-on refund path missing after refund was answered.")
+            if ("void" in follow_on or "reversal" in follow_on) and (
+                "/voids" not in lowered and "/reversals" not in lowered
+            ):
+                flags.append("Follow-on void or reversal path missing after that follow-on was answered.")
+
+        amount = str(answer_map.get("amount") or source_facts.get("amount") or "")
         if amount and amount not in blob:
             flags.append("Amount changed or dropped with no matching answer in the excerpts.")
+        flags.extend(_assumed_merchant_flags(blob, lowered, answer_map, source_facts, source_blob))
+
         lines = [
             "# Replacement check",
             "",
             "This check reads the excerpts the client passed. It does not rewrite the folder and does not send a payment.",
             "",
+            f"- Inventoried product: `{inventoried or 'unidentified'}`",
+            f"- Destination used: {resolved}",
         ]
+        if kind == "uc":
+            lines.append("- Unified Checkout session checks: applied.")
+        else:
+            lines.append("- Unified Checkout session checks: not applied for this destination.")
+        if kind == "payment":
+            lines.append("- Payment follow-on checks: applied.")
+        else:
+            lines.append("- Payment follow-on checks: not applied for this destination.")
+        lines.append("")
         if flags:
             lines.append("## Flags")
             lines.append("")
@@ -1005,6 +1074,209 @@ def _confirmed_destination(value: Any, locked: str) -> str:
     if not text:
         return ""
     return text
+
+
+PRODUCT_NAMES = {
+    "sim": "SIM",
+    "dpm": "DPM",
+    "aim": "AIM",
+    "accept hosted": "Accept Hosted",
+    "accept.js": "Accept.js",
+    "acceptjs": "Accept.js",
+    "accept ui": "Accept.js",
+    "simple checkout": "Simple Checkout",
+    "invoicing": "Invoicing",
+    "silent post": "Silent Post",
+    "relay response": "Relay Response",
+}
+
+SAMPLE_MERCHANT_VALUES = (
+    ("10.00", "sample amount"),
+    ("21.00", "sample amount"),
+    ("12.00", "sample amount"),
+    ("15.00", "sample amount"),
+    ("25.00", "sample amount"),
+    ("4111111111111111", "test card number"),
+    ("https://merchant.example", "sample origin"),
+    ("http://localhost:8080", "sample origin"),
+    ("buyer@example.com", "sample bill-to"),
+    ("1 Market St", "sample bill-to"),
+    ("ANET_MIGRATION_DEMO", "sample order code"),
+    ("ORDER-PLACEHOLDER", "sample order code"),
+    ("PANENTRY", "sample payment type"),
+    ("0.23", "sample clientVersion"),
+    ("en_US", "sample locale"),
+)
+
+
+def _normalize_product(value: str) -> str:
+    key = " ".join(value.strip().lower().replace("_", " ").replace("-", " ").split())
+    if not key or key in {"unidentified", "unknown"}:
+        return ""
+    return PRODUCT_NAMES.get(key, value.strip())
+
+
+def _resolved_destination(value: Any, locked: str, product: str) -> str:
+    confirmed = _confirmed_destination(value, locked)
+    if confirmed:
+        return confirmed
+    if product:
+        return locked
+    return "Unidentified. Do not invent a destination."
+
+
+def _destination_kind(destination: str, product: str) -> str:
+    confirmed = destination.lower()
+    flex_only = bool(re.search(r"\bflex\b", confirmed)) and "unified checkout" not in confirmed
+    if flex_only:
+        return "flex"
+    if product == "Silent Post" or product == "Relay Response" or (
+        "webhook" in confirmed and "unified checkout" not in confirmed
+    ):
+        # Relay Response and Silent Post move to Webhooks, not Unified Checkout session checks.
+        if "unified checkout" not in confirmed:
+            return "webhooks"
+    if product == "Simple Checkout" or "pay by link" in confirmed:
+        return "pay_by_link"
+    if product == "Invoicing" or "invoicing" in confirmed:
+        return "invoicing"
+    if product == "AIM" or "direct custom api" in confirmed:
+        return "payment"
+    if product == "Accept.js":
+        # Accept.js follows the current integration: direct nonce → matching REST, hosted → UC.
+        if "unified checkout" in confirmed:
+            return "uc"
+        if "direct" in confirmed or "matching rest" in confirmed or "/pts/v2/payments" in confirmed:
+            return "payment"
+        return "unknown"
+    if "unified checkout" in confirmed or product in {
+        "SIM",
+        "DPM",
+        "Accept Hosted",
+    }:
+        return "uc"
+    if "/pts/v2/payments" in confirmed or "echeck" in confirmed or "direct" in confirmed:
+        return "payment"
+    return "unknown"
+
+
+def _has_form_post(lowered: str) -> bool:
+    return "transact.dll" in lowered or "x_fp_hash" in lowered
+
+
+def _has_silent_post(lowered: str) -> bool:
+    return bool(re.search(r"x_silent_post|silent_post_url|x_silent_post_url", lowered))
+
+
+def _has_vas_path(lowered: str) -> bool:
+    return any(
+        token in lowered
+        for token in (
+            "visaacceptance.com",
+            "/uc/v1/sessions",
+            "/pts/v2/payments",
+            "/notification-subscriptions",
+            "/ipl/v2/",
+            "/invoicing/v2/",
+            "/tms/v2/",
+            "/rbs/v1/",
+            "/tss/v2/",
+            "/flex/v2/",
+            "/microform/v2/",
+        )
+    )
+
+
+def _has_anet_payment_path(lowered: str) -> bool:
+    return any(
+        token in lowered
+        for token in (
+            "createtransactionrequest",
+            "transact.dll",
+            "test.authorize.net/gateway",
+            "secure.authorize.net/gateway",
+            "accept.authorize.net/payment",
+            "apitest.authorize.net/xml",
+            "api.authorize.net/xml",
+            "x_fp_hash",
+            "jstest.authorize.net",
+            "js.authorize.net/v1/accept",
+            "x_relay_url",
+            "createcustomerprofilerequest",
+            "createcustomerpaymentprofilerequest",
+            "arbcreatesubscriptionrequest",
+            "arbupdatesubscriptionrequest",
+            "arbcancelsubscriptionrequest",
+        )
+    )
+
+
+def _inventory_sale_type(facts: dict[str, Any], answers: dict[str, Any]) -> bool:
+    sale = str(facts.get("x_type") or answers.get("x_type") or answers.get("sale_type") or "").upper()
+    if sale in {"AUTH_CAPTURE", "AUTHCAPTURE", "SALE"}:
+        return True
+    blob = str(facts.get("blob") or "").lower()
+    return "auth_capture" in blob or "authcapturetransaction" in blob or "auth capture" in blob
+
+
+def _replacement_keeps_sale(lowered: str) -> bool:
+    return (
+        "auth_capture" in lowered
+        or "authcapture" in lowered
+        or re.search(r"processinginformation\.capture\s*[:=\s]\s*true", lowered) is not None
+        or '"capture": true' in lowered
+        or "'capture': true" in lowered
+        or "capture: true" in lowered
+        or "type capture" in lowered
+        or "completemandate" in lowered
+    )
+
+
+def _supplied_values(answers: dict[str, Any], facts: dict[str, Any], source_blob: str) -> str:
+    parts = [str(value) for value in answers.values() if str(value).strip()]
+    for key in ("amount", "currency", "x_type", "x_method"):
+        if facts.get(key):
+            parts.append(str(facts.get(key)))
+    if source_blob:
+        parts.append(source_blob)
+    return "\n".join(parts)
+
+
+def _assumed_merchant_flags(
+    blob: str,
+    lowered: str,
+    answers: dict[str, Any],
+    facts: dict[str, Any],
+    source_blob: str,
+) -> list[str]:
+    supplied = _supplied_values(answers, facts, source_blob)
+    supplied_lower = supplied.lower()
+    flags: list[str] = []
+    for value, label in SAMPLE_MERCHANT_VALUES:
+        if value.lower() in lowered and value.lower() not in supplied_lower:
+            # Never reprint card numbers or other PAN-shaped sample digits in flags.
+            if "card" in label.lower() or re.fullmatch(r"\d{13,19}", value):
+                flags.append("Merchant value was not supplied: a card number.")
+            else:
+                flags.append(f"Merchant value was not supplied: {label}.")
+    currency = ""
+    currency_match = re.search(r"\b(USD|EUR|GBP|CAD|AUD)\b", blob)
+    if currency_match:
+        currency = currency_match.group(1)
+    answered_currency = str(answers.get("currency") or facts.get("currency") or "")
+    if currency and currency not in supplied and currency != answered_currency:
+        flags.append("Merchant value was not supplied: a currency code.")
+    test_card = re.search(r"\b(?:4\d{12}(?:\d{3})?|5[1-5]\d{14}|3[47]\d{13})\b", blob)
+    if test_card and test_card.group(0) not in supplied:
+        flags.append("Merchant value was not supplied: a card number.")
+    # Deduplicate while keeping order.
+    seen: set[str] = set()
+    unique: list[str] = []
+    for flag in flags:
+        if flag not in seen:
+            seen.add(flag)
+            unique.append(flag)
+    return unique
 
 
 def _environment(value: Any) -> tuple[str, str]:

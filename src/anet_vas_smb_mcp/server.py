@@ -246,18 +246,36 @@ def draft_migration_plan(
 
 
 @mcp.tool()
-def check_replacement(files: str, answers: str = "") -> str:
+def check_replacement(
+    files: str,
+    answers: str = "",
+    product: str = "",
+    source_files: str = "",
+    destination: str = "",
+) -> str:
     """Compare replacement excerpts with the inventory and the answers.
 
-    Flags dropped sale type, changed amount, HTTP Signature, missing session fields,
-    missing MLE shapes, missing receipt or cancel routes, and a remaining Authorize.Net form post.
-    This tool does not rewrite the folder and does not send a payment.
+    Pass the inventoried product, or the same excerpts inventory_anet_integration used.
+    Unified Checkout session checks run only when that destination is Unified Checkout.
+    Payment follow-on checks run only when the destination uses the payment path.
+    HTTP Signature stays refused. A sample, a usual option, or silence is not a merchant value.
+    The words "no dual run" are not a flag. A remaining Authorize.Net payment path beside
+    the VAS path is a flag. This tool does not rewrite the folder and does not send a payment.
 
     Args:
         files: JSON list of replacement path and excerpt.
         answers: JSON object of the answers the replacement was supposed to use.
+        product: Inventoried product, when inventory already named it.
+        source_files: Same JSON excerpts passed to inventory_anet_integration.
+        destination: Confirmed destination, when the user chose it.
     """
-    return inventory_handler.check_replacement(files=files, answers=answers)
+    return inventory_handler.check_replacement(
+        files=files,
+        answers=answers,
+        product=product,
+        source_files=source_files,
+        destination=destination,
+    )
 
 
 @mcp.tool()
