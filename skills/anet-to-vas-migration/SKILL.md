@@ -1,0 +1,98 @@
+---
+name: anet-to-vas-migration
+description: Use this skill when the user is moving Authorize.Net SIM, DPM, Accept Hosted, Accept.js, Accept UI, AIM, XML, JSON, SOAP, Simple Checkout, Invoicing, Relay Response, Silent Post, CIM, ARB, reporting, ACH, wallets, PayPal, 3-D Secure, AVS, or CVV to Visa Acceptance Solutions SMB, or when they ask for a blueprint, field map, JWT setup, or replacement check for that move. Trigger phrases include Authorize.Net, ANET, x_fp_hash, createTransactionRequest, Accept.js, and Unified Checkout migration.
+---
+
+# Authorize.Net to VAS SMB migration
+
+Load this skill when the request matches the description. Then follow the procedure below. Catalog facts stay in the MCP tools.
+
+## Guidance only
+
+This MCP drafts maps, plans, samples, and code-change notes. It does not send a payment. The assistant does not drive the browser or place a Sandbox transaction. The developer runs the live Sandbox check.
+
+## Required tool order
+
+Call the tools in this order. Do not draft a replacement from memory.
+
+1. `get_guidance_identity`. Quote the auth paragraph. Stop if it is stale.
+2. `inventory_anet_integration` with source excerpts. Read the page, the server route, and the payment fields. A folder name or a client hint is not enough.
+3. `map_anet_concept`, and `get_product_mapping_table` when the product set is unclear.
+4. `get_field_map`.
+5. `get_integration_flow` for the locked destination on Sandbox.
+6. `get_auth_guidance` for the chosen JWT form.
+7. `get_host_inventory`.
+8. `get_response_code_guide`.
+9. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale.
+10. Ask the open questions the inventory returned, and wait.
+11. `draft_migration_plan` with those answers.
+12. `get_code_template` for the coding start.
+13. `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
+14. After the client writes the replacement, `check_replacement`.
+15. `get_migration_checklist` only before Production.
+
+On a connected client, the prompt `anet_to_vas_workflow` is the callable sequence. This skill quotes that order. When the prompt order changes, this order changes with it.
+
+## Ask and wait
+
+Ask the questions `inventory_anet_integration` returned. This skill does not keep its own question list.
+
+Use only what the code shows and what the user answered. A sample, a usual option, and silence are not answers. An unanswered choice stays open.
+
+When VAS needs a value or a capability the Authorize.Net app does not show, ask and wait. Carry what the current integration already has.
+
+When the code and the answers do not show a partner or technology-partner integration, ask. Do not add partner fields because a usual partner option exists.
+
+Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed. If the excerpts do not show that store, ask.
+
+## Locks
+
+- JWT only, in three forms: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the default. `jwt` means JWT only.
+- HTTP Signature is out of this guide.
+- Call `get_auth_guidance` for the form the user chose. Do not paste a signing recipe. Do not copy crypto samples.
+- There is no dual run. No Authorize.Net credential carries over.
+- Locked destinations stay locked. Hosted checkout goes to Unified Checkout. A direct API goes to the matching REST path. Additional products follow the current integration.
+- Treat Optional request and response MLE as required. GET and DELETE request MLE stays N/A. Not Enabled stays Not Enabled. Name `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256 only.
+- Payment and Unified Checkout webhook MLE uses a separate subscription certificate.
+- Do not assume merchant values. A replacement uses code findings and user answers.
+- Boarding and OAuth stay out of this guide.
+- Pay by Link and Invoicing live create stays on `@visaacceptance/mcp`.
+- Official docs stay on https://developer.authorize.net, https://docs.visaacceptance.com/vas/experience/, and https://docs.visaacceptance.com/smb/experience/.
+
+## Authority order
+
+1. MCP tool replies and the project locks.
+2. Official pages on the three locked hubs, when a tool marked a field unconfirmed.
+3. This skill and its references, as pointers. Skill text is not a higher source than the tools.
+
+An unconfirmed field stays unconfirmed until an official page or the user settles it. Do not use a live call as the tiebreaker. This MCP must not send a payment.
+
+## Destination references
+
+After inventory names the product, open the matching reference. Do not load every destination reference at the start.
+
+| Open when inventory names | Reference |
+| --- | --- |
+| SIM, DPM, Accept Hosted, Accept.js, Accept UI, and the checkout half of Relay Response | `references/hosted-checkout.md` |
+| AIM, Authorize.Net XML, JSON, or SOAP, and a direct eCheck debit | `references/direct-api.md` |
+| Silent Post, Authorize.Net webhooks, and Relay Response when fulfillment cannot depend on the browser return | `references/webhooks.md` |
+| CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV, once named | `references/companions.md` |
+| Simple Checkout or Invoicing | `references/pointer-products.md` |
+
+If inventory names more than one of those, open each matching reference. The companion still follows the current integration.
+
+## Hand-off
+
+After the client writes the replacement, call `check_replacement` with the replacement excerpts and the same answers. Produce a Sandbox checklist for the developer. Do not loop a live call.
+
+When a symptom appears, use the prompt `troubleshoot_vas_smb` and `troubleshoot_integration`. Call `get_migration_checklist` only before Production.
+
+## Demo material
+
+Demo setup stays outside this skill and outside the catalog. If the user supplies a demo folder, pass source excerpts to inventory. Do not copy demo secrets, demo sample values, laptop paths, or demo run steps into the replacement.
+
+## Related MCP surfaces
+
+- Tools named in the required order, plus `troubleshoot_integration`.
+- Prompts: `anet_to_vas_workflow`, `troubleshoot_vas_smb`.
+- MCP resources return this same skill text and each destination reference.

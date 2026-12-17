@@ -37,6 +37,8 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 
 Required assistant order: `get_guidance_identity` → `inventory_anet_integration` → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_catalog_endpoint` → `get_api_sample` → ask open questions → `draft_migration_plan` → `get_code_template` → `suggest_code_changes` → `check_replacement`. `get_migration_checklist` is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. Leave one `anet-vas-smb-mcp` server connected.
 
+Load the router skill at `skills/anet-to-vas-migration/SKILL.md`. After inventory names the product, open the matching file under `skills/anet-to-vas-migration/references/`. A client that only has the MCP connection can read the same text from resources `skill://anet-to-vas-migration` and one resource per destination reference. Catalog facts stay in the tools. Skill-file packaging waits.
+
 ### Locked product mappings
 
 | ANET | VAS |
@@ -134,7 +136,7 @@ src/anet_vas_smb_mcp/
   services/                 # JWT guidance helpers
 examples/sim-unified-checkout-demo/   # separate sandbox SIM demo material; RUNBOOK.md stays in that folder. The MCP may read excerpts the user supplies. The catalog does not absorb this demo.
 examples/aim-cas-spot-check/          # separate Sandbox spot-check material
-skills/
+skills/anet-to-vas-migration/         # loadable router skill and destination references
 tests/                        # stdlib unittest, no network / no secrets
 ```
 
