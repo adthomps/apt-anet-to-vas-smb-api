@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Per-endpoint MLE applicability from the official table. `get_catalog_endpoint` and detailed `list_vas_smb_apis` return official request and response values, then this guide's action. Optional is required ahead of March 1, 2027. GET and DELETE request MLE stays N/A. Not Enabled stays Not Enabled. Webhook subscribe rows stay unconfirmed. Shapes are `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256 only. Payment and Unified Checkout webhook MLE uses a separate subscription certificate. No crypto samples.
 - Prototype 0.5.0: inventory and migration-plan tools, checkout questions, JWT form kept on the blueprint, Unified Checkout coding start, and replacement checks. Sample placeholders are not merchant answers. HTTP Signature stays refused. Locked destinations stay in force. The MCP still does not send a payment.
 - Added `examples/sim-unified-checkout-demo/`, a sandbox Authorize.Net SIM Worker the guidance MCP can read. `RUNBOOK.md` now runs the demo locally first, then uses a Cloudflare tunnel or Worker only when Unified Checkout needs an `https` origin. The Worker does not send a payment until sandbox secrets are set.
 - Direct eCheck debit uses POST `/pts/v2/payments` on the locked VAS hosts. The path is cited from the Cybersource-path debit page. VAS-branded debit pages supply the fields. Cybersource hosts are not copied.

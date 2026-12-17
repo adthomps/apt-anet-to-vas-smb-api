@@ -27,6 +27,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `map_anet_concept` | SIM/DPM/AIM/… → VAS with mapping depth |
 | `get_field_map` | ANET fields → VAS fields, including Reporting, ACH/eCheck, wallets, PayPal, 3DS, AVS, CVV |
 | `get_integration_flow` | Step flows on Sandbox or Production |
+| `get_catalog_endpoint` | Per-endpoint MLE applicability from the official table. Optional is required. GET and DELETE request MLE stays N/A |
 | `get_api_sample` | Minimal request/response samples with placeholders only |
 | `get_auth_guidance` | **JWT only**: P12, shared secret key pair, or REST Client SDK. MLE shapes without crypto samples |
 | `troubleshoot_integration` | Wrong host, auth mismatch, webhook signature, capture-context expiry, Flex vs UC |

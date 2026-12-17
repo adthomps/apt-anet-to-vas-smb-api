@@ -9,6 +9,7 @@ from anet_vas_smb_mcp.prompts import errors, guidance, security
 from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
 from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
+from anet_vas_smb_mcp.utils.mle import catalog_apis_with_mle
 
 
 def load_guidance_catalog_mle() -> str:
@@ -25,8 +26,13 @@ def load_guidance_catalog_mle() -> str:
             f"- Response body: `{json.dumps(response)}`",
             f"- RSA: `{mle.get('rsa')}`",
             f"- Docs: {mle.get('docs')}",
+            f"- MLE table: {(mle.get('source') or {}).get('table_url')}",
+            f"- Table confirmed: {(mle.get('source') or {}).get('confirmed')}",
             f"- Webhook MLE: {mle.get('webhook_mle')}",
+            "- Per-endpoint applicability: call `get_catalog_endpoint` for a catalog path this MCP already names.",
             "- Do not copy crypto samples. Name the keys and encrypted shapes only.",
+            "- RSA is RSA-OAEP-256 only.",
+            "- Payment and Unified Checkout webhook MLE uses a separate subscription certificate.",
         ]
     )
 
@@ -55,7 +61,7 @@ class MigrationToolHandler:
                 for a in apis
             ]
             return json.dumps(compact, separators=(",", ":"))
-        return json.dumps(apis, indent=2)
+        return json.dumps(catalog_apis_with_mle(apis), indent=2)
 
     def get_product_mapping_table(self) -> str:
         """Return the locked ANET → VAS product mapping table (Adam)."""

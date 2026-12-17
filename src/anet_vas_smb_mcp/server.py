@@ -350,6 +350,23 @@ def get_integration_flow(flow: str, environment: str = "sandbox") -> str:
 
 
 @mcp.tool()
+def get_catalog_endpoint(endpoint: str, answers: str = "") -> str:
+    """Return per-endpoint MLE applicability for a catalog path this MCP already names.
+
+    Official values are Mandatory, Optional, N/A, Not Enabled, or unconfirmed.
+    Optional is required ahead of March 1, 2027. GET and DELETE request MLE stays N/A.
+    Not Enabled stays Not Enabled. Webhook subscribe rows stay unconfirmed until the
+    official table lists those paths. Names encryptedRequest, encryptedResponse, and
+    RSA-OAEP-256. Does not copy a crypto sample.
+
+    Args:
+        endpoint: A catalog path or sample id this MCP already names.
+        answers: Optional JSON answers. Unconfirmed MLE still waits.
+    """
+    return coverage_handler.get_catalog_endpoint(endpoint=endpoint, answers=answers)
+
+
+@mcp.tool()
 def get_api_sample(sample_id: str, environment: str = "sandbox") -> str:
     """Return a minimal request/response sample with placeholders only (no secrets).
 

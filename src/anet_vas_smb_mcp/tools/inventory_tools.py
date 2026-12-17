@@ -15,6 +15,11 @@ from urllib.parse import urlparse
 from anet_vas_smb_mcp import __version__
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.mle import (
+    destination_is_unified_checkout,
+    destination_requires_mle,
+    replacement_treats_optional_mle_as_unused,
+)
 
 EXCERPT_LIMIT = 12000
 REDACTION = "<redacted>"
@@ -487,10 +492,20 @@ class InventoryToolHandler:
                 flags.append(f"Session field missing: {field}.")
         if "targetorigins" in lowered and "https://" not in lowered:
             flags.append("targetOrigins does not show an https origin.")
-        if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
-            flags.append("MLE shapes missing on the session POST.")
-        if "rsa-oaep-256" not in lowered:
-            flags.append("RSA-OAEP-256 is not named.")
+        if destination_is_unified_checkout(blob, answer_map):
+            if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
+                flags.append("MLE shapes missing on the session POST.")
+            if "rsa-oaep-256" not in lowered:
+                flags.append("RSA-OAEP-256 is not named.")
+        elif "/pts/v2/payments" in lowered:
+            if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
+                flags.append("MLE shapes missing on the payment POST.")
+            if "rsa-oaep-256" not in lowered:
+                flags.append("RSA-OAEP-256 is not named.")
+        if destination_requires_mle(blob, answer_map) and replacement_treats_optional_mle_as_unused(
+            blob
+        ):
+            flags.append("Replacement treats Optional MLE as unused. This guide requires Optional MLE.")
         if "transact.dll" in lowered or "x_fp_hash" in lowered:
             flags.append("Authorize.Net form post or SIM fingerprint is still present.")
         if "dual run" in lowered:

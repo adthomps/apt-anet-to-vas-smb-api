@@ -25,6 +25,7 @@ from anet_vas_smb_mcp.utils.catalog import (  # noqa: E402
     load_guidance_catalog,
 )
 from anet_vas_smb_mcp.utils.constants import ApiHosts  # noqa: E402
+from anet_vas_smb_mcp.utils.mle import apply_guide_action  # noqa: E402
 
 REQUIRED_TOOLS = (
     "get_field_map",
@@ -43,6 +44,7 @@ REQUIRED_TOOLS = (
     "inventory_anet_integration",
     "draft_migration_plan",
     "check_replacement",
+    "get_catalog_endpoint",
 )
 
 LOCKED_DESTINATIONS = (
@@ -637,6 +639,78 @@ class GuidanceMcpTests(unittest.TestCase):
         overview = self.migration.get_integration_overview()
         self.assertNotIn("September 2026", overview)
         self.assertIn("JWT only", overview)
+
+    def test_per_endpoint_mle_applicability(self) -> None:
+        uc = self.coverage.get_catalog_endpoint("POST /uc/v1/sessions")
+        self.assertIn("Official request MLE: `Optional`", uc)
+        self.assertIn("Official response MLE: `Optional`", uc)
+        self.assertIn("This guide's request action: `required by this guide`", uc)
+        self.assertIn("This guide's response action: `required by this guide`", uc)
+        self.assertIn("encryptedRequest", uc)
+        self.assertIn("encryptedResponse", uc)
+        self.assertIn("RSA-OAEP-256", uc)
+        self.assertIn("https://developer.visaacceptance.com/products/authentication.html", uc)
+        self.assertIn("restgs-mle-intro.md", uc)
+        self.assertNotIn("-----BEGIN", uc)
+        self.assertNotIn("openssl", uc.lower())
+        self.assertNotIn("encryptToJwe", uc)
+        self.assertNotIn("mandatory-mle-off", uc.lower())
+        sample = self.coverage.get_catalog_endpoint("uc_session")
+        self.assertIn("POST /uc/v1/sessions", sample)
+        payment = self.coverage.get_catalog_endpoint("POST /pts/v2/payments")
+        self.assertIn("Official request MLE: `Optional`", payment)
+        self.assertIn("required by this guide", payment)
+        flex = self.coverage.get_catalog_endpoint("GET /flex/v2/payment-details/{jti}")
+        self.assertIn("Official request MLE: `N/A`", flex)
+        self.assertIn("This guide's request action: `N/A`", flex)
+        self.assertIn("Official response MLE: `Optional`", flex)
+        self.assertIn("This guide's response action: `required by this guide`", flex)
+        get_invoice = self.coverage.get_catalog_endpoint("GET /invoicing/v2/invoices/{id}")
+        self.assertIn("This guide's request action: `N/A`", get_invoice)
+        webhook = self.coverage.get_catalog_endpoint(
+            "POST /notification-subscriptions/v2/webhooks"
+        )
+        self.assertIn("Official request MLE: `unconfirmed`", webhook)
+        self.assertIn("Official response MLE: `unconfirmed`", webhook)
+        self.assertIn("Wait", webhook)
+        self.assertIn("separate subscription certificate", webhook)
+        self.assertIn("digital signature key", webhook)
+        boarding_get = self.coverage.get_catalog_endpoint(
+            "GET /boarding/v1/registrations/{registrationId}"
+        )
+        self.assertIn("Official response MLE: `Mandatory`", boarding_get)
+        self.assertIn("This guide's response action: `mandatory`", boarding_get)
+        unknown = self.coverage.get_catalog_endpoint("POST /invented/v1/nope")
+        self.assertIn("does not invent a path", unknown.lower())
+        self.assertIn("Unknown catalog endpoint", unknown)
+        self.assertIn("POST /uc/v1/sessions", unknown)
+        detailed = self.migration.list_vas_smb_apis(detailed=True)
+        self.assertIn("endpoint_mle", detailed)
+        self.assertIn("required by this guide", detailed)
+        self.assertIn("/uc/v1/sessions", detailed)
+        request_action, _ = apply_guide_action("POST", "Not Enabled", "request")
+        response_action, _ = apply_guide_action("POST", "Not Enabled", "response")
+        self.assertEqual(request_action, "Not Enabled")
+        self.assertEqual(response_action, "Not Enabled")
+        get_request, _ = apply_guide_action("GET", "Optional", "request")
+        delete_request, _ = apply_guide_action("DELETE", "Optional", "request")
+        self.assertEqual(get_request, "N/A")
+        self.assertEqual(delete_request, "N/A")
+        uc_replacement = self.inventory.check_replacement(
+            files='[{"path":"uc.js","excerpt":"POST /uc/v1/sessions allowedPaymentTypes clientVersion https://shop.example encryptedRequest encryptedResponse RSA-OAEP-256 AUTH_CAPTURE"}]',
+            answers='{"destination":"Unified Checkout"}',
+        )
+        self.assertNotIn("MLE shapes missing on the session POST.", uc_replacement)
+        unused = self.inventory.check_replacement(
+            files='[{"path":"pay.js","excerpt":"POST /pts/v2/payments AUTH_CAPTURE encryptedRequest encryptedResponse RSA-OAEP-256 Optional MLE can go through with or without MLE"}]',
+            answers='{"destination":"Direct custom API REST"}',
+        )
+        self.assertIn("treats Optional MLE as unused", unused)
+        aim_no_session = self.inventory.check_replacement(
+            files='[{"path":"pay.js","excerpt":"POST /pts/v2/payments AUTH_CAPTURE encryptedRequest encryptedResponse RSA-OAEP-256"}]',
+            answers='{"destination":"Direct custom API REST"}',
+        )
+        self.assertNotIn("MLE shapes missing on the session POST.", aim_no_session)
 
 
 if __name__ == "__main__":

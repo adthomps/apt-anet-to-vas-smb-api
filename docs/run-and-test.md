@@ -122,6 +122,9 @@ Optional extra Cursor checks:
 - `get_host_inventory` (Production and Sandbox hosts, the two VAS SMB portals, and Authorize.Net webhook management URLs)
 - `get_response_code_guide` with status `DECLINED` (held-for-review labels stay separate and unpaired)
 - `get_api_sample` `uc_session` (must include `allowedPaymentTypes`, `clientVersion`, and an `https` origin)
+- `get_catalog_endpoint` `POST /uc/v1/sessions` (official Optional request and response, then required by this guide; no crypto sample)
+- `get_catalog_endpoint` `GET /flex/v2/payment-details/{jti}` (request MLE stays N/A)
+- `get_catalog_endpoint` `POST /notification-subscriptions/v2/webhooks` (unconfirmed until the official table lists it)
 
 ## 5. Local tests
 

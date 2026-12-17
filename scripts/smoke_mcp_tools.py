@@ -73,6 +73,7 @@ def main() -> int:
         "inventory_anet_integration",
         "draft_migration_plan",
         "check_replacement",
+        "get_catalog_endpoint",
     ]
     missing_tools = [name for name in required_tools if name not in tool_names]
     check(
@@ -589,6 +590,38 @@ def main() -> int:
         and "no dual run" in sim_suggest.lower(),
         sim_suggest[:200],
     )
+    uc_mle = c.get_catalog_endpoint("POST /uc/v1/sessions")
+    check(
+        "get_catalog_endpoint:uc_session_mle",
+        "Official request MLE: `Optional`" in uc_mle
+        and "required by this guide" in uc_mle
+        and "encryptedRequest" in uc_mle
+        and "RSA-OAEP-256" in uc_mle
+        and "-----BEGIN" not in uc_mle
+        and "openssl" not in uc_mle.lower(),
+        uc_mle[:200],
+    )
+    get_mle = c.get_catalog_endpoint("GET /tss/v2/transactions/{id}")
+    check(
+        "get_catalog_endpoint:get_request_na",
+        "This guide's request action: `N/A`" in get_mle
+        and "required by this guide" in get_mle,
+        get_mle[:200],
+    )
+    webhook_mle = c.get_catalog_endpoint("POST /notification-subscriptions/v2/webhooks")
+    check(
+        "get_catalog_endpoint:webhook_unconfirmed",
+        "unconfirmed" in webhook_mle
+        and "separate subscription certificate" in webhook_mle,
+        webhook_mle[:200],
+    )
+    detailed_apis = m.list_vas_smb_apis(detailed=True)
+    check(
+        "list_vas_smb_apis:detailed_mle",
+        "endpoint_mle" in detailed_apis and "/pts/v2/payments" in detailed_apis,
+        detailed_apis[:200],
+    )
+
     template = m.get_code_template("uc_session", "node")
     check(
         "get_code_template:uc_session",

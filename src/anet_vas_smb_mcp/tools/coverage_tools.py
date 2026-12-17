@@ -8,6 +8,7 @@ from typing import Any
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.mle import render_mle_reply
 
 
 class CoverageToolHandler:
@@ -94,6 +95,11 @@ class CoverageToolHandler:
             "Next: `get_auth_guidance`, `get_api_sample`, then `draft_integration_blueprint` → `suggest_code_changes`."
         )
         return "\n".join(lines).strip()
+
+    def get_catalog_endpoint(self, endpoint: str, answers: str = "") -> str:
+        """Return per-endpoint MLE applicability for a catalog path this MCP already names."""
+        _ = answers
+        return render_mle_reply(endpoint)
 
     def get_api_sample(self, sample_id: str, environment: str = "sandbox") -> str:
         catalog = load_guidance_catalog()
