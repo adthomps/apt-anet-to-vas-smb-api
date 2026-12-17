@@ -802,7 +802,7 @@
       "lock_notes": [
         "paymentInformation.paymentType.name is check.",
         "Use the VAS-branded debit fields. The path is cited from the Cybersource-path debit page. Do not copy hosts from that page.",
-        "Currency is USD. Bill-to country is US."
+        "Ask for currency and bill-to country when inventory and answers do not show them. Do not assume USD or US."
       ],
       "nested_models": [
         "orderInformation.amountDetails",
@@ -840,7 +840,7 @@
           ],
           "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
           "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?",
-          "notes": "Official page: value must be USD."
+          "notes": "Confirm the merchant currency from inventory or answers. Do not assume USD."
         },
         {
           "name": "orderInformation.amountDetails.totalAmount",
@@ -1203,10 +1203,8 @@
       "title": "Refund path named by the current sample",
       "method": "POST",
       "path": "/pts/v2/captures/{captureId}/refunds",
-      "sample_ids": [
-        "payment_refund"
-      ],
-      "locked_destination": "Direct custom API REST follow-on. This sample path is named by the current catalog sample.",
+      "sample_ids": [],
+      "locked_destination": "Direct custom API REST follow-on. This sample path is named by the current catalog sample. Do not treat it as the confirmed refund contract; use POST /pts/v2/payments/{id}/refunds.",
       "source": {
         "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/ctv/rest/payments/payments-processing-basic-intro/payments-processing-basic-refund-intro.html",
         "confirmed_on": "2026-12-17"

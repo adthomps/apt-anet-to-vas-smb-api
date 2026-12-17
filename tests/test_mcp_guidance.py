@@ -23,6 +23,7 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
 )
 from anet_vas_smb_mcp.utils.catalog import (  # noqa: E402
     load_api_catalog,
+    load_catalog_endpoints,
     load_guidance_catalog,
 )
 from anet_vas_smb_mcp.utils.constants import ApiHosts  # noqa: E402
@@ -75,8 +76,10 @@ class GuidanceMcpTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         load_api_catalog.cache_clear()
         load_guidance_catalog.cache_clear()
+        load_catalog_endpoints.cache_clear()
         cls.catalog = load_api_catalog()
         cls.guidance = load_guidance_catalog()
+        cls.endpoints = load_catalog_endpoints()
         cls.migration = MigrationToolHandler()
         cls.coverage = CoverageToolHandler()
         cls.blueprint = BlueprintToolHandler()
@@ -847,6 +850,7 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertEqual((self.catalog.get("hosts") or {}).get("vas", {}).get("production"), ApiHosts.VAS_PRODUCTION)
         self.assertTrue(WORKFLOW_PROMPT.strip().startswith("You are integrating"))
         self.assertIn("inventory_anet_integration", WORKFLOW_PROMPT)
+        self.assertIn("get_catalog_endpoint", WORKFLOW_PROMPT)
         self.assertIn("Ask the open questions", WORKFLOW_PROMPT)
         overview = self.migration.get_integration_overview()
         self.assertNotIn("September 2026", overview)
@@ -1293,12 +1297,6 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("No replacement flags", webhook)
 
 
-def json_dumps_catalogs(*catalogs: object) -> str:
-    import json
-
-    return json.dumps(list(catalogs))
-
-
     def test_catalog_endpoint_detail(self) -> None:
         import json
 
@@ -1378,6 +1376,29 @@ def json_dumps_catalogs(*catalogs: object) -> str:
         self.assertIn("Ready for coding start: `no`", inventoried)
         self.assertIn("country", inventoried.lower())
 
+        self.assertIn("MLE applicability", uc)
+        self.assertIn("RSA-OAEP-256", uc)
+
+        pan_answered = self.coverage.get_catalog_endpoint(
+            "payment_sale",
+            answers=json.dumps(
+                {
+                    "amount": "1.00",
+                    "currency": "USD",
+                    "card_number": "4111111111111111",
+                    "securityCode": "987",
+                }
+            ),
+        )
+        self.assertIn("supplied; value not printed", pan_answered)
+        self.assertNotIn("4111111111111111", pan_answered)
+        self.assertNotIn("987", pan_answered)
+
+        refund = self.coverage.get_catalog_endpoint("payment_refund")
+        self.assertIn("/pts/v2/payments/{id}/refunds", refund)
+        self.assertNotIn("/pts/v2/captures/", refund)
+        self.assertIn("MLE applicability", refund)
+
         payment = self.coverage.get_catalog_endpoint("payment_sale")
         for needle in (
             "orderInformation.amountDetails.totalAmount",
@@ -1407,6 +1428,8 @@ def json_dumps_catalogs(*catalogs: object) -> str:
         self.assertIn("paymentInformation.paymentType.name", echeck)
         self.assertIn("check", echeck)
         self.assertNotIn("cybersource.com", echeck)
+        self.assertIn("Do not assume USD", echeck)
+        self.assertIn("Do not assume USD or US", echeck)
 
         tms = self.coverage.get_catalog_endpoint("POST /tms/v2/customers")
         self.assertIn("buyerInformation.merchantCustomerID", tms)
@@ -1462,6 +1485,13 @@ def json_dumps_catalogs(*catalogs: object) -> str:
         self.assertEqual(source.get("confirmed_on"), "2026-12-17")
         self.assertEqual((source.get("official_hubs") or {}).get("vas"), hubs[1])
         self.assertTrue(self.endpoints.get("endpoints"))
+
+def json_dumps_catalogs(*catalogs: object) -> str:
+    import json
+
+    return json.dumps(list(catalogs))
+
+
 
 if __name__ == "__main__":
     unittest.main()

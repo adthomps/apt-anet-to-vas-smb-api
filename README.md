@@ -26,7 +26,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `list_vas_smb_apis` | Curated API catalog |
 | `map_anet_concept` | SIM/DPM/AIM/… → VAS with mapping depth |
 | `get_field_map` | ANET fields → VAS fields, including Reporting, ACH/eCheck, wallets, PayPal, 3DS, AVS, CVV |
-| `get_catalog_endpoint` | Required and optional properties for a catalog path this MCP already names, with source stamps and official hubs. Missing merchant values stay questions |
+| `get_catalog_endpoint` | Required and optional properties plus per-endpoint MLE for a catalog path this MCP already names, with source stamps and official hubs. Missing merchant values stay questions. Sensitive answered values are not printed |
 | `get_integration_flow` | Step flows on Sandbox or Production |
 | `get_api_sample` | Minimal request/response samples with placeholders only |
 | `get_auth_guidance` | **JWT only**: setup steps for P12, shared secret key pair, or REST Client SDK after that form is answered. Unanswered `jwt` asks. REST Client SDK install and config wait for `rest_sdk`. MLE shapes without crypto samples |
@@ -35,7 +35,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_code_template` | Placeholder sketches (env names only). Omitted language asks. |
 | `check_credential_status` | Optional env presence helper |
 
-Required assistant order: `get_guidance_identity` → `inventory_anet_integration` → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_api_sample` → ask open questions → `draft_migration_plan` → `get_code_template` → `suggest_code_changes` → `check_replacement`. `get_migration_checklist` is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. Leave one `anet-vas-smb-mcp` server connected.
+Required assistant order: `get_guidance_identity` → `inventory_anet_integration` → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_catalog_endpoint` → `get_api_sample` → ask open questions → `draft_migration_plan` → `get_code_template` → `suggest_code_changes` → `check_replacement`. `get_migration_checklist` is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. Leave one `anet-vas-smb-mcp` server connected.
 
 ### Locked product mappings
 

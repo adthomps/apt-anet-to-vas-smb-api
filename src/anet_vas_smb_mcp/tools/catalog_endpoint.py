@@ -9,6 +9,7 @@ from typing import Any
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _parse_answers, _parse_files
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_catalog_endpoints
+from anet_vas_smb_mcp.utils.mle import applicability_for_row, mle_catalog, resolve_endpoint
 
 PATH_TEMPLATE = re.compile(r"\{[^}]+\}")
 BOARDING = re.compile(r"boarding|/boarding/", re.I)
@@ -238,6 +239,7 @@ def _render(
         lines.append(f"- Lock: {note}")
     if row.get("lock_notes"):
         lines.append("")
+    lines.extend(_mle_section(row))
     if row.get("response_notes"):
         lines.extend(["## Response", "", str(row.get("response_notes")), ""])
     if path_params:
@@ -334,6 +336,71 @@ def _sale_type(answers: dict[str, Any], facts: dict[str, Any]) -> str:
     return str(facts.get("x_type") or "").strip().upper()
 
 
+def _mle_section(row: dict[str, Any]) -> list[str]:
+    method = str(row.get("method") or "")
+    path = str(row.get("path") or "")
+    label = f"{method} {path}".strip()
+    resolved = resolve_endpoint(label) or resolve_endpoint(str(row.get("id") or ""))
+    if not resolved or resolved.get("ambiguous"):
+        return [
+            "## MLE applicability",
+            "",
+            "- Unconfirmed for this catalog path. Wait. Do not guess Optional or Mandatory.",
+            "- Name `encryptedRequest`, `encryptedResponse`, and RSA-OAEP-256. Do not copy crypto samples.",
+            "",
+        ]
+    info = applicability_for_row(resolved)
+    catalog = mle_catalog()
+    return [
+        "## MLE applicability",
+        "",
+        f"- Official request MLE: `{info['official_request']}`",
+        f"- Official response MLE: `{info['official_response']}`",
+        f"- This guide's request action: `{info['guide_request']}`",
+        f"- This guide's response action: `{info['guide_response']}`",
+        f"- Request note: {info['request_note']}",
+        f"- Response note: {info['response_note']}",
+        f"- Request shape: `encryptedRequest`. Response shape: `encryptedResponse`. RSA: `{catalog.get('rsa') or 'RSA-OAEP-256'}` only.",
+        "- Do not copy a crypto sample.",
+        "",
+    ]
+
+
+_SENSITIVE_KEYS = {
+    "card_number",
+    "cardnumber",
+    "number",
+    "pan",
+    "security_code",
+    "securitycode",
+    "cvv",
+    "cvv2",
+    "cvc",
+    "account_number",
+    "accountnumber",
+    "routing_number",
+    "routingnumber",
+    "x_card_num",
+    "x_card_code",
+}
+
+
+def _is_sensitive_property(item: dict[str, Any]) -> bool:
+    names = [
+        str(item.get("name") or ""),
+        str(item.get("merchant_key") or ""),
+        *[str(key) for key in (item.get("answer_keys") or [])],
+        *[str(key) for key in (item.get("inventory_keys") or [])],
+    ]
+    joined = " ".join(names).lower()
+    if any(token in joined for token in ("card.number", "cardnumber", "securitycode", "security_code", "cvv", "pan", "accountnumber", "routingnumber", "account_number", "routing_number")):
+        return True
+    for key in names:
+        if key.strip().lower() in _SENSITIVE_KEYS:
+            return True
+    return False
+
+
 def _property_line(
     item: dict[str, Any],
     answers: dict[str, Any],
@@ -346,8 +413,10 @@ def _property_line(
     requirement = str(item.get("requirement") or ("required" if required_block else "optional"))
     source, value, question = _value_source(item, answers, facts)
     bits = [f"- `{name}` — {requirement}; value: `{source}`"]
-    if value:
+    if value and not _is_sensitive_property(item):
         bits.append(f" `{value}`")
+    elif value and _is_sensitive_property(item):
+        bits.append(" (supplied; value not printed)")
     notes = str(item.get("notes") or "")
     if notes:
         bits.append(f". {notes}")
