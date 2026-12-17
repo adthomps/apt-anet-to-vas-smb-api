@@ -161,7 +161,7 @@
         "accept ui",
         "accept hosted"
       ],
-      "locked": "SIM, DPM → Unified Checkout or Flex",
+      "locked": "SIM, DPM \u2192 Unified Checkout or Flex",
       "rows": [
         {
           "anet": "x_login",
@@ -190,7 +190,7 @@
         },
         {
           "anet": "x_card_num / x_exp_date (DPM)",
-          "vas": "Flex hosted fields → transient token; never post PAN to your origin",
+          "vas": "Flex hosted fields \u2192 transient token; never post PAN to your origin",
           "notes": "UC widget also replaces DPM fields"
         },
         {
@@ -205,7 +205,7 @@
         },
         {
           "anet": "DPM card inputs",
-          "vas": "POST /microform/v2/sessions → Flex fields → transient token → POST /pts/v2/payments",
+          "vas": "POST /microform/v2/sessions \u2192 Flex fields \u2192 transient token \u2192 POST /pts/v2/payments",
           "notes": "Keep page chrome; SAQ-A"
         },
         {
@@ -326,7 +326,7 @@
         "createtransactionrequest",
         "advanced integration method"
       ],
-      "locked": "AIM, ANET API (XML/JSON/SOAP) → Direct custom API REST",
+      "locked": "AIM, ANET API (XML/JSON/SOAP) \u2192 Direct custom API REST",
       "rows": [
         {
           "anet": "merchantAuthentication.name / transactionKey",
@@ -413,7 +413,7 @@
         "x_relay_url",
         "relay url"
       ],
-      "locked": "Relay Response → Unified Checkout or Flex and/or Webhooks",
+      "locked": "Relay Response \u2192 Unified Checkout or Flex and/or Webhooks",
       "rows": [
         {
           "anet": "x_relay_url",
@@ -444,7 +444,7 @@
         "silent post url",
         "x_silent_post_url"
       ],
-      "locked": "Silent Post → Webhooks",
+      "locked": "Silent Post \u2192 Webhooks",
       "rows": [
         {
           "anet": "x_silent_post_url / Silent Post URL",
@@ -485,7 +485,7 @@
         "invoice",
         "merchant interface invoice"
       ],
-      "locked": "Invoicing → Invoicing",
+      "locked": "Invoicing \u2192 Invoicing",
       "pointer_only": true,
       "rows": [
         {
@@ -517,7 +517,7 @@
         "payment button",
         "authorize.net payment button"
       ],
-      "locked": "Simple Checkout → Pay by Link",
+      "locked": "Simple Checkout \u2192 Pay by Link",
       "pointer_only": true,
       "rows": [
         {
@@ -551,7 +551,7 @@
         "createcustomerprofile",
         "customer information manager"
       ],
-      "locked": "CIM / customer profiles → TMS. Best fit is customer-scoped POST /tms/v2/customers/{customerTokenId}/payment-instruments. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need a manual per-merchant move. This guide does not invent those steps.",
+      "locked": "CIM / customer profiles \u2192 TMS. Best fit is customer-scoped POST /tms/v2/customers/{customerTokenId}/payment-instruments. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need a manual per-merchant move. This guide does not invent those steps.",
       "rows": [
         {
           "anet": "customerProfileId",
@@ -595,7 +595,7 @@
         "rbs",
         "subscription billing"
       ],
-      "locked": "ARB / recurring billing → Recurring Billing (/rbs/v1). Warning: existing ARB subscriptions need a manual per-merchant move. This guide does not invent those steps. Do not teach ARB numeric limits.",
+      "locked": "ARB / recurring billing \u2192 Recurring Billing (/rbs/v1). Warning: existing ARB subscriptions need a manual per-merchant move. This guide does not invent those steps. Do not teach ARB numeric limits.",
       "rows": [
         {
           "anet": "ARBCreateSubscriptionRequest / name",
@@ -630,7 +630,7 @@
         {
           "anet": "merchantAuthentication on ARB SOAP/XML",
           "vas": "JWT on /rbs/v1",
-          "notes": "JSON only — no SOAP ARB port"
+          "notes": "JSON only \u2014 no SOAP ARB port"
         },
         {
           "anet": "interval unit days or months; interval cannot be updated after create",
@@ -652,7 +652,7 @@
         "settled batch",
         "transaction search"
       ],
-      "locked": "Reporting → Transaction Search POST /tss/v2/searches",
+      "locked": "Reporting \u2192 Transaction Search POST /tss/v2/searches",
       "rows": [
         {
           "anet": "getSettledBatchListRequest",
@@ -801,7 +801,7 @@
         "sim",
         "capture context"
       ],
-      "title": "Unified Checkout capture context → complete",
+      "title": "Unified Checkout capture context \u2192 complete",
       "style": "hosted",
       "locked_for": [
         "SIM",
@@ -833,7 +833,7 @@
         "dpm",
         "flex fields"
       ],
-      "title": "Flex fields → token → payment",
+      "title": "Flex fields \u2192 token \u2192 payment",
       "style": "hosted",
       "locked_for": [
         "DPM",
@@ -862,7 +862,7 @@
         "refund",
         "void"
       ],
-      "title": "Custom REST auth → payment / refund / void",
+      "title": "Custom REST auth \u2192 payment / refund / void",
       "style": "custom",
       "locked_for": [
         "AIM",
@@ -870,7 +870,7 @@
       ],
       "steps": [
         "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}). Use JWT and matching REST keys. Request host is `{hostname}`.",
-        "Authenticate every REST call with JWT. JSON body only — no XML envelope, no merchantAuthentication block.",
+        "Authenticate every REST call with JWT. JSON body only \u2014 no XML envelope, no merchantAuthentication block.",
         "Sale or auth: POST /pts/v2/payments. processingInformation.capture true = sale, false = auth-only. Amounts are strings.",
         "Capture: POST /pts/v2/payments/{id}/captures. Refund: POST /pts/v2/payments/{id}/refunds. {id} is the transaction ID returned in the capture or sale response. Void/reversal: /voids or /reversals.",
         "On timeout, look up the payment before retrying. clientReferenceInformation.code is a correlation id, not a lock.",
@@ -888,7 +888,7 @@
         "customer profile",
         "customerpaymentprofile"
       ],
-      "title": "CIM profiles → TMS vault",
+      "title": "CIM profiles \u2192 TMS vault",
       "style": "custom",
       "locked_for": [
         "CIM / Customer Information Manager (companion to custom REST)"
@@ -912,7 +912,7 @@
         "subscription billing",
         "arb subscriptions"
       ],
-      "title": "ARB subscriptions → Recurring Billing (RBS)",
+      "title": "ARB subscriptions \u2192 Recurring Billing (RBS)",
       "style": "custom",
       "locked_for": [
         "ARB / Automatic Recurring Billing (companion to custom REST)"
@@ -1004,7 +1004,7 @@
         "transaction search",
         "tss"
       ],
-      "title": "Reporting → Transaction Search",
+      "title": "Reporting \u2192 Transaction Search",
       "style": "custom",
       "locked_for": [
         "Reporting"
@@ -1295,7 +1295,7 @@
           "email": "<BILL_TO_EMAIL_FROM_CODE_OR_ANSWER>"
         }
       },
-      "response_notes": "Success shape: id (TMS customer id). Persist ANET customerProfileId → this id during move. Placeholders only."
+      "response_notes": "Success shape: id (TMS customer id). Persist ANET customerProfileId \u2192 this id during move. Placeholders only."
     },
     {
       "id": "tms_payment_instrument",
@@ -1383,7 +1383,7 @@
           }
         }
       },
-      "response_notes": "Success shape: id (subscription id), subscriptionInformation.status. Persist ANET ARB subscriptionId → this id. This MCP does not send the request."
+      "response_notes": "Success shape: id (subscription id), subscriptionInformation.status. Persist ANET ARB subscriptionId \u2192 this id. This MCP does not send the request."
     },
     {
       "id": "webhook_subscribe",
@@ -1730,7 +1730,322 @@
     },
     "rsa": "RSA-OAEP-256",
     "docs": "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-message-intro/restgs-mle-intro.md",
-    "webhook_mle": "Payment and Unified Checkout webhook events require a separate subscription certificate. Decrypt with the matching private key. Notifications that use MLE also use the digital signature key."
+    "webhook_mle": "Payment and Unified Checkout webhook events require a separate subscription certificate. Decrypt with the matching private key. Notifications that use MLE also use the digital signature key.",
+    "keys": {
+      "request": "SJC public certificate encrypts the JSON request",
+      "response": "REST-API Response MLE key decrypts encryptedResponse",
+      "signing": "P12 certificate or shared secret key pair signs the JWT",
+      "webhook": "Payment and Unified Checkout webhook MLE uses a separate subscription certificate"
+    },
+    "source": {
+      "table_url": "https://developer.visaacceptance.com/products/authentication.html",
+      "table_label": "MLE-Supported Endpoints (as of November 25th)",
+      "confirmed": "2026-12-17",
+      "setup_url": "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-message-intro/restgs-mle-intro.md",
+      "webhook_mle_url": "https://developer.visaacceptance.com/docs/vas/en-us/webhooks/implementation/all/rest/webhooks/wh-fg-mle-intro.html",
+      "webhook_certificate_url": "https://developer.visaacceptance.com/docs/vas/en-us/webhooks/implementation/all/rest/webhooks/wh-fg-mle-intro/wh-fg-mle-register.md",
+      "vas_hub": "https://docs.visaacceptance.com/vas/experience/",
+      "smb_hub": "https://docs.visaacceptance.com/smb/experience/"
+    },
+    "endpoints": [
+      {
+        "product": "Unified Checkout",
+        "method": "POST",
+        "path": "/uc/v1/sessions",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "uc_session",
+          "uc session",
+          "capture context",
+          "uc_capture_complete"
+        ]
+      },
+      {
+        "product": "Payments",
+        "method": "POST",
+        "path": "/pts/v2/payments",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "payment_sale",
+          "payment_token",
+          "echeck_debit"
+        ]
+      },
+      {
+        "product": "Payments",
+        "method": "POST",
+        "path": "/pts/v2/payments/{id}/captures",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "payment_capture",
+          "/pts/v2/payments/{paymentId}/captures"
+        ]
+      },
+      {
+        "product": "Payments",
+        "method": "POST",
+        "path": "/pts/v2/payments/{id}/refunds",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "payment_refund"
+        ]
+      },
+      {
+        "product": "Payments",
+        "method": "POST",
+        "path": "/pts/v2/captures/{id}/refunds",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Payments",
+        "method": "POST",
+        "path": "/pts/v2/payments/{id}/reversals",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "payment_void",
+          "/pts/v2/payments/{paymentId}/reversals"
+        ]
+      },
+      {
+        "product": "Payments",
+        "method": "POST",
+        "path": "/pts/v2/payments/{id}/voids",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Payments",
+        "method": "POST",
+        "path": "/pts/v2/captures/{id}/voids",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Token Management",
+        "method": "POST",
+        "path": "/tms/v1/instrumentidentifiers",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Token Management",
+        "method": "POST",
+        "path": "/tms/v2/customers",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "tms_customer"
+        ]
+      },
+      {
+        "product": "Token Management",
+        "method": "POST",
+        "path": "/tms/v2/customers/{customerId}/payment-instruments",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "tms_payment_instrument",
+          "/tms/v2/customers/<CUSTOMER_TOKEN_ID>/payment-instruments"
+        ]
+      },
+      {
+        "product": "Token Management",
+        "method": "POST",
+        "path": "/tms/v2/paymentinstruments",
+        "official_request": "unconfirmed",
+        "official_response": "unconfirmed",
+        "aliases": []
+      },
+      {
+        "product": "Token Management",
+        "method": "POST",
+        "path": "/tms/v1/paymentinstruments",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Transaction Search",
+        "method": "GET",
+        "path": "/tss/v2/transactions/{id}",
+        "official_request": "N/A",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Transaction Search",
+        "method": "POST",
+        "path": "/tss/v2/searches",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "tss_search"
+        ]
+      },
+      {
+        "product": "Transaction Search",
+        "method": "GET",
+        "path": "/tss/v2/searches/{searchId}",
+        "official_request": "N/A",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Subscription Billing",
+        "method": "POST",
+        "path": "/rbs/v1/plans",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "rbs_plan"
+        ]
+      },
+      {
+        "product": "Subscription Billing",
+        "method": "POST",
+        "path": "/rbs/v1/subscriptions",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "rbs_subscription"
+        ]
+      },
+      {
+        "product": "Invoicing",
+        "method": "POST",
+        "path": "/invoicing/v2/invoices",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "invoice_pointer"
+        ]
+      },
+      {
+        "product": "Invoicing",
+        "method": "GET",
+        "path": "/invoicing/v2/invoices/{id}",
+        "official_request": "N/A",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Invoicing",
+        "method": "PUT",
+        "path": "/invoicing/v2/invoices/{id}",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Invoicing",
+        "method": "POST",
+        "path": "/invoicing/v2/invoices/{id}/delivery",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Invoicing",
+        "method": "POST",
+        "path": "/invoicing/v2/invoices/{id}/cancelation",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Pay by Link",
+        "method": "POST",
+        "path": "/ipl/v2/payment-links",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "pay_by_link_pointer"
+        ]
+      },
+      {
+        "product": "Pay by Link",
+        "method": "GET",
+        "path": "/ipl/v2/payment-links/{id}",
+        "official_request": "N/A",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Pay by Link",
+        "method": "PATCH",
+        "path": "/ipl/v2/payment-links/{id}",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Pay by Link",
+        "method": "GET",
+        "path": "/ipl/v2/payment-links",
+        "official_request": "N/A",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Flex",
+        "method": "GET",
+        "path": "/flex/v2/payment-details/{jti}",
+        "official_request": "N/A",
+        "official_response": "Optional",
+        "aliases": []
+      },
+      {
+        "product": "Microform",
+        "method": "POST",
+        "path": "/microform/v2/sessions",
+        "official_request": "Optional",
+        "official_response": "Optional",
+        "aliases": [
+          "flex_session",
+          "microform session"
+        ]
+      },
+      {
+        "product": "Webhooks",
+        "method": "POST",
+        "path": "/notification-subscriptions/v2/webhooks",
+        "official_request": "unconfirmed",
+        "official_response": "unconfirmed",
+        "aliases": [
+          "webhook_subscribe",
+          "webhook subscribe"
+        ],
+        "webhook_event_mle": true
+      },
+      {
+        "product": "Webhooks",
+        "method": "GET",
+        "path": "/notification-subscriptions/v2/webhooks",
+        "official_request": "unconfirmed",
+        "official_response": "unconfirmed",
+        "aliases": [],
+        "webhook_event_mle": true
+      },
+      {
+        "product": "Webhooks",
+        "method": "PATCH",
+        "path": "/notification-subscriptions/v2/webhooks/{webhookId}",
+        "official_request": "unconfirmed",
+        "official_response": "unconfirmed",
+        "aliases": [],
+        "webhook_event_mle": true
+      }
+    ]
   },
   "jwt_setup": {
     "p12_page": "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-message-intro.html",
@@ -1854,5 +2169,15 @@
         "retired_note": "The .NET Standard GitHub README says the NetStandard packages are retired. Follow that README. Do not invent a replacement command."
       }
     }
+  },
+  "catalog_source": {
+    "file": "catalog_endpoints.json",
+    "confirmed_on": "2026-12-17",
+    "official_hubs": {
+      "authorize_net": "https://developer.authorize.net",
+      "vas": "https://docs.visaacceptance.com/vas/experience/",
+      "vas_smb": "https://docs.visaacceptance.com/smb/experience/"
+    },
+    "note": "Catalog endpoint facts carry an official URL and the date they were confirmed. Compass stays a naming aid."
   }
 }

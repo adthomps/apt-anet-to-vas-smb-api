@@ -75,14 +75,15 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 6. Call `get_auth_guidance` for JWT (P12, shared secret key pair, or REST Client SDK).
 7. Call `get_host_inventory` for Production and Sandbox hosts and portals.
 8. Call `get_response_code_guide` for testing outcomes.
-9. Call `get_api_sample` for placeholder request/response shapes.
-10. Ask every open question the inventory and the locked rules did not answer. A sample, a usual option, and silence are not answers.
-11. Call `draft_migration_plan` with those answers. Do not treat the replacement as ready while a build question is unanswered.
-12. Call `get_code_template` for the coding start. A SIM start uses `uc_session`, not `basic_payment`.
-13. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
-14. Call `check_replacement` after the client writes the replacement.
-15. Call `troubleshoot_integration` when a symptom is known.
-16. Call `get_migration_checklist` only before Production cutover.
+9. Call `get_catalog_endpoint` for required and optional properties and per-endpoint MLE on a path this MCP already names.
+10. Call `get_api_sample` for placeholder request/response shapes.
+11. Ask every open question the inventory and the locked rules did not answer. A sample, a usual option, and silence are not answers.
+12. Call `draft_migration_plan` with those answers. Do not treat the replacement as ready while a build question is unanswered.
+13. Call `get_code_template` for the coding start. A SIM start uses `uc_session`, not `basic_payment`.
+14. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
+15. Call `check_replacement` after the client writes the replacement.
+16. Call `troubleshoot_integration` when a symptom is known.
+17. Call `get_migration_checklist` only before Production cutover.
 
 Do not skip inventory or mapping. Quote the auth paragraph, the session field list, the Sandbox host, and the decline status `DECLINED`. If a required tool is missing, stop. Do not fill the gap from memory.
 
@@ -187,13 +188,14 @@ Required tool order:
 6. `get_auth_guidance` for the chosen JWT form
 7. `get_host_inventory`
 8. `get_response_code_guide`
-9. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale
-10. Ask the open questions the inventory and the locked rules did not answer
-11. `draft_migration_plan` with those answers
-12. `get_code_template` for the coding start
-13. `suggest_code_changes` for that scope, using the same answers
-14. `check_replacement` after the client writes the replacement
-15. `get_migration_checklist` only before production
+9. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path
+10. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale
+11. Ask the open questions the inventory and the locked rules did not answer
+12. `draft_migration_plan` with those answers
+13. `get_code_template` for the coding start
+14. `suggest_code_changes` for that scope, using the same answers
+15. `check_replacement` after the client writes the replacement
+16. `get_migration_checklist` only before production
 
 Rules:
 - Guidance only. Do not invent charges or secrets.

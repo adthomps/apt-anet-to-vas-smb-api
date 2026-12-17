@@ -1,0 +1,2810 @@
+{
+  "official_hubs": {
+    "authorize_net": "https://developer.authorize.net",
+    "vas": "https://docs.visaacceptance.com/vas/experience/",
+    "vas_smb": "https://docs.visaacceptance.com/smb/experience/"
+  },
+  "confirmed_on": "2026-12-17",
+  "compass_note": "Compass stays a naming aid. Official hubs and confirmed field pages are the source for catalog endpoint facts.",
+  "endpoints": [
+    {
+      "id": "uc_session",
+      "aliases": [
+        "uc session",
+        "uc",
+        "capture context",
+        "unified checkout session",
+        "POST /uc/v1/sessions",
+        "/uc/v1/sessions"
+      ],
+      "title": "Unified Checkout session",
+      "method": "POST",
+      "path": "/uc/v1/sessions",
+      "sample_ids": [
+        "uc_session"
+      ],
+      "locked_destination": "Unified Checkout. Hosted checkout, including SIM, DPM, Accept Hosted, Accept.js, and Accept UI, goes here. Flex stays the fallback only when Unified Checkout cannot do the job.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/unified-checkout/developer/all/rest/unified-checkout.md",
+        "also": [
+          "https://docs.visaacceptance.com/experience/merchant/checkout/unified-checkout/integration-guide/session/session/"
+        ],
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "The response body is a capture-context JWT. The browser loads clientLibrary and clientLibraryIntegrity from that JWT. Do not hard-code those library URLs.",
+      "lock_notes": [
+        "This guide requires allowedPaymentTypes, clientVersion, country, locale, amount, currency, and https targetOrigins.",
+        "Official pages disagree. The developer capture-context list names allowedPaymentTypes and clientVersion. The Sessions page and the developer versioning note call those fields optional. The project lock keeps them required. Marked required by this guide when an official page calls them optional.",
+        "Do not copy the minimum example that omits allowedPaymentTypes and clientVersion or that uses http://localhost:8080. Origins must use https.",
+        "Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT."
+      ],
+      "nested_models": [
+        "data.orderInformation.amountDetails",
+        "targetOrigins[]",
+        "allowedPaymentTypes[]",
+        "captureMandate when billing, shipping, email, or save-credentials was answered",
+        "completeMandate when AUTH_CAPTURE stays a sale or payer authentication was answered"
+      ],
+      "required": [
+        {
+          "name": "targetOrigins",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "origin",
+          "answer_keys": [
+            "origin",
+            "targetOrigins",
+            "https_origin"
+          ],
+          "placeholder": "<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>",
+          "ask": "The Authorize.Net app does not show the browser https origin. Unified Checkout needs an https targetOrigins value. What exact https origin should the session use?",
+          "notes": "Each origin must contain https. Wildcards are not supported."
+        },
+        {
+          "name": "country",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "country",
+          "answer_keys": [
+            "country"
+          ],
+          "placeholder": "<COUNTRY_FROM_ANSWER>",
+          "ask": "The Authorize.Net app does not show country. Unified Checkout needs country. What two-letter country should the session use?"
+        },
+        {
+          "name": "locale",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "locale",
+          "answer_keys": [
+            "locale"
+          ],
+          "placeholder": "<LOCALE_FROM_ANSWER>",
+          "ask": "The Authorize.Net app does not show locale. Unified Checkout needs locale. What locale should the session use?"
+        },
+        {
+          "name": "data.orderInformation.amountDetails.totalAmount",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "amount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The amount is not in the inventory or the answers. What amount should this request use?"
+        },
+        {
+          "name": "data.orderInformation.amountDetails.currency",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "currency",
+          "answer_keys": [
+            "currency"
+          ],
+          "inventory_keys": [
+            "currency"
+          ],
+          "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?"
+        },
+        {
+          "name": "allowedPaymentTypes",
+          "requirement": "required by this guide",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "allowedPaymentTypes",
+          "answer_keys": [
+            "allowedPaymentTypes",
+            "payment_types",
+            "add_payment_types"
+          ],
+            "placeholder": "<PAYMENT_TYPES_FROM_ANSWER>",
+          "ask": "This app already offers the payment method the code shows. What allowedPaymentTypes should Unified Checkout offer? Answer the types to use. Silence is not a list.",
+          "notes": "The Sessions page calls this field optional. This guide requires it."
+        },
+        {
+          "name": "clientVersion",
+          "requirement": "required by this guide",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "clientVersion",
+          "answer_keys": [
+            "client_version",
+            "clientVersion"
+          ],
+          "placeholder": "<CLIENT_VERSION_FROM_ANSWER>",
+          "ask": "The Authorize.Net app does not show clientVersion. What clientVersion should this replacement use?",
+          "notes": "Some official pages call clientVersion optional. This guide requires it. A sample version is not a merchant fact."
+        }
+      ],
+      "optional": [
+        {
+          "name": "allowedCardNetworks",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true,
+          "notes": "Used when the replacement limits card networks."
+        },
+        {
+          "name": "clientReferenceInformation.code",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "order_code",
+          "answer_keys": [
+            "order_code",
+            "invoice_num"
+          ],
+          "inventory_keys": [
+            "x_invoice_num"
+          ],
+          "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "captureMandate",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true,
+          "notes": "Used when billing, shipping, email, or save-credentials collection was answered."
+        },
+        {
+          "name": "completeMandate",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true,
+          "notes": "AUTH_CAPTURE stays a sale. A complete mandate uses type CAPTURE when the session completes the sale."
+        },
+        {
+          "name": "data.orderInformation.billTo",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to",
+          "answer_keys": [
+            "bill_to",
+            "collect_billing"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "notes": "Ask when the replacement must send bill-to and the code does not show it."
+        }
+      ]
+    },
+    {
+      "id": "payment_sale",
+      "aliases": [
+        "payment_sale",
+        "payment",
+        "aim",
+        "sale",
+        "auth capture",
+        "basic_payment"
+      ],
+      "title": "Payments sale or authorization",
+      "method": "POST",
+      "path": "/pts/v2/payments",
+      "sample_ids": [
+        "payment_sale"
+      ],
+      "locked_destination": "Direct custom API REST for AIM and Authorize.Net XML, JSON, or SOAP. Hosted checkout completes with a transient token and does not post a PAN to this endpoint.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/ctv/rest/payments/payments-processing-basic-intro/payments-processing-basic-sale-intro/payments-processing-basic-sale-reqfields.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/ctv/rest/payments/payments-processing-basic-intro/payments-processing-basic-auth-intro.html"
+        ],
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "Store the VAS payment id from the response. Follow-on capture, refund, void, and reversal use that id. Decline status is DECLINED.",
+      "lock_notes": [
+        "processingInformation.capture follows the inventory sale type. AUTH_CAPTURE stays a sale, so capture is true.",
+        "Hosted checkout does not post a PAN to this endpoint. Use payment_token for Unified Checkout completion.",
+        "Bill-to and card expiration fields follow the official sale or authorization page and the relaxed-requirements note. Relaxed requirements apply only when the account is enabled. This guide does not assume that enablement. Ask for missing required bill-to and card fields.",
+        "Do not fill a test card number into a replacement."
+      ],
+      "sale_type_field": "processingInformation.capture",
+      "nested_models": [
+        "orderInformation.amountDetails",
+        "orderInformation.billTo",
+        "paymentInformation.card",
+        "processingInformation",
+        "clientReferenceInformation"
+      ],
+      "required_sale": [
+        {
+          "name": "orderInformation.amountDetails.currency",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "currency",
+          "answer_keys": [
+            "currency"
+          ],
+          "inventory_keys": [
+            "currency"
+          ],
+          "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?"
+        },
+        {
+          "name": "orderInformation.amountDetails.totalAmount",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "amount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The amount is not in the inventory or the answers. What amount should this request use?"
+        },
+        {
+          "name": "orderInformation.billTo.address1",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.address1",
+          "answer_keys": [
+            "bill_to.address1",
+            "address1"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to address1. What address1 should the payment use?"
+        },
+        {
+          "name": "orderInformation.billTo.administrativeArea",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.administrativeArea",
+          "answer_keys": [
+            "bill_to.administrativeArea",
+            "administrativeArea"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to administrativeArea. What administrativeArea should the payment use?"
+        },
+        {
+          "name": "orderInformation.billTo.country",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.country",
+          "answer_keys": [
+            "bill_to.country",
+            "country"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to country. What country should the payment use?"
+        },
+        {
+          "name": "orderInformation.billTo.email",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.email",
+          "answer_keys": [
+            "bill_to.email",
+            "email"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to email. What email should the payment use?"
+        },
+        {
+          "name": "orderInformation.billTo.firstName",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.firstName",
+          "answer_keys": [
+            "bill_to.firstName",
+            "firstName"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to firstName. What firstName should the payment use?"
+        },
+        {
+          "name": "orderInformation.billTo.lastName",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.lastName",
+          "answer_keys": [
+            "bill_to.lastName",
+            "lastName"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to lastName. What lastName should the payment use?"
+        },
+        {
+          "name": "orderInformation.billTo.locality",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.locality",
+          "answer_keys": [
+            "bill_to.locality",
+            "locality"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to locality. What locality should the payment use?"
+        },
+        {
+          "name": "orderInformation.billTo.postalCode",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.postalCode",
+          "answer_keys": [
+            "bill_to.postalCode",
+            "postalCode"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to postalCode. What postalCode should the payment use?"
+        },
+        {
+          "name": "paymentInformation.card.expirationMonth",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.expirationMonth",
+          "answer_keys": [
+            "expirationMonth"
+          ],
+          "placeholder": "<CARD_EXPIRY_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show the card expiration month. What expiration month should the direct card payment use? Hosted checkout does not post a PAN."
+        },
+        {
+          "name": "paymentInformation.card.expirationYear",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.expirationYear",
+          "answer_keys": [
+            "expirationYear"
+          ],
+          "placeholder": "<CARD_EXPIRY_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show the card expiration year. What expiration year should the direct card payment use?"
+        },
+        {
+          "name": "paymentInformation.card.number",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.number",
+          "answer_keys": [
+            "card_number"
+          ],
+          "placeholder": "<CARD_NUMBER_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show a card number. What card number source should the direct payment use? Do not fill a test card. Hosted checkout does not post a PAN."
+        },
+        {
+          "name": "paymentInformation.card.securityCode",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.securityCode",
+          "answer_keys": [
+            "securityCode",
+            "cvv"
+          ],
+          "placeholder": "<CARD_SECURITY_CODE_FROM_CODE_OR_ANSWER>",
+          "ask": "The sale required-field page lists paymentInformation.card.securityCode. Does this direct payment send a CVV? Do not log a CVV."
+        },
+        {
+          "name": "paymentInformation.card.type",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.type",
+          "answer_keys": [
+            "card_type"
+          ],
+          "placeholder": "<CARD_TYPE_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show the card type. What card type should the direct payment use?"
+        },
+        {
+          "name": "processingInformation.capture",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "capture",
+          "answer_keys": [
+            "sale_type",
+            "x_type",
+            "capture"
+          ],
+          "inventory_keys": [
+            "x_type"
+          ],
+          "placeholder": "<SALE_TYPE_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The inventory does not show the sale type. Is this AUTH_CAPTURE or AUTH_ONLY? AUTH_CAPTURE stays a sale, so processingInformation.capture is true.",
+          "notes": "Sale required-field page sets capture to true."
+        }
+      ],
+      "required_auth": [
+        {
+          "name": "orderInformation.amountDetails.currency",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "currency",
+          "answer_keys": [
+            "currency"
+          ],
+          "inventory_keys": [
+            "currency"
+          ],
+          "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?"
+        },
+        {
+          "name": "orderInformation.amountDetails.totalAmount",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "amount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The amount is not in the inventory or the answers. What amount should this request use?"
+        },
+        {
+          "name": "orderInformation.billTo.address1",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.address1",
+          "answer_keys": [
+            "bill_to.address1",
+            "address1"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to address1. What address1 should the authorization use?"
+        },
+        {
+          "name": "orderInformation.billTo.administrativeArea",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.administrativeArea",
+          "answer_keys": [
+            "bill_to.administrativeArea",
+            "administrativeArea"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to administrativeArea. What administrativeArea should the authorization use?"
+        },
+        {
+          "name": "orderInformation.billTo.country",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.country",
+          "answer_keys": [
+            "bill_to.country",
+            "country"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to country. What country should the authorization use?"
+        },
+        {
+          "name": "orderInformation.billTo.email",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.email",
+          "answer_keys": [
+            "bill_to.email",
+            "email"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to email. What email should the authorization use?"
+        },
+        {
+          "name": "orderInformation.billTo.firstName",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.firstName",
+          "answer_keys": [
+            "bill_to.firstName",
+            "firstName"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to firstName. What firstName should the authorization use?"
+        },
+        {
+          "name": "orderInformation.billTo.lastName",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.lastName",
+          "answer_keys": [
+            "bill_to.lastName",
+            "lastName"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to lastName. What lastName should the authorization use?"
+        },
+        {
+          "name": "orderInformation.billTo.locality",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.locality",
+          "answer_keys": [
+            "bill_to.locality",
+            "locality"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to locality. What locality should the authorization use?"
+        },
+        {
+          "name": "orderInformation.billTo.postalCode",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.postalCode",
+          "answer_keys": [
+            "bill_to.postalCode",
+            "postalCode"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to postalCode. What postalCode should the authorization use?"
+        },
+        {
+          "name": "paymentInformation.card.expirationMonth",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.expirationMonth",
+          "answer_keys": [
+            "expirationMonth"
+          ],
+          "placeholder": "<CARD_EXPIRY_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show the card expiration month. What expiration month should the authorization use?"
+        },
+        {
+          "name": "paymentInformation.card.expirationYear",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.expirationYear",
+          "answer_keys": [
+            "expirationYear"
+          ],
+          "placeholder": "<CARD_EXPIRY_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show the card expiration year. What expiration year should the authorization use?"
+        },
+        {
+          "name": "paymentInformation.card.number",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.number",
+          "answer_keys": [
+            "card_number"
+          ],
+          "placeholder": "<CARD_NUMBER_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show a card number. What card number source should the authorization use? Do not fill a test card."
+        },
+        {
+          "name": "paymentInformation.card.type",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.type",
+          "answer_keys": [
+            "card_type"
+          ],
+          "placeholder": "<CARD_TYPE_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show the card type. What card type should the authorization use?"
+        },
+        {
+          "name": "processingInformation.capture",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "false",
+          "notes": "AUTH_ONLY is an authorization. processingInformation.capture is false."
+        }
+      ],
+      "optional": [
+        {
+          "name": "clientReferenceInformation.code",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "order_code",
+          "answer_keys": [
+            "order_code"
+          ],
+          "inventory_keys": [
+            "x_invoice_num"
+          ],
+          "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "paymentInformation.card.securityCode",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.securityCode",
+          "answer_keys": [
+            "securityCode",
+            "cvv"
+          ],
+          "notes": "Authorization required-field page does not list securityCode. AVS and CVV stay on this card-payment path when the current integration uses them. Ask. Do not log a CVV."
+        }
+      ]
+    },
+    {
+      "id": "payment_token",
+      "aliases": [
+        "payment_token",
+        "transient token",
+        "uc payment",
+        "flex payment"
+      ],
+      "title": "Payment from Unified Checkout or Flex transient token",
+      "method": "POST",
+      "path": "/pts/v2/payments",
+      "sample_ids": [
+        "payment_token"
+      ],
+      "locked_destination": "Hosted checkout completion. Unified Checkout first. Flex only when Unified Checkout cannot do the job. This call does not post a PAN.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/digital-accept-flex/developer/all/rest/digital-accept-flex/uc-intro/uc-auth-tokens.md",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/ctv/rest/payments/payments-processing-basic-intro/payments-processing-basic-sale-intro/payments-processing-basic-sale-reqfields.html"
+        ],
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "No PAN on the server. Store the VAS payment id. The token JWT is short-lived.",
+      "lock_notes": [
+        "AUTH_CAPTURE stays a sale. When the session did not complete the sale, processingInformation.capture follows that sale type.",
+        "Required transient-token field on the authorization page is tokenInformation.transientTokenJwt."
+      ],
+      "nested_models": [
+        "orderInformation.amountDetails",
+        "tokenInformation",
+        "processingInformation",
+        "clientReferenceInformation"
+      ],
+      "required": [
+        {
+          "name": "tokenInformation.transientTokenJwt",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TRANSIENT_TOKEN_JWT>",
+          "notes": "Comes from the Unified Checkout or Flex result. Not a merchant sample."
+        },
+        {
+          "name": "orderInformation.amountDetails.totalAmount",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "amount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The amount is not in the inventory or the answers. What amount should this request use?"
+        },
+        {
+          "name": "orderInformation.amountDetails.currency",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "currency",
+          "answer_keys": [
+            "currency"
+          ],
+          "inventory_keys": [
+            "currency"
+          ],
+          "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?"
+        },
+        {
+          "name": "processingInformation.capture",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "capture",
+          "answer_keys": [
+            "sale_type",
+            "x_type",
+            "capture"
+          ],
+          "inventory_keys": [
+            "x_type"
+          ],
+          "placeholder": "<SALE_TYPE_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The inventory does not show the sale type. AUTH_CAPTURE stays a sale. What sale type should this completion use?"
+        }
+      ],
+      "optional": [
+        {
+          "name": "clientReferenceInformation.code",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "order_code",
+          "answer_keys": [
+            "order_code"
+          ],
+          "inventory_keys": [
+            "x_invoice_num"
+          ],
+          "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>"
+        }
+      ]
+    },
+    {
+      "id": "echeck_debit",
+      "aliases": [
+        "echeck_debit",
+        "echeck debit",
+        "direct echeck",
+        "ach debit"
+      ],
+      "title": "Direct eCheck debit",
+      "method": "POST",
+      "path": "/pts/v2/payments",
+      "sample_ids": [
+        "echeck_debit"
+      ],
+      "locked_destination": "Direct eCheck debit uses POST /pts/v2/payments on the locked VAS hosts. Hosted eCheck goes to Unified Checkout CHECK.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/echeck/user/all/rest/echeck-user-guide/echeck-api-intro/echeck-api-debit-intro/echeck-api-debit-req-fields.html",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "The debit example success status is PENDING. That status is not a card AUTHORIZED status.",
+      "lock_notes": [
+        "paymentInformation.paymentType.name is check.",
+        "Use the VAS-branded debit fields. The path is cited from the Cybersource-path debit page. Do not copy hosts from that page.",
+        "Ask for currency and bill-to country when inventory and answers do not show them. Do not assume USD or US."
+      ],
+      "nested_models": [
+        "orderInformation.amountDetails",
+        "orderInformation.billTo",
+        "paymentInformation.bank",
+        "paymentInformation.paymentType"
+      ],
+      "required": [
+        {
+          "name": "clientReferenceInformation.code",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "order_code",
+          "answer_keys": [
+            "order_code"
+          ],
+          "inventory_keys": [
+            "x_invoice_num"
+          ],
+          "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>",
+          "ask": "What order or reference code should this eCheck debit use?"
+        },
+        {
+          "name": "orderInformation.amountDetails.currency",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "currency",
+          "answer_keys": [
+            "currency"
+          ],
+          "inventory_keys": [
+            "currency"
+          ],
+          "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?",
+          "notes": "Confirm the merchant currency from inventory or answers. Do not assume USD."
+        },
+        {
+          "name": "orderInformation.amountDetails.totalAmount",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "amount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The amount is not in the inventory or the answers. What amount should this request use?",
+          "notes": "Required if line-item unitPrice and quantity are not submitted."
+        },
+        {
+          "name": "orderInformation.billTo.country",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.country",
+          "answer_keys": [
+            "bill_to.country",
+            "country"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "eCheck debit needs bill-to country US. What country should this debit use?",
+          "notes": "Official page: value must be US."
+        },
+        {
+          "name": "orderInformation.billTo.firstName",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.firstName",
+          "answer_keys": [
+            "bill_to.firstName",
+            "firstName"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to firstName. What firstName should the eCheck debit use?"
+        },
+        {
+          "name": "orderInformation.billTo.lastName",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.lastName",
+          "answer_keys": [
+            "bill_to.lastName",
+            "lastName"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to lastName. What lastName should the eCheck debit use?"
+        },
+        {
+          "name": "orderInformation.billTo.phoneNumber",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.phoneNumber",
+          "answer_keys": [
+            "bill_to.phoneNumber",
+            "phoneNumber"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to phoneNumber. What phone number should the eCheck debit use?"
+        },
+        {
+          "name": "orderInformation.billTo.address1",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.address1",
+          "answer_keys": [
+            "bill_to.address1",
+            "address1"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to address1. What address1 should the eCheck debit use?"
+        },
+        {
+          "name": "orderInformation.billTo.postalCode",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.postalCode",
+          "answer_keys": [
+            "bill_to.postalCode",
+            "postalCode"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to postalCode. What postalCode should the eCheck debit use?"
+        },
+        {
+          "name": "orderInformation.billTo.locality",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.locality",
+          "answer_keys": [
+            "bill_to.locality",
+            "locality"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to locality. What locality should the eCheck debit use?"
+        },
+        {
+          "name": "orderInformation.billTo.administrativeArea",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.administrativeArea",
+          "answer_keys": [
+            "bill_to.administrativeArea",
+            "administrativeArea"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to administrativeArea. What USPS two-character state should the eCheck debit use?"
+        },
+        {
+          "name": "orderInformation.billTo.email",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.email",
+          "answer_keys": [
+            "bill_to.email",
+            "email"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show bill-to email. What email should the eCheck debit use?"
+        },
+        {
+          "name": "paymentInformation.bank.account.number",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bank.account.number",
+          "answer_keys": [
+            "account_number"
+          ],
+          "placeholder": "<ACCOUNT_NUMBER_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show the bank account number. What account number source should the debit use?"
+        },
+        {
+          "name": "paymentInformation.bank.account.type",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bank.account.type",
+          "answer_keys": [
+            "account_type"
+          ],
+          "placeholder": "<ACCOUNT_TYPE_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show the bank account type. What account type should the debit use?"
+        },
+        {
+          "name": "paymentInformation.bank.routingNumber",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bank.routingNumber",
+          "answer_keys": [
+            "routing_number"
+          ],
+          "placeholder": "<ROUTING_NUMBER_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show the routing number. What routing number source should the debit use?"
+        },
+        {
+          "name": "paymentInformation.paymentType.name",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "check",
+          "notes": "Official page: set to check. Locked VAS-branded debit fields use paymentInformation.paymentType.name."
+        }
+      ],
+      "optional": [
+        {
+          "name": "processingInformation.bankTransferOptions.secCode",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "sec_code"
+          ],
+          "notes": "Official optional values include web, ccd, ppd, and tel. Ask when the current eCheck integration uses a SEC code."
+        }
+      ]
+    },
+    {
+      "id": "payment_capture",
+      "aliases": [
+        "payment_capture",
+        "capture",
+        "prior auth capture",
+        "POST /pts/v2/payments/{id}/captures",
+        "POST /pts/v2/payments/{paymentId}/captures"
+      ],
+      "title": "Capture a prior authorization",
+      "method": "POST",
+      "path": "/pts/v2/payments/{id}/captures",
+      "sample_ids": [
+        "payment_capture"
+      ],
+      "locked_destination": "Direct custom API REST follow-on. Follow-on id comes from the VAS authorization response.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/ctv/rest/payments/payments-processing-basic-intro/payments-processing-basic-capture-intro.md",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "Use the VAS payment id from the authorization response.",
+      "path_params": [
+        {
+          "name": "{id}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<VAS_PAYMENT_ID_FROM_RESPONSE>",
+          "notes": "Transaction id from the authorization response."
+        }
+      ],
+      "nested_models": [
+        "clientReferenceInformation",
+        "orderInformation.amountDetails"
+      ],
+      "required": [
+        {
+          "name": "clientReferenceInformation.code",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "order_code",
+          "answer_keys": [
+            "order_code"
+          ],
+          "inventory_keys": [
+            "x_invoice_num"
+          ],
+          "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>",
+          "ask": "Capture needs clientReferenceInformation.code from the original authorization. What code should this capture use?"
+        },
+        {
+          "name": "orderInformation.amountDetails.currency",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "currency",
+          "answer_keys": [
+            "currency"
+          ],
+          "inventory_keys": [
+            "currency"
+          ],
+          "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?"
+        },
+        {
+          "name": "orderInformation.amountDetails.totalAmount",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "amount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The amount is not in the inventory or the answers. What amount should this request use?"
+        }
+      ],
+      "optional": []
+    },
+    {
+      "id": "payment_refund",
+      "aliases": [
+        "payment_refund",
+        "refund",
+        "credit",
+        "POST /pts/v2/payments/{id}/refunds"
+      ],
+      "title": "Follow-on refund",
+      "method": "POST",
+      "path": "/pts/v2/payments/{id}/refunds",
+      "sample_ids": [],
+      "locked_destination": "Direct custom API REST follow-on. The VAS refund page confirms POST /pts/v2/payments/{id}/refunds. Catalog cleanup still owns using one path in samples and flows.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/ctv/rest/payments/payments-processing-basic-intro/payments-processing-basic-refund-intro.html",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "Follow-on refund is linked to a capture or sale. Request it within 180 days of the authorization or sale. The {id} is the transaction id from the capture or sale response.",
+      "path_params": [
+        {
+          "name": "{id}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<VAS_PAYMENT_OR_CAPTURE_ID_FROM_RESPONSE>"
+        }
+      ],
+      "nested_models": [
+        "orderInformation.amountDetails"
+      ],
+      "required": [
+        {
+          "name": "orderInformation.amountDetails.currency",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "currency",
+          "answer_keys": [
+            "currency"
+          ],
+          "inventory_keys": [
+            "currency"
+          ],
+          "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?"
+        },
+        {
+          "name": "orderInformation.amountDetails.totalAmount",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "amount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The amount is not in the inventory or the answers. What amount should this request use?"
+        }
+      ],
+      "optional": [
+        {
+          "name": "clientReferenceInformation.code",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "order_code",
+          "answer_keys": [
+            "order_code"
+          ],
+          "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>"
+        }
+      ]
+    },
+    {
+      "id": "payment_refund_capture_path",
+      "aliases": [
+        "POST /pts/v2/captures/{captureId}/refunds",
+        "POST /pts/v2/captures/{id}/refunds"
+      ],
+      "title": "Refund path named by the current sample",
+      "method": "POST",
+      "path": "/pts/v2/captures/{captureId}/refunds",
+      "sample_ids": [],
+      "locked_destination": "Direct custom API REST follow-on. This sample path is named by the current catalog sample. Do not treat it as the confirmed refund contract; use POST /pts/v2/payments/{id}/refunds.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/ctv/rest/payments/payments-processing-basic-intro/payments-processing-basic-refund-intro.html",
+        "confirmed_on": "2026-12-17"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "The official VAS follow-on refund page confirms POST /pts/v2/payments/{id}/refunds. This captures refund path is named by the current sample. Required fields for the captures path stay unconfirmed. Wait. Do not invent a second refund contract.",
+      "path_params": [
+        {
+          "name": "{captureId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": false,
+          "placeholder": "<VAS_CAPTURE_ID_FROM_RESPONSE>"
+        }
+      ],
+      "nested_models": [],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "Required and optional properties for POST /pts/v2/captures/{captureId}/refunds are unconfirmed on the VAS refund page that was read. Wait."
+    },
+    {
+      "id": "payment_void",
+      "aliases": [
+        "payment_voids",
+        "void payment",
+        "POST /pts/v2/payments/{id}/voids"
+      ],
+      "title": "Void a payment",
+      "method": "POST",
+      "path": "/pts/v2/payments/{id}/voids",
+      "sample_ids": [],
+      "locked_destination": "Direct custom API REST follow-on. Void a sale that has not been processed. Follow-on id comes from the VAS sale response.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/streamline2/rest/payments/payments-processing-basic-intro/payments-processing-sale-void-intro.md",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "The {id} is the transaction id from the sale response. If the payment already settled, use the confirmed refund path.",
+      "path_params": [
+        {
+          "name": "{id}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<VAS_PAYMENT_ID_FROM_RESPONSE>"
+        }
+      ],
+      "nested_models": [
+        "clientReferenceInformation"
+      ],
+      "required": [
+        {
+          "name": "clientReferenceInformation.code",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "order_code",
+          "answer_keys": [
+            "order_code"
+          ],
+          "inventory_keys": [
+            "x_invoice_num"
+          ],
+          "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>",
+          "ask": "Void needs clientReferenceInformation.code. What code should this void use?"
+        }
+      ],
+      "optional": []
+    },
+    {
+      "id": "payment_reversal",
+      "aliases": [
+        "payment_void",
+        "void",
+        "reversal",
+        "payment_reversal",
+        "POST /pts/v2/payments/{id}/reversals",
+        "POST /pts/v2/payments/{paymentId}/reversals"
+      ],
+      "title": "Authorization reversal",
+      "method": "POST",
+      "path": "/pts/v2/payments/{id}/reversals",
+      "sample_ids": [
+        "payment_void"
+      ],
+      "locked_destination": "Direct custom API REST follow-on. Reverse an authorization that was not captured. Follow-on id comes from the VAS authorization response.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/streamline2/rest/payments.html",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "The reversal amount must match the authorized amount from the authorization response.",
+      "path_params": [
+        {
+          "name": "{id}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<VAS_PAYMENT_ID_FROM_RESPONSE>"
+        }
+      ],
+      "nested_models": [
+        "clientReferenceInformation",
+        "reversalInformation.amountDetails"
+      ],
+      "required": [
+        {
+          "name": "clientReferenceInformation.code",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "order_code",
+          "answer_keys": [
+            "order_code"
+          ],
+          "inventory_keys": [
+            "x_invoice_num"
+          ],
+          "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>",
+          "ask": "Reversal needs clientReferenceInformation.code. What code should this reversal use?"
+        },
+        {
+          "name": "reversalInformation.amountDetails.currency",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "currency",
+          "answer_keys": [
+            "currency"
+          ],
+          "inventory_keys": [
+            "currency"
+          ],
+          "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?"
+        },
+        {
+          "name": "reversalInformation.amountDetails.totalAmount",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "amount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "What authorized amount should this reversal use? Use the authorization response amount."
+        }
+      ],
+      "optional": []
+    },
+    {
+      "id": "tms_customer",
+      "aliases": [
+        "tms_customer",
+        "tms customer",
+        "cim customer",
+        "create tms customer",
+        "POST /tms/v2/customers"
+      ],
+      "title": "TMS customer create",
+      "method": "POST",
+      "path": "/tms/v2/customers",
+      "sample_ids": [
+        "tms_customer"
+      ],
+      "locked_destination": "CIM companion. Customer create is the first TMS step. Existing CIM profiles still need a manual per-merchant move. This guide does not invent those steps.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "Store the TMS customer id. Existing CIM profiles need a manual move to continue. Do not invent the manual steps.",
+      "lock_notes": [
+        "The official create-customer page lists fields that may be included. It does not mark a field as always required."
+      ],
+      "nested_models": [
+        "buyerInformation",
+        "clientReferenceInformation",
+        "merchantDefinedInformation"
+      ],
+      "required": [],
+      "optional": [
+        {
+          "name": "buyerInformation.merchantCustomerID",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "merchantCustomerID",
+          "answer_keys": [
+            "merchantCustomerID",
+            "merchant_customer_id"
+          ],
+          "placeholder": "<MERCHANT_CUSTOMER_ID_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "buyerInformation.email",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to.email",
+          "answer_keys": [
+            "email"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "clientReferenceInformation.code",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "order_code",
+          "answer_keys": [
+            "order_code"
+          ],
+          "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "merchantDefinedInformation.name",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "merchantDefinedInformation.value",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        }
+      ],
+      "ask_when_empty": "TMS customer create has no always-required field on the official page. Which customer fields should this replacement send? A sample email is not an answer."
+    },
+    {
+      "id": "tms_payment_instrument",
+      "aliases": [
+        "tms_payment_instrument",
+        "tms instrument",
+        "payment instrument",
+        "cim payment profile",
+        "POST /tms/v2/customers/{customerTokenId}/payment-instruments",
+        "POST /tms/v2/customers/<CUSTOMER_TOKEN_ID>/payment-instruments"
+      ],
+      "title": "Customer-scoped TMS payment instrument",
+      "method": "POST",
+      "path": "/tms/v2/customers/{customerTokenId}/payment-instruments",
+      "sample_ids": [
+        "tms_payment_instrument"
+      ],
+      "locked_destination": "CIM best fit is the customer-scoped payment-instrument path. A standalone instrument cannot be attached to a customer later. Existing CIM profiles still need a manual move.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/ctv/rest/tms/tms-cust-pi-tkn/tms-cust-pi-tkn-create-intro/tms-cust-pi-tkn-create-reqfields.md",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "customerTokenId comes from the TMS customer create response. Existing CIM profiles need a manual per-merchant move. Do not invent those steps.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        }
+      ],
+      "nested_models": [
+        "card",
+        "billTo",
+        "instrumentIdentifier"
+      ],
+      "required": [
+        {
+          "name": "card.type",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.type",
+          "answer_keys": [
+            "card_type"
+          ],
+          "placeholder": "<CARD_TYPE_FROM_CODE_OR_ANSWER>",
+          "ask": "card.type is required when the linked instrument identifier is card-based. What card type should this payment instrument use?",
+          "notes": "Required if the instrument identifier ID being linked is card-based."
+        }
+      ],
+      "optional": [
+        {
+          "name": "instrumentIdentifier.id",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<INSTRUMENT_IDENTIFIER_ID>",
+          "notes": "Official customer payment-instrument optional list includes instrumentIdentifier.id."
+        },
+        {
+          "name": "card.expirationMonth",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "expirationMonth"
+          ],
+          "placeholder": "<CARD_EXPIRY_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "card.expirationYear",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "expirationYear"
+          ],
+          "placeholder": "<CARD_EXPIRY_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "billTo",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "bill_to",
+          "answer_keys": [
+            "bill_to"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "notes": "Ask for bill-to fields the code does not show when the replacement sends bill-to."
+        },
+        {
+          "name": "default",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        }
+      ]
+    },
+    {
+      "id": "tms_instrument_identifier",
+      "aliases": [
+        "tms_instrument_identifier",
+        "instrument identifier",
+        "POST /tms/v1/instrumentidentifiers"
+      ],
+      "title": "TMS instrument identifier create",
+      "method": "POST",
+      "path": "/tms/v1/instrumentidentifiers",
+      "sample_ids": [],
+      "locked_destination": "CIM companion vault step when the current integration stores a card or bank instrument. Hosted checkout does not post a PAN here.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms/tms-ii-tkn/tms-manage-ii-tkn/tms-ii-tkn-create-intro.md",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "Store the instrument identifier id. Do not keep a PAN after vaulting.",
+      "nested_models": [
+        "card",
+        "bankAccount",
+        "billTo"
+      ],
+      "required": [
+        {
+          "name": "card.number",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "card.number",
+          "answer_keys": [
+            "card_number"
+          ],
+          "placeholder": "<CARD_NUMBER_FROM_CODE_OR_ANSWER>",
+          "ask": "A card instrument identifier needs card.number. What card number source should this vault step use? Do not fill a test card."
+        }
+      ],
+      "optional": [
+        {
+          "name": "bankAccount.number",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "account_number"
+          ],
+          "placeholder": "<ACCOUNT_NUMBER_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "bankAccount.routingNumber",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "routing_number"
+          ],
+          "placeholder": "<ROUTING_NUMBER_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "card.expirationMonth",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "expirationMonth"
+          ]
+        },
+        {
+          "name": "card.expirationYear",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "expirationYear"
+          ]
+        },
+        {
+          "name": "card.securityCode",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "securityCode",
+            "cvv"
+          ],
+          "notes": "Do not log a CVV."
+        }
+      ]
+    },
+    {
+      "id": "tms_standalone_payment_instrument",
+      "aliases": [
+        "POST /tms/v2/paymentinstruments",
+        "/tms/v2/paymentinstruments"
+      ],
+      "title": "Standalone TMS payment instrument",
+      "method": "POST",
+      "path": "/tms/v2/paymentinstruments",
+      "sample_ids": [],
+      "locked_destination": "CIM best fit stays the customer-scoped path. A standalone instrument cannot be attached to a customer.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
+        "confirmed_on": "2026-12-17"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "This path is named in the API list. Required create fields for the standalone payment-instrument page were not confirmed in this pass. Wait. Do not copy a CyberSource SDK model dump.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "Standalone POST /tms/v2/paymentinstruments field list is unconfirmed. Use the customer-scoped path. Wait for confirmation before a coding start on this path."
+    },
+    {
+      "id": "rbs_plan",
+      "aliases": [
+        "rbs_plan",
+        "rbs plan",
+        "arb plan",
+        "subscription plan",
+        "POST /rbs/v1/plans"
+      ],
+      "title": "Recurring Billing plan create",
+      "method": "POST",
+      "path": "/rbs/v1/plans",
+      "sample_ids": [
+        "rbs_plan"
+      ],
+      "locked_destination": "ARB companion. Recurring Billing /rbs/v1. Existing ARB subscriptions need a manual per-merchant move. Do not invent those steps. Do not teach ARB numeric limits.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/recurring-billing/developer/all/rest/recurring-billing-dev.md",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "Store the plan id for subscription create. Interval examples use D, W, and M. Interval cannot exceed 12 months. Point out Authorize.Net versus VAS interval differences.",
+      "lock_notes": [
+        "Do not teach ARB numeric limits.",
+        "Existing ARB subscriptions need a manual per-merchant move."
+      ],
+      "nested_models": [
+        "planInformation",
+        "planInformation.billingPeriod",
+        "planInformation.billingCycles",
+        "orderInformation.amountDetails"
+      ],
+      "required": [
+        {
+          "name": "orderInformation.amountDetails.billingAmount",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "amount",
+            "billingAmount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The amount is not in the inventory or the answers. What amount should this request use?"
+        },
+        {
+          "name": "orderInformation.amountDetails.currency",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "currency",
+          "answer_keys": [
+            "currency"
+          ],
+          "inventory_keys": [
+            "currency"
+          ],
+          "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?"
+        },
+        {
+          "name": "planInformation.name",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "plan_name",
+          "answer_keys": [
+            "plan_name",
+            "name"
+          ],
+          "placeholder": "<PLAN_NAME_FROM_CODE_OR_ANSWER>",
+          "ask": "What plan name should Recurring Billing use?"
+        },
+        {
+          "name": "planInformation.billingPeriod.length",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "interval_length",
+          "answer_keys": [
+            "interval_length",
+            "billingPeriod.length"
+          ],
+          "placeholder": "<INTERVAL_LENGTH_FROM_CODE_OR_ANSWER>",
+          "ask": "What billing interval length should the plan use?"
+        },
+        {
+          "name": "planInformation.billingPeriod.unit",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "interval_unit",
+          "answer_keys": [
+            "interval_unit",
+            "billingPeriod.unit"
+          ],
+          "placeholder": "<INTERVAL_UNIT_FROM_CODE_OR_ANSWER>",
+          "ask": "What billing interval unit should the plan use? VAS examples use D, W, and M."
+        },
+        {
+          "name": "planInformation.billingCycles.total",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "billing_cycles",
+          "answer_keys": [
+            "billing_cycles",
+            "totalOccurrences"
+          ],
+          "placeholder": "<BILLING_CYCLES_FROM_CODE_OR_ANSWER>",
+          "ask": "Does this plan have a defined period? If yes, what billing cycle total should it use?",
+          "notes": "Required for a plan with a defined plan period."
+        }
+      ],
+      "optional": [
+        {
+          "name": "orderInformation.amountDetails.setupFee",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "setup_fee",
+            "trialAmount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>"
+        },
+        {
+          "name": "planInformation.code",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "planInformation.description",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "planInformation.status",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        }
+      ]
+    },
+    {
+      "id": "rbs_subscription",
+      "aliases": [
+        "rbs_subscription",
+        "rbs subscription",
+        "arb subscription",
+        "create subscription",
+        "POST /rbs/v1/subscriptions"
+      ],
+      "title": "Recurring Billing subscription create",
+      "method": "POST",
+      "path": "/rbs/v1/subscriptions",
+      "sample_ids": [
+        "rbs_subscription"
+      ],
+      "locked_destination": "ARB companion. Create a subscription against a plan and a TMS customer token. Existing ARB subscriptions need a manual move.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/recurring-billing/developer/all/rest/recurring-billing-dev/recur-bill-subscriptions/rb-cre-subs-w-exist-plan/rb-cre-subs-w-exist-plan-reqd-fields.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/recurring-billing/developer/all/rest/recurring-billing-dev.md"
+        ],
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "Store the RBS subscription id. Existing ARB subscriptionId is retired after cutover. Manual move warning stays.",
+      "nested_models": [
+        "subscriptionInformation",
+        "paymentInformation.customer",
+        "clientReferenceInformation"
+      ],
+      "required": [
+        {
+          "name": "paymentInformation.customer.id",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>",
+          "notes": "TMS customer token id. Vault first. Do not re-send a PAN."
+        },
+        {
+          "name": "subscriptionInformation.name",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "subscription_name",
+          "answer_keys": [
+            "subscription_name",
+            "name"
+          ],
+          "placeholder": "<SUBSCRIPTION_NAME_FROM_CODE_OR_ANSWER>",
+          "ask": "What subscription name should Recurring Billing use?"
+        },
+        {
+          "name": "subscriptionInformation.planId",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<RBS_PLAN_ID_FROM_RESPONSE>",
+          "notes": "Required when using a standard plan."
+        },
+        {
+          "name": "subscriptionInformation.startDate",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "start_date",
+          "answer_keys": [
+            "start_date",
+            "startDate"
+          ],
+          "placeholder": "<DATE_FROM_CODE_OR_ANSWER>",
+          "ask": "The code does not show the subscription start date. What start date should the replacement use?"
+        }
+      ],
+      "optional": [
+        {
+          "name": "subscriptionInformation.originalTransactionId",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "subscriptionInformation.code",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "clientReferenceInformation.code",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "order_code",
+          "answer_keys": [
+            "order_code"
+          ],
+          "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>"
+        }
+      ]
+    },
+    {
+      "id": "tss_search",
+      "aliases": [
+        "tss_search",
+        "transaction search",
+        "reporting",
+        "POST /tss/v2/searches"
+      ],
+      "title": "Transaction Search create",
+      "method": "POST",
+      "path": "/tss/v2/searches",
+      "sample_ids": [
+        "tss_search"
+      ],
+      "locked_destination": "Reporting follows the current integration. Transaction Search POST /tss/v2/searches.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/txn-search/developer/all/rest/txn-search/txn-search-intro/txn-search-request.html",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "Store the search id when save is used. Search by VAS id or clientReferenceInformation.code. Do not look up an Authorize.Net transId as the VAS id.",
+      "lock_notes": [
+        "The official create-search page lists query and sort as required.",
+        "offset and limit are used by this migration and stay optional unless a later official page marks them required."
+      ],
+      "nested_models": [],
+      "required": [
+        {
+          "name": "query",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "search_query",
+          "answer_keys": [
+            "query",
+            "search_query"
+          ],
+          "placeholder": "<SEARCH_QUERY_FROM_CODE_OR_ANSWER>",
+          "ask": "Transaction Search needs query. What query should this search use? Use a VAS id or clientReferenceInformation.code, not an Authorize.Net transId."
+        },
+        {
+          "name": "sort",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "search_sort",
+          "answer_keys": [
+            "sort"
+          ],
+          "placeholder": "<SEARCH_SORT_FROM_ANSWER>",
+          "ask": "The official create-search page lists sort as required. What sort should this search use?"
+        }
+      ],
+      "optional": [
+        {
+          "name": "save",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "name",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "timezone",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "timezone"
+          ],
+          "ask": "If this search needs a timezone, what timezone should it use?"
+        },
+        {
+          "name": "offset",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "limit",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        }
+      ]
+    },
+    {
+      "id": "tss_search_get",
+      "aliases": [
+        "GET /tss/v2/searches/{searchId}",
+        "GET /tss/v2/searches/{searchID}"
+      ],
+      "title": "Retrieve a saved Transaction Search",
+      "method": "GET",
+      "path": "/tss/v2/searches/{searchId}",
+      "sample_ids": [],
+      "locked_destination": "Reporting follow-on. searchId comes from the create-search response.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/txn-search/developer/all/rest/txn-search/txn-search-intro/txn-search-retrieve.md",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "No request body. GET request MLE stays N/A. Path id is the saved search id.",
+      "path_params": [
+        {
+          "name": "{searchId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TSS_SEARCH_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": []
+    },
+    {
+      "id": "tss_transaction_get",
+      "aliases": [
+        "GET /tss/v2/transactions/{id}",
+        "transaction details"
+      ],
+      "title": "Retrieve transaction details",
+      "method": "GET",
+      "path": "/tss/v2/transactions/{id}",
+      "sample_ids": [],
+      "locked_destination": "Reporting follow-on. Use the VAS request id, not an Authorize.Net transId.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/txn-search/developer/all/rest/txn-search/txn-details-intro/txn-details-request.html",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "No request body. GET request MLE stays N/A. {id} is the VAS request id.",
+      "path_params": [
+        {
+          "name": "{id}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<VAS_PAYMENT_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": []
+    },
+    {
+      "id": "webhook_subscribe",
+      "aliases": [
+        "webhook_subscribe",
+        "webhook subscribe",
+        "silent post sample",
+        "POST /notification-subscriptions/v2/webhooks"
+      ],
+      "title": "Webhook subscription create",
+      "method": "POST",
+      "path": "/notification-subscriptions/v2/webhooks",
+      "sample_ids": [
+        "webhook_subscribe"
+      ],
+      "locked_destination": "Silent Post, Authorize.Net webhooks, and Relay Response when fulfillment cannot depend on the browser return move to VAS Webhooks.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/webhooks/implementation/all/rest/webhooks/wh-fg-subscribe-intro/wh-fg-subscription-mutual-api-intro.md",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "Store webhookId. Verify v-c-signature before fulfillment. Payment and Unified Checkout events use a separate subscription certificate for MLE.",
+      "lock_notes": [
+        "Official required fields: description, name, organizationId, products.productId, products.eventTypes, securityPolicy.securityType KEY, webhookUrl.",
+        "healthCheckUrl is required to auto-activate.",
+        "Official event names stay payments.authorization.status.accepted and uc.orders.transactionresults.",
+        "Do not invent a product id. Ask when the code and the answers do not show one.",
+        "The current sample still prints a flat productId shape. This catalog reply uses the official products array."
+      ],
+      "nested_models": [
+        "products[]",
+        "securityPolicy",
+        "retryPolicy",
+        "notificationScope"
+      ],
+      "required": [
+        {
+          "name": "description",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "webhook_description",
+          "answer_keys": [
+            "webhook_description",
+            "description"
+          ],
+          "placeholder": "<WEBHOOK_DESCRIPTION_FROM_ANSWER>",
+          "ask": "Webhook subscribe needs a description. What description should this subscription use?"
+        },
+        {
+          "name": "name",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "webhook_name",
+          "answer_keys": [
+            "webhook_name",
+            "name"
+          ],
+          "placeholder": "<WEBHOOK_NAME_FROM_ANSWER>",
+          "ask": "Webhook subscribe needs a name. What name should this subscription use?"
+        },
+        {
+          "name": "organizationId",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "organizationId",
+          "answer_keys": [
+            "organizationId",
+            "merchant_id"
+          ],
+          "placeholder": "<VAS_SMB_MERCHANT_ID>",
+          "ask": "Webhook subscribe needs organizationId. What organization or merchant id should this subscription use?"
+        },
+        {
+          "name": "products.productId",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "product_id",
+          "answer_keys": [
+            "product_id",
+            "webhook_product_id"
+          ],
+          "placeholder": "<WEBHOOK_PRODUCT_ID_FROM_ANSWER>",
+          "ask": "Do not invent a webhook product id. Which official product id should this subscription use?"
+        },
+        {
+          "name": "products.eventTypes",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "event_types",
+          "answer_keys": [
+            "event_types",
+            "webhook_event_types"
+          ],
+          "placeholder": "<WEBHOOK_EVENT_TYPES_FROM_ANSWER>",
+          "ask": "Which official event types should this subscription use? Payment events include payments.authorization.status.accepted. Unified Checkout uses uc.orders.transactionresults."
+        },
+        {
+          "name": "securityPolicy.securityType",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "KEY",
+          "notes": "Official page: set to KEY."
+        },
+        {
+          "name": "webhookUrl",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "webhook_url",
+          "answer_keys": [
+            "webhook_url",
+            "webhookUrl"
+          ],
+          "placeholder": "<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>",
+          "ask": "What https webhook URL should this subscription use?"
+        }
+      ],
+      "optional": [
+        {
+          "name": "healthCheckUrl",
+          "requirement": "optional",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "health_check_url",
+          "answer_keys": [
+            "health_check_url",
+            "healthCheckUrl"
+          ],
+          "placeholder": "<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>",
+          "ask": "healthCheckUrl is required to auto-activate. What https health-check URL should this subscription use?",
+          "notes": "Required to auto-activate. Without it, the created subscription is inactive."
+        },
+        {
+          "name": "deactivateflag",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true,
+          "notes": "Required when healthCheckUrl is present. Set true to auto-activate."
+        },
+        {
+          "name": "notificationScope.scopeData",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "retryPolicy",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        }
+      ]
+    },
+    {
+      "id": "pay_by_link_pointer",
+      "aliases": [
+        "pay_by_link_pointer",
+        "pay by link sample",
+        "simple checkout sample",
+        "POST /ipl/v2/payment-links"
+      ],
+      "title": "Pay by Link draft",
+      "method": "POST",
+      "path": "/ipl/v2/payment-links",
+      "sample_ids": [
+        "pay_by_link_pointer"
+      ],
+      "locked_destination": "Simple Checkout goes to Pay by Link. Pointer only. Live create stays on @visaacceptance/mcp.",
+      "pointer_only": true,
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/paybylink/developer/all/rest/paybylink/paybylink-services/paybylink-create-intro.md",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "Draft fields only. This MCP does not create a live payment link.",
+      "nested_models": [
+        "processingInformation",
+        "purchaseInformation",
+        "orderInformation.amountDetails",
+        "orderInformation.lineItems[]"
+      ],
+      "required": [
+        {
+          "name": "orderInformation.amountDetails.currency",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "currency",
+          "answer_keys": [
+            "currency"
+          ],
+          "inventory_keys": [
+            "currency"
+          ],
+          "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?"
+        },
+        {
+          "name": "orderInformation.amountDetails.totalAmount",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "amount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The amount is not in the inventory or the answers. What amount should this request use?"
+        },
+        {
+          "name": "orderInformation.lineItems[].productName",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "product_name"
+          ],
+          "placeholder": "<PRODUCT_NAME_FROM_CODE_OR_ANSWER>",
+          "ask": "Pay by Link draft needs a line-item productName. What product name should the draft use?"
+        },
+        {
+          "name": "orderInformation.lineItems[].unitPrice",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "unit_price",
+            "amount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "Pay by Link draft needs line-item unitPrice. What unit price should the draft use?"
+        },
+        {
+          "name": "processingInformation.linkType",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "link_type"
+          ],
+          "placeholder": "PURCHASE",
+          "ask": "Is this a fixed-price PURCHASE link or a customer-set DONATION link?",
+          "notes": "Fixed-price page sets PURCHASE."
+        },
+        {
+          "name": "purchaseInformation.purchaseNumber",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "purchase_number",
+            "order_code"
+          ],
+          "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>",
+          "ask": "Pay by Link needs a unique purchaseNumber. What purchase number should the draft use?"
+        }
+      ],
+      "optional": [
+        {
+          "name": "processingInformation.requestPhone",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "processingInformation.requestShipping",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "clientReferenceInformation.partner.solutionId",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true,
+          "notes": "Ask whether this is a partner integration before adding solutionId."
+        }
+      ]
+    },
+    {
+      "id": "invoice_pointer",
+      "aliases": [
+        "invoice_pointer",
+        "invoice sample",
+        "invoicing sample",
+        "POST /invoicing/v2/invoices"
+      ],
+      "title": "Invoicing draft",
+      "method": "POST",
+      "path": "/invoicing/v2/invoices",
+      "sample_ids": [
+        "invoice_pointer"
+      ],
+      "locked_destination": "Invoicing stays Invoicing. Pointer only. Live create stays on @visaacceptance/mcp.",
+      "pointer_only": true,
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/invoicing/developer/all/rest/invoicing/invoicing-services-intro/invoicing-services-create-intro.html",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "Draft fields only. Required fields depend on in-person versus email invoice. This MCP does not create a live invoice.",
+      "nested_models": [
+        "customerInformation",
+        "invoiceInformation",
+        "orderInformation.amountDetails",
+        "orderInformation.lineItems[]"
+      ],
+      "required": [
+        {
+          "name": "invoiceInformation.deliveryMode",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "delivery_mode",
+            "invoice_delivery_mode"
+          ],
+          "placeholder": "<INVOICE_DELIVERY_MODE_FROM_ANSWER>",
+          "ask": "Is this invoice in-person, with deliveryMode none, or email?"
+        },
+        {
+          "name": "invoiceInformation.dueDate",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "due_date",
+            "dueDate"
+          ],
+          "placeholder": "<DATE_FROM_CODE_OR_ANSWER>",
+          "ask": "Invoicing needs dueDate. What due date should the draft use?"
+        },
+        {
+          "name": "invoiceInformation.sendImmediately",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "send_immediately"
+          ],
+          "placeholder": "<SEND_IMMEDIATELY_FROM_ANSWER>",
+          "ask": "Should this invoice send immediately? Answer yes or no."
+        },
+        {
+          "name": "orderInformation.amountDetails.currency",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "currency",
+          "answer_keys": [
+            "currency"
+          ],
+          "inventory_keys": [
+            "currency"
+          ],
+          "placeholder": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The currency is not in the inventory or the answers. What ISO currency should this request use?"
+        },
+        {
+          "name": "orderInformation.amountDetails.totalAmount",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "amount",
+          "answer_keys": [
+            "amount"
+          ],
+          "inventory_keys": [
+            "amount"
+          ],
+          "placeholder": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+          "ask": "The amount is not in the inventory or the answers. What amount should this request use?"
+        },
+        {
+          "name": "customerInformation.email",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "email",
+            "customer_email"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "An email invoice needs customerInformation.email. What customer email should the draft use?",
+          "notes": "Required for an email invoice."
+        },
+        {
+          "name": "customerInformation.name",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "customer_name",
+            "name"
+          ],
+          "placeholder": "<BILL_TO_FROM_CODE_OR_ANSWER>",
+          "ask": "An email invoice needs customerInformation.name. What customer name should the draft use?",
+          "notes": "Required for an email invoice."
+        },
+        {
+          "name": "invoiceInformation.description",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "invoice_description",
+            "description"
+          ],
+          "placeholder": "<INVOICE_DESCRIPTION_FROM_ANSWER>",
+          "ask": "An in-person invoice needs invoiceInformation.description. What description should the draft use?",
+          "notes": "Required for an in-person invoice. Optional on an email invoice when line items are present."
+        }
+      ],
+      "optional": [
+        {
+          "name": "invoiceInformation.invoiceNumber",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "orderInformation.lineItems[].productName",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true,
+          "notes": "Required for each line item when the invoice is itemized."
+        },
+        {
+          "name": "orderInformation.lineItems[].productSku",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "orderInformation.lineItems[].quantity",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "orderInformation.lineItems[].unitPrice",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        },
+        {
+          "name": "orderInformation.lineItems[].totalAmount",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        }
+      ]
+    },
+    {
+      "id": "microform_session",
+      "aliases": [
+        "flex_session",
+        "flex session",
+        "microform session",
+        "flex_token_payment",
+        "POST /microform/v2/sessions"
+      ],
+      "title": "Flex Microform session",
+      "method": "POST",
+      "path": "/microform/v2/sessions",
+      "sample_ids": [
+        "flex_session"
+      ],
+      "locked_destination": "Flex stays the fallback when Unified Checkout cannot do the job. Do not start a hosted move on Flex when Unified Checkout can do the job.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/digital-accept-flex/developer/all/rest/digital-accept-flex/microform-integ-v2/micro-v2-reference/flex-capture-context-api-intro.html",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "The response is a Flex capture-context JWT. Mount Flex fields only.",
+      "nested_models": [
+        "targetOrigins[]",
+        "allowedCardNetworks[]",
+        "allowedPaymentTypes[]"
+      ],
+      "required": [
+        {
+          "name": "clientVersion",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "clientVersion",
+          "answer_keys": [
+            "client_version",
+            "clientVersion"
+          ],
+          "placeholder": "<CLIENT_VERSION_FROM_ANSWER>",
+          "ask": "Flex Microform needs clientVersion. What clientVersion should this session use?"
+        },
+        {
+          "name": "targetOrigins",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "merchant_key": "origin",
+          "answer_keys": [
+            "origin",
+            "targetOrigins"
+          ],
+          "placeholder": "<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>",
+          "ask": "What exact https origin should the Flex session use?",
+          "notes": "Origins must contain https."
+        },
+        {
+          "name": "allowedCardNetworks",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "answer_keys": [
+            "allowed_card_networks",
+            "card_networks"
+          ],
+          "placeholder": "<CARD_NETWORKS_FROM_ANSWER>",
+          "ask": "Card Microform needs at least one allowedCardNetworks value. Which card networks should this session accept?",
+          "notes": "Required only for accepting card information."
+        }
+      ],
+      "optional": [
+        {
+          "name": "allowedPaymentTypes",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true,
+          "notes": "Required only for accepting eCheck information. Defaults to CARD when omitted."
+        },
+        {
+          "name": "transientTokenResponseOptions.includeCardPrefix",
+          "requirement": "optional",
+          "merchant": false,
+          "confirmed": true
+        }
+      ]
+    },
+    {
+      "id": "flex_payment_details",
+      "aliases": [
+        "GET /flex/v2/payment-details/{jti}",
+        "payment details",
+        "flex payment details"
+      ],
+      "title": "Flex payment details",
+      "method": "GET",
+      "path": "/flex/v2/payment-details/{jti}",
+      "sample_ids": [],
+      "locked_destination": "Flex fallback lookup when the receipt needs billing or shipping details Unified Checkout collected.",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/unified-checkout/developer/all/rest/unified-checkout/uc-token-get-pymnt-details.html",
+        "confirmed_on": "2026-12-17"
+      },
+      "response_notes": "No request body. GET request MLE stays N/A. {jti} is the JWT id from the transient token.",
+      "path_params": [
+        {
+          "name": "{jti}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TRANSIENT_TOKEN_JTI_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": []
+    },
+    {
+      "id": "webhook_list",
+      "aliases": [
+        "GET /notification-subscriptions/v2/webhooks"
+      ],
+      "title": "webhook list",
+      "method": "GET",
+      "path": "/notification-subscriptions/v2/webhooks",
+      "sample_ids": [],
+      "locked_destination": "Webhooks follow-on.",
+      "pointer_only": false,
+      "source": {
+        "official_url": "https://docs.visaacceptance.com/vas/experience/",
+        "confirmed_on": "2026-12-17"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "This path is named by the current catalog. Required and optional properties were not confirmed on an official field page in this pass. Wait. Do not invent fields and do not copy a CyberSource SDK model dump.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "GET /notification-subscriptions/v2/webhooks field detail is unconfirmed. Wait."
+    },
+    {
+      "id": "webhook_patch",
+      "aliases": [
+        "PATCH /notification-subscriptions/v2/webhooks/{webhookId}"
+      ],
+      "title": "webhook patch",
+      "method": "PATCH",
+      "path": "/notification-subscriptions/v2/webhooks/{webhookId}",
+      "sample_ids": [],
+      "locked_destination": "Webhooks follow-on.",
+      "pointer_only": false,
+      "source": {
+        "official_url": "https://docs.visaacceptance.com/vas/experience/",
+        "confirmed_on": "2026-12-17"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "This path is named by the current catalog. Required and optional properties were not confirmed on an official field page in this pass. Wait. Do not invent fields and do not copy a CyberSource SDK model dump.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "PATCH /notification-subscriptions/v2/webhooks/{webhookId} field detail is unconfirmed. Wait."
+    },
+    {
+      "id": "invoice_get",
+      "aliases": [
+        "GET /invoicing/v2/invoices/{id}"
+      ],
+      "title": "invoice get",
+      "method": "GET",
+      "path": "/invoicing/v2/invoices/{id}",
+      "sample_ids": [],
+      "locked_destination": "Invoicing pointer.",
+      "pointer_only": true,
+      "source": {
+        "official_url": "https://docs.visaacceptance.com/vas/experience/",
+        "confirmed_on": "2026-12-17"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "This path is named by the current catalog. Required and optional properties were not confirmed on an official field page in this pass. Wait. Do not invent fields and do not copy a CyberSource SDK model dump.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "GET /invoicing/v2/invoices/{id} field detail is unconfirmed. Wait."
+    },
+    {
+      "id": "invoice_put",
+      "aliases": [
+        "PUT /invoicing/v2/invoices/{id}"
+      ],
+      "title": "invoice put",
+      "method": "PUT",
+      "path": "/invoicing/v2/invoices/{id}",
+      "sample_ids": [],
+      "locked_destination": "Invoicing pointer.",
+      "pointer_only": true,
+      "source": {
+        "official_url": "https://docs.visaacceptance.com/vas/experience/",
+        "confirmed_on": "2026-12-17"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "This path is named by the current catalog. Required and optional properties were not confirmed on an official field page in this pass. Wait. Do not invent fields and do not copy a CyberSource SDK model dump.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "PUT /invoicing/v2/invoices/{id} field detail is unconfirmed. Wait."
+    },
+    {
+      "id": "invoice_delivery",
+      "aliases": [
+        "POST /invoicing/v2/invoices/{id}/delivery"
+      ],
+      "title": "invoice delivery",
+      "method": "POST",
+      "path": "/invoicing/v2/invoices/{id}/delivery",
+      "sample_ids": [],
+      "locked_destination": "Invoicing pointer.",
+      "pointer_only": true,
+      "source": {
+        "official_url": "https://docs.visaacceptance.com/vas/experience/",
+        "confirmed_on": "2026-12-17"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "This path is named by the current catalog. Required and optional properties were not confirmed on an official field page in this pass. Wait. Do not invent fields and do not copy a CyberSource SDK model dump.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "POST /invoicing/v2/invoices/{id}/delivery field detail is unconfirmed. Wait."
+    },
+    {
+      "id": "invoice_cancelation",
+      "aliases": [
+        "POST /invoicing/v2/invoices/{id}/cancelation"
+      ],
+      "title": "invoice cancelation",
+      "method": "POST",
+      "path": "/invoicing/v2/invoices/{id}/cancelation",
+      "sample_ids": [],
+      "locked_destination": "Invoicing pointer.",
+      "pointer_only": true,
+      "source": {
+        "official_url": "https://docs.visaacceptance.com/vas/experience/",
+        "confirmed_on": "2026-12-17"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "This path is named by the current catalog. Required and optional properties were not confirmed on an official field page in this pass. Wait. Do not invent fields and do not copy a CyberSource SDK model dump.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "POST /invoicing/v2/invoices/{id}/cancelation field detail is unconfirmed. Wait."
+    },
+    {
+      "id": "pay_by_link_get",
+      "aliases": [
+        "GET /ipl/v2/payment-links/{id}"
+      ],
+      "title": "pay by link get",
+      "method": "GET",
+      "path": "/ipl/v2/payment-links/{id}",
+      "sample_ids": [],
+      "locked_destination": "Pay by Link pointer.",
+      "pointer_only": true,
+      "source": {
+        "official_url": "https://docs.visaacceptance.com/vas/experience/",
+        "confirmed_on": "2026-12-17"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "This path is named by the current catalog. Required and optional properties were not confirmed on an official field page in this pass. Wait. Do not invent fields and do not copy a CyberSource SDK model dump.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "GET /ipl/v2/payment-links/{id} field detail is unconfirmed. Wait."
+    },
+    {
+      "id": "pay_by_link_patch",
+      "aliases": [
+        "PATCH /ipl/v2/payment-links/{id}"
+      ],
+      "title": "pay by link patch",
+      "method": "PATCH",
+      "path": "/ipl/v2/payment-links/{id}",
+      "sample_ids": [],
+      "locked_destination": "Pay by Link pointer.",
+      "pointer_only": true,
+      "source": {
+        "official_url": "https://docs.visaacceptance.com/vas/experience/",
+        "confirmed_on": "2026-12-17"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "This path is named by the current catalog. Required and optional properties were not confirmed on an official field page in this pass. Wait. Do not invent fields and do not copy a CyberSource SDK model dump.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "PATCH /ipl/v2/payment-links/{id} field detail is unconfirmed. Wait."
+    },
+    {
+      "id": "pay_by_link_list",
+      "aliases": [
+        "GET /ipl/v2/payment-links"
+      ],
+      "title": "pay by link list",
+      "method": "GET",
+      "path": "/ipl/v2/payment-links",
+      "sample_ids": [],
+      "locked_destination": "Pay by Link pointer.",
+      "pointer_only": true,
+      "source": {
+        "official_url": "https://docs.visaacceptance.com/vas/experience/",
+        "confirmed_on": "2026-12-17"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "This path is named by the current catalog. Required and optional properties were not confirmed on an official field page in this pass. Wait. Do not invent fields and do not copy a CyberSource SDK model dump.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "GET /ipl/v2/payment-links field detail is unconfirmed. Wait."
+    }
+  ]
+}

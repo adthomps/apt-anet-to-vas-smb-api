@@ -6,11 +6,15 @@ import json
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors
+from anet_vas_smb_mcp.tools.catalog_endpoint import get_catalog_endpoint as render_catalog_endpoint
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 
 
 class CoverageToolHandler:
+    def get_catalog_endpoint(self, endpoint: str, answers: str = "", files: str = "") -> str:
+        return render_catalog_endpoint(endpoint=endpoint, answers=answers, files=files)
+
     def get_field_map(self, anet_concept: str) -> str:
         catalog = load_guidance_catalog()
         needle = anet_concept.strip().lower()
