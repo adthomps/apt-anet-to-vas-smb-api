@@ -941,6 +941,15 @@
     },
     "environment_switch": {
       "description": "Sandbox vs production host and key separation"
+    },
+    "uc_session": {
+      "description": "Unified Checkout session sketch. Placeholders only."
+    },
+    "uc_browser": {
+      "description": "Unified Checkout browser mount, receipt, cancel, and retry sketch."
+    },
+    "payment_token": {
+      "description": "Server completion with a transient token. Placeholders only."
     }
   },
   "out_of_scope_auth": {

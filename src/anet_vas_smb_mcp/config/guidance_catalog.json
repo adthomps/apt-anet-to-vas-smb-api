@@ -12,6 +12,8 @@
     "vas_smb_production_portal": "https://acceptance.visa.com/"
   },
   "workflow": [
+    "get_guidance_identity",
+    "inventory_anet_integration",
     "map_anet_concept",
     "get_field_map",
     "get_integration_flow",
@@ -19,9 +21,11 @@
     "get_host_inventory",
     "get_response_code_guide",
     "get_api_sample",
-    "draft_integration_blueprint",
+    "ask open questions",
+    "draft_migration_plan",
+    "get_code_template",
     "suggest_code_changes",
-    "troubleshoot_integration",
+    "check_replacement",
     "get_migration_checklist"
   ],
   "field_maps": [
@@ -41,8 +45,8 @@
       "rows": [
         {
           "anet": "x_login",
-          "vas": "(retired) REST merchant ID on headers, never in the browser form",
-          "notes": "Replace API Login ID"
+          "vas": "(retired) Merchant id is a JWT claim. JWT requests do not send v-c-merchant-id as an HTTP header.",
+          "notes": "Replace API Login ID. No Authorize.Net credential carries over."
         },
         {
           "anet": "x_tran_key / MD5 hash / x_fp_hash",
@@ -52,17 +56,17 @@
         {
           "anet": "x_amount",
           "vas": "data.orderInformation.amountDetails.totalAmount (UC) or Flex capture-context amount",
-          "notes": "String amounts"
+          "notes": "Use the amount from the inventory. Sample amounts are placeholders."
         },
         {
           "anet": "x_currency_code",
           "vas": "data.orderInformation.amountDetails.currency",
-          "notes": "ISO 4217"
+          "notes": "ISO 4217. Use a currency the form or the page shows. A sample currency is not a finding."
         },
         {
           "anet": "x_invoice_num / x_po_num",
           "vas": "clientReferenceInformation.code",
-          "notes": "Not a duplicate-charge lock by itself"
+          "notes": "One code is the correlation id. When both are present, the other can go in merchantDefinedInformation."
         },
         {
           "anet": "x_card_num / x_exp_date (DPM)",
@@ -71,8 +75,8 @@
         },
         {
           "anet": "x_relay_url",
-          "vas": "Your return route plus optional Webhooks",
-          "notes": "Browser POST is not proof of capture"
+          "vas": "Merchant return route plus optional Webhooks",
+          "notes": "Browser POST is not proof of capture. The server confirms the VAS payment id."
         },
         {
           "anet": "SIM form POST",
@@ -93,6 +97,101 @@
           "anet": "Accept.js opaqueData.dataDescriptor / dataValue",
           "vas": "Hosted checkout moves to Unified Checkout. A direct nonce flow is replaced by the destination that matches the current integration.",
           "notes": "Sandbox scripts: https://jstest.authorize.net/v1/Accept.js and https://jstest.authorize.net/v3/AcceptUI.js. Production scripts: https://js.authorize.net/v1/Accept.js and https://js.authorize.net/v3/AcceptUI.js."
+        },
+        {
+          "anet": "x_fp_sequence",
+          "vas": "(retired) JWT on the server session call",
+          "notes": "Do not recompute the SIM fingerprint."
+        },
+        {
+          "anet": "x_fp_timestamp",
+          "vas": "(retired) JWT on the server session call",
+          "notes": "Do not recompute the SIM fingerprint."
+        },
+        {
+          "anet": "x_type AUTH_CAPTURE",
+          "vas": "Sale. Complete mandate type CAPTURE, or server payment with processingInformation.capture true",
+          "notes": "AUTH_CAPTURE stays a captured sale. A browser return is not confirmation."
+        },
+        {
+          "anet": "x_type AUTH_ONLY",
+          "vas": "Complete mandate type AUTH, or server payment with processingInformation.capture false",
+          "notes": "Ask only when the source does not show the sale type."
+        },
+        {
+          "anet": "x_method",
+          "vas": "allowedPaymentTypes from the carried method. Card entry maps to PANENTRY only after the code shows card entry",
+          "notes": "Extra payment types are a question. Do not add them because Unified Checkout can."
+        },
+        {
+          "anet": "x_relay_response",
+          "vas": "Relay choice retires. Completion moves to the merchant return route and optional Webhooks",
+          "notes": "FALSE means this request is not asking for Relay Response."
+        },
+        {
+          "anet": "SIM form action host",
+          "vas": "(retired) POST /uc/v1/sessions on the VAS host",
+          "notes": "Sandbox form host is https://test.authorize.net/gateway/transact.dll. Production form host is https://secure.authorize.net/gateway/transact.dll. Those hosts do not carry over."
+        },
+        {
+          "anet": "x_description",
+          "vas": "Merchant order and merchant receipt page. merchantDefinedInformation only after the merchant asks for that reference",
+          "notes": "The Unified Checkout field reference does not list a description field. Do not invent one."
+        },
+        {
+          "anet": "x_cust_id",
+          "vas": "buyerInformation.merchantCustomerId",
+          "notes": "Carry when the form sends it."
+        },
+        {
+          "anet": "x_line_item",
+          "vas": "Merchant order and merchant receipt page",
+          "notes": "The field reference does not list a line-item field. Do not invent one."
+        },
+        {
+          "anet": "x_tax",
+          "vas": "data.orderInformation.amountDetails.taxAmount when the value is an amount",
+          "notes": "Delimited tax detail stays in the merchant order notes."
+        },
+        {
+          "anet": "x_freight / x_duty",
+          "vas": "Merchant order",
+          "notes": "The field reference does not name freight or duty."
+        },
+        {
+          "anet": "billing fields",
+          "vas": "data.orderInformation.billTo",
+          "notes": "Carry fields the form already sends. Ask before collecting new billing fields."
+        },
+        {
+          "anet": "shipping fields",
+          "vas": "data.orderInformation.shipTo",
+          "notes": "Carry fields the form already sends. Ask before collecting shipping."
+        },
+        {
+          "anet": "x_email",
+          "vas": "billTo.email",
+          "notes": "Carry when the form sends it."
+        },
+        {
+          "anet": "x_receipt_link_url / x_receipt_link_method / x_receipt_link_text",
+          "vas": "Merchant receipt route",
+          "notes": "The browser return is not proof of payment. Ask for the receipt URL when the form does not show one."
+        },
+        {
+          "anet": "x_cancel_url / x_cancel_url_text",
+          "vas": "Merchant cancel route",
+          "notes": "paymentMethodCancelled means the shopper left a payment method. It is not the same as cancelling the order."
+        },
+        {
+          "anet": "x_email_customer and email receipt text",
+          "vas": "Merchant receipt email, if the merchant chooses to send one",
+          "notes": "Authorize.Net email receipt settings do not carry over. Ask."
+        },
+        {
+          "anet": "x_logo_url",
+          "vas": "Page choice. Unified Checkout appearance only after the merchant confirms it",
+          "notes": "Ask before treating appearance as the logo replacement."
         }
       ]
     },
@@ -590,15 +689,20 @@
         "Relay Response UC path"
       ],
       "steps": [
-        "Use POST /uc/v1/sessions. Required fields: allowedPaymentTypes, clientVersion, country, locale, data.orderInformation.amountDetails.currency, data.orderInformation.amountDetails.totalAmount, and targetOrigins. Each target origin must contain https.",
-        "Server signs that Unified Checkout session request with JWT. Required fields stay the capture-context list above.",
-        "Return the captureContext JWT to the browser. Do not send shared secret or P12 to the client.",
-        "Browser loads the clientLibrary from the session and calls VAS.UnifiedCheckout(sessionJWT). Do not mount Flex fields on a UC session.",
-        "On submit, UC returns a transient token JWT (expires ~15 minutes) or a completeMandate result. Verify the token signature with GET /flex/v2/public-keys/{kid} if you complete payment on your server.",
-        "If capture was not auto-completed, server POST /pts/v2/payments with tokenInformation.transientTokenJwt (or equivalent) using the same environment keys.",
-        "Confirm on your return route with a server lookup of the VAS payment id. Do not treat a browser redirect as proof of capture.",
-        "If fulfillment cannot wait for the shopper to return, subscribe to Webhooks (uc.orders.transactionresults).",
-        "Keep this flow on {env_label} host {host} until the matching keys and UC targetOrigins for this environment are proven. Do not mix sandbox and production hosts in one process."
+        "Shopper opens the merchant order page and sees the carried order text, line items, and amount.",
+        "Server creates POST /uc/v1/sessions on {host}. Required fields: allowedPaymentTypes, clientVersion, country, locale, amount, currency, and https targetOrigins. Use the amount and currency from the inventory. Ask for country, locale, clientVersion, and the https origin when the code does not show them. Do not copy sample placeholders.",
+        "Server signs that session request with JWT. HTTP Signature is out of this guide even when an official Unified Checkout page still mentions it. Optional request and response MLE uses encryptedRequest and encryptedResponse. RSA is RSA-OAEP-256.",
+        "Server returns the session to the browser. The page loads clientLibrary with clientLibraryIntegrity from the session. Those names are on the Unified Checkout Get Started page.",
+        "Browser calls VAS.UnifiedCheckout, creates the checkout, and mounts it. Do not mount Flex fields on a Unified Checkout session.",
+        "Shopper pays, declines and retries, or leaves the payment method. paymentMethodCancelled is not by itself proof the shopper cancelled the order.",
+        "If the session has a complete mandate, mount returns the completed result. AUTH_CAPTURE stays a sale: complete mandate type CAPTURE, or server POST /pts/v2/payments with the transient token and processingInformation.capture true. See get_api_sample payment_token.",
+        "Server confirms the VAS payment id. A browser event is not that confirmation.",
+        "Approved shopper sees the merchant receipt page. The receipt shows the order text the current checkout was meant to show.",
+        "Declined shopper stays able to retry. A new session is required when the previous session has expired. Decline status is DECLINED.",
+        "Cancel returns the shopper to the merchant cancel route and leaves the order unpaid.",
+        "If fulfillment cannot wait for the shopper, subscribe to Webhooks with product id unifiedCheckout and event uc.orders.transactionresults. Those names are on the Unified Checkout webhooks page.",
+        "GET /flex/v2/payment-details/{jti} is the lookup when the receipt needs billing or shipping details Unified Checkout collected. This guide signs that call with JWT.",
+        "Sandbox approval and decline are confirmed at https://cte.acceptance.visa.com/. Keep this flow on {env_label} host {host}. There is no dual run."
       ]
     },
     {
@@ -845,7 +949,7 @@
           }
         }
       },
-      "response_notes": "Required fields are allowedPaymentTypes, clientVersion, country, locale, amount, currency, and targetOrigins. Origins must contain https. Do not copy the minimum example that omits allowedPaymentTypes and clientVersion or that uses http://localhost:8080. clientVersion in this sample is a placeholder value for the request shape; use the client version required by the current Unified Checkout page. Body response is a captureContext JWT. Browser passes it to VAS.UnifiedCheckout."
+      "response_notes": "Required fields are allowedPaymentTypes, clientVersion, country, locale, amount, currency, and targetOrigins. Origins must contain https. Do not copy the minimum example that omits allowedPaymentTypes and clientVersion or that uses http://localhost:8080. Amount 21.00, currency USD, country US, locale en_US, clientVersion 0.23, targetOrigins https://merchant.example, and allowedPaymentTypes PANENTRY are placeholders for the request shape. Use the amount and currency from the inventory. Ask for country, locale, clientVersion, origin, and payment types the code does not show. Body response is a captureContext JWT. The browser loads clientLibrary and clientLibraryIntegrity from the session and calls VAS.UnifiedCheckout. Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT."
     },
     {
       "id": "flex_session",
@@ -988,7 +1092,7 @@
           "transientTokenJwt": "<TRANSIENT_TOKEN_JWT>"
         }
       },
-      "response_notes": "No PAN on your server. Token JWT is short-lived (~15 minutes)."
+      "response_notes": "No PAN on the server. Token JWT is short-lived. ORDER-PLACEHOLDER, 21.00, and USD are placeholders. Use the inventory amount and currency. capture true is the server completion when AUTH_CAPTURE must be completed on the server and the session did not auto-complete the sale."
     },
     {
       "id": "payment_capture",
@@ -1183,7 +1287,7 @@
         "healthCheckUrl": "https://merchant.example/vas/webhooks/health",
         "notificationScope": "SELF"
       },
-      "response_notes": "Store webhookId. Verify deliveries with v-c-signature. Use official event names such as payments.authorization.status.accepted. healthCheckUrl is required to auto-activate. Payment events require MLE and a digital signature key. Do not put secrets in this sample."
+      "response_notes": "Store webhookId. Verify deliveries with v-c-signature. Use official event names such as payments.authorization.status.accepted. healthCheckUrl is required to auto-activate. Payment events require MLE and a digital signature key. Do not put secrets in this sample. Unified Checkout webhook product id is unifiedCheckout and the event is uc.orders.transactionresults, from the Unified Checkout webhooks page. Use those names only when the question step adds that webhook. Do not invent another product id."
     },
     {
       "id": "jwt_headers",
@@ -1321,7 +1425,9 @@
         "VAS SMB portals are https://cte.acceptance.visa.com/ for Sandbox and https://acceptance.visa.com/ for Production. Do not use Business Center URLs.",
         "JWT request-host claim must match the VAS hostname.",
         "Sandbox keys cannot sign production requests. Production secrets cannot sign sandbox requests.",
-        "UC targetOrigins must contain https and match the page origin."
+        "UC targetOrigins must contain https and match the page origin.",
+        "Ask for the exact https origin the browser opened. Stop the session plan when the answer is http, an IP origin, or an origin that does not match the page.",
+        "A session create failure from a bad origin is a session error. It is not a payment decline."
       ],
       "fix": "Pin one environment per process. This guide moves the integration to VAS. It does not keep Authorize.Net running beside it."
     },

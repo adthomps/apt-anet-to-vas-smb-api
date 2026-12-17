@@ -13,7 +13,7 @@ Authorize.Net merchants and partners move from legacy XML/SOAP (AIM, CIM, ARB, e
 to Visa Acceptance Solutions for SMB REST APIs (Payments, TMS, TSS, Invoicing, Pay by Link, RBS,
 Unified Checkout). Flex is referenced only when there is no other option.
 
-This guide is for moving from Authorize.Net to VAS. There is no dual run.
+This guide is for moving from Authorize.Net to VAS. There is no dual run. Authentication is JWT only. HTTP Signature is out.
 Boarding and account setup are separate and are not part of this guide.
 
 ## Product intent
@@ -67,19 +67,24 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 
 ## Recommended assistant workflow (required)
 
-1. Call `get_product_mapping_table` / `map_anet_concept` for locked ANET → VAS products.
-2. Call `get_field_map` for ANET fields → VAS fields (include CIM when profiles exist).
-3. Call `get_integration_flow` for the destination path on Sandbox or Production.
-4. Call `get_auth_guidance` for JWT (P12, shared secret key pair, or REST Client SDK).
-5. Call `get_host_inventory` for Production and Sandbox hosts and portals.
-6. Call `get_response_code_guide` for testing outcomes.
-7. Call `get_api_sample` for placeholder request/response shapes.
-8. Call `draft_integration_blueprint` (`path_mode=modify_existing` or `build_new`).
-9. Call `suggest_code_changes` for file-level edits.
-10. Call `troubleshoot_integration` when a symptom is known (host, auth, webhook, expiry, Flex vs UC).
-11. Call `get_migration_checklist` before Production cutover.
+1. Call `get_guidance_identity`. Quote the auth paragraph. Stop if it is stale.
+2. Call `inventory_anet_integration` with source excerpts. Do not start from an earlier notes file.
+3. Call `get_product_mapping_table` / `map_anet_concept` for locked ANET → VAS products.
+4. Call `get_field_map` for ANET fields → VAS fields (include CIM when profiles exist).
+5. Call `get_integration_flow` for the destination path on Sandbox or Production.
+6. Call `get_auth_guidance` for JWT (P12, shared secret key pair, or REST Client SDK).
+7. Call `get_host_inventory` for Production and Sandbox hosts and portals.
+8. Call `get_response_code_guide` for testing outcomes.
+9. Call `get_api_sample` for placeholder request/response shapes.
+10. Ask every open question the inventory and the locked rules did not answer. A sample, a usual option, and silence are not answers.
+11. Call `draft_migration_plan` with those answers. Do not treat the replacement as ready while a build question is unanswered.
+12. Call `get_code_template` for the coding start. A SIM start uses `uc_session`, not `basic_payment`.
+13. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
+14. Call `check_replacement` after the client writes the replacement.
+15. Call `troubleshoot_integration` when a symptom is known.
+16. Call `get_migration_checklist` only before Production cutover.
 
-Do not skip mapping. Always map → field map/flow → blueprint → code changes.
+Do not skip inventory or mapping. Quote the auth paragraph, the session field list, the Sandbox host, and the decline status `DECLINED`. If a required tool is missing, stop. Do not fill the gap from memory.
 
 ## Related official MCP / toolkit options
 
@@ -174,24 +179,32 @@ WORKFLOW_PROMPT = """
 You are integrating Authorize.Net → Visa Acceptance Solutions SMB using the `anet-vas-smb-mcp` tools.
 
 Required tool order:
-1. `map_anet_concept` (and `get_product_mapping_table` if the product set is unclear)
-2. `get_field_map`
-3. `get_integration_flow`
-4. `get_auth_guidance` for JWT
-5. `get_host_inventory`
-6. `get_response_code_guide`
-7. `get_api_sample`
-8. `draft_integration_blueprint` with path_mode modify_existing or build_new
-9. `suggest_code_changes`
-10. `get_migration_checklist`
+1. `get_guidance_identity`. Quote the auth paragraph. Stop and reload if it is stale.
+2. `inventory_anet_integration` with source excerpts. Read the page, the server route, and the payment fields.
+3. `map_anet_concept` (and `get_product_mapping_table` if the product set is unclear)
+4. `get_field_map`
+5. `get_integration_flow` for the locked destination on Sandbox
+6. `get_auth_guidance` for the chosen JWT form
+7. `get_host_inventory`
+8. `get_response_code_guide`
+9. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale
+10. Ask the open questions the inventory and the locked rules did not answer
+11. `draft_migration_plan` with those answers
+12. `get_code_template` for the coding start
+13. `suggest_code_changes` for that scope, using the same answers
+14. `check_replacement` after the client writes the replacement
+15. `get_migration_checklist` only before production
 
 Rules:
 - Guidance only. Do not invent charges or secrets.
-- Keep locked destinations. Additional products follow the current integration.
+- Keep locked destinations. Ask the user to confirm the locked fit before the plan treats it as chosen. Additional products follow the current integration.
+- Use only what the inventory found and what the user answered. Do not assume a sample amount, currency, country, locale, clientVersion, origin, payment type, or JWT form.
+- An unanswered choice stays open. Silence is not a no.
 - Pay by Link and Invoicing live tools stay on `@visaacceptance/mcp`.
 - Cover VAS Sandbox (`https://apitest.visaacceptance.com`) then VAS Production (`https://api.visaacceptance.com`).
 - ANET XML hosts stay separate: Sandbox `https://apitest.authorize.net/xml/v1/request.api`, Production `https://api.authorize.net/xml/v1/request.api`.
 - Do not treat `apitest` as a VAS-only alias.
-- Authentication is JWT only. Do not offer HTTP Signature.
+- Authentication is JWT only. Do not offer HTTP Signature. Official pages that still name HTTP Signature are not the auth source for this guide.
+- Quote the auth paragraph, the session field list, the Sandbox host, and decline status DECLINED.
 - There is no dual run.
 """.strip()

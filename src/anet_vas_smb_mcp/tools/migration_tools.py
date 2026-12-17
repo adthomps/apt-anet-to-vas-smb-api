@@ -313,6 +313,8 @@ class MigrationToolHandler:
             "",
             f"- Source: {codes.get('source')}",
             f"- Payment decline status: `{codes.get('payment_decline_status')}`",
+            "- Keep these outcomes separate: session was not created; shopper left the payment method or cancelled; payment status DECLINED; INVALID_REQUEST; HTTP 201 with a status that is not approval; held for review, which stays unpaired to a Visa Acceptance status.",
+            "- A session create failure is not a payment decline.",
             f"- Authorize.Net success: {codes.get('anet_success')}",
             "- This MCP does not send charges and does not publish test cards.",
             "",
@@ -397,6 +399,12 @@ class MigrationToolHandler:
         lang = language.strip().lower()
         if key == "basic_payment":
             return _basic_payment_template(lang)
+        if key == "uc_session":
+            return _uc_session_template(lang)
+        if key == "uc_browser":
+            return _uc_browser_template()
+        if key == "payment_token":
+            return _payment_token_template(lang)
         if key in {"http_signature_headers", "http_signature"}:
             return (
                 "HTTP Signature is out of this guide. Use JWT only.\n\n"
@@ -405,7 +413,13 @@ class MigrationToolHandler:
                 + jwt_code_change_suggestions(lang)
             )
         if key in {"jwt_auth", "jwt"}:
-            return describe_jwt_plan() + "\n\n" + jwt_code_change_suggestions(lang)
+            return (
+                describe_jwt_plan()
+                + "\n\n"
+                + jwt_code_change_suggestions(lang)
+                + "\n\n"
+                + _jwt_form_sketch(lang)
+            )
         if key == "partner_solution_id":
             return _partner_solution_template(lang)
         if key == "environment_switch":
@@ -478,6 +492,52 @@ body = {
 # POST f"{base_url}/pts/v2/payments" with JWT Authorization Bearer headers
 # Do not print secret_key / P12 password.
 ```
+""".strip()
+
+
+def _jwt_form_sketch(language: str) -> str:
+    if language in {"node", "nodejs", "javascript", "ts", "typescript"}:
+        return """### JWT form sketch (Node.js, placeholders only)
+
+Ask which form to use. Shared secret key pair uses `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, and `VAS_SMB_SECRET_KEY`. Headers are `content-type`, `host`, and `Authorization: Bearer`. The merchant id is a JWT claim. Do not send `v-c-merchant-id` as an HTTP header. Do not use `v-c-date`.
+""".strip()
+    return """### JWT form sketch (Python, placeholders only)
+
+Ask which form to use. Shared secret key pair uses `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, and `VAS_SMB_SECRET_KEY`. Headers are `content-type`, `host`, and `Authorization: Bearer`. The merchant id is a JWT claim. Do not send `v-c-merchant-id` as an HTTP header. Do not use `v-c-date`.
+""".strip()
+
+
+def _uc_session_template(language: str) -> str:
+    lang = "Node.js" if language in {"node", "nodejs", "javascript", "ts", "typescript"} else "Python"
+    return f"""### uc_session ({lang} sketch — placeholders only)
+
+Sandbox `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
+Required body fields: `allowedPaymentTypes`, `clientVersion`, `country`, `locale`, amount, currency, and `https` `targetOrigins`.
+Fill each value from the inventory or the user answer. Do not copy `21.00`, `USD`, `US`, `en_US`, `0.23`, `https://merchant.example`, or `PANENTRY` unless that value was found or answered.
+JWT headers: `content-type`, `host`, `Authorization: Bearer`.
+MLE shapes: `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256. Do not copy a crypto sample.
+The browser receives the capture context only. Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT.
+""".strip()
+
+
+def _uc_browser_template() -> str:
+    return """### uc_browser (placeholders only)
+
+Load `clientLibrary` with `clientLibraryIntegrity` from the session. Call `VAS.UnifiedCheckout`.
+Send the result to the server for confirmation. A browser event is not proof of payment.
+Receipt route waits for server confirmation. Cancel route leaves the order unpaid.
+A declined shopper can retry. A new session is required when the previous session expired.
+""".strip()
+
+
+def _payment_token_template(language: str) -> str:
+    lang = "Node.js" if language in {"node", "nodejs", "javascript", "ts", "typescript"} else "Python"
+    return f"""### payment_token ({lang} sketch — placeholders only)
+
+When the Unified Checkout session did not complete the sale, the server posts `POST /pts/v2/payments` with `tokenInformation.transientTokenJwt`.
+`AUTH_CAPTURE` stays a sale: `processingInformation.capture` true.
+Amount and currency come from the inventory. Do not copy sample amount `21.00` or sample currency `USD` unless those values were found or answered.
+No card number belongs in this start.
 """.strip()
 
 

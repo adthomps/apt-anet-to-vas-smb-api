@@ -32,17 +32,22 @@ Each mapping from `get_product_mapping_table` / `map_anet_concept` also returns 
 
 Always call tools in this order. Do not draft code changes from memory.
 
-1. `map_anet_concept` / `get_product_mapping_table`
-2. `get_field_map` (include `CIM` when customer profiles exist)
-3. `get_integration_flow` for the destination (`sandbox` first, then `production`)
-4. `get_auth_guidance` for JWT
-5. `get_host_inventory`
-6. `get_response_code_guide`
-7. `get_api_sample` for placeholder bodies/headers
-8. `draft_integration_blueprint` with `path_mode=modify_existing` or `build_new`
-9. `suggest_code_changes`
-10. `troubleshoot_integration` when symptoms appear
-11. `get_migration_checklist` before Production cutover
+1. `get_guidance_identity`. Quote the auth paragraph. Stop if it is stale.
+2. `inventory_anet_integration` with source excerpts.
+3. `map_anet_concept` / `get_product_mapping_table`
+4. `get_field_map` (include `CIM` when customer profiles exist)
+5. `get_integration_flow` for the destination (`sandbox` first, then `production`)
+6. `get_auth_guidance` for the chosen JWT form
+7. `get_host_inventory`
+8. `get_response_code_guide`
+9. `get_api_sample` for placeholder bodies/headers
+10. Ask every open question. A sample, a usual option, and silence are not answers.
+11. `draft_migration_plan` with those answers
+12. `get_code_template` for the coding start. SIM uses `uc_session`, not `basic_payment`.
+13. `draft_integration_blueprint` and `suggest_code_changes` with the same answers
+14. `check_replacement` after the client writes the replacement
+15. `troubleshoot_integration` when symptoms appear
+16. `get_migration_checklist` before Production cutover
 
 ## Guidance
 

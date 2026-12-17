@@ -55,6 +55,10 @@ User-level config on this Surface may also live at `%USERPROFILE%\.cursor\mcp.js
 
 ## 4. Smoke in Cursor
 
+Leave one `anet-vas-smb-mcp` server connected. A user-level copy can answer while this checkout is current.
+
+Call `get_guidance_identity` first. Quote the auth paragraph. It must say JWT only and that HTTP Signature is out. `shared_secret` is a JWT form. If the paragraph mentions September 2026, or says HTTP Signature is fine for a sandbox proof of concept, stop and reload the MCP.
+
 In Agent chat, ask Cursor to call these tools. Credentials are not required.
 
 ### Map SIM
