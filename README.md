@@ -21,7 +21,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `suggest_code_changes` | File-level change suggestions |
 | `get_environment_guide` | ANET XML hosts and VAS Sandbox vs Production hosts and portals |
 | `get_host_inventory` | One Production/Sandbox inventory of API hosts, portals, Accept.js URLs, and Authorize.Net webhook management URLs |
-| `get_response_code_guide` | Testing outcomes from the official response-code page. Payment decline status is `DECLINED`. Held-for-review labels are described separately and are not an official pairing |
+| `get_response_code_guide` | Testing outcomes from the official response-code page. Payment decline status is `DECLINED`. Points the developer at the official Sandbox test-data pages. Does not paste a test-card table or fill a test card into a replacement. Held-for-review labels are described separately and are not an official pairing |
 | `get_integration_style_guide` | Hosted vs custom |
 | `list_vas_smb_apis` | Curated API catalog |
 | `map_anet_concept` | SIM/DPM/AIM/… → VAS with mapping depth |
@@ -59,6 +59,9 @@ Official docs:
 - VAS: https://docs.visaacceptance.com/vas/experience/
 - VAS SMB: https://docs.visaacceptance.com/smb/experience/
 - Response codes: https://developer.visaacceptance.com/api/reference/response-codes.html
+- Sandbox testing guide: https://developer.visaacceptance.com/hello-world/testing-guide.html
+- Payments Sandbox test data: https://docs.visaacceptance.com/experience/merchant/payments/payments-enterprise/get-started-payments/
+- Unified Checkout Sandbox test cards: https://docs.visaacceptance.com/experience/merchant/checkout/unified-checkout/testing/test-cards/test-cards/
 
 ## Run and test
 
