@@ -16,6 +16,7 @@ from anet_vas_smb_mcp.services.jwt_auth import jwt_code_change_suggestions  # no
 from anet_vas_smb_mcp.tools import (  # noqa: E402
     BlueprintToolHandler,
     CoverageToolHandler,
+    InventoryToolHandler,
     MigrationToolHandler,
 )
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog  # noqa: E402
@@ -30,6 +31,7 @@ def main() -> int:
     m = MigrationToolHandler()
     b = BlueprintToolHandler()
     c = CoverageToolHandler()
+    inv = InventoryToolHandler()
     results: list[dict] = []
 
     def check(name: str, ok: bool, detail: str) -> None:
@@ -67,6 +69,10 @@ def main() -> int:
         "get_migration_checklist",
         "get_host_inventory",
         "get_response_code_guide",
+        "get_guidance_identity",
+        "inventory_anet_integration",
+        "draft_migration_plan",
+        "check_replacement",
     ]
     missing_tools = [name for name in required_tools if name not in tool_names]
     check(
@@ -534,6 +540,66 @@ def main() -> int:
         "get_migration_checklist:build_new",
         "build a new" in checklist_new.lower() and "production" in checklist_new.lower(),
         checklist_new[:200],
+    )
+
+    identity = inv.get_guidance_identity()
+    overview = m.get_integration_overview()
+    check(
+        "get_guidance_identity",
+        "JWT only" in identity
+        and "shared_secret" in identity
+        and "September 2026" not in identity
+        and "September 2026" not in overview
+        and "JWT only" in overview
+        and "HTTP Signature is out" in overview,
+        identity[:200],
+    )
+    sim_files = json.dumps(
+        [
+            {
+                "path": "public/index.html",
+                "excerpt": "Amount: 1.00 USD https://test.authorize.net/gateway/transact.dll",
+            },
+            {
+                "path": "src/index.js",
+                "excerpt": 'x_login x_method: "CC" x_type: "AUTH_CAPTURE" x_amount: "1.00" x_fp_sequence x_fp_timestamp x_fp_hash fingerprint',
+            },
+        ]
+    )
+    inventory = inv.inventory_anet_integration(sim_files)
+    check(
+        "inventory_anet_integration:SIM",
+        "Detected product: `SIM`" in inventory and "1.00" in inventory and "jwt_form" in inventory,
+        inventory[:200],
+    )
+    plan = inv.draft_migration_plan(files=sim_files, jwt_form="shared_secret")
+    check(
+        "draft_migration_plan:shared_secret_unready",
+        "shared secret key pair" in plan
+        and "Replacement ready: `no`" in plan
+        and "HTTP Signature is out" in plan,
+        plan[:200],
+    )
+    sim_suggest = b.suggest_code_changes(style="hosted", auth_mode="jwt", focus="SIM")
+    check(
+        "suggest_code_changes:SIM_scoped",
+        "POST /uc/v1/sessions" in sim_suggest
+        and "Pay by Link" not in sim_suggest
+        and "Invoicing" not in sim_suggest
+        and "no dual run" in sim_suggest.lower(),
+        sim_suggest[:200],
+    )
+    template = m.get_code_template("uc_session", "node")
+    check(
+        "get_code_template:uc_session",
+        "allowedPaymentTypes" in template and "clientVersion" in template and "v-c-date" not in template,
+        template[:200],
+    )
+    refused = b.draft_integration_blueprint(auth_mode="http_signature")
+    check(
+        "draft_integration_blueprint:http_signature_refused",
+        "HTTP Signature is out" in refused and "Blueprint:" not in refused,
+        refused[:200],
     )
 
     failed = [r for r in results if not r["ok"]]

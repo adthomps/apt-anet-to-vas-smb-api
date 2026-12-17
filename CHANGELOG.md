@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Prototype 0.5.0: inventory and migration-plan tools, checkout questions, JWT form kept on the blueprint, Unified Checkout coding start, and replacement checks. Sample placeholders are not merchant answers. HTTP Signature stays refused. Locked destinations stay in force. The MCP still does not send a payment.
 - Direct eCheck debit uses POST `/pts/v2/payments` on the locked VAS hosts. The path is cited from the Cybersource-path debit page. VAS-branded debit pages supply the fields. Cybersource hosts are not copied.
 - Authorize.Net webhook management lists the printed Sandbox URL and the composed Production URL `POST https://api.authorize.net/rest/v1/webhooks`, labeled as the live host plus the printed Sandbox path.
 - Authorize.Net `responseCode` 4 stays unpaired as an API crosswalk. Held-for-review labels are described separately: Authorize.Net Held for Review, Payment Center Held for Review, and `AUTHORIZED_PENDING_REVIEW` with `payments.authorization.status.reviewed`.

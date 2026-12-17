@@ -1,0 +1,822 @@
+"""Inventory, open questions, migration plan, and replacement checks.
+
+The client passes excerpts. This handler does not open a disk path and does
+not call the network. Secret-looking values are redacted before they are
+printed. Sample placeholders are not merchant answers.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+from urllib.parse import urlparse
+
+from anet_vas_smb_mcp import __version__
+from anet_vas_smb_mcp.prompts import errors
+from anet_vas_smb_mcp.utils.constants import ApiHosts
+
+EXCERPT_LIMIT = 12000
+REDACTION = "<redacted>"
+
+JWT_FORMS = {
+    "p12": "P12 certificate",
+    "certificate": "P12 certificate",
+    "shared_secret": "shared secret key pair",
+    "shared secret": "shared secret key pair",
+    "rest_sdk": "REST Client SDK",
+    "rest client sdk": "REST Client SDK",
+}
+
+HTTP_SIGNATURE_KEYS = {
+    "http_signature",
+    "signature",
+    "shared_secret_headers",
+    "http signature",
+}
+
+SECRET_PATH_NAMES = {".dev.vars", ".env"}
+
+FIELD_PATTERNS = {
+    "x_login": r"\bx_login\b",
+    "x_amount": r"\bx_amount\b",
+    "x_currency_code": r"\bx_currency_code\b",
+    "x_type": r"\bx_type\b",
+    "x_method": r"\bx_method\b",
+    "x_fp_hash": r"\bx_fp_hash\b",
+    "x_fp_sequence": r"\bx_fp_sequence\b",
+    "x_fp_timestamp": r"\bx_fp_timestamp\b",
+    "x_relay_response": r"\bx_relay_response\b",
+    "x_relay_url": r"\bx_relay_url\b",
+    "x_description": r"\bx_description\b",
+    "x_invoice_num": r"\bx_invoice_num\b",
+    "x_po_num": r"\bx_po_num\b",
+    "x_cust_id": r"\bx_cust_id\b",
+    "x_line_item": r"\bx_line_item\b",
+    "x_email": r"\bx_email\b",
+    "x_receipt_link_url": r"\bx_receipt_link_url\b",
+    "x_cancel_url": r"\bx_cancel_url\b",
+    "x_email_customer": r"\bx_email_customer\b",
+    "x_logo_url": r"\bx_logo_url\b",
+    "x_tax": r"\bx_tax\b",
+    "x_freight": r"\bx_freight\b",
+    "x_duty": r"\bx_duty\b",
+    "x_card_num": r"\bx_card_num\b",
+}
+
+VALUE_PATTERNS = {
+    "x_amount": r"""x_amount["']?\s*[:=]\s*["']?([0-9]+(?:\.[0-9]+)?)""",
+    "x_currency_code": r"""x_currency_code["']?\s*[:=]\s*["']([A-Za-z]{3})["']""",
+    "x_type": r"""x_type["']?\s*[:=]\s*["']([A-Z_]+)["']""",
+    "x_method": r"""x_method["']?\s*[:=]\s*["']([A-Z]+)["']""",
+    "x_relay_response": r"""x_relay_response["']?\s*[:=]\s*["']?(TRUE|FALSE|true|false)""",
+    "x_relay_url": r"""x_relay_url["']?\s*[:=]\s*["'](https?://[^"']+)["']""",
+    "x_description": r"""x_description["']?\s*[:=]\s*["']([^"']+)["']""",
+    "x_invoice_num": r"""x_invoice_num["']?\s*[:=]\s*["']([^"']+)["']""",
+    "x_receipt_link_url": r"""x_receipt_link_url["']?\s*[:=]\s*["'](https://[^"']+)["']""",
+    "x_cancel_url": r"""x_cancel_url["']?\s*[:=]\s*["'](https://[^"']+)["']""",
+}
+
+SECRET_ASSIGN = re.compile(
+    r"(?i)\b((?:anet_)?(?:signature_key|transaction_key|tran_key|api_key|secret_key|secret|password|p12_password)|"
+    r"vas_smb_(?:secret_key|p12_password))\b(\s*[:=]\s*)([\"']?)([^\s\"',;]+)(\3)"
+)
+
+SIM_QUESTIONS = (
+    (
+        "destination",
+        "Confirm the destination. The code shows a hosted card form with no card inputs. "
+        "The locked fit is Unified Checkout. Flex stays available only when Unified Checkout cannot do the job. "
+        "A recommendation is not an answer. Reply with the destination to use.",
+        True,
+    ),
+    (
+        "jwt_form",
+        "Which JWT form should the replacement use: P12 certificate, shared secret key pair, or REST Client SDK? "
+        "JWT is the only auth. No form is assumed.",
+        True,
+    ),
+    (
+        "country",
+        "The Authorize.Net app does not show country. Unified Checkout needs country. What two-letter country should the session use?",
+        True,
+    ),
+    (
+        "locale",
+        "The Authorize.Net app does not show locale. Unified Checkout needs locale. What locale should the session use?",
+        True,
+    ),
+    (
+        "origin",
+        "The Authorize.Net app does not show the browser https origin. Unified Checkout needs an https targetOrigins value that matches the page. What exact https origin should the session use?",
+        True,
+    ),
+    (
+        "client_version",
+        "The Authorize.Net app does not show clientVersion. The sample value is a placeholder. What clientVersion should this replacement use?",
+        True,
+    ),
+    (
+        "receipt_url",
+        "The form does not show a receipt URL. A Merchant Interface receipt setting may still exist and is not proven by this source. What https receipt URL should the replacement use?",
+        True,
+    ),
+    (
+        "cancel_url",
+        "The form does not show a cancel URL. What https cancel URL should the replacement use?",
+        True,
+    ),
+    (
+        "add_payment_types",
+        "This app already offers the payment method the code shows. Unified Checkout can also offer wallets, eCheck, PayPal, and other listed types. Add any of those? Answer yes or no. Silence is not a no.",
+        False,
+    ),
+    (
+        "collect_billing",
+        "The form does not collect billing fields. Should Unified Checkout collect billing? Answer yes or no.",
+        False,
+    ),
+    (
+        "collect_shipping",
+        "The form does not collect shipping. Should Unified Checkout collect shipping? Answer yes or no.",
+        False,
+    ),
+    (
+        "collect_email",
+        "The form does not send a customer email. Should Unified Checkout collect email? Answer yes or no.",
+        False,
+    ),
+    (
+        "save_credentials",
+        "The form does not offer saved cards. Should the checkout offer a saved payment method? Existing CIM profiles still need the manual move warning. Answer yes or no.",
+        False,
+    ),
+    (
+        "payer_auth",
+        "The form does not run Payer Authentication. Should this checkout run 3-D Secure? Answer yes or no. Do not enable it because Unified Checkout can.",
+        False,
+    ),
+    (
+        "fraud",
+        "The form does not show fraud checks. Should this checkout run fraud checks? Answer yes or no.",
+        False,
+    ),
+    (
+        "fulfillment_needs_webhook",
+        "Does fulfillment wait for the shopper to return, or does it need the webhook uc.orders.transactionresults? Answer wait or webhook.",
+        False,
+    ),
+    (
+        "send_receipt_email",
+        "The Authorize.Net email receipt does not carry over. Should the merchant send its own receipt email? Answer yes or no.",
+        False,
+    ),
+)
+
+
+def http_signature_refusal() -> str:
+    return (
+        "# Authentication\n\n"
+        "This guide uses JWT only. HTTP Signature is out of this guide. "
+        "Do not draft HTTP Signature headers, and do not teach `v-c-date`.\n\n"
+        "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. "
+        "No one form is assumed. `shared_secret` is a JWT form."
+    )
+
+
+def is_http_signature(value: str) -> bool:
+    return value.strip().lower() in HTTP_SIGNATURE_KEYS
+
+
+class InventoryToolHandler:
+    def get_guidance_identity(self) -> str:
+        auth = (
+            "This guide uses JWT only. HTTP Signature is out of this guide. "
+            "shared_secret is accepted as a JWT form. "
+            "The three JWT forms stay available: P12 certificate, shared secret key pair, and REST Client SDK."
+        )
+        lines = [
+            "# Guidance identity",
+            "",
+            f"- Package version: `{__version__}`",
+            "- Version alone is not enough. Quote the auth paragraph below.",
+            f"- Auth paragraph: {auth}",
+            "- Required tools: `inventory_anet_integration`, `map_anet_concept`, `get_field_map`, "
+            "`get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, "
+            "`get_response_code_guide`, `get_api_sample`, `draft_migration_plan`, "
+            "`draft_integration_blueprint`, `suggest_code_changes`, `get_code_template`.",
+            "- If the quoted auth paragraph allows HTTP Signature for a sandbox proof of concept, "
+            "or it uses the retired sandbox deadline wording, stop and reload `anet-vas-smb-mcp`. Do not continue into a replacement.",
+            "- Leave one `anet-vas-smb-mcp` server connected. A stale user-level server can answer while this checkout is current.",
+        ]
+        return "\n".join(lines)
+
+    def inventory_anet_integration(self, files: str, hint: str = "") -> str:
+        parsed = _parse_files(files)
+        if isinstance(parsed, str):
+            return parsed
+        refused = [item for item in parsed if item.get("refused")]
+        usable = [item for item in parsed if not item.get("refused")]
+        if refused and not usable:
+            return (
+                "# Inventory refused\n\n"
+                "The MCP does not read secret files. Pass source excerpts. "
+                "Do not pass `.dev.vars`, `.env`, or `.p12` paths.\n\n"
+                + "\n".join(f"- `{item.get('path')}`" for item in refused)
+            )
+        facts = _collect_facts(usable)
+        product, evidence, missing = _detect_product(facts, hint)
+        questions = _open_questions(product, facts, {})
+        lines = [
+            "# Authorize.Net inventory",
+            "",
+            "The client passed excerpts. This tool did not open a folder and did not call the network.",
+            "",
+            f"- Detected product: `{product}`",
+        ]
+        if hint.strip():
+            lines.append(f"- Client hint: `{hint.strip()}`")
+        if refused:
+            lines.append("- Refused secret paths: " + ", ".join(f"`{item.get('path')}`" for item in refused))
+        if facts.get("truncated"):
+            lines.append("- One or more excerpts were truncated.")
+        if facts.get("redacted"):
+            lines.append("- Secret-looking values were redacted and are not printed.")
+        lines.extend(["", "## Evidence", ""])
+        for line in evidence:
+            lines.append(f"- {line}")
+        if missing:
+            lines.extend(["", "## Missing signals", ""])
+            for line in missing:
+                lines.append(f"- {line}")
+        lines.extend(["", "## Checkout facts", ""])
+        for key in (
+            "amount",
+            "currency",
+            "currency_source",
+            "x_type",
+            "x_method",
+            "relay",
+            "language",
+            "environment",
+        ):
+            value = facts.get(key)
+            lines.append(f"- {key}: {value if value else '(not shown)'}")
+        lines.append("")
+        lines.append("Present fields: " + (", ".join(facts.get("fields_present") or []) or "(none)"))
+        lines.append("Absent from the form: " + (", ".join(facts.get("fields_absent") or []) or "(none listed)"))
+        if product in {"SIM", "SIM and DPM"}:
+            lines.append(
+                "Receipt, cancel, and email-receipt settings absent from the form may still exist "
+                "in the Merchant Interface. This source cannot prove they are off."
+            )
+        if not facts.get("scan_complete"):
+            lines.append(
+                "Scan incomplete: excerpts do not include the page, the server route, and the payment fields. "
+                "An earlier notes file is not a source."
+            )
+        lines.extend(["", "## Hosts found", ""])
+        hosts = facts.get("hosts") or []
+        if hosts:
+            for host in hosts:
+                lines.append(f"- `{host}`")
+        else:
+            lines.append("- (none shown)")
+        lines.extend(["", "## Open questions", ""])
+        if questions:
+            for question in questions:
+                lines.append(f"- `{question['id']}`: {question['question']}")
+        else:
+            lines.append("- No open merchant questions from this inventory.")
+        lines.extend(
+            [
+                "",
+                "## Next calls",
+                "",
+                "- `get_guidance_identity`",
+                f"- `map_anet_concept` with `{_map_concept(product)}`",
+                f"- `get_field_map` with `{_map_concept(product)}`",
+                "- Ask the open questions. Do not fill them with a sample, a usual option, or silence.",
+                "- `draft_migration_plan` with the same excerpts and the user answers",
+            ]
+        )
+        return "\n".join(lines)
+
+    def draft_migration_plan(
+        self,
+        files: str = "",
+        environment: str = "",
+        jwt_form: str = "",
+        language: str = "",
+        path_mode: str = "modify_existing",
+        answers: str = "",
+        destination: str = "",
+    ) -> str:
+        if is_http_signature(jwt_form) or is_http_signature(destination):
+            return http_signature_refusal()
+        answer_map = _parse_answers(answers)
+        if isinstance(answer_map, str):
+            return answer_map
+        if jwt_form.strip():
+            answer_map.setdefault("jwt_form", jwt_form.strip())
+        if destination.strip():
+            answer_map.setdefault("destination", destination.strip())
+        if environment.strip():
+            answer_map.setdefault("environment", environment.strip())
+        if language.strip():
+            answer_map.setdefault("language", language.strip())
+        chosen_form = str(answer_map.get("jwt_form") or "")
+        if chosen_form and is_http_signature(chosen_form):
+            return http_signature_refusal()
+        if chosen_form and chosen_form.strip().lower() not in JWT_FORMS and chosen_form.strip().lower() not in {
+            "jwt",
+            "overview",
+        }:
+            return errors.unknown_topic(chosen_form, ["p12", "shared_secret", "rest_sdk"])
+        if chosen_form.strip().lower() in {"jwt", "overview"}:
+            answer_map.pop("jwt_form", None)
+
+        facts: dict[str, Any] = {}
+        product = "unidentified"
+        evidence: list[str] = []
+        if files.strip():
+            parsed = _parse_files(files)
+            if isinstance(parsed, str):
+                return parsed
+            usable = [item for item in parsed if not item.get("refused")]
+            if not usable:
+                return self.inventory_anet_integration(files)
+            facts = _collect_facts(usable)
+            product, evidence, _missing = _detect_product(facts, "")
+        questions = _open_questions(product, facts, answer_map)
+        required_open = [item for item in questions if item.get("required")]
+        optional_open = [item for item in questions if not item.get("required")]
+        ready = not required_open and not optional_open and product != "unidentified"
+        locked = _locked_destination(product)
+        confirmed = _confirmed_destination(answer_map.get("destination"), locked)
+        env_label, host = _environment(answer_map.get("environment") or facts.get("environment"))
+        form_key = str(answer_map.get("jwt_form") or "").strip().lower()
+        form_label = JWT_FORMS.get(form_key, "")
+        lines = [
+            "# Migration build plan",
+            "",
+            f"- Identified product: `{product}`",
+            f"- Path mode: `{path_mode or 'modify_existing'}`",
+            f"- Replacement ready: `{'yes' if ready and confirmed else 'no'}`",
+            "- Guidance only. This MCP does not send a payment.",
+            "- There is no dual run.",
+            "- Authentication is JWT only. HTTP Signature is out.",
+            "",
+            "## Evidence",
+            "",
+        ]
+        for line in evidence or ["No excerpts were passed. Inventory the source first."]:
+            lines.append(f"- {line}")
+        lines.extend(["", "## Destination", ""])
+        lines.append(f"- Locked fit from the current rule: {locked}")
+        if confirmed:
+            lines.append(f"- Confirmed destination: {confirmed}")
+        else:
+            lines.append("- Confirmed destination: unanswered. The plan does not choose one.")
+        if "flex" not in locked.lower():
+            lines.append("- Flex is not the choice while the locked fit can do the job.")
+        elif "unified checkout" in locked.lower():
+            lines.append("- Flex is the fallback only when Unified Checkout cannot do the job.")
+        lines.extend(["", "## Carried from the code", ""])
+        lines.append(f"- Amount: {facts.get('amount') or '(not shown; ask)'}")
+        currency = facts.get("currency")
+        if currency:
+            lines.append(f"- Currency: {currency} ({facts.get('currency_source')})")
+        else:
+            lines.append("- Currency: not shown. Ask. Do not use a sample currency.")
+        lines.append(f"- Sale type: {facts.get('x_type') or '(not shown)'}")
+        if str(facts.get("x_type") or "").upper() == "AUTH_CAPTURE":
+            lines.append(
+                "- AUTH_CAPTURE stays a sale. A complete mandate uses sale type CAPTURE. "
+                "Without a complete mandate, the server payment uses processingInformation.capture true. "
+                "The server confirms the VAS payment id. A browser return is not that confirmation."
+            )
+        lines.extend(["", "## Answers in this plan", ""])
+        if answer_map:
+            for key in sorted(answer_map):
+                lines.append(f"- {key}: {answer_map[key]}")
+        else:
+            lines.append("- No user answers yet.")
+        lines.extend(["", "## Session and auth", ""])
+        if env_label and host:
+            lines.append(f"- Environment: {env_label}")
+            lines.append(f"- VAS host: `{host}`")
+        else:
+            lines.append("- Environment: unanswered. Do not assume Sandbox.")
+        lines.append("- Session call: `POST /uc/v1/sessions` when the confirmed destination is Unified Checkout.")
+        lines.append(
+            "- Required session fields: allowedPaymentTypes, clientVersion, country, locale, "
+            "amount, currency, and https targetOrigins."
+        )
+        lines.append("- Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT.")
+        lines.append("- Browser loads clientLibrary and clientLibraryIntegrity from the session.")
+        lines.append("- Session response field source: Unified Checkout Get Started page.")
+        if form_label:
+            lines.append(f"- JWT form: {form_label}")
+        else:
+            lines.append("- JWT form: unanswered. Do not choose P12, shared secret, or REST Client SDK.")
+        lines.append("- MLE shapes: encryptedRequest and encryptedResponse. RSA is RSA-OAEP-256. Do not copy crypto samples.")
+        origin = str(answer_map.get("origin") or "")
+        if origin:
+            origin_error = _origin_error(origin)
+            if origin_error:
+                lines.append(f"- Origin check: {origin_error}")
+                ready = False
+            else:
+                lines.append(f"- Origin: `{origin}`")
+        lines.extend(["", "## Files", ""])
+        if confirmed and "unified checkout" in confirmed.lower():
+            lines.append("- Add a server route that creates the Unified Checkout session.")
+            lines.append("- Change the page so it stops the Authorize.Net form post and mounts Unified Checkout.")
+            lines.append("- Add a return route, a receipt route, and a cancel route. Confirm the payment on the server.")
+            lines.append("- Coding start: `uc_session`, then `uc_browser`. Do not start from `basic_payment`.")
+        else:
+            lines.append("- File list waits for the confirmed destination and the other answers.")
+        lines.extend(["", "## Sandbox checks", ""])
+        lines.append("- Session created. Checkout mounted.")
+        lines.append("- Approval and decline judged with the response-code guide. Decline status is DECLINED.")
+        lines.append("- Keep session failure, cancel, DECLINED, INVALID_REQUEST, and held review separate.")
+        lines.append("- Results visible at `https://cte.acceptance.visa.com/` for Sandbox.")
+        if str(answer_map.get("fulfillment_needs_webhook") or "").lower() in {"webhook", "yes"}:
+            lines.append("- Webhook product id `unifiedCheckout` and event `uc.orders.transactionresults`.")
+        lines.extend(["", "## Open questions", ""])
+        if questions:
+            for question in questions:
+                kind = "required" if question.get("required") else "optional"
+                lines.append(f"- `{question['id']}` ({kind}): {question['question']}")
+            lines.append("")
+            lines.append("The replacement is not complete while an open question that changes the build is unanswered.")
+        else:
+            lines.append("- No open questions.")
+        lines.extend(
+            [
+                "",
+                "## Out of scope",
+                "",
+                "- Other products than the identified replacement",
+                "- Production keys",
+                "- Any payment sent by this MCP",
+            ]
+        )
+        return "\n".join(lines)
+
+    def check_replacement(self, files: str, answers: str = "") -> str:
+        parsed = _parse_files(files)
+        if isinstance(parsed, str):
+            return parsed
+        answer_map = _parse_answers(answers)
+        if isinstance(answer_map, str):
+            return answer_map
+        usable = [item for item in parsed if not item.get("refused")]
+        blob = "\n".join(str(item.get("excerpt") or "") for item in usable)
+        lowered = blob.lower()
+        flags: list[str] = []
+        if "auth_capture" not in lowered and "capture" not in lowered:
+            flags.append("Sale type dropped. AUTH_CAPTURE is not in the replacement excerpts.")
+        if "v-c-date" in lowered or "http signature" in lowered or "signature keyid" in lowered:
+            flags.append("HTTP Signature, v-c-date, or signature headers are present.")
+        if re.search(r"v-c-merchant-id\s*[:=]", lowered) and "authorization" not in lowered:
+            flags.append("v-c-merchant-id appears as a header. The merchant id is a JWT claim.")
+        for field in ("allowedpaymenttypes", "clientversion", "https://"):
+            if field not in lowered and field != "https://":
+                flags.append(f"Session field missing: {field}.")
+        if "targetorigins" in lowered and "https://" not in lowered:
+            flags.append("targetOrigins does not show an https origin.")
+        if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
+            flags.append("MLE shapes missing on the session POST.")
+        if "rsa-oaep-256" not in lowered:
+            flags.append("RSA-OAEP-256 is not named.")
+        if "transact.dll" in lowered or "x_fp_hash" in lowered:
+            flags.append("Authorize.Net form post or SIM fingerprint is still present.")
+        if "dual run" in lowered:
+            flags.append("Replacement text still mentions a dual run.")
+        receipt = str(answer_map.get("receipt_url") or "")
+        cancel = str(answer_map.get("cancel_url") or "")
+        if receipt and receipt not in blob:
+            flags.append("Receipt route missing after the receipt URL was answered.")
+        if cancel and cancel not in blob:
+            flags.append("Cancel route missing after the cancel URL was answered.")
+        amount = str(answer_map.get("amount") or "")
+        if amount and amount not in blob:
+            flags.append("Amount changed or dropped with no matching answer in the excerpts.")
+        lines = [
+            "# Replacement check",
+            "",
+            "This check reads the excerpts the client passed. It does not rewrite the folder and does not send a payment.",
+            "",
+        ]
+        if flags:
+            lines.append("## Flags")
+            lines.append("")
+            for flag in flags:
+                lines.append(f"- {flag}")
+        else:
+            lines.append("No replacement flags from these excerpts.")
+        return "\n".join(lines)
+
+
+def _parse_files(files: str) -> list[dict[str, Any]] | str:
+    raw = files.strip()
+    if not raw:
+        return "Pass `files` as a JSON list of {\"path\": \"...\", \"excerpt\": \"...\"}."
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError:
+        return "Could not parse `files` as JSON. Pass a JSON list of path and excerpt."
+    if isinstance(data, dict):
+        data = data.get("files") or data.get("items") or []
+    if not isinstance(data, list) or not data:
+        return "Pass `files` as a non-empty JSON list of path and excerpt."
+    parsed: list[dict[str, Any]] = []
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        path = str(item.get("path") or "")
+        name = path.replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if name in SECRET_PATH_NAMES or name.endswith(".p12") or name.endswith(".env"):
+            parsed.append({"path": path, "refused": True})
+            continue
+        excerpt = str(item.get("excerpt") or "")
+        truncated = len(excerpt) > EXCERPT_LIMIT
+        if truncated:
+            excerpt = excerpt[:EXCERPT_LIMIT]
+        excerpt, redacted = _redact(excerpt)
+        parsed.append(
+            {
+                "path": path,
+                "excerpt": excerpt,
+                "truncated": truncated,
+                "redacted": redacted,
+            }
+        )
+    return parsed
+
+
+def _redact(text: str) -> tuple[str, bool]:
+    redacted = False
+
+    def replace(match: re.Match[str]) -> str:
+        nonlocal redacted
+        redacted = True
+        quote = match.group(3) or ""
+        return f"{match.group(1)}{match.group(2)}{quote}{REDACTION}{quote}"
+
+    return SECRET_ASSIGN.sub(replace, text), redacted
+
+
+def _parse_answers(answers: str) -> dict[str, Any] | str:
+    if not answers.strip():
+        return {}
+    try:
+        data = json.loads(answers)
+    except json.JSONDecodeError:
+        return "Could not parse `answers` as JSON. Pass an object of question ids to answers."
+    if not isinstance(data, dict):
+        return "Pass `answers` as a JSON object."
+    return {str(key): data[key] for key in data}
+
+
+def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
+    blob = "\n".join(str(item.get("excerpt") or "") for item in items)
+    paths = [str(item.get("path") or "") for item in items]
+    fields_present = [name for name, pattern in FIELD_PATTERNS.items() if re.search(pattern, blob)]
+    watched_absent = [
+        "x_currency_code",
+        "x_description",
+        "x_invoice_num",
+        "x_line_item",
+        "x_receipt_link_url",
+        "x_cancel_url",
+        "x_email_customer",
+    ]
+    values: dict[str, str] = {}
+    for name, pattern in VALUE_PATTERNS.items():
+        match = re.search(pattern, blob)
+        if match:
+            values[name] = match.group(1)
+    if "x_amount" not in values:
+        amount_match = re.search(r"""(?:DEMO_AMOUNT|amount)["']?\s*[:=]\s*["']([0-9]+\.[0-9]{2})["']""", blob)
+        if amount_match:
+            values["x_amount"] = amount_match.group(1)
+        else:
+            page_amount = re.search(r"Amount:\s*([0-9]+\.[0-9]{2})", blob)
+            if page_amount:
+                values["x_amount"] = page_amount.group(1)
+    currency = values.get("x_currency_code")
+    currency_source = "form x_currency_code" if currency else ""
+    if not currency:
+        page_currency = re.search(r"\b(USD|EUR|GBP|CAD|AUD)\b", blob)
+        if page_currency:
+            currency = page_currency.group(1)
+            currency_source = "page text"
+    hosts = sorted(set(re.findall(r"https://[A-Za-z0-9._:-]+(?:/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*)?", blob)))
+    language = ""
+    joined_paths = " ".join(paths).lower()
+    if joined_paths.endswith(".js") or ".js" in joined_paths or "javascript" in blob.lower():
+        language = "javascript"
+    elif ".py" in joined_paths:
+        language = "python"
+    environment = ""
+    if "test.authorize.net" in blob or "apitest.authorize.net" in blob:
+        environment = "sandbox"
+    elif "secure.authorize.net" in blob or "api.authorize.net" in blob:
+        environment = "production"
+    page = any(path.lower().endswith((".html", ".htm")) or "index.html" in path.lower() for path in paths) or "amount:" in blob.lower()
+    server = any("index.js" in path.lower() or "fingerprint" in path.lower() or path.lower().endswith(".py") for path in paths) or "x_fp_hash" in fields_present
+    payment = "x_amount" in fields_present or bool(values.get("x_amount"))
+    notes_only = all("notes" in path.lower() or path.lower().endswith("readme.md") for path in paths) and not payment
+    relay = ""
+    if values.get("x_relay_response"):
+        relay = "off" if values["x_relay_response"].upper() == "FALSE" else "on"
+    elif "x_relay_url" in fields_present:
+        relay = "url present"
+    return {
+        "blob": blob,
+        "paths": paths,
+        "fields_present": fields_present,
+        "fields_absent": [name for name in watched_absent if name not in fields_present],
+        "amount": values.get("x_amount", ""),
+        "currency": currency or "",
+        "currency_source": currency_source,
+        "x_type": values.get("x_type", ""),
+        "x_method": values.get("x_method", ""),
+        "relay": relay,
+        "hosts": hosts,
+        "language": language,
+        "environment": environment,
+        "card_inputs": bool(re.search(r"\bx_card_num\b|name=[\"']card", blob, re.I)),
+        "scan_complete": bool(page and server and payment and not notes_only),
+        "truncated": any(item.get("truncated") for item in items),
+        "redacted": any(item.get("redacted") for item in items),
+        "values": values,
+    }
+
+
+def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], list[str]]:
+    blob = str(facts.get("blob") or "")
+    fields = set(facts.get("fields_present") or [])
+    evidence: list[str] = []
+    missing: list[str] = []
+    sim_bits = {
+        "fingerprint": bool(re.search(r"fingerprint|x_fp_hash", blob, re.I)),
+        "sequence": "x_fp_sequence" in fields,
+        "timestamp": "x_fp_timestamp" in fields,
+        "login": "x_login" in fields,
+        "form_post": bool(re.search(r"test\.authorize\.net/gateway/transact\.dll|secure\.authorize\.net/gateway/transact\.dll", blob)),
+        "no_card_inputs": not facts.get("card_inputs"),
+    }
+    for name, present in sim_bits.items():
+        if present:
+            evidence.append(f"SIM signal present: {name}")
+        else:
+            missing.append(f"SIM signal missing: {name}")
+    sim = all(sim_bits.values())
+    dpm = bool(facts.get("card_inputs"))
+    if dpm:
+        evidence.append("DPM signal present: card fields on the merchant page")
+    accept_js = bool(re.search(r"Accept\.js|opaqueData", blob))
+    accept_hosted = bool(re.search(r"accept\.authorize\.net/payment/payment|test\.authorize\.net/payment/payment|Accept Hosted", blob, re.I))
+    aim = bool(re.search(r"createTransactionRequest", blob))
+    simple = bool(re.search(r"buy now|simple checkout|payment button|\bQR\b", blob, re.I))
+    invoicing = bool(re.search(r"\binvoice", blob, re.I))
+    silent = bool(re.search(r"silent post|x_silent_post", blob, re.I))
+    relay = "x_relay_url" in fields
+    if sim and dpm:
+        evidence.append("SIM and DPM signals are both present. Card-field evidence decides DPM.")
+        return "DPM", evidence, missing
+    if dpm and not sim:
+        return "DPM", evidence, []
+    if sim:
+        return "SIM", evidence, []
+    if accept_hosted:
+        evidence.append("Accept Hosted signal present")
+        return "Accept Hosted", evidence, []
+    if accept_js:
+        evidence.append("Accept.js signal present")
+        return "Accept.js", evidence, []
+    if aim:
+        evidence.append("AIM signal present: createTransactionRequest")
+        return "AIM", evidence, []
+    if simple:
+        evidence.append("Simple Checkout signal present")
+        return "Simple Checkout", evidence, []
+    if invoicing and not sim:
+        evidence.append("Invoicing signal present")
+        return "Invoicing", evidence, []
+    if silent:
+        evidence.append("Silent Post signal present")
+        return "Silent Post", evidence, []
+    if relay:
+        evidence.append("Relay Response signal present: x_relay_url")
+        return "Relay Response", evidence, []
+    if hint.strip():
+        missing.append("Hint was not enough. Detection needs the source signals.")
+    return "unidentified", evidence, missing or ["Excerpts are too thin to identify the product."]
+
+
+def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]) -> list[dict[str, Any]]:
+    answered = {str(key).strip().lower() for key, value in answers.items() if str(value).strip()}
+    questions: list[dict[str, Any]] = []
+
+    def add(qid: str, text: str, required: bool) -> None:
+        if qid not in answered:
+            questions.append({"id": qid, "question": text, "required": required})
+
+    if not facts.get("environment") and "environment" not in answered:
+        add("environment", "The source does not show Sandbox or Production. Which environment should the replacement draft first?", True)
+    if not facts.get("language") and "language" not in answered:
+        add("language", "The source does not show the implementation language. Which language should the coding start use?", True)
+    if product in {"SIM", "DPM", "Accept Hosted", "Accept.js"}:
+        fields = set(facts.get("fields_present") or [])
+        for qid, text, required in SIM_QUESTIONS:
+            if qid == "add_payment_types" and facts.get("x_method"):
+                add(qid, text, required)
+                continue
+            if qid == "receipt_url" and "x_receipt_link_url" in fields:
+                continue
+            if qid == "cancel_url" and "x_cancel_url" in fields:
+                continue
+            add(qid, text, required)
+        if not facts.get("currency"):
+            add("currency", "Neither the form nor the page shows a currency. What currency should the session use?", True)
+        if not facts.get("amount"):
+            add("amount", "The source does not show an amount. What amount should the session use?", True)
+    elif product == "AIM":
+        if not facts.get("x_type"):
+            add("capture", "The source does not show AUTH_CAPTURE or AUTH_ONLY. Should the VAS payment capture, or authorize only?", True)
+        add("bill_to", "The source does not show bill-to fields. Does this payment need bill-to for AVS? Answer yes or no, and give the fields if yes.", True)
+        add("follow_on", "The source does not show follow-on capture, refund, or void. Which of those does the replacement need?", True)
+    elif product == "Simple Checkout":
+        add("link_shape", "The source does not show button, link, or QR. Which one should Pay by Link use?", True)
+        add("amount_mode", "Should Pay by Link keep a fixed amount, or let the payer set the amount?", True)
+    elif product == "Invoicing":
+        add("invoices", "Which open invoices and templates should be recreated?", True)
+    elif product in {"Silent Post", "Relay Response"}:
+        add("webhook_url", "What https webhook URL should receive the VAS events?", True)
+        add("webhook_events", "Which official webhook events should the subscription use?", True)
+        add("health_check_url", "What healthCheckUrl should the subscription use?", True)
+    elif product == "unidentified":
+        add("product", "The excerpts did not identify the product. Which Authorize.Net integration is this?", True)
+    if str(answers.get("fulfillment_needs_webhook") or "").lower() in {"webhook", "yes"}:
+        add("webhook_url", "Fulfillment needs a webhook. What https webhook URL should the subscription use?", True)
+        add("health_check_url", "What healthCheckUrl should the webhook subscription use?", True)
+    return questions
+
+
+def _locked_destination(product: str) -> str:
+    return {
+        "SIM": "Unified Checkout. Flex only when Unified Checkout cannot do the job.",
+        "DPM": "Unified Checkout or Flex. Unified Checkout is preferred.",
+        "AIM": "Direct custom API REST.",
+        "Accept Hosted": "Unified Checkout.",
+        "Accept.js": "Unified Checkout when the current path is hosted. A direct nonce stays on the matching REST path.",
+        "Simple Checkout": "Pay by Link.",
+        "Invoicing": "Invoicing.",
+        "Silent Post": "Webhooks.",
+        "Relay Response": "Unified Checkout or Flex and/or Webhooks.",
+    }.get(product, "Unidentified. Do not invent a destination.")
+
+
+def _confirmed_destination(value: Any, locked: str) -> str:
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    return text
+
+
+def _environment(value: Any) -> tuple[str, str]:
+    key = str(value or "").strip().lower()
+    if key in {"sandbox", "cas", "test"}:
+        return "Sandbox", ApiHosts.VAS_CAS
+    if key in {"production", "live"}:
+        return "Production", ApiHosts.VAS_PRODUCTION
+    return "", ""
+
+
+def _origin_error(origin: str) -> str:
+    parsed = urlparse(origin.strip())
+    if parsed.scheme != "https" or not parsed.netloc:
+        return "Stop. The origin must be https and must match the page. http, an IP origin, or a missing scheme is not valid."
+    host = parsed.hostname or ""
+    if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", host):
+        return "Stop. An IP origin is not a valid Unified Checkout target origin."
+    return ""
+
+
+def _map_concept(product: str) -> str:
+    return {
+        "SIM": "SIM",
+        "DPM": "DPM",
+        "AIM": "AIM",
+        "Simple Checkout": "Simple Checkout",
+        "Invoicing": "Invoicing",
+        "Silent Post": "Silent Post",
+        "Relay Response": "Relay Response",
+        "Accept Hosted": "Accept Hosted",
+        "Accept.js": "Accept.js",
+    }.get(product, "SIM")

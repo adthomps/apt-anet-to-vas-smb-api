@@ -7,6 +7,7 @@ from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors, guidance
 from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
+from anet_vas_smb_mcp.tools.inventory_tools import JWT_FORMS, http_signature_refusal, is_http_signature
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 
@@ -127,6 +128,7 @@ class BlueprintToolHandler:
         focus: str = "payments",
         blueprint_id: str = "",
         path_mode: str = "modify_existing",
+        answers: str = "",
     ) -> str:
         """Compose a markdown blueprint for modifying or building an integration."""
         catalog = load_api_catalog()
@@ -135,6 +137,8 @@ class BlueprintToolHandler:
         auth_key = auth_mode.strip().lower() or "jwt"
         focus_key = focus.strip().lower() or "payments"
         path_key = path_mode.strip().lower() or "modify_existing"
+        if is_http_signature(auth_key):
+            return http_signature_refusal()
         if path_key in {"modify", "existing", "migrate"}:
             path_key = "modify_existing"
         if path_key in {"new", "greenfield", "build"}:
@@ -151,7 +155,6 @@ class BlueprintToolHandler:
             "shared_secret",
             "rest_sdk",
             "both",
-            "http_signature",
             "overview",
             "",
         }
@@ -159,7 +162,8 @@ class BlueprintToolHandler:
             return errors.unknown_topic(
                 auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
             )
-        auth_key = "jwt"
+        form_label = JWT_FORMS.get(auth_key, "")
+        auth_display = auth_key if form_label else "jwt"
 
         env = _find_environment(catalog.get("environments", []), env_key)
         if env is None:
@@ -206,7 +210,12 @@ class BlueprintToolHandler:
             f"- Blueprint id: `{bp_id}`",
             f"- Style: `{style_key}`",
             f"- Environment: `{env.get('id')}` — `{env.get('host_example')}`",
-            f"- Auth mode: `{auth_key}`",
+            f"- Auth mode: `{auth_display}`",
+            (
+                f"- JWT form: {form_label}"
+                if form_label
+                else "- JWT form: unanswered. `jwt` means JWT only. It does not choose P12, shared secret, or REST Client SDK."
+            ),
             f"- Focus: `{focus_key}`",
             f"- Path: `{path_key}`",
             f"- Goal: {goal}",
@@ -328,12 +337,16 @@ class BlueprintToolHandler:
             [
                 "## Suggested next MCP calls",
                 "",
-                f"- `suggest_code_changes` with style=`{style_key}`, auth_mode=`{auth_key}`, focus=`{focus_key}`, path_mode=`{path_key}`",
+                f"- `suggest_code_changes` with style=`{style_key}`, auth_mode=`{auth_display}`, focus=`{focus_key}`, path_mode=`{path_key}`",
                 "- `get_field_map`, `get_integration_flow`, `get_api_sample`",
                 "- `get_auth_guidance` with mode=`jwt`",
                 "- `get_host_inventory` and `get_response_code_guide`",
                 "- `troubleshoot_integration` if host/auth/webhook/session issues appear",
-                "- `get_code_template` for `basic_payment` or `jwt_auth`",
+                (
+                    "- `get_code_template` for `uc_session` then `uc_browser`. Do not start a SIM replacement from `basic_payment`."
+                    if style_key == "hosted" or "sim" in focus_key or focus_key in {"uc", "unified checkout"}
+                    else "- `get_code_template` for `basic_payment` or `jwt_auth`"
+                ),
                 f"- `get_migration_checklist` with path_mode=`{path_key}` before production cutover",
                 "",
                 "## Out of scope for this MCP",
@@ -352,6 +365,7 @@ class BlueprintToolHandler:
         language: str = "python",
         current_stack: str = "anet_xml",
         path_mode: str = "modify_existing",
+        answers: str = "",
     ) -> str:
         style_key = style.strip().lower() or "custom"
         auth_key = auth_mode.strip().lower() or "jwt"
@@ -359,6 +373,8 @@ class BlueprintToolHandler:
         lang = language.strip().lower() or "python"
         stack = current_stack.strip().lower() or "anet_xml"
         path_key = path_mode.strip().lower() or "modify_existing"
+        if is_http_signature(auth_key):
+            return http_signature_refusal()
         if path_key in {"modify", "existing", "migrate"}:
             path_key = "modify_existing"
         if path_key in {"new", "greenfield", "build"}:
@@ -404,7 +420,6 @@ class BlueprintToolHandler:
             "shared_secret",
             "rest_sdk",
             "both",
-            "http_signature",
             "overview",
             "",
         }
@@ -412,6 +427,11 @@ class BlueprintToolHandler:
             return errors.unknown_topic(
                 auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
             )
+        form_label = JWT_FORMS.get(auth_key, "")
+        if form_label:
+            lines.append(f"JWT form: {form_label}.")
+        else:
+            lines.append("JWT form is unanswered. Ask before the coding start chooses P12, shared secret, or REST Client SDK.")
         lines.append(jwt_code_change_suggestions(lang))
         lines.append("")
 
@@ -552,6 +572,24 @@ def _pick_blueprint(
 
 
 def _hosted_code_changes(focus: str, language: str) -> list[str]:
+    focus_l = focus.lower()
+    if "sim" in focus_l and "simple" not in focus_l:
+        return [
+            "## SIM code changes",
+            "",
+            "1. Add a server route that creates the Unified Checkout session with `POST /uc/v1/sessions`.",
+            "2. Sign that POST with JWT. HTTP Signature is out.",
+            "3. Name MLE shapes `encryptedRequest` and `encryptedResponse` for that POST. RSA is RSA-OAEP-256. Do not copy a crypto sample.",
+            "4. Stop the SIM form post. Mount Unified Checkout from the session. Load `clientLibrary` and `clientLibraryIntegrity`.",
+            "5. Add a return route and confirm the VAS payment id on the server. A browser return is not that confirmation.",
+            "6. Add the receipt route and the cancel route from the answered URLs. Do not invent those URLs.",
+            "7. Keep secret names on the server. Carry the amount and currency the code or page showed.",
+            "8. Sandbox tests: session created, checkout mounted, approval and decline confirmed separately. There is no dual run.",
+            "9. Coding start: `uc_session`, then `uc_browser`, then `payment_token` if the session did not complete the sale.",
+            "10. Webhooks stay optional. Add `uc.orders.transactionresults` only when fulfillment cannot wait for the shopper to return.",
+            f"11. Language note (`{language}`): keep secrets server-side only.",
+            "",
+        ]
     lines = [
         "## Hosted integration changes",
         "",
