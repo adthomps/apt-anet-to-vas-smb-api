@@ -12,8 +12,8 @@ def describe_http_signature_plan() -> str:
     return f"### Authentication\n\n- {OUT_OF_GUIDE}\n"
 
 
-def http_signature_code_change_suggestions(language: str = "python") -> str:
-    lang = language.strip().lower() or "python"
+def http_signature_code_change_suggestions(language: str = "") -> str:
+    lang = language.strip().lower() or "unanswered"
     return (
         f"### Code-change suggestions — JWT ({lang})\n\n"
         f"- {OUT_OF_GUIDE}\n"

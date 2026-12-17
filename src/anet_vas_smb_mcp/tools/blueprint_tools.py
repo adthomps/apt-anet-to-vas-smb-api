@@ -7,7 +7,12 @@ from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors, guidance
 from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
-from anet_vas_smb_mcp.tools.inventory_tools import JWT_FORMS, http_signature_refusal, is_http_signature
+from anet_vas_smb_mcp.tools.inventory_tools import (
+    JWT_FORMS,
+    http_signature_refusal,
+    is_http_signature,
+    resolve_coding_language,
+)
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 
@@ -362,19 +367,22 @@ class BlueprintToolHandler:
         style: str = "custom",
         auth_mode: str = "both",
         focus: str = "payments",
-        language: str = "python",
+        language: str = "",
         current_stack: str = "anet_xml",
         path_mode: str = "modify_existing",
         answers: str = "",
+        files: str = "",
     ) -> str:
         style_key = style.strip().lower() or "custom"
         auth_key = auth_mode.strip().lower() or "jwt"
         focus_key = focus.strip().lower() or "payments"
-        lang = language.strip().lower() or "python"
         stack = current_stack.strip().lower() or "anet_xml"
         path_key = path_mode.strip().lower() or "modify_existing"
         if is_http_signature(auth_key):
             return http_signature_refusal()
+        lang, language_error = resolve_coding_language(language, files, answers)
+        if language_error:
+            return language_error
         if path_key in {"modify", "existing", "migrate"}:
             path_key = "modify_existing"
         if path_key in {"new", "greenfield", "build"}:

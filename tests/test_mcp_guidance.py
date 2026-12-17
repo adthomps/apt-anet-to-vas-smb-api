@@ -474,13 +474,16 @@ class GuidanceMcpTests(unittest.TestCase):
         for needle in (
             "allowedPaymentTypes",
             "clientVersion",
-            "https://merchant.example",
+            "<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>",
+            "https",
+            "placeholders are not merchant facts",
         ):
-            self.assertIn(needle, uc)
+            self.assertIn(needle, uc.lower() if needle == "placeholders are not merchant facts" else uc)
         request = self.guidance
         uc_sample = next(row for row in request.get("samples") or [] if row.get("id") == "uc_session")
         origins = (uc_sample.get("request") or {}).get("targetOrigins") or []
-        self.assertTrue(origins and all(str(item).startswith("https://") for item in origins))
+        self.assertEqual(origins, ["<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>"])
+        self.assertIn("must contain https", (uc_sample.get("response_notes") or "").lower())
         self.assertIn("allowedPaymentTypes", uc_sample.get("request") or {})
         self.assertIn("clientVersion", uc_sample.get("request") or {})
         cim = self.coverage.get_field_map("CIM")
@@ -598,7 +601,7 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertNotIn("Pay by Link", sim)
         self.assertNotIn("Invoicing", sim)
         simple = self.blueprint.suggest_code_changes(
-            style="hosted", auth_mode="jwt", focus="Simple Checkout"
+            style="hosted", auth_mode="jwt", focus="Simple Checkout", language="javascript"
         )
         self.assertIn("Pay by Link", simple)
         blueprint = self.blueprint.draft_integration_blueprint(
@@ -712,6 +715,112 @@ class GuidanceMcpTests(unittest.TestCase):
         overview = self.migration.get_integration_overview()
         self.assertNotIn("September 2026", overview)
         self.assertIn("JWT only", overview)
+
+    def test_language_unanswered_and_placeholders(self) -> None:
+        import json
+
+        asked = self.migration.get_code_template("basic_payment")
+        self.assertIn("Which language should the coding start use?", asked)
+        self.assertIn("Do not assume Python", asked)
+        self.assertNotIn("```python", asked)
+        self.assertNotIn("```js", asked)
+        asked_suggest = self.blueprint.suggest_code_changes(
+            style="custom", auth_mode="jwt", focus="AIM"
+        )
+        self.assertIn("Which language should the coding start use?", asked_suggest)
+        self.assertNotIn("```python", asked_suggest)
+        self.assertNotIn("basic_payment (Python", asked_suggest)
+
+        sim_files = json.dumps(
+            [
+                {
+                    "path": "public/index.html",
+                    "excerpt": "Amount: 1.00 USD. Gateway https://test.authorize.net/gateway/transact.dll",
+                },
+                {
+                    "path": "src/index.js",
+                    "excerpt": 'x_login x_method: "CC" x_type: "AUTH_CAPTURE" x_amount: "1.00"',
+                },
+            ]
+        )
+        from_inventory = self.migration.get_code_template(
+            "basic_payment", files=sim_files
+        )
+        self.assertIn("Node.js sketch", from_inventory)
+        self.assertIn("POST /pts/v2/payments", from_inventory)
+        self.assertNotIn("4111111111111111", from_inventory)
+        self.assertNotIn("10.00", from_inventory)
+        self.assertNotIn('"USD"', from_inventory)
+        answered = self.blueprint.suggest_code_changes(
+            style="custom",
+            auth_mode="jwt",
+            focus="AIM",
+            answers=json.dumps({"language": "python"}),
+        )
+        self.assertIn("Language: `python`", answered)
+        passed = self.migration.get_code_template("uc_session", language="node")
+        self.assertIn("Node.js sketch", passed)
+        self.assertNotIn("21.00", passed)
+        self.assertNotIn("PANENTRY", passed)
+        self.assertNotIn("https://merchant.example", passed)
+
+        merchant_values = (
+            "10.00",
+            "21.00",
+            "12.00",
+            "15.00",
+            "25.00",
+            "USD",
+            "4111111111111111",
+            "1 Market St",
+            "San Francisco",
+            "94105",
+            "buyer@example.com",
+            "ANET_MIGRATION_DEMO",
+            "ORDER-PLACEHOLDER",
+            "https://merchant.example",
+            "en_US",
+            "2026-12-16",
+            "2026-12-31",
+        )
+        python_start = self.migration.get_code_template("basic_payment", language="python")
+        for value in merchant_values:
+            self.assertNotIn(value, python_start, value)
+        self.assertIn("<AMOUNT_FROM_INVENTORY_OR_ANSWER>", python_start)
+        self.assertIn("<CURRENCY_FROM_INVENTORY_OR_ANSWER>", python_start)
+        self.assertIn("Do not include a card number until", python_start)
+        self.assertIn("uc_session", python_start)
+        self.assertIn("not `basic_payment`", python_start)
+
+        for row in self.guidance.get("samples") or []:
+            sample_id = str(row.get("id"))
+            out = self.coverage.get_api_sample(sample_id, "sandbox")
+            lowered = out.lower()
+            self.assertIn("placeholders are not merchant facts", lowered, sample_id)
+            for value in merchant_values:
+                self.assertNotIn(value, out, f"{sample_id}:{value}")
+            self.assertNotIn("4111111111111111", out, sample_id)
+
+        plan = self.inventory.draft_migration_plan(
+            files=sim_files,
+            jwt_form="shared_secret",
+            destination="Unified Checkout",
+        )
+        self.assertIn("Do not start from `basic_payment`", plan)
+        sim_suggest = self.blueprint.suggest_code_changes(
+            style="hosted", auth_mode="shared_secret", focus="SIM", language="node"
+        )
+        self.assertIn("`uc_session`", sim_suggest)
+        self.assertNotIn("start a SIM replacement from `basic_payment`", sim_suggest.lower())
+
+        codes = self.migration.get_response_code_guide()
+        self.assertIn("DECLINED", codes)
+        self.assertIn("https://developer.visaacceptance.com/api/reference/response-codes.html", codes)
+        self.assertIn("https://developer.visaacceptance.com/hello-world/testing-guide.html", codes)
+        self.assertIn("does not paste the test-card table", codes)
+        self.assertNotIn("4111111111111111", codes)
+        self.assertNotIn("4111 1111 1111 1111", codes)
+        self.assertNotIn("4622 9431 2701 3705", codes)
 
 
 if __name__ == "__main__":

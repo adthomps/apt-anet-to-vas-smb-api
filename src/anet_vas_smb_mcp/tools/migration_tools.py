@@ -8,6 +8,7 @@ from typing import Any
 from anet_vas_smb_mcp.prompts import errors, guidance, security
 from anet_vas_smb_mcp.services.jwt_auth import describe_jwt_plan, jwt_code_change_suggestions
 from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
+from anet_vas_smb_mcp.tools.inventory_tools import resolve_coding_language
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
 
 
@@ -240,7 +241,9 @@ class MigrationToolHandler:
                 "",
                 describe_jwt_plan(),
                 "",
-                jwt_code_change_suggestions("python"),
+                jwt_code_change_suggestions(""),
+                "",
+                "Language for a coding start stays unanswered until the inventory or the user names it.",
                 "",
                 CoverageToolHandler().render_auth_implementation("jwt"),
             ]
@@ -321,6 +324,10 @@ class MigrationToolHandler:
             "- A session create failure is not a payment decline.",
             f"- Authorize.Net success: {codes.get('anet_success')}",
             "- This MCP does not send charges and does not publish test cards.",
+            "- Sandbox test data for the developer's own check: https://developer.visaacceptance.com/hello-world/testing-guide.html",
+            "- Response codes for the developer's own check: https://developer.visaacceptance.com/api/reference/response-codes.html",
+            "- This pointer does not paste the test-card table. A coding start, a sample body, and a written replacement do not contain a test card number.",
+            "- Decline status stays `DECLINED`. The developer runs the Sandbox check.",
             "",
             "## Best supported Authorize.Net map",
             "",
@@ -386,7 +393,13 @@ class MigrationToolHandler:
             + guidance.CHECKLIST_CUTOVER
         )
 
-    def get_code_template(self, template_type: str = "basic_payment", language: str = "python") -> str:
+    def get_code_template(
+        self,
+        template_type: str = "basic_payment",
+        language: str = "",
+        files: str = "",
+        answers: str = "",
+    ) -> str:
         catalog = load_api_catalog()
         templates = catalog.get("templates", {})
         key = template_type.strip().lower()
@@ -394,13 +407,16 @@ class MigrationToolHandler:
             return (
                 "HTTP Signature is out of this guide. Use JWT only.\n\n"
                 + describe_jwt_plan()
-                + "\n\n"
-                + jwt_code_change_suggestions(language.strip().lower())
             )
         if key not in templates:
             return errors.unknown_topic(template_type, list(templates.keys()))
 
-        lang = language.strip().lower()
+        if key in {"uc_browser", "environment_switch"}:
+            lang = language.strip().lower()
+        else:
+            lang, language_error = resolve_coding_language(language, files, answers)
+            if language_error:
+                return language_error
         if key == "basic_payment":
             return _basic_payment_template(lang)
         if key == "uc_session":
@@ -409,13 +425,6 @@ class MigrationToolHandler:
             return _uc_browser_template()
         if key == "payment_token":
             return _payment_token_template(lang)
-        if key in {"http_signature_headers", "http_signature"}:
-            return (
-                "HTTP Signature is out of this guide. Use JWT only.\n\n"
-                + describe_jwt_plan()
-                + "\n\n"
-                + jwt_code_change_suggestions(lang)
-            )
         if key in {"jwt_auth", "jwt"}:
             return (
                 describe_jwt_plan()
@@ -435,6 +444,11 @@ def _basic_payment_template(language: str) -> str:
     if language in {"node", "nodejs", "javascript", "ts", "typescript"}:
         return """### basic_payment (Node.js sketch — placeholders only)
 
+AIM coding start. Names `POST /pts/v2/payments`. Placeholders are not merchant facts.
+A SIM coding start uses `uc_session`, not `basic_payment`.
+Hosted checkout completes with a transient token and posts no card number.
+Do not include a card number until the code or the user supplied one.
+
 ```js
 // Fill from env — never hardcode secrets
 const merchantId = process.env.VAS_SMB_MERCHANT_ID;
@@ -444,18 +458,14 @@ const baseUrl = process.env.VAS_SMB_RUN_ENVIRONMENT;
 
 const body = {
   clientReferenceInformation: {
-    code: "ANET_MIGRATION_DEMO",
+    code: "<ORDER_CODE_FROM_CODE_OR_ANSWER>",
     partner: { solutionId: process.env.VAS_SMB_SOLUTION_ID } // if partner
   },
-  processingInformation: { capture: false },
+  processingInformation: { capture: "<CAPTURE_FROM_INVENTORY_SALE_TYPE>" },
   orderInformation: {
-    amountDetails: { totalAmount: "10.00", currency: "USD" }
-  },
-  paymentInformation: {
-    card: {
-      number: "4111111111111111", // test PAN only
-      expirationMonth: "12",
-      expirationYear: "2030"
+    amountDetails: {
+      totalAmount: "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+      currency: "<CURRENCY_FROM_INVENTORY_OR_ANSWER>"
     }
   }
 };
@@ -466,6 +476,11 @@ const body = {
 
     return """### basic_payment (Python sketch — placeholders only)
 
+AIM coding start. Names `POST /pts/v2/payments`. Placeholders are not merchant facts.
+A SIM coding start uses `uc_session`, not `basic_payment`.
+Hosted checkout completes with a transient token and posts no card number.
+Do not include a card number until the code or the user supplied one.
+
 ```python
 import os
 
@@ -473,23 +488,19 @@ merchant_id = os.environ["VAS_SMB_MERCHANT_ID"]
 api_key_id = os.environ["VAS_SMB_API_KEY_ID"]
 p12_path = os.environ.get("VAS_SMB_P12_PATH")  # P12 JWT form
 secret_key = os.environ.get("VAS_SMB_SECRET_KEY")  # shared secret key pair JWT form
-base_url = os.environ.get("VAS_SMB_RUN_ENVIRONMENT", "https://apitest.visaacceptance.com")  # VAS Sandbox host
+base_url = os.environ.get("VAS_SMB_RUN_ENVIRONMENT")  # locked VAS host for the answered environment
 
 body = {
     "clientReferenceInformation": {
-        "code": "ANET_MIGRATION_DEMO",
+        "code": "<ORDER_CODE_FROM_CODE_OR_ANSWER>",
         "partner": {"solutionId": os.getenv("VAS_SMB_SOLUTION_ID")},  # if partner
     },
-    "processingInformation": {"capture": False},
+    "processingInformation": {"capture": "<CAPTURE_FROM_INVENTORY_SALE_TYPE>"},
     "orderInformation": {
-        "amountDetails": {"totalAmount": "10.00", "currency": "USD"},
-    },
-    "paymentInformation": {
-        "card": {
-            "number": "4111111111111111",  # test PAN only
-            "expirationMonth": "12",
-            "expirationYear": "2030",
-        }
+        "amountDetails": {
+            "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
+            "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>",
+        },
     },
 }
 
@@ -517,7 +528,8 @@ def _uc_session_template(language: str) -> str:
 
 Sandbox `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
 Required body fields: `allowedPaymentTypes`, `clientVersion`, `country`, `locale`, amount, currency, and `https` `targetOrigins`.
-Fill each value from the inventory or the user answer. Do not copy `21.00`, `USD`, `US`, `en_US`, `0.23`, `https://merchant.example`, or `PANENTRY` unless that value was found or answered.
+Fill each value from the inventory or the user answer. Keep every merchant value as a placeholder until the inventory or the user supplied that value. Placeholders are not merchant facts.
+Hosted checkout starts carry no card number.
 JWT headers: `content-type`, `host`, `Authorization: Bearer`.
 MLE shapes: `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256. Do not copy a crypto sample.
 The browser receives the capture context only. Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT.
@@ -540,7 +552,8 @@ def _payment_token_template(language: str) -> str:
 
 When the Unified Checkout session did not complete the sale, the server posts `POST /pts/v2/payments` with `tokenInformation.transientTokenJwt`.
 `AUTH_CAPTURE` stays a sale: `processingInformation.capture` true.
-Amount and currency come from the inventory. Do not copy sample amount `21.00` or sample currency `USD` unless those values were found or answered.
+Amount and currency come from the inventory or an answer. Keep those values as placeholders until then.
+Placeholders are not merchant facts. Hosted checkout starts carry no card number.
 No card number belongs in this start.
 """.strip()
 

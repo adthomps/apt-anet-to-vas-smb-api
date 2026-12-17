@@ -6,6 +6,7 @@
     "vas": "https://docs.visaacceptance.com/vas/experience/",
     "vas_smb": "https://docs.visaacceptance.com/smb/experience/",
     "response_codes": "https://developer.visaacceptance.com/api/reference/response-codes.html",
+    "sandbox_testing_guide": "https://developer.visaacceptance.com/hello-world/testing-guide.html",
     "anet_integration_toolbox": "https://apt-anet-integration-toolbox.pages.dev/",
     "visa_agent_toolkit": "https://developer.visaacceptance.com/resources/Agent-Toolkit.html"
   },
@@ -935,8 +936,7 @@
   ],
   "templates": {
     "basic_payment": {
-      "description": "Minimal payment authorization sketch (placeholders only)",
-      "language_default": "python"
+      "description": "AIM payment authorization sketch. Placeholders only. Language is unanswered until found or answered."
     },
     "jwt_auth": {
       "description": "JWT / P12 authentication outline (no secrets)"
@@ -1051,6 +1051,7 @@
   },
   "response_codes": {
     "source": "https://developer.visaacceptance.com/api/reference/response-codes.html",
+    "sandbox_testing_guide": "https://developer.visaacceptance.com/hello-world/testing-guide.html",
     "download": "https://developer.visaacceptance.com/content/dam/cybsdeveloper2021/responsecode.json",
     "payment_decline_status": "DECLINED",
     "anet_success": "resultCode Ok and responseCode 1",

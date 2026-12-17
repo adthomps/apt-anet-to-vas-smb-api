@@ -122,6 +122,7 @@ class CoverageToolHandler:
             f"- Environment: {env_label} (`{env}`) — VAS host `{host}`",
             f"- `{hit.get('method')} {host}{hit.get('path')}`",
             "- Placeholders only. No secrets. Guidance MCP does not send this request.",
+            "- Placeholders are not merchant facts. Fill values from inventory or answers. Do not copy a sample amount, currency, bill-to, origin, date, or test card into a replacement.",
             "",
         ]
         headers = hit.get("request_headers")

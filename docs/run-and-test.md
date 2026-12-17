@@ -18,7 +18,7 @@ C:\Users\sanch\Documents\Github-New\APT ANET to VAS SMB MCP API
 
 Open **that folder** in Cursor (`File → Open Folder…`). Do not open a parent folder. The project MCP config is `.cursor\mcp.json` in the repo root.
 
-Guidance tools need no credentials. Copy `.env.example` only when you later want env names documented. Do not commit real secrets.
+Guidance tools need no credentials. Copy `.env.example` only when you later want env names documented. Do not commit real secrets. `get_code_template` and `suggest_code_changes` ask when language is omitted. Templates and samples use placeholders, not merchant values.
 
 ## 2. Install the editable venv
 

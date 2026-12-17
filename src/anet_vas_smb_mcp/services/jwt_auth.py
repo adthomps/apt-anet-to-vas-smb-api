@@ -27,8 +27,14 @@ def describe_jwt_plan() -> str:
 """.strip()
 
 
-def jwt_code_change_suggestions(language: str = "python") -> str:
+def jwt_code_change_suggestions(language: str = "") -> str:
     lang = language.strip().lower()
+    if not lang:
+        return (
+            "### Code-change suggestions — JWT\n\n"
+            "Language is unanswered. Ask which language the coding start should use. "
+            "Do not assume Python."
+        )
     if lang in {"node", "nodejs", "javascript", "ts", "typescript"}:
         return """### Code-change suggestions — JWT (Node.js)
 

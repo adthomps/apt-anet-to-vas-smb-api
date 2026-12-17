@@ -588,6 +588,69 @@ def _redact(text: str) -> tuple[str, bool]:
     return SECRET_ASSIGN.sub(replace, text), redacted
 
 
+LANGUAGE_QUESTION = (
+    "The source does not show the implementation language. "
+    "Which language should the coding start use?"
+)
+
+
+def language_unanswered_reply() -> str:
+    return "\n".join(
+        [
+            "# Language unanswered",
+            "",
+            f"- {LANGUAGE_QUESTION}",
+            "- Pass a language, an answers language, or inventory excerpts that show one language.",
+            "- A sample, a usual option, and silence are not answers. Do not assume Python.",
+            "- Do not emit a coding sketch until the language is known.",
+        ]
+    )
+
+
+def _unique_inventory_language(facts: dict[str, Any]) -> str:
+    paths = " ".join(str(path).lower() for path in facts.get("paths") or [])
+    blob = str(facts.get("blob") or "").lower()
+    javascript = (
+        ".js" in paths
+        or ".mjs" in paths
+        or ".cjs" in paths
+        or ".ts" in paths
+        or "javascript" in blob
+        or "typescript" in blob
+        or "node" in blob
+    )
+    python = ".py" in paths or "python" in blob
+    if javascript and python:
+        return ""
+    if javascript:
+        return "javascript"
+    if python:
+        return "python"
+    return str(facts.get("language") or "").strip().lower()
+
+
+def resolve_coding_language(language: str = "", files: str = "", answers: str = "") -> tuple[str, str]:
+    """Return a language, or a question. Empty language means unanswered."""
+    if language.strip():
+        return language.strip().lower(), ""
+    answer_map = _parse_answers(answers)
+    if isinstance(answer_map, str):
+        return "", answer_map
+    answered = str(answer_map.get("language") or "").strip()
+    if answered:
+        return answered.lower(), ""
+    if files.strip():
+        parsed = _parse_files(files)
+        if isinstance(parsed, str):
+            return "", parsed
+        usable = [item for item in parsed if not item.get("refused")]
+        if usable:
+            found = _unique_inventory_language(_collect_facts(usable))
+            if found:
+                return found, ""
+    return "", language_unanswered_reply()
+
+
 def _parse_answers(answers: str) -> dict[str, Any] | str:
     if not answers.strip():
         return {}
