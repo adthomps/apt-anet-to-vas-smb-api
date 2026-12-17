@@ -11,7 +11,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | Tool | Purpose |
 |------|---------|
 | `get_guidance_identity` | Package version, JWT-only auth paragraph, required tools, identity source stamp, and the official Authorize.Net, VAS, and VAS SMB hubs. Quote this before a scan continues |
-| `inventory_anet_integration` | Identify the Authorize.Net product from excerpts and list open questions |
+| `inventory_anet_integration` | Identify the Authorize.Net product and companions from excerpts and list open questions |
 | `draft_migration_plan` | Scoped build plan from inventory findings and user answers |
 | `check_replacement` | Compare replacement excerpts with the inventory and the answers |
 | `get_integration_overview` | Platform briefing + workflow |
@@ -129,7 +129,8 @@ src/anet_vas_smb_mcp/
   prompts/
   tools/                    # migration + blueprint (+ credential helper)
   services/                 # JWT guidance helpers
-examples/sim-unified-checkout-demo/   # sandbox SIM Worker the MCP can read; deploy steps in its RUNBOOK.md
+examples/sim-unified-checkout-demo/   # separate sandbox SIM demo material; RUNBOOK.md stays in that folder. The MCP may read excerpts the user supplies. The catalog does not absorb this demo.
+examples/aim-cas-spot-check/          # separate Sandbox spot-check material
 skills/
 tests/                        # stdlib unittest, no network / no secrets
 ```

@@ -200,7 +200,8 @@ def inventory_anet_integration(files: str, hint: str = "") -> str:
 
     Pass files as a JSON list of path and excerpt. Do not pass .dev.vars, .env, or .p12 paths.
     The server does not open a folder and does not call the network.
-    Returns the detected product, evidence, checkout facts, and open questions.
+    Returns the detected product, detected companions from code signals, evidence, checkout facts, and open questions.
+    A folder name or a client hint is not enough to name a companion. Demo material stays outside the catalog.
 
     Args:
         files: JSON list of objects with path and excerpt.

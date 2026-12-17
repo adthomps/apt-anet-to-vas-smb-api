@@ -636,6 +636,45 @@ def main() -> int:
         "Detected product: `SIM`" in inventory and "1.00" in inventory and "jwt_form" in inventory,
         inventory[:200],
     )
+    cim_inventory = inv.inventory_anet_integration(
+        json.dumps(
+            [
+                {
+                    "path": "profiles.xml",
+                    "excerpt": "<createCustomerProfileRequest><customerProfileId>1</customerProfileId></createCustomerProfileRequest>",
+                }
+            ]
+        )
+    )
+    check(
+        "inventory_anet_integration:CIM_companion",
+        "`CIM`" in cim_inventory
+        and "manual per-merchant move" in cim_inventory
+        and "does not invent those steps" in cim_inventory
+        and "Do not invent a destination" in cim_inventory,
+        cim_inventory[:200],
+    )
+    arb_inventory = inv.inventory_anet_integration(
+        json.dumps([{"path": "arb.xml", "excerpt": "<ARBCreateSubscriptionRequest></ARBCreateSubscriptionRequest>"}])
+    )
+    check(
+        "inventory_anet_integration:ARB_companion",
+        "`ARB`" in arb_inventory
+        and "manual per-merchant move" in arb_inventory
+        and "Do not teach ARB numeric limits" in arb_inventory
+        and "12 months" not in arb_inventory,
+        arb_inventory[:200],
+    )
+    demo_rule = (guidance_catalog.get("demo_material") or {}).get("rule") or ""
+    check(
+        "catalog:demo_material_outside",
+        (guidance_catalog.get("demo_material") or {}).get("in_catalog") is False
+        and "separate demo material" in demo_rule
+        and "ANET Demos" in demo_rule
+        and "DEMO_AMOUNT" not in json.dumps(guidance_catalog)
+        and "ANET_SIGNATURE_KEY=" not in json.dumps(guidance_catalog),
+        demo_rule[:200],
+    )
     plan = inv.draft_migration_plan(files=sim_files, jwt_form="shared_secret")
     check(
         "draft_migration_plan:shared_secret_unready",

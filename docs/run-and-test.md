@@ -142,7 +142,7 @@ Expected on this prototype branch:
 
 ## 6. AIM Sandbox example
 
-Walkthrough: `examples/aim-cas-spot-check/README.md`  
+Walkthrough: `examples/aim-cas-spot-check/README.md`. That folder is separate demo and spot-check material. The catalog does not absorb it. The SIM Worker runbook stays in `examples/sim-unified-checkout-demo/RUNBOOK.md`. No folder named ANET Demos is assumed.  
 Host for this VAS example: `https://apitest.visaacceptance.com` only. Authorize.Net Sandbox XML stays on `https://apitest.authorize.net/xml/v1/request.api` and is not the VAS Sandbox host.
 
 This is a Sandbox sale sketch for AIM → `POST /pts/v2/payments`. Do **not** send a live request unless you later say to.

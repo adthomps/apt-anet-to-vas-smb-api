@@ -863,6 +863,148 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertNotIn("4111 1111 1111 1111", codes)
         self.assertNotIn("4622 9431 2701 3705", codes)
 
+    def test_companion_detection_from_code_signals(self) -> None:
+        import json
+
+        sim_with_cim = self.inventory.inventory_anet_integration(
+            json.dumps(
+                [
+                    {
+                        "path": "public/index.html",
+                        "excerpt": "Amount: 1.00 USD. Gateway https://test.authorize.net/gateway/transact.dll",
+                    },
+                    {
+                        "path": "src/index.js",
+                        "excerpt": (
+                            "x_login, x_method: \"CC\", x_type: \"AUTH_CAPTURE\", x_amount: \"1.00\", "
+                            "x_fp_sequence, x_fp_timestamp, x_fp_hash, x_relay_response: \"FALSE\", "
+                            "fingerprint. createCustomerProfileRequest customerProfileId"
+                        ),
+                    },
+                ]
+            )
+        )
+        self.assertIn("Detected product: `SIM`", sim_with_cim)
+        self.assertIn("`CIM`", sim_with_cim)
+        self.assertIn("createCustomerProfileRequest", sim_with_cim)
+        self.assertIn("Current integration: `SIM`", sim_with_cim)
+        self.assertIn("manual per-merchant move", sim_with_cim)
+        self.assertIn("does not invent those steps", sim_with_cim)
+        self.assertIn("get_integration_flow` with `cim_to_tms", sim_with_cim)
+        self.assertIn("Unified Checkout", self.inventory.draft_migration_plan(
+            files=json.dumps(
+                [
+                    {
+                        "path": "public/index.html",
+                        "excerpt": "Amount: 1.00 USD. Gateway https://test.authorize.net/gateway/transact.dll",
+                    },
+                    {
+                        "path": "src/index.js",
+                        "excerpt": (
+                            "x_login, x_type: \"AUTH_CAPTURE\", x_amount: \"1.00\", "
+                            "x_fp_sequence, x_fp_timestamp, x_fp_hash, fingerprint. "
+                            "createCustomerProfileRequest"
+                        ),
+                    },
+                ]
+            )
+        ))
+
+        cases = (
+            ("CIM", "createCustomerProfileRequest", "manual per-merchant move"),
+            ("ARB", "ARBCreateSubscriptionRequest", "Do not teach ARB numeric limits"),
+            ("reporting", "getSettledBatchListRequest", "follows the current integration"),
+            ("wallets", "COMMON.APPLE.INAPP.PAYMENT", "follows the current integration"),
+            ("PayPal", "paypalLc successURL", "follows the current integration"),
+            ("payer_authentication", "cardholderAuthenticationValue", "follows the current integration"),
+            ("AVS", "avsResultCode", "card-payment path"),
+            ("CVV", "cardCode cvvResultCode", "card-payment path"),
+        )
+        for companion_id, excerpt, needle in cases:
+            out = self.inventory.inventory_anet_integration(
+                json.dumps([{"path": "charge.json", "excerpt": excerpt}])
+            )
+            self.assertIn(f"`{companion_id}`", out, companion_id)
+            self.assertIn(needle, out, companion_id)
+            self.assertIn("Do not invent a destination", out, companion_id)
+            self.assertNotIn("7 and 365", out)
+            self.assertNotIn("12 months", out)
+            self.assertNotIn("365 days", out)
+            if companion_id == "ARB":
+                self.assertIn("get_integration_flow` with `arb_to_rbs", out)
+
+        bare_bill_to = self.inventory.inventory_anet_integration(
+            json.dumps(
+                [
+                    {
+                        "path": "charge.json",
+                        "excerpt": 'orderInformation.billTo.firstName "Ada" billTo.address1',
+                    }
+                ]
+            )
+        )
+        self.assertNotIn("`AVS`", bare_bill_to)
+        self.assertIn("(none shown from code signals)", bare_bill_to)
+
+        hint_only = self.inventory.inventory_anet_integration(
+            json.dumps([{"path": "notes.txt", "excerpt": "merchant checkout notes"}]),
+            hint="CIM",
+        )
+        self.assertNotIn("`CIM` (Customer Information Manager)", hint_only)
+        self.assertIn("Hint was not enough", hint_only)
+
+        folder_only = self.inventory.inventory_anet_integration(
+            json.dumps(
+                [
+                    {
+                        "path": "CIM/ARB/profiles.xml",
+                        "excerpt": "<createTransactionRequest></createTransactionRequest>",
+                    }
+                ]
+            )
+        )
+        self.assertIn("Detected product: `AIM`", folder_only)
+        self.assertIn("(none shown from code signals)", folder_only)
+        self.assertNotIn("`CIM` (Customer Information Manager)", folder_only)
+        self.assertNotIn("`ARB` (Automatic Recurring Billing)", folder_only)
+
+    def test_demo_material_stays_outside_the_catalog(self) -> None:
+        demo = self.guidance.get("demo_material") or {}
+        self.assertFalse(demo.get("in_catalog"))
+        rule = str(demo.get("rule") or "")
+        self.assertIn("separate demo material", rule)
+        self.assertIn("No folder named ANET Demos is assumed", rule)
+        catalog_text = json_dumps_catalogs(self.catalog, self.guidance)
+        for banned in (
+            "C:\\\\Users",
+            "ANET_SIGNATURE_KEY=",
+            "DEMO_AMOUNT",
+            "-----BEGIN",
+        ):
+            self.assertNotIn(banned, catalog_text)
+        inventory = self.inventory.inventory_anet_integration(
+            '[{"path":"public/index.html","excerpt":"Amount: 1.00 USD https://test.authorize.net/gateway/transact.dll"},'
+            '{"path":"src/index.js","excerpt":"x_login x_type: \\"AUTH_CAPTURE\\" x_amount: \\"1.00\\" '
+            'x_fp_sequence x_fp_timestamp x_fp_hash fingerprint"}]'
+        )
+        self.assertIn("Demo material stays outside the catalog", inventory)
+        self.assertIn("No folder named ANET Demos is assumed", inventory)
+        detection = self.guidance.get("companion_detection") or {}
+        ids = [row.get("id") for row in detection.get("companions") or []]
+        self.assertEqual(
+            ids,
+            ["CIM", "ARB", "reporting", "wallets", "PayPal", "payer_authentication", "AVS", "CVV"],
+        )
+        self.assertEqual(detection.get("source_url"), "https://developer.authorize.net/api/reference/index.html")
+        avs = next(row for row in detection.get("companions") or [] if row.get("id") == "AVS")
+        self.assertNotIn("billTo", avs.get("signals") or [])
+
+
+def json_dumps_catalogs(*catalogs: object) -> str:
+    import json
+
+    return json.dumps(list(catalogs))
+
 
 if __name__ == "__main__":
     unittest.main()
