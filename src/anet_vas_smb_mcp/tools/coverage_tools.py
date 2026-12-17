@@ -68,8 +68,9 @@ class CoverageToolHandler:
         hostname = str(host).replace("https://", "")
         env_label = "Production" if env == "production" else "Sandbox"
         lines = [
-            f"# Integration flow ({env})",
+            f"# Integration flow ({env_label})",
             "",
+            f"- Environment: {env_label} (`{env}`)",
             f"- VAS host: `{host}`",
             "- Guidance only. This MCP does not execute live charges.",
             "",
@@ -118,7 +119,7 @@ class CoverageToolHandler:
             f"# API sample: {hit.get('title')}",
             "",
             f"- Sample id: `{hit.get('id')}`",
-            f"- Environment: `{env}` — VAS host `{host}`",
+            f"- Environment: {env_label} (`{env}`) — VAS host `{host}`",
             f"- `{hit.get('method')} {host}{hit.get('path')}`",
             "- Placeholders only. No secrets. Guidance MCP does not send this request.",
             "",
@@ -219,10 +220,11 @@ class CoverageToolHandler:
             known = [str(row.get("id")) for row in rows] + ["overview"]
             return errors.unknown_topic(symptom, known)
         host = _vas_host(catalog, env)
+        env_label = "Production" if env == "production" else "Sandbox"
         lines = [
             "# Integration troubleshooting",
             "",
-            f"- Environment: `{env}` — VAS host `{host}`",
+            f"- Environment: {env_label} (`{env}`) — VAS host `{host}`",
             f"- Auth mode in scope: `{auth_key}`",
             "- Guidance only. No live API calls and no secret values.",
             "",

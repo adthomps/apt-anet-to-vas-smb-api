@@ -553,11 +553,21 @@ def main() -> int:
         and "JWT only" in overview
         and "HTTP Signature is out" in overview
         and "Source stamp" in identity
+        and "Sandbox" in identity
+        and "Production" in identity
         and "https://developer.authorize.net" in identity
         and "https://docs.visaacceptance.com/vas/experience/" in identity
         and "https://docs.visaacceptance.com/smb/experience/" in identity
         and "developer.plus.authorize.net" not in identity,
         identity[:200],
+    )
+    sale_sample = c.get_api_sample("payment_sale", "sandbox")
+    check(
+        "get_api_sample:sandbox_label",
+        "Sandbox" in sale_sample
+        and "Environment: Sandbox" in sale_sample
+        and ApiHosts.VAS_CAS in sale_sample,
+        sale_sample[:200],
     )
     compact_apis = m.list_vas_smb_apis(False)
     detailed_apis = m.list_vas_smb_apis(True)

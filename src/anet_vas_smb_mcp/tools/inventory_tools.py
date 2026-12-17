@@ -209,6 +209,7 @@ class InventoryToolHandler:
             f"- Package version: `{__version__}`",
             "- Version alone is not enough. Quote the auth paragraph below.",
             f"- Auth paragraph: {auth}",
+            "- Call the environments Production and Sandbox. Do not lead with CAS.",
             "- Required tools: `inventory_anet_integration`, `map_anet_concept`, `get_field_map`, "
             "`get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, "
             "`get_response_code_guide`, `get_api_sample`, `draft_migration_plan`, "

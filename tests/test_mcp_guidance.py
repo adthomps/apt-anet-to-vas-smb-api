@@ -654,6 +654,14 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn(str(stamp.get("authorize_net")), identity)
         self.assertIn(str(stamp.get("vas")), identity)
         self.assertIn(str(stamp.get("vas_smb")), identity)
+        self.assertIn("Sandbox", identity)
+        self.assertIn("Production", identity)
+
+        sample = self.coverage.get_api_sample("payment_sale", "sandbox")
+        self.assertIn("Sandbox", sample)
+        self.assertIn("Environment: Sandbox", sample)
+        sample_prod = self.coverage.get_api_sample("payment_sale", "production")
+        self.assertIn("Environment: Production", sample_prod)
 
         refund_path = "/pts/v2/payments/{id}/refunds"
         refund_replies = (
