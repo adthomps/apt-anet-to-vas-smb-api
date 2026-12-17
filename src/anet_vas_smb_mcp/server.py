@@ -420,7 +420,8 @@ def get_response_code_guide(status: str = "", reason: str = "") -> str:
     """Return Visa Acceptance response-code testing guidance from the official page.
 
     Payment decline status is DECLINED. Optional filters: status and reason.
-    Points at official Sandbox test-data pages. Does not send a payment and does not paste card tables.
+    Points at official Sandbox test-data and response-code pages. Does not send a
+    payment, does not paste card tables, and does not fill a test card into a replacement.
 
     Args:
         status: Optional payment status filter, such as DECLINED or AUTHORIZED.
