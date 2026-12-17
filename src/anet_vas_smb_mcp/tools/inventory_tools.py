@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 from anet_vas_smb_mcp import __version__
 from anet_vas_smb_mcp.prompts import errors
-from anet_vas_smb_mcp.utils.catalog import load_api_catalog
+from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 
 EXCERPT_LIMIT = 12000
@@ -240,11 +240,16 @@ class InventoryToolHandler:
             )
         facts = _collect_facts(usable)
         product, evidence, missing = _detect_product(facts, hint)
+        companions = _detect_companions(facts, hint)
+        facts["companions"] = companions
         questions = _open_questions(product, facts, {})
         lines = [
             "# Authorize.Net inventory",
             "",
             "The client passed excerpts. This tool did not open a folder and did not call the network.",
+            "Demo material stays outside the catalog. Excerpts may come from a demo folder the user supplies. "
+            "The catalog holds products and methods. It does not absorb demo setup, demo secrets, or demo sample values. "
+            "No folder named ANET Demos is assumed.",
             "",
             f"- Detected product: `{product}`",
         ]
@@ -289,6 +294,8 @@ class InventoryToolHandler:
                 "Scan incomplete: excerpts do not include the page, the server route, and the payment fields. "
                 "An earlier notes file is not a source."
             )
+        lines.extend(["", "## Detected companions", ""])
+        lines.extend(_companion_lines(companions, product, hint))
         lines.extend(["", "## Hosts found", ""])
         hosts = facts.get("hosts") or []
         if hosts:
@@ -310,6 +317,7 @@ class InventoryToolHandler:
                 "- `get_guidance_identity`",
                 f"- `map_anet_concept` with `{_map_concept(product)}`",
                 f"- `get_field_map` with `{_map_concept(product)}`",
+                *_companion_next_calls(companions),
                 "- Ask the open questions. Do not fill them with a sample, a usual option, or silence.",
                 "- `draft_migration_plan` with the same excerpts and the user answers",
             ]
@@ -362,6 +370,7 @@ class InventoryToolHandler:
                 return self.inventory_anet_integration(files)
             facts = _collect_facts(usable)
             product, evidence, _missing = _detect_product(facts, "")
+            facts["companions"] = _detect_companions(facts, "")
         questions = _open_questions(product, facts, answer_map)
         required_open = [item for item in questions if item.get("required")]
         optional_open = [item for item in questions if not item.get("required")]
@@ -386,6 +395,9 @@ class InventoryToolHandler:
         ]
         for line in evidence or ["No excerpts were passed. Inventory the source first."]:
             lines.append(f"- {line}")
+        companions = facts.get("companions") or []
+        lines.extend(["", "## Detected companions", ""])
+        lines.extend(_companion_lines(companions, product, ""))
         lines.extend(["", "## Destination", ""])
         lines.append(f"- Locked fit from the current rule: {locked}")
         if confirmed:
@@ -737,6 +749,101 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "redacted": any(item.get("redacted") for item in items),
         "values": values,
     }
+
+
+def _companion_catalog() -> dict[str, Any]:
+    return load_guidance_catalog().get("companion_detection") or {}
+
+
+def _signal_present(blob: str, signal: str) -> bool:
+    if not signal:
+        return False
+    return bool(re.search(rf"(?i)(?<![A-Za-z0-9_]){re.escape(signal)}(?![A-Za-z0-9_])", blob))
+
+
+def _detect_companions(facts: dict[str, Any], hint: str) -> list[dict[str, Any]]:
+    blob = str(facts.get("blob") or "")
+    catalog = _companion_catalog()
+    found: list[dict[str, Any]] = []
+    for row in catalog.get("companions") or []:
+        hits = [signal for signal in row.get("signals") or [] if _signal_present(blob, str(signal))]
+        if not hits:
+            continue
+        found.append(
+            {
+                "id": row.get("id"),
+                "name": row.get("name"),
+                "destination": row.get("destination"),
+                "signals": hits,
+            }
+        )
+    return found
+
+
+def _companion_lines(companions: list[dict[str, Any]], product: str, hint: str) -> list[str]:
+    lines: list[str] = []
+    catalog = _companion_catalog()
+    if catalog.get("rule"):
+        lines.append(str(catalog["rule"]))
+    if catalog.get("source_url"):
+        stamp = catalog.get("confirmed") or ""
+        stamp_text = f" Confirmed {stamp}." if stamp else ""
+        lines.append(f"Signals come from {catalog['source_url']}.{stamp_text} Code excerpts decide. A folder name or a client hint is not enough.")
+    if hint.strip():
+        hinted = hint.strip().lower()
+        aliases = {
+            "cim": "cim",
+            "arb": "arb",
+            "reporting": "reporting",
+            "wallets": "wallets",
+            "paypal": "paypal",
+            "payer authentication": "payer_authentication",
+            "payer_authentication": "payer_authentication",
+            "avs": "avs",
+            "cvv": "cvv",
+        }
+        wanted = aliases.get(hinted)
+        detected_ids = {str(item.get("id") or "").lower() for item in companions}
+        if wanted and wanted not in detected_ids:
+            lines.append("Hint was not enough. Companion detection needs the source signals.")
+    if not companions:
+        lines.append("- (none shown from code signals)")
+        return lines
+    for item in companions:
+        signals = ", ".join(f"`{signal}`" for signal in item.get("signals") or [])
+        lines.append(f"- `{item.get('id')}` ({item.get('name')}): signals {signals}")
+        destination = str(item.get("destination") or "follows the current integration")
+        if product == "unidentified":
+            lines.append(
+                "  Destination follows the current integration. The primary product is unidentified. "
+                f"Do not invent a destination. Rule: {destination}."
+            )
+        else:
+            lines.append(f"  Destination {destination}. Current integration: `{product}`.")
+        companion_id = str(item.get("id") or "")
+        if companion_id == "CIM":
+            lines.append(
+                "  Existing CIM profiles need a manual per-merchant move to continue. This guide does not invent those steps."
+            )
+        if companion_id == "ARB":
+            lines.append(
+                "  Existing ARB subscriptions need a manual per-merchant move to continue. This guide does not invent those steps. Do not teach ARB numeric limits."
+            )
+    return lines
+
+
+def _companion_next_calls(companions: list[dict[str, Any]]) -> list[str]:
+    calls: list[str] = []
+    for item in companions:
+        companion_id = str(item.get("id") or "")
+        if companion_id:
+            calls.append(f"- `map_anet_concept` with `{companion_id}`")
+            calls.append(f"- `get_field_map` with `{companion_id}`")
+        if companion_id == "CIM":
+            calls.append("- `get_integration_flow` with `cim_to_tms` for the CIM/ARB flow warning path")
+        if companion_id == "ARB":
+            calls.append("- `get_integration_flow` with `arb_to_rbs` for the CIM/ARB flow warning path")
+    return calls
 
 
 def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], list[str]]:

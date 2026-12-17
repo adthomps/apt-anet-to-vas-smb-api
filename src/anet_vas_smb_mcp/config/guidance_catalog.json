@@ -28,6 +28,126 @@
     "check_replacement",
     "get_migration_checklist"
   ],
+  "demo_material": {
+    "in_catalog": false,
+    "rule": "The catalog holds Authorize.Net products and VAS methods. Demo setup, laptop paths, .dev.vars, demo secrets, and demo sample values stay in the separate demo material. The MCP may point at a demo folder the user supplies and may read excerpts from that folder. It does not embed the folder, its setup, or its sample values. No folder named ANET Demos is assumed."
+  },
+  "companion_detection": {
+    "source_url": "https://developer.authorize.net/api/reference/index.html",
+    "confirmed": "2026-12-17",
+    "rule": "Detect companions from code signals in excerpts. A folder name or a client hint is not enough. A companion is not a primary product and does not invent a destination. The companion follows the current integration.",
+    "companions": [
+      {
+        "id": "CIM",
+        "name": "Customer Information Manager",
+        "source_url": "https://developer.authorize.net/api/reference/features/customer-profiles.html",
+        "destination": "follows the current integration; existing CIM profiles still need the manual move to continue",
+        "signals": [
+          "createCustomerProfileRequest",
+          "createCustomerPaymentProfileRequest",
+          "getCustomerProfileRequest",
+          "updateCustomerProfileRequest",
+          "deleteCustomerProfileRequest",
+          "getHostedProfilePageRequest",
+          "customerProfileId",
+          "customerPaymentProfileId",
+          "Customer Information Manager"
+        ]
+      },
+      {
+        "id": "ARB",
+        "name": "Automatic Recurring Billing",
+        "source_url": "https://developer.authorize.net/api/reference/features/recurring-billing.html",
+        "destination": "follows the current integration; existing ARB subscriptions still need the manual move to continue",
+        "signals": [
+          "ARBCreateSubscriptionRequest",
+          "ARBUpdateSubscriptionRequest",
+          "ARBCancelSubscriptionRequest",
+          "ARBGetSubscriptionStatusRequest",
+          "ARBGetSubscriptionListRequest",
+          "Automatic Recurring Billing",
+          "Automated Recurring Billing"
+        ]
+      },
+      {
+        "id": "reporting",
+        "name": "Transaction reporting",
+        "source_url": "https://developer.authorize.net/api/reference/index.html",
+        "destination": "follows the current integration",
+        "signals": [
+          "getSettledBatchListRequest",
+          "getTransactionListRequest",
+          "getUnsettledTransactionListRequest",
+          "getTransactionDetailsRequest",
+          "getBatchStatisticsRequest"
+        ]
+      },
+      {
+        "id": "wallets",
+        "name": "Apple Pay and Google Pay",
+        "source_url": "https://developer.authorize.net/api/reference/index.html",
+        "destination": "follows the current integration: hosted checkout to Unified Checkout, or a direct API to the matching REST path",
+        "signals": [
+          "COMMON.APPLE.INAPP.PAYMENT",
+          "COMMON.GOOGLE.INAPP.PAYMENT",
+          "Apple Pay",
+          "Google Pay"
+        ]
+      },
+      {
+        "id": "PayPal",
+        "name": "PayPal",
+        "source_url": "https://developer.authorize.net/api/reference/index.html",
+        "destination": "follows the current integration: hosted checkout to Unified Checkout, or a direct API to the matching REST path",
+        "signals": [
+          "payPal",
+          "paypalLc",
+          "paypalHdrImg",
+          "PayPal Express Checkout",
+          "accountType PayPal"
+        ]
+      },
+      {
+        "id": "payer_authentication",
+        "name": "3DS / Payer Authentication",
+        "source_url": "https://developer.authorize.net/api/reference/index.html",
+        "destination": "follows the current integration: hosted checkout to Unified Checkout, or a direct API to the matching REST path",
+        "signals": [
+          "cardholderAuthentication",
+          "cardholderAuthenticationValue",
+          "authenticationIndicator",
+          "payerAuthentication",
+          "3-D Secure",
+          "Payer Authentication"
+        ]
+      },
+      {
+        "id": "AVS",
+        "name": "Address Verification Service",
+        "source_url": "https://developer.authorize.net/api/reference/features/payment-transactions.html",
+        "destination": "stays on the card-payment path of the current integration",
+        "signals": [
+          "avsResultCode",
+          "x_address",
+          "x_zip",
+          "Address Verification"
+        ]
+      },
+      {
+        "id": "CVV",
+        "name": "Card Code Verification",
+        "source_url": "https://developer.authorize.net/api/reference/features/payment-transactions.html",
+        "destination": "stays on the card-payment path of the current integration",
+        "signals": [
+          "cardCode",
+          "cvvResultCode",
+          "x_card_code",
+          "Card Code Verification",
+          "CVV2"
+        ]
+      }
+    ]
+  },
   "field_maps": [
     {
       "id": "sim_dpm",
