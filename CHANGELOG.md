@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Supervised migration surfaces: `gather_anet_excerpts` (local path or public GitHub URL into the excerpt inventory path), `propose_file_writes` (dry-run default; opt-in apply only after required answers and `write_confirm`), CIM/ARB acknowledgment required before `check_replacement` can pass, and `get_compile_test_commands` (commands and expected outcomes only). Secret paths stay refused. No merchant-value invention. No CIM/ARB migration-file invention. No payment send. No full unattended autonomy. Packaging stays last.
 - Aligned identity, workflow prompt, skill, and README so `get_catalog_endpoint` sits before `get_api_sample` in the required tool order. Unit and smoke prove that order.
 - Ask before requiring partner `solutionId`. Do not add OAuth. Coding starts keep `VAS_SMB_*` placeholders and mirror the secret store the inventory showed, or ask when the excerpts do not show it. Status and error text may stay. Do not log a capture-context JWT, complete-result JWT, PAN, or CVV. Unknown-topic replies keep the prose sentence and also return the unknown name and available names. An unknown catalog path is refused and is not invented.
 - Added one loadable router skill at `skills/anet-to-vas-migration/SKILL.md` plus destination references. MCP resources return the same text. Catalog facts stay in the tools. Skill-file packaging waits. The MCP still does not send a payment.

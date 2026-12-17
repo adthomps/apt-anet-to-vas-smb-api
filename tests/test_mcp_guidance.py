@@ -21,6 +21,7 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
     CoverageToolHandler,
     InventoryToolHandler,
     MigrationToolHandler,
+    SupervisedToolHandler,
 )
 from anet_vas_smb_mcp.utils.catalog import (  # noqa: E402
     load_api_catalog,
@@ -51,8 +52,11 @@ REQUIRED_TOOLS = (
     "get_response_code_guide",
     "get_guidance_identity",
     "inventory_anet_integration",
+    "gather_anet_excerpts",
     "draft_migration_plan",
+    "propose_file_writes",
     "check_replacement",
+    "get_compile_test_commands",
 )
 
 LOCKED_DESTINATIONS = (
@@ -91,6 +95,7 @@ class GuidanceMcpTests(unittest.TestCase):
         cls.coverage = CoverageToolHandler()
         cls.blueprint = BlueprintToolHandler()
         cls.inventory = InventoryToolHandler()
+        cls.supervised = SupervisedToolHandler(cls.inventory)
 
     def test_tool_registry(self) -> None:
         names = set(mcp._tool_manager._tools.keys())  # noqa: SLF001
@@ -812,14 +817,23 @@ class GuidanceMcpTests(unittest.TestCase):
         sample_at = required_line.index("`get_api_sample`")
         plan_at = required_line.index("`draft_migration_plan`")
         template_at = required_line.index("`get_code_template`")
+        propose_at = required_line.index("`propose_file_writes`")
         check_at = required_line.index("`check_replacement`")
+        compile_at = required_line.index("`get_compile_test_commands`")
         self.assertLess(catalog_at, sample_at)
         self.assertLess(sample_at, plan_at)
         self.assertLess(plan_at, template_at)
-        self.assertLess(template_at, check_at)
+        self.assertLess(template_at, propose_at)
+        self.assertLess(propose_at, check_at)
+        self.assertLess(check_at, compile_at)
+        self.assertIn("`gather_anet_excerpts`", required_line)
         self.assertLess(WORKFLOW_PROMPT.index("`get_catalog_endpoint`"), WORKFLOW_PROMPT.index("`get_api_sample`"))
+        self.assertLess(WORKFLOW_PROMPT.index("`propose_file_writes`"), WORKFLOW_PROMPT.index("`check_replacement`"))
+        self.assertLess(WORKFLOW_PROMPT.index("`check_replacement`"), WORKFLOW_PROMPT.index("`get_compile_test_commands`"))
         skill = read_skill_text()
         self.assertLess(skill.index("`get_catalog_endpoint`"), skill.index("`get_api_sample`"))
+        self.assertLess(skill.index("`propose_file_writes`"), skill.index("`check_replacement`"))
+        self.assertLess(skill.index("`check_replacement`"), skill.index("`get_compile_test_commands`"))
 
         sample = self.coverage.get_api_sample("payment_sale", "sandbox")
         self.assertIn("Sandbox", sample)
@@ -1614,6 +1628,7 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("Do not invent", webhooks)
         companions = read_skill_text("references/companions.md")
         self.assertIn("manual per-merchant move", companions)
+        self.assertIn("check_replacement", companions)
         self.assertIn("Do not teach ARB numeric limits", companions)
         pointers = read_skill_text("references/pointer-products.md")
         self.assertIn("@visaacceptance/mcp", pointers)
@@ -1666,6 +1681,167 @@ class GuidanceMcpTests(unittest.TestCase):
         package_data = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn('anet_vas_smb_mcp = ["config/*.json", "static/templates/**/*"]', package_data)
         self.assertNotIn("skills/", package_data)
+
+    def test_supervised_migration_surfaces(self) -> None:
+        import json
+        import tempfile
+
+        aim_source = json.dumps(
+            [
+                {
+                    "path": "charge.py",
+                    "excerpt": (
+                        "createTransactionRequest AUTH_CAPTURE amount 4.50 "
+                        "https://apitest.authorize.net/xml/v1/request.api "
+                        "createCustomerProfileRequest customerProfileId "
+                        "VAS_SMB_P12_PATH = '.p12'"
+                    ),
+                }
+            ]
+        )
+        inventory = self.inventory.inventory_anet_integration(files=aim_source)
+        self.assertIn("`cim_arb_manual_move_ack`", inventory)
+        self.assertIn("manual per-merchant move", inventory)
+
+        blocked = self.inventory.check_replacement(
+            files=json.dumps(
+                [
+                    {
+                        "path": "charge.js",
+                        "excerpt": (
+                            "POST https://apitest.visaacceptance.com/pts/v2/payments "
+                            "processingInformation.capture true amount 4.50. There is no dual run."
+                        ),
+                    }
+                ]
+            ),
+            product="AIM",
+            source_files=aim_source,
+            answers=json.dumps({"amount": "4.50"}),
+        )
+        self.assertIn("Pass: `no`", blocked)
+        self.assertIn("CIM/ARB manual-move acknowledgment is unanswered", blocked)
+        self.assertIn("does not invent those steps", blocked)
+        self.assertNotIn("Pass: `yes`", blocked)
+
+        acked = self.inventory.check_replacement(
+            files=json.dumps(
+                [
+                    {
+                        "path": "charge.js",
+                        "excerpt": (
+                            "POST https://apitest.visaacceptance.com/pts/v2/payments "
+                            "processingInformation.capture true amount 4.50. There is no dual run."
+                        ),
+                    }
+                ]
+            ),
+            product="AIM",
+            source_files=aim_source,
+            answers=json.dumps({"amount": "4.50", "cim_arb_manual_move_ack": "yes"}),
+        )
+        self.assertIn("Pass: `yes`", acked)
+        self.assertIn("Acknowledgment: received", acked)
+        self.assertIn("No replacement flags", acked)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pay.js").write_text(
+                "createTransactionRequest amount 4.50 https://apitest.authorize.net/xml/v1/request.api\n",
+                encoding="utf-8",
+            )
+            (root / ".env").write_text("SECRET=1\n", encoding="utf-8")
+            (root / "keys.p12").write_bytes(b"not-a-real-p12")
+            gathered = self.supervised.gather_anet_excerpts(str(root))
+            self.assertIn("# Gathered excerpts", gathered)
+            self.assertIn("Refused secret paths", gathered)
+            self.assertIn("`.env`", gathered)
+            self.assertIn("`keys.p12`", gathered)
+            self.assertIn("## Inventory from gathered excerpts", gathered)
+            self.assertIn("Detected product", gathered)
+            self.assertNotIn("SECRET=1", gathered)
+
+        open_refuse = self.supervised.propose_file_writes(
+            proposals=json.dumps([{"path": "session.js", "content": "const amount = '<AMOUNT_FROM_ANSWER>';"}]),
+            files=aim_source,
+            mode="dry_run",
+        )
+        self.assertIn("Propose writes refused", open_refuse)
+        self.assertIn("Required answers are still open", open_refuse)
+
+        answered = {
+            "environment": "sandbox",
+            "language": "javascript",
+            "jwt_form": "p12",
+            "capture": "capture",
+            "bill_to": "no",
+            "follow_on": "none",
+            "partner_integration": "no",
+            "secret_store": "process environment variables",
+            "cim_arb_manual_move_ack": "yes",
+        }
+        dry = self.supervised.propose_file_writes(
+            proposals=json.dumps(
+                [
+                    {"path": "session.js", "content": "const amount = '<AMOUNT_FROM_ANSWER>';\n"},
+                    {"path": ".env", "content": "VAS_SMB_SECRET_KEY=secret\n"},
+                    {
+                        "path": "cim-migration.js",
+                        "content": "automatically migrate cim profiles from authorize.net\n",
+                    },
+                    {
+                        "path": "bad.js",
+                        "content": 'const pan = "4111111111111111";\n',
+                    },
+                ]
+            ),
+            files=aim_source,
+            answers=json.dumps(answered),
+            mode="dry_run",
+        )
+        self.assertIn("Mode: `dry_run`", dry)
+        self.assertIn("### `session.js`", dry)
+        self.assertIn("Nothing was written", dry)
+        self.assertIn("`.env`: secret path refused", dry)
+        self.assertIn("`cim-migration.js`: CIM/ARB migration files are not invented", dry)
+        self.assertIn("`bad.js`: merchant value was not supplied", dry)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            apply_blocked = self.supervised.propose_file_writes(
+                proposals=json.dumps([{"path": "session.js", "content": "ok\n"}]),
+                files=aim_source,
+                answers=json.dumps(answered),
+                mode="apply",
+                root=tmp,
+            )
+            self.assertIn("Apply blocked", apply_blocked)
+            self.assertIn("write_confirm", apply_blocked)
+            self.assertFalse((Path(tmp) / "session.js").exists())
+
+            apply_ok = self.supervised.propose_file_writes(
+                proposals=json.dumps([{"path": "session.js", "content": "const ok = true;\n"}]),
+                files=aim_source,
+                answers=json.dumps({**answered, "write_confirm": "yes"}),
+                mode="apply",
+                root=tmp,
+            )
+            self.assertIn("Wrote:", apply_ok)
+            self.assertTrue((Path(tmp) / "session.js").is_file())
+            self.assertEqual((Path(tmp) / "session.js").read_text(encoding="utf-8"), "const ok = true;\n")
+
+        compile_cmds = self.supervised.get_compile_test_commands(language="python", product="AIM")
+        self.assertIn("python -m compileall", compile_cmds)
+        self.assertIn("python -m unittest", compile_cmds)
+        self.assertIn("does not run merchant compile or test", compile_cmds)
+        self.assertIn("does not send a payment", compile_cmds)
+        self.assertIn("DECLINED", compile_cmds)
+        self.assertNotIn("openssl", compile_cmds.lower())
+        self.assertNotIn("v-c-date", compile_cmds)
+
+        js_cmds = self.supervised.get_compile_test_commands(language="javascript")
+        self.assertIn("npm test", js_cmds)
+        unanswered = self.supervised.get_compile_test_commands()
+        self.assertIn("Language unanswered", unanswered)
 
 
 def json_dumps_catalogs(*catalogs: object) -> str:

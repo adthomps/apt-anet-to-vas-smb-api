@@ -68,7 +68,7 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 ## Recommended assistant workflow (required)
 
 1. Call `get_guidance_identity`. Quote the auth paragraph. Stop if it is stale.
-2. Call `inventory_anet_integration` with source excerpts. Do not start from an earlier notes file.
+2. Call `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Do not start from an earlier notes file.
 3. Call `get_product_mapping_table` / `map_anet_concept` for locked ANET → VAS products.
 4. Call `get_field_map` for ANET fields → VAS fields (include CIM when profiles exist).
 5. Call `get_integration_flow` for the destination path on Sandbox or Production.
@@ -77,13 +77,15 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 8. Call `get_response_code_guide` for testing outcomes.
 9. Call `get_catalog_endpoint` for required and optional properties and per-endpoint MLE on a path this MCP already names.
 10. Call `get_api_sample` for placeholder request/response shapes.
-11. Ask every open question the inventory and the locked rules did not answer. A sample, a usual option, and silence are not answers.
+11. Ask every open question the inventory and the locked rules did not answer. A sample, a usual option, and silence are not answers. When CIM or ARB is detected, the user must acknowledge the manual profile/subscription move.
 12. Call `draft_migration_plan` with those answers. Do not treat the replacement as ready while a build question is unanswered.
 13. Call `get_code_template` for the coding start. A SIM start uses `uc_session`, not `basic_payment`.
 14. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
-15. Call `check_replacement` after the client writes the replacement.
-16. Call `troubleshoot_integration` when a symptom is known.
-17. Call `get_migration_checklist` only before Production cutover.
+15. Optionally call `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
+16. Call `check_replacement` after the client writes the replacement. CIM/ARB acknowledgment is required before that check can pass when those companions were detected.
+17. Call `get_compile_test_commands` for host-run compile/test commands and expected outcomes only. This MCP does not run them and does not send a payment.
+18. Call `troubleshoot_integration` when a symptom is known.
+19. Call `get_migration_checklist` only before Production cutover.
 
 Do not skip inventory or mapping. Quote the auth paragraph, the session field list, the Sandbox host, and the decline status `DECLINED`. If a required tool is missing, stop. Do not fill the gap from memory.
 
@@ -181,7 +183,7 @@ You are integrating Authorize.Net → Visa Acceptance Solutions SMB using the `a
 
 Required tool order:
 1. `get_guidance_identity`. Quote the auth paragraph. Stop and reload if it is stale.
-2. `inventory_anet_integration` with source excerpts. Read the page, the server route, and the payment fields.
+2. `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Read the page, the server route, and the payment fields.
 3. `map_anet_concept` (and `get_product_mapping_table` if the product set is unclear)
 4. `get_field_map`
 5. `get_integration_flow` for the locked destination on Sandbox
@@ -190,18 +192,21 @@ Required tool order:
 8. `get_response_code_guide`
 9. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path
 10. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale
-11. Ask the open questions the inventory and the locked rules did not answer
+11. Ask the open questions the inventory and the locked rules did not answer. When CIM or ARB is detected, require `cim_arb_manual_move_ack`.
 12. `draft_migration_plan` with those answers
 13. `get_code_template` for the coding start
 14. `suggest_code_changes` for that scope, using the same answers
-15. `check_replacement` after the client writes the replacement
-16. `get_migration_checklist` only before production
+15. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
+16. `check_replacement` after the client writes the replacement
+17. `get_compile_test_commands` for host-run commands and expected outcomes only
+18. `get_migration_checklist` only before production
 
 Rules:
-- Guidance only. Do not invent charges or secrets.
+- Guidance only. Do not invent charges or secrets. No full unattended autonomy mode.
 - Keep locked destinations. Ask the user to confirm the locked fit before the plan treats it as chosen. Additional products follow the current integration.
 - Use only what the inventory found and what the user answered. Do not assume a sample amount, currency, country, locale, clientVersion, origin, payment type, or JWT form.
 - An unanswered choice stays open. Silence is not a no.
+- Secret paths stay refused. CIM/ARB migration files are not invented. Compile/test help is commands only.
 - Pay by Link and Invoicing live tools stay on `@visaacceptance/mcp`.
 - Cover VAS Sandbox (`https://apitest.visaacceptance.com`) then VAS Production (`https://api.visaacceptance.com`).
 - ANET XML hosts stay separate: Sandbox `https://apitest.authorize.net/xml/v1/request.api`, Production `https://api.authorize.net/xml/v1/request.api`.

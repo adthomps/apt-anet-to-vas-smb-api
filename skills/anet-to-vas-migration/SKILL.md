@@ -16,7 +16,7 @@ This MCP drafts maps, plans, samples, and code-change notes. It does not send a 
 Call the tools in this order. Do not draft a replacement from memory.
 
 1. `get_guidance_identity`. Quote the auth paragraph. Stop if it is stale.
-2. `inventory_anet_integration` with source excerpts. Read the page, the server route, and the payment fields. A folder name or a client hint is not enough.
+2. `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Read the page, the server route, and the payment fields. A folder name or a client hint is not enough. Secret paths stay refused.
 3. `map_anet_concept`, and `get_product_mapping_table` when the product set is unclear.
 4. `get_field_map`.
 5. `get_integration_flow` for the locked destination on Sandbox.
@@ -25,12 +25,14 @@ Call the tools in this order. Do not draft a replacement from memory.
 8. `get_response_code_guide`.
 9. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path.
 10. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale.
-11. Ask the open questions the inventory returned, and wait.
+11. Ask the open questions the inventory returned, and wait. When CIM or ARB is detected, require acknowledgment that a manual profile/subscription move is needed.
 12. `draft_migration_plan` with those answers.
 13. `get_code_template` for the coding start.
 14. `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
-15. After the client writes the replacement, `check_replacement`.
-16. `get_migration_checklist` only before Production.
+15. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree. Do not invent CIM/ARB migration files.
+16. After the client writes the replacement, `check_replacement`. That check cannot pass while the CIM/ARB acknowledgment is unanswered.
+17. `get_compile_test_commands` for host-run compile/test commands and expected outcomes only. This MCP does not run them and does not send a payment.
+18. `get_migration_checklist` only before Production.
 
 On a connected client, the prompt `anet_to_vas_workflow` is the callable sequence. This skill quotes that order. When the prompt order changes, this order changes with it.
 
@@ -86,7 +88,7 @@ If inventory names more than one of those, open each matching reference. The com
 
 ## Hand-off
 
-After the client writes the replacement, call `check_replacement` with the replacement excerpts and the same answers. Produce a Sandbox checklist for the developer. Do not loop a live call.
+After the client writes the replacement, call `check_replacement` with the replacement excerpts and the same answers. When CIM or ARB was detected, include `cim_arb_manual_move_ack`. Call `get_compile_test_commands` for host commands only. Produce a Sandbox checklist for the developer. Do not loop a live call.
 
 When a symptom appears, use the prompt `troubleshoot_vas_smb` and `troubleshoot_integration`. Call `get_migration_checklist` only before Production.
 

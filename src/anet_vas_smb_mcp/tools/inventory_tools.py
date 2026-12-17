@@ -39,7 +39,42 @@ HTTP_SIGNATURE_KEYS = {
     "http signature",
 }
 
-SECRET_PATH_NAMES = {".dev.vars", ".env"}
+SECRET_PATH_NAMES = {".dev.vars", ".env", ".p12", ".pem", ".key", ".pfx", "id_rsa", "id_dsa"}
+SECRET_PATH_SUFFIXES = (".p12", ".pem", ".key", ".pfx", ".env")
+CIM_ARB_ACK_KEYS = (
+    "cim_arb_manual_move_ack",
+    "cim_manual_move_ack",
+    "arb_manual_move_ack",
+    "manual_move_ack",
+)
+
+
+def is_secret_path_name(path: str) -> bool:
+    name = path.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    if name in SECRET_PATH_NAMES:
+        return True
+    if name.endswith(SECRET_PATH_SUFFIXES):
+        return True
+    if name.endswith(".p12") or name.endswith(".env"):
+        return True
+    return False
+
+
+def cim_arb_ack_answered(answers: dict[str, Any]) -> bool:
+    for key in CIM_ARB_ACK_KEYS:
+        value = str(answers.get(key) or "").strip().lower()
+        if value in YES_ANSWERS or value in {"acknowledged", "ack"}:
+            return True
+    return False
+
+
+def companions_need_manual_move(companions: list[dict[str, Any]]) -> list[str]:
+    needed: list[str] = []
+    for item in companions or []:
+        companion_id = str(item.get("id") or "")
+        if companion_id in {"CIM", "ARB"} and companion_id not in needed:
+            needed.append(companion_id)
+    return needed
 
 PARTNER_SIGNALS = (
     r"solutionId",
@@ -235,7 +270,10 @@ class InventoryToolHandler:
             "`get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, "
             "`get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`, "
             "`draft_migration_plan`, `get_code_template`, `draft_integration_blueprint`, "
-            "`suggest_code_changes`, `check_replacement`.",
+            "`suggest_code_changes`, `propose_file_writes`, `check_replacement`, "
+            "`get_compile_test_commands`. "
+            "Optional gather: `gather_anet_excerpts` may accept a local path or public GitHub URL "
+            "and then feeds the same excerpt inventory path.",
             f"- Source stamp: official hubs confirmed on `{confirmed_on}`.",
             f"- Authorize.Net hub: {authorize_net}",
             f"- VAS hub: {vas}",
@@ -572,6 +610,7 @@ class InventoryToolHandler:
             answer_map.setdefault("product", product.strip())
 
         source_facts: dict[str, Any] = {}
+        companions: list[dict[str, Any]] = []
         inventoried = _normalize_product(str(answer_map.get("product") or product or ""))
         if source_files.strip():
             source_parsed = _parse_files(source_files)
@@ -581,6 +620,8 @@ class InventoryToolHandler:
             if source_usable:
                 source_facts = _collect_facts(source_usable)
                 detected, _evidence, _missing = _detect_product(source_facts, "")
+                companions = _detect_companions(source_facts, "")
+                source_facts["companions"] = companions
                 if not inventoried:
                     inventoried = _normalize_product(detected)
 
@@ -592,6 +633,8 @@ class InventoryToolHandler:
         kind = _destination_kind(resolved, inventoried)
         source_blob = str(source_facts.get("blob") or "")
         flags: list[str] = []
+        manual_move = companions_need_manual_move(companions)
+        ack_ok = cim_arb_ack_answered(answer_map)
 
         if "v-c-date" in lowered or "http signature" in lowered or "signature keyid" in lowered:
             flags.append("HTTP Signature, v-c-date, or signature headers are present.")
@@ -644,6 +687,15 @@ class InventoryToolHandler:
             flags.append("Amount changed or dropped with no matching answer in the excerpts.")
         flags.extend(_assumed_merchant_flags(blob, lowered, answer_map, source_facts, source_blob))
 
+        blocked = bool(manual_move) and not ack_ok
+        if blocked:
+            flags.append(
+                "CIM/ARB manual-move acknowledgment is unanswered. "
+                "Existing profile/subscription data needs a manual per-merchant move before this check can pass. "
+                "This guide does not invent those steps."
+            )
+
+        passed = not flags and not blocked
         lines = [
             "# Replacement check",
             "",
@@ -651,6 +703,7 @@ class InventoryToolHandler:
             "",
             f"- Inventoried product: `{inventoried or 'unidentified'}`",
             f"- Destination used: {resolved}",
+            f"- Pass: `{'yes' if passed else 'no'}`",
         ]
         if kind == "uc":
             lines.append("- Unified Checkout session checks: applied.")
@@ -660,6 +713,22 @@ class InventoryToolHandler:
             lines.append("- Payment follow-on checks: applied.")
         else:
             lines.append("- Payment follow-on checks: not applied for this destination.")
+        lines.extend(["", "## CIM/ARB acknowledgment", ""])
+        if manual_move:
+            lines.append("- Detected: " + ", ".join(f"`{name}`" for name in manual_move))
+            lines.append(
+                "- Existing CIM profiles and ARB subscriptions need a manual per-merchant move to continue. "
+                "This guide does not invent those steps."
+            )
+            if ack_ok:
+                lines.append("- Acknowledgment: received. The manual move remains the merchant's work.")
+            else:
+                lines.append(
+                    "- Acknowledgment: unanswered. Set `answers.cim_arb_manual_move_ack` to `yes` after the user acknowledges. "
+                    "`check_replacement` cannot pass until then."
+                )
+        else:
+            lines.append("- No CIM or ARB companion signals were detected in the source excerpts.")
         lines.append("")
         if flags:
             lines.append("## Flags")
@@ -688,8 +757,7 @@ def _parse_files(files: str) -> list[dict[str, Any]] | str:
         if not isinstance(item, dict):
             continue
         path = str(item.get("path") or "")
-        name = path.replace("\\", "/").rsplit("/", 1)[-1].lower()
-        if name in SECRET_PATH_NAMES or name.endswith(".p12") or name.endswith(".env"):
+        if is_secret_path_name(path):
             parsed.append({"path": path, "refused": True})
             continue
         excerpt = str(item.get("excerpt") or "")
@@ -869,6 +937,8 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "truncated": any(item.get("truncated") for item in items),
         "redacted": any(item.get("redacted") for item in items),
         "values": values,
+        "partner_shown": _detect_partner(blob),
+        "secret_stores": _detect_secret_stores(blob),
     }
 
 
@@ -1115,6 +1185,16 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
     if str(answers.get("fulfillment_needs_webhook") or "").lower() in {"webhook", "yes"}:
         add("webhook_url", "Fulfillment needs a webhook. What https webhook URL should the subscription use?", True)
         add("health_check_url", "What healthCheckUrl should the webhook subscription use?", True)
+    manual_move = companions_need_manual_move(list(facts.get("companions") or []))
+    if manual_move and not cim_arb_ack_answered(answers):
+        named = " and ".join(manual_move)
+        add(
+            "cim_arb_manual_move_ack",
+            f"Inventory detected {named}. Acknowledge that a manual per-merchant move of existing "
+            "profile/subscription data is required before `check_replacement` can pass. "
+            "This guide does not invent those steps. Answer yes to acknowledge.",
+            True,
+        )
     return questions
 
 

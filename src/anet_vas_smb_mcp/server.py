@@ -24,6 +24,7 @@ from anet_vas_smb_mcp.tools import (
     InventoryToolHandler,
     LiveApiToolHandler,
     MigrationToolHandler,
+    SupervisedToolHandler,
 )
 from anet_vas_smb_mcp.utils.constants import EnvNames, PathConstants
 from anet_vas_smb_mcp.utils.path_utils import ensure_app_directories, get_logs_dir
@@ -39,6 +40,7 @@ migration_handler = MigrationToolHandler()
 blueprint_handler = BlueprintToolHandler()
 coverage_handler = CoverageToolHandler()
 inventory_handler = InventoryToolHandler()
+supervised_handler = SupervisedToolHandler(inventory_handler)
 live_handler = LiveApiToolHandler()
 
 
@@ -200,7 +202,8 @@ def inventory_anet_integration(files: str, hint: str = "") -> str:
     """Identify an Authorize.Net integration from source excerpts.
 
     Pass files as a JSON list of path and excerpt. Do not pass .dev.vars, .env, or .p12 paths.
-    The server does not open a folder and does not call the network.
+    Prefer gather_anet_excerpts when the client has a local path or public GitHub URL; that tool
+    still feeds this same excerpt inventory path.
     Returns the detected product, detected companions from code signals, evidence, checkout facts, and open questions.
     A folder name or a client hint is not enough to name a companion. Demo material stays outside the catalog.
 
@@ -209,6 +212,22 @@ def inventory_anet_integration(files: str, hint: str = "") -> str:
         hint: Optional product name the client already suspects.
     """
     return inventory_handler.inventory_anet_integration(files=files, hint=hint)
+
+
+@mcp.tool()
+def gather_anet_excerpts(source: str, hint: str = "", max_files: int = 40) -> str:
+    """Gather text excerpts from a local path or public GitHub URL, then inventory them.
+
+    Secret paths stay refused. Private repos are not cloned with stored credentials.
+    Ask-and-wait rules still apply. Merchant values are not assumed from samples.
+    This tool does not send a payment.
+
+    Args:
+        source: Local filesystem path or public github.com / raw.githubusercontent.com URL.
+        hint: Optional product name the client already suspects.
+        max_files: Cap on usable text files (max 40).
+    """
+    return supervised_handler.gather_anet_excerpts(source=source, hint=hint, max_files=max_files)
 
 
 @mcp.tool()
@@ -247,6 +266,36 @@ def draft_migration_plan(
 
 
 @mcp.tool()
+def propose_file_writes(
+    proposals: str,
+    answers: str = "",
+    files: str = "",
+    mode: str = "dry_run",
+    root: str = "",
+) -> str:
+    """Propose replacement file writes after required answers are present.
+
+    Default mode is dry_run. Apply requires answers.write_confirm=yes and an existing root.
+    Never auto-writes the merchant tree. Secret paths stay refused. Merchant values are not
+    invented. CIM/ARB migration files are not invented. This tool does not send a payment.
+
+    Args:
+        proposals: JSON list of objects with path and content.
+        answers: JSON object of answered inventory questions, including write_confirm for apply.
+        files: Optional source excerpts used to judge required answers.
+        mode: dry_run (default) or apply.
+        root: Existing destination directory required only for apply.
+    """
+    return supervised_handler.propose_file_writes(
+        proposals=proposals,
+        answers=answers,
+        files=files,
+        mode=mode,
+        root=root,
+    )
+
+
+@mcp.tool()
 def check_replacement(
     files: str,
     answers: str = "",
@@ -259,6 +308,8 @@ def check_replacement(
     Pass the inventoried product, or the same excerpts inventory_anet_integration used.
     Unified Checkout session checks run only when that destination is Unified Checkout.
     Payment follow-on checks run only when the destination uses the payment path.
+    When source excerpts show CIM or ARB, answers.cim_arb_manual_move_ack must be yes before
+    this check can pass. The reply warns only and does not invent the manual steps.
     HTTP Signature stays refused. A sample, a usual option, or silence is not a merchant value.
     The words "no dual run" are not a flag. A remaining Authorize.Net payment path beside
     the VAS path is a flag. This tool does not rewrite the folder and does not send a payment.
@@ -276,6 +327,32 @@ def check_replacement(
         product=product,
         source_files=source_files,
         destination=destination,
+    )
+
+
+@mcp.tool()
+def get_compile_test_commands(
+    language: str = "",
+    files: str = "",
+    answers: str = "",
+    product: str = "",
+) -> str:
+    """Return language-aware compile and test commands with expected outcomes.
+
+    Commands only. This MCP does not run merchant compile or test and does not send a payment.
+    No crypto or signing recipes.
+
+    Args:
+        language: Implementation language, when found or answered.
+        files: Optional inventory excerpts that show one language.
+        answers: Optional JSON answers that include language or environment.
+        product: Optional inventoried product label for context.
+    """
+    return supervised_handler.get_compile_test_commands(
+        language=language,
+        files=files,
+        answers=answers,
+        product=product,
     )
 
 

@@ -19,6 +19,7 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
     CoverageToolHandler,
     InventoryToolHandler,
     MigrationToolHandler,
+    SupervisedToolHandler,
 )
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog  # noqa: E402
 from anet_vas_smb_mcp.utils.constants import ApiHosts  # noqa: E402
@@ -39,6 +40,7 @@ def main() -> int:
     b = BlueprintToolHandler()
     c = CoverageToolHandler()
     inv = InventoryToolHandler()
+    supervised = SupervisedToolHandler(inv)
     results: list[dict] = []
 
     def check(name: str, ok: bool, detail: str) -> None:
@@ -79,8 +81,11 @@ def main() -> int:
         "get_response_code_guide",
         "get_guidance_identity",
         "inventory_anet_integration",
+        "gather_anet_excerpts",
         "draft_migration_plan",
+        "propose_file_writes",
         "check_replacement",
+        "get_compile_test_commands",
     ]
     missing_tools = [name for name in required_tools if name not in tool_names]
     check(
@@ -685,8 +690,13 @@ def main() -> int:
         "JWT only" in identity
         and "shared_secret" in identity
         and "check_replacement" in identity
+        and "propose_file_writes" in identity
+        and "get_compile_test_commands" in identity
+        and "gather_anet_excerpts" in identity
         and "get_catalog_endpoint" in identity
         and catalog_before_sample
+        and required_line.index("`propose_file_writes`") < required_line.index("`check_replacement`")
+        and required_line.index("`check_replacement`") < required_line.index("`get_compile_test_commands`")
         and "September 2026" not in identity
         and "September 2026" not in overview
         and "JWT only" in overview
@@ -928,6 +938,58 @@ def main() -> int:
         "Remaining Authorize.Net payment path is still beside the VAS path." in leftover
         and "4111111111111111" not in leftover,
         leftover[:200],
+    )
+
+    cim_source = json.dumps(
+        [
+            {
+                "path": "profiles.py",
+                "excerpt": (
+                    "createTransactionRequest AUTH_CAPTURE amount 4.50 "
+                    "https://apitest.authorize.net/xml/v1/request.api createCustomerProfileRequest"
+                ),
+            }
+        ]
+    )
+    cim_blocked = inv.check_replacement(
+        files=json.dumps(
+            [
+                {
+                    "path": "charge.js",
+                    "excerpt": "POST https://apitest.visaacceptance.com/pts/v2/payments processingInformation.capture true amount 4.50. There is no dual run.",
+                }
+            ]
+        ),
+        product="AIM",
+        source_files=cim_source,
+        answers=json.dumps({"amount": "4.50"}),
+    )
+    check(
+        "check_replacement:cim_arb_ack_required",
+        "Pass: `no`" in cim_blocked
+        and "CIM/ARB manual-move acknowledgment is unanswered" in cim_blocked
+        and "does not invent those steps" in cim_blocked,
+        cim_blocked[:200],
+    )
+    compile_cmds = supervised.get_compile_test_commands(language="python")
+    check(
+        "get_compile_test_commands:python",
+        "python -m compileall" in compile_cmds
+        and "does not run merchant compile or test" in compile_cmds
+        and "does not send a payment" in compile_cmds
+        and "DECLINED" in compile_cmds
+        and "openssl" not in compile_cmds.lower(),
+        compile_cmds[:200],
+    )
+    propose_open = supervised.propose_file_writes(
+        proposals=json.dumps([{"path": "session.js", "content": "const x = 1;\n"}]),
+        files=cim_source,
+        mode="dry_run",
+    )
+    check(
+        "propose_file_writes:requires_answers",
+        "Propose writes refused" in propose_open and "Required answers are still open" in propose_open,
+        propose_open[:200],
     )
 
     uc_endpoint = c.get_catalog_endpoint("POST /uc/v1/sessions")
