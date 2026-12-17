@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Added `examples/sim-unified-checkout-demo/`, a sandbox Authorize.Net SIM Worker the guidance MCP can read. Deploy and MCP steps are in that folder’s `RUNBOOK.md`. The Worker does not send a payment until sandbox secrets are set.
+- Added `examples/sim-unified-checkout-demo/`, a sandbox Authorize.Net SIM Worker the guidance MCP can read. `RUNBOOK.md` now runs the demo locally first, then uses a Cloudflare tunnel or Worker only when Unified Checkout needs an `https` origin. The Worker does not send a payment until sandbox secrets are set.
 - Direct eCheck debit uses POST `/pts/v2/payments` on the locked VAS hosts. The path is cited from the Cybersource-path debit page. VAS-branded debit pages supply the fields. Cybersource hosts are not copied.
 - Authorize.Net webhook management lists the printed Sandbox URL and the composed Production URL `POST https://api.authorize.net/rest/v1/webhooks`, labeled as the live host plus the printed Sandbox path.
 - Authorize.Net `responseCode` 4 stays unpaired as an API crosswalk. Held-for-review labels are described separately: Authorize.Net Held for Review, Payment Center Held for Review, and `AUTHORIZED_PENDING_REVIEW` with `payments.authorization.status.reviewed`.

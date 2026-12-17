@@ -1,76 +1,55 @@
-# Run the SIM demo, the MCP, and the Cloudflare deploy
+# End-to-end local demo and test
 
-This folder is the SIM source the guidance MCP reads. GitHub holds the source. Cloudflare Workers Builds deploys it. The MCP runs in Cursor. It drafts the Unified Checkout replacement. It does not deploy, and it does not send the charge.
+Run this folder on the local machine. Complete the SIM sandbox sale, scan the folder with the guidance MCP, write the Unified Checkout replacement, test it on the VAS SMB sandbox, and record the result.
+
+A Cloudflare tunnel or a deployed `workers.dev` Worker is a testing aid when Unified Checkout needs a public `https` origin. GitHub publish comes after the local test works.
 
 Sandbox only. No production keys. No production charges.
 
-## What GitHub and Cloudflare can orchestrate
+## Where each piece runs
 
-| Step | Who does it |
+| Piece | Where it runs |
 | --- | --- |
-| Hold the SIM source and the later replacement | GitHub |
-| Deploy on push | Cloudflare Workers Builds |
-| Sign the SIM fingerprint and later the Unified Checkout session | The Worker, using secrets stored on the Worker |
-| Read this folder and draft the replacement | Cursor with `anet-vas-smb-mcp` |
-| Complete the hosted payment form | A person in the browser |
-| Confirm the sale | Authorize.Net sandbox merchant interface, then `https://cte.acceptance.visa.com/` |
+| SIM page and fingerprint signing | Local `wrangler dev` |
+| MCP scan and replacement code | Local Codex, Claude, Grok, or Cursor |
+| Unified Checkout page | Local Worker, with an `https` origin |
+| Optional `https` helper | Cloudflare Quick Tunnel, or this Worker on `workers.dev` |
+| Sandbox payments | Authorize.Net sandbox and VAS SMB sandbox |
+| Portal proof | Authorize.Net sandbox merchant interface, then `https://cte.acceptance.visa.com/` |
 
-Cloudflare and GitHub can deploy both checkouts. They do not run the MCP, and they do not click the payment form. After the MCP notes exist, an agent can write the replacement, push it, and Workers Builds can deploy it.
+Unified Checkout `targetOrigins` must contain `https` and match the page origin. `http://localhost` is not a valid Unified Checkout origin.
 
-Worker name in the Cloudflare dashboard must match `sim-unified-checkout-demo` in `wrangler.jsonc`.
+## 1. Prepare the local machine
 
-## 1. Put this folder on GitHub
+1. Install the guidance MCP from `docs/run-and-test.md`.
+2. Connect `anet-vas-smb-mcp` in the chosen client. The server command is the local venv Python: `.venv\Scripts\python.exe -m anet_vas_smb_mcp.server start`.
+3. Copy `.dev.vars.example` to `.dev.vars`.
+4. Add the Authorize.Net sandbox API Login ID and the sandbox Signature Key. The Signature Key is the hex string from **API Credentials & Keys**. Do not commit `.dev.vars`.
+5. From this folder, run `npm install` and `npm test`.
+6. Start `npx wrangler dev`.
+7. Open `/api/health`. Pass: `secretsConfigured` is `true`.
 
-From the guidance repo root, after this branch is on GitHub:
+Do not paste secret values into chat, the pull request, or the repository.
 
-1. Create a new empty GitHub repository, for example `apt-sim-unified-checkout-demo`.
-2. Copy this folder into that repository root, or keep it here and point Workers Builds at `examples/sim-unified-checkout-demo`.
-3. Do not copy `.dev.vars`, `.env`, or any signature key.
+## 2. Run the SIM sandbox sale
 
-A separate repository is the cleaner demo home. The folder can also stay in this repository if Workers Builds uses that root directory.
+1. Open the local page.
+2. Choose **Continue to sandbox payment form**.
+3. Complete the Authorize.Net hosted form with sandbox test payment data from the official testing material. Do not use a real card.
+4. Confirm the approval in the Authorize.Net sandbox merchant interface.
 
-## 2. Connect Cloudflare
+The form posts to `https://test.authorize.net/gateway/transact.dll`. If Authorize.Net returns response code 99, generate a new form and check that the Signature Key is the current sandbox hex key.
 
-1. In the Cloudflare dashboard, open **Workers & Pages**.
-2. Create a Worker, or import the GitHub repository.
-3. Set the Worker name to `sim-unified-checkout-demo`.
-4. If the Worker lives in this repository, set the Workers Builds root directory to `examples/sim-unified-checkout-demo`.
-5. Build command can stay empty. Deploy command is `npx wrangler deploy`.
-6. Production branch is `main`.
+## 3. Scan this folder and build the replacement
 
-Workers Builds needs `package.json` to install Wrangler. The first deploy can succeed before secrets exist. `/api/health` then reports `secretsConfigured: false`, and `/api/sim-checkout` returns 503.
+Open the guidance repo and this folder in Codex, Claude, Grok, or Cursor. Ask the assistant to read these files and call the MCP tools:
 
-## 3. Add sandbox secrets
+- `src/index.js`
+- `src/fingerprint.js`
+- `public/index.html`
+- `wrangler.jsonc`
 
-In the Worker, open **Settings**, then **Variables & Secrets**. Add these as secrets:
-
-- `ANET_API_LOGIN_ID` — Authorize.Net sandbox API Login ID
-- `ANET_SIGNATURE_KEY` — Authorize.Net sandbox Signature Key, the hex string from **API Credentials & Keys**
-
-The SIM fingerprint uses the Signature Key. It does not send the transaction key on this hosted form.
-
-For local `npx wrangler dev`, copy `.dev.vars.example` to `.dev.vars` and fill the same two names. Do not commit `.dev.vars`.
-
-Do not paste those values into chat, the pull request, or the repository.
-
-## 4. Run the SIM sale
-
-1. Open the Worker `https` URL.
-2. Confirm `/api/health` shows `secretsConfigured: true` and the sandbox gateway.
-3. Choose **Continue to sandbox payment form**.
-4. Complete the Authorize.Net hosted form with sandbox test payment data from the official testing material. Do not use a real card.
-5. Confirm the approval in the Authorize.Net sandbox merchant interface.
-
-The fingerprint expires. If Authorize.Net returns response code 99, generate a new form and check that the Signature Key is the current sandbox hex key.
-
-## 5. Run the MCP against this folder
-
-The MCP is local. Open two things in Cursor:
-
-1. The guidance repo `apt-anet-to-vas-smb-api`, with `anet-vas-smb-mcp` turned on. Install steps are in `docs/run-and-test.md`.
-2. This SIM folder, so the assistant can read `src/index.js`, `src/fingerprint.js`, `public/index.html`, and `wrangler.jsonc`.
-
-In the guidance Cursor chat, ask the assistant to read the SIM folder and call the tools in this order:
+Tool order:
 
 1. `map_anet_concept` with `SIM`
 2. `get_field_map` with `SIM`
@@ -82,64 +61,57 @@ In the guidance Cursor chat, ask the assistant to read the SIM folder and call t
 8. `draft_integration_blueprint` with style `hosted`, environment `sandbox`, auth mode `shared_secret`, focus `payments`, path mode `modify_existing`
 9. `suggest_code_changes` with style `hosted`, auth mode `shared_secret`, language `node`, current stack `sim`, path mode `modify_existing`
 
-Pass checks:
+Save the output as `mcp-replacement-notes.md`. Then have the same client write the Unified Checkout replacement from those notes. The MCP does not rewrite this folder by itself. Do not paste secrets into the notes.
 
-- SIM maps to Unified Checkout or Flex. Unified Checkout is the demo destination.
-- The field map retires `x_login`, the Signature Key fingerprint, `x_fp_hash`, `x_fp_sequence`, `x_fp_timestamp`, and the SIM form post.
-- The sandbox Unified Checkout session call is `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
-- `targetOrigins` uses the Worker `https` URL.
-- JWT is required. HTTP Signature is out.
-- Optional request and response MLE is treated as required.
-
-Save the tool output in this folder as `mcp-replacement-notes.md`. That file is the handoff for the replacement build. Do not paste secrets into it.
-
-A prompt you can paste:
+Prompt:
 
 ```text
-Read examples/sim-unified-checkout-demo. It is a sandbox Authorize.Net SIM Worker.
+Read this SIM folder. It is a sandbox Authorize.Net SIM Worker.
 Call the anet-vas-smb-mcp tools in the required order and map this SIM checkout to Unified Checkout on VAS SMB Sandbox.
 Use JWT shared secret. Keep hosts separated. Do not invent endpoints.
-Write the replacement notes to examples/sim-unified-checkout-demo/mcp-replacement-notes.md.
+Write the replacement notes to mcp-replacement-notes.md.
+Then build the Unified Checkout replacement in this folder from those notes.
 Do not send a payment.
 ```
 
-If the SIM folder was copied to its own repository, change the path in that prompt.
+Pass checks:
 
-## 6. Build the Unified Checkout replacement
+- SIM maps to Unified Checkout.
+- The field map retires the SIM login, Signature Key fingerprint, `x_fp_hash`, `x_fp_sequence`, `x_fp_timestamp`, and the SIM form post.
+- The sandbox session call is `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
+- JWT is required. HTTP Signature is out.
+- Optional request and response MLE is treated as required.
 
-Do this after the MCP notes exist. The replacement stays on the same Worker and the same GitHub repository.
+## 4. Give Unified Checkout an `https` origin
 
-The notes should say to:
+Use the first option that works for the recording.
 
-- Remove the SIM form post to `https://test.authorize.net/gateway/transact.dll`.
-- Add a server route that creates a Unified Checkout session with `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
-- Sign that call with JWT. This demo uses the shared secret key pair.
-- Apply the guide MLE rule before the first session call.
-- Load the client library returned by the session. Initialize `VAS.UnifiedCheckout` with the capture context.
-- Let Unified Checkout collect the card. The server sends the sale after the token returns.
-- Use an `https` origin that matches the Worker URL.
+1. Start `npx wrangler dev --local-protocol https`. The browser may show a certificate warning.
+2. If that warning is a problem, keep the Worker local and open a tunnel: `npx wrangler dev --tunnel`, or press `t` while `wrangler dev` is running. Use the printed `https://....trycloudflare.com` URL. Create a new Unified Checkout session if the tunnel restarts.
+3. If the recording needs a stable public URL, deploy this Worker to `workers.dev`, set the sandbox secrets on that Worker, and use that origin. Redeploy after the replacement is written.
 
-VAS sandbox secrets for that later Worker, set the same way as the SIM secrets:
+The session `targetOrigins` value must be the exact `https` origin used in the browser.
 
-- VAS merchant id
-- Shared secret key id
-- Shared secret
-- MLE material the sandbox merchant requires
+## 5. Test Unified Checkout
 
-Exact secret names come from the MCP notes and the chosen JWT form. Do not invent a production host.
+1. Add the VAS sandbox merchant id, shared secret key pair, and MLE material to `.dev.vars` for a local run, or to Worker secrets if the page is served from the deployed Worker.
+2. Create the session with `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
+3. Complete one sandbox approval and one sandbox decline with official sandbox test payment data.
+4. Judge each reply with `get_response_code_guide`.
+5. Confirm both results at `https://cte.acceptance.visa.com/`.
 
-After the replacement is committed and pushed, Workers Builds deploys it. Then:
+## 6. Record the demo
 
-1. Open the same Worker URL.
-2. Complete one Unified Checkout sandbox approval and one decline.
-3. Confirm both in `https://cte.acceptance.visa.com/`.
+Record the SIM sale, the Authorize.Net sandbox portal, the MCP tool calls, the Unified Checkout sale on the `https` origin, and the VAS SMB sandbox portal. Keep secret files out of the recording.
 
-## 7. What stays manual
+## 7. Publish after the local test works
 
-- Creating the sandbox accounts
-- Entering Worker secrets
-- Clicking through the hosted payment form
-- Reading the two merchant portals
-- The 15-minute executive walkthrough
+1. Push this folder to GitHub.
+2. Connect the repository to Cloudflare Workers Builds.
+3. Set the Worker name to `sim-unified-checkout-demo`.
+4. If this folder stays in the guidance repository, set the Workers Builds root directory to `examples/sim-unified-checkout-demo`.
+5. Deploy command: `npx wrangler deploy`.
+6. Add the sandbox secrets on the Worker.
+7. Confirm the deployed `https` URL runs the same checkout that already passed locally.
 
-No live SIM sale has been sent from this folder yet. Send one only after the Worker URL is up and the sandbox secrets are set.
+Keep this Worker separate from any Worker that serves Authorize.Net production traffic.
