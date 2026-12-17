@@ -15,7 +15,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `list_blueprints` | Curated hosted/custom blueprints |
 | `draft_integration_blueprint` | Markdown blueprint for a style/env/auth/focus |
 | `suggest_code_changes` | File-level change suggestions |
-| `get_environment_guide` | Sandbox/CAS vs production |
+| `get_environment_guide` | ANET XML hosts and VAS sandbox/CAS vs production |
 | `get_integration_style_guide` | Hosted vs custom |
 | `list_vas_smb_apis` | Curated API catalog |
 | `map_anet_concept` | SIM/DPM/AIM/… → VAS with the same mapping depth as the table |
@@ -41,7 +41,9 @@ Required assistant order: `map_anet_concept` → `get_field_map` → `get_integr
 | Relay Response | Unified Checkout or Flex and/or Webhooks |
 | Silent Post | Webhooks |
 
-Each locked path also returns: when to pick UC vs Flex (and when Webhooks are required with Relay Response); ANET pieces that go away; replacements; JWT and HTTP Signature notes; sandbox/CAS (`apitest.visaacceptance.com`) vs production; hosted vs custom code-change hints; and a reminder not to duplicate `@visaacceptance/mcp` for Invoicing / Pay by Link.
+Each locked path also returns: when to pick UC vs Flex (and when Webhooks are required with Relay Response); ANET pieces that go away; replacements; JWT and HTTP Signature notes; VAS sandbox/CAS (`https://apitest.visaacceptance.com`) vs VAS production (`https://api.visaacceptance.com`); hosted vs custom code-change hints; and a reminder not to duplicate `@visaacceptance/mcp` for Invoicing / Pay by Link.
+
+ANET XML hosts stay separate: production `https://api.authorize.net/xml/v1/request.api`, sandbox `https://apitest.authorize.net/xml/v1/request.api`. The prefix `apitest` is shared and is not a VAS-only alias.
 
 ## Run and test
 
@@ -84,7 +86,8 @@ Open this repo root in Cursor → **Customize → MCPs** → enable **`anet-vas-
 
 ## Environments & styles
 
-- **Sandbox/CAS** and **production/live** hosts via `VAS_SMB_RUN_ENVIRONMENT`
+- **VAS CAS/sandbox** (`https://apitest.visaacceptance.com`) and **VAS production** (`https://api.visaacceptance.com`) via `VAS_SMB_RUN_ENVIRONMENT`
+- **ANET sandbox** (`https://apitest.authorize.net/xml/v1/request.api`) and **ANET production** (`https://api.authorize.net/xml/v1/request.api`) for dual-run XML only
 - **Hosted** (UC / Microform / Pay by Link / Invoicing) and **custom** (direct REST)
 
 ## Auth

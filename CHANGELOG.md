@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Separated Authorize.Net XML hosts from VAS SMB hosts. ANET production is `https://api.authorize.net/xml/v1/request.api`; ANET sandbox is `https://apitest.authorize.net/xml/v1/request.api`. VAS CAS stays `https://apitest.visaacceptance.com`; VAS production stays `https://api.visaacceptance.com`.
+- `get_environment_guide` returns both systems. The alias `apitest` is shared, not VAS-only.
+- Tests fail if an ANET host is a visaacceptance.com URL or a VAS host is an authorize.net URL.
 - Added `docs/run-and-test.md` with Windows steps to install, wire Cursor MCP, smoke tools, run tests, and use the AIM CAS example.
 - Linked that guide from README. Packaging and release stay unpublished.
 

@@ -7,6 +7,7 @@ from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
+from anet_vas_smb_mcp.utils.constants import ApiHosts
 
 
 class CoverageToolHandler:
@@ -62,13 +63,13 @@ class CoverageToolHandler:
         if not hits:
             known = [str(row.get("id")) for row in flows]
             return errors.unknown_topic(flow, known)
-        host = (catalog.get("hosts") or {}).get("production" if env == "production" else "sandbox")
+        host = _vas_host(catalog, env)
         hostname = str(host).replace("https://", "")
         env_label = "production" if env == "production" else "sandbox/CAS"
         lines = [
             f"# Integration flow ({env})",
             "",
-            f"- Host: `{host}`",
+            f"- VAS host: `{host}`",
             "- Guidance only. This MCP does not execute live charges.",
             "",
         ]
@@ -109,14 +110,14 @@ class CoverageToolHandler:
         if hit is None:
             known = [str(row.get("id")) for row in samples]
             return errors.unknown_topic(sample_id, known)
-        host = (catalog.get("hosts") or {}).get("production" if env == "production" else "sandbox")
+        host = _vas_host(catalog, env)
         hostname = str(host).replace("https://", "")
         env_label = "production" if env == "production" else "sandbox/CAS"
         lines = [
             f"# API sample: {hit.get('title')}",
             "",
             f"- Sample id: `{hit.get('id')}`",
-            f"- Environment: `{env}` — `{host}`",
+            f"- Environment: `{env}` — VAS host `{host}`",
             f"- `{hit.get('method')} {host}{hit.get('path')}`",
             "- Placeholders only. No secrets. Guidance MCP does not send this request.",
             "",
@@ -202,11 +203,11 @@ class CoverageToolHandler:
         if not hits:
             known = [str(row.get("id")) for row in rows] + ["overview"]
             return errors.unknown_topic(symptom, known)
-        host = (catalog.get("hosts") or {}).get("production" if env == "production" else "sandbox")
+        host = _vas_host(catalog, env)
         lines = [
             "# Integration troubleshooting",
             "",
-            f"- Environment: `{env}` — `{host}`",
+            f"- Environment: `{env}` — VAS host `{host}`",
             f"- Auth mode in scope: `{auth_key}`",
             "- Guidance only. No live API calls and no secret values.",
             "",
@@ -260,8 +261,8 @@ def _render_http_signature_impl(item: dict[str, Any]) -> list[str]:
         f"- Algorithm: `{item.get('algorithm')}`",
         f"- Clock skew: {item.get('clock_skew')}",
         f"- Secret handling: {item.get('secret')}",
-        f"- Sandbox/CAS host header: `{hosts.get('sandbox')}`",
-        f"- Production host header: `{hosts.get('production')}`",
+        f"- VAS sandbox/CAS host header: `{hosts.get('sandbox')}`",
+        f"- VAS production host header: `{hosts.get('production')}`",
         "- Common 401 causes:",
     ]
     for cause in item.get("common_401") or []:
@@ -280,8 +281,8 @@ def _render_jwt_impl(item: dict[str, Any]) -> list[str]:
         f"- Digest: {item.get('digest')}",
         f"- Clock skew: {item.get('clock_skew')}",
         f"- Legacy note: {item.get('legacy_note')}",
-        f"- Sandbox/CAS: `{hosts.get('sandbox')}`",
-        f"- Production: `{hosts.get('production')}`",
+        f"- VAS sandbox/CAS: `{hosts.get('sandbox')}`",
+        f"- VAS production: `{hosts.get('production')}`",
         "- Common 401 causes:",
     ]
     for cause in item.get("common_401") or []:
@@ -302,8 +303,8 @@ def _render_env_text(
         .replace("{hostname}", hostname)
         .replace("{env_label}", env_label)
     )
-    sandbox_host = "https://apitest.visaacceptance.com"
-    production_host = "https://api.visaacceptance.com"
+    sandbox_host = ApiHosts.VAS_CAS
+    production_host = ApiHosts.VAS_PRODUCTION
     if env == "production":
         rendered = rendered.replace(sandbox_host, production_host)
         rendered = rendered.replace("apitest.visaacceptance.com", "api.visaacceptance.com")
@@ -313,9 +314,16 @@ def _render_env_text(
     return rendered
 
 
+def _vas_host(catalog: dict[str, Any], env: str) -> str:
+    hosts = catalog.get("hosts") or {}
+    if env == "production":
+        return str(hosts.get("vas_production") or hosts.get("production") or ApiHosts.VAS_PRODUCTION)
+    return str(hosts.get("vas_cas") or hosts.get("sandbox") or ApiHosts.VAS_CAS)
+
+
 def _normalize_env(environment: str) -> str | None:
     key = environment.strip().lower() or "sandbox"
-    if key in {"sandbox", "cas", "test", "apitest"}:
+    if key in {"sandbox", "cas", "test"}:
         return "sandbox"
     if key in {"production", "live", "prod"}:
         return "production"

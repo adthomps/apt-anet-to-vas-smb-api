@@ -24,6 +24,7 @@ from anet_vas_smb_mcp.utils.catalog import (  # noqa: E402
     load_api_catalog,
     load_guidance_catalog,
 )
+from anet_vas_smb_mcp.utils.constants import ApiHosts  # noqa: E402
 
 REQUIRED_TOOLS = (
     "get_field_map",
@@ -267,6 +268,104 @@ class GuidanceMcpTests(unittest.TestCase):
         for symptom, needle in cases:
             out = self.coverage.troubleshoot_integration(symptom, "sandbox", "both")
             self.assertIn(needle.lower(), out.lower(), symptom)
+
+    def test_anet_and_vas_hosts_stay_on_their_systems(self) -> None:
+        api_hosts = self.catalog.get("hosts") or {}
+        anet = api_hosts.get("anet") or {}
+        vas = api_hosts.get("vas") or {}
+        guidance_hosts = self.guidance.get("hosts") or {}
+
+        self.assertEqual(anet.get("production"), ApiHosts.ANET_PRODUCTION)
+        self.assertEqual(anet.get("sandbox"), ApiHosts.ANET_SANDBOX)
+        self.assertEqual(vas.get("cas"), ApiHosts.VAS_CAS)
+        self.assertEqual(vas.get("sandbox"), ApiHosts.VAS_CAS)
+        self.assertEqual(vas.get("production"), ApiHosts.VAS_PRODUCTION)
+        self.assertEqual(guidance_hosts.get("anet_production"), ApiHosts.ANET_PRODUCTION)
+        self.assertEqual(guidance_hosts.get("anet_sandbox"), ApiHosts.ANET_SANDBOX)
+        self.assertEqual(guidance_hosts.get("vas_cas"), ApiHosts.VAS_CAS)
+        self.assertEqual(guidance_hosts.get("vas_production"), ApiHosts.VAS_PRODUCTION)
+
+        for label, host in (
+            ("anet_production", str(anet.get("production") or "")),
+            ("anet_sandbox", str(anet.get("sandbox") or "")),
+            ("guidance_anet_production", str(guidance_hosts.get("anet_production") or "")),
+            ("guidance_anet_sandbox", str(guidance_hosts.get("anet_sandbox") or "")),
+        ):
+            self.assertIn("authorize.net", host, label)
+            self.assertNotIn("visaacceptance.com", host, label)
+            self.assertNotIn("cybersource.com", host, label)
+        for label, host in (
+            ("vas_cas", str(vas.get("cas") or "")),
+            ("vas_production", str(vas.get("production") or "")),
+            ("guidance_vas_cas", str(guidance_hosts.get("vas_cas") or "")),
+            ("guidance_vas_production", str(guidance_hosts.get("vas_production") or "")),
+            ("guidance_sandbox", str(guidance_hosts.get("sandbox") or "")),
+            ("guidance_production", str(guidance_hosts.get("production") or "")),
+        ):
+            self.assertIn("visaacceptance.com", host, label)
+            self.assertNotIn("authorize.net", host, label)
+
+        sandbox_env = next(
+            row for row in (self.catalog.get("environments") or []) if row.get("id") == "sandbox"
+        )
+        self.assertNotIn("apitest", [str(a).lower() for a in (sandbox_env.get("aliases") or [])])
+
+        overview = self.blueprint.get_environment_guide("overview")
+        for host in (
+            ApiHosts.ANET_PRODUCTION,
+            ApiHosts.ANET_SANDBOX,
+            ApiHosts.VAS_CAS,
+            ApiHosts.VAS_PRODUCTION,
+        ):
+            self.assertIn(host, overview)
+
+        apitest = self.blueprint.get_environment_guide("apitest")
+        self.assertIn(ApiHosts.ANET_SANDBOX, apitest)
+        self.assertIn(ApiHosts.VAS_CAS, apitest)
+
+        anet_sandbox = self.blueprint.get_environment_guide("anet_sandbox")
+        self.assertIn(ApiHosts.ANET_SANDBOX, anet_sandbox)
+        self.assertNotIn("visaacceptance.com", anet_sandbox)
+        self.assertNotIn("cybersource.com", anet_sandbox)
+        anet_production = self.blueprint.get_environment_guide("anet_production")
+        self.assertIn(ApiHosts.ANET_PRODUCTION, anet_production)
+        self.assertNotIn("visaacceptance.com", anet_production)
+        self.assertNotIn("cybersource.com", anet_production)
+
+        vas_cas = self.blueprint.get_environment_guide("cas")
+        self.assertIn(ApiHosts.VAS_CAS, vas_cas)
+        self.assertNotIn("authorize.net", vas_cas)
+        vas_prod = self.blueprint.get_environment_guide("production")
+        self.assertIn(ApiHosts.VAS_PRODUCTION, vas_prod)
+        self.assertNotIn("authorize.net", vas_prod)
+
+        aim = self.migration.map_anet_concept("AIM")
+        self.assertIn(ApiHosts.ANET_PRODUCTION, aim)
+        self.assertIn(ApiHosts.ANET_SANDBOX, aim)
+        self.assertIn(ApiHosts.VAS_CAS, aim)
+        self.assertIn(ApiHosts.VAS_PRODUCTION, aim)
+        table = self.migration.get_product_mapping_table()
+        self.assertIn(ApiHosts.ANET_PRODUCTION, table)
+        self.assertIn(ApiHosts.ANET_SANDBOX, table)
+        self.assertIn(ApiHosts.VAS_CAS, table)
+        self.assertIn(ApiHosts.VAS_PRODUCTION, table)
+
+        flow = self.coverage.get_integration_flow("aim", "sandbox")
+        self.assertIn(ApiHosts.VAS_CAS, flow)
+        self.assertNotIn("authorize.net", flow)
+        flow_prod = self.coverage.get_integration_flow("aim", "production")
+        self.assertIn(ApiHosts.VAS_PRODUCTION, flow_prod)
+        self.assertNotIn("authorize.net", flow_prod)
+
+        sample = self.coverage.get_api_sample("payment_sale", "sandbox")
+        self.assertIn(ApiHosts.VAS_CAS, sample)
+        self.assertNotIn("authorize.net", sample)
+        sample_prod = self.coverage.get_api_sample("payment_sale", "production")
+        self.assertIn(ApiHosts.VAS_PRODUCTION, sample_prod)
+        self.assertNotIn("authorize.net", sample_prod)
+
+        unknown_alias = self.coverage.get_integration_flow("aim", "apitest")
+        self.assertIn("Unknown", unknown_alias)
 
     def test_samples_use_placeholders_only(self) -> None:
         samples = self.guidance.get("samples") or []

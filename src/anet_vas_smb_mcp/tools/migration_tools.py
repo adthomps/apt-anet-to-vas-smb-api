@@ -281,7 +281,7 @@ import os
 merchant_id = os.environ["VAS_SMB_MERCHANT_ID"]
 api_key_id = os.environ["VAS_SMB_API_KEY_ID"]
 secret_key = os.environ["VAS_SMB_SECRET_KEY"]  # http_signature mode
-base_url = os.environ.get("VAS_SMB_RUN_ENVIRONMENT", "https://apitest.visaacceptance.com")
+base_url = os.environ.get("VAS_SMB_RUN_ENVIRONMENT", "https://apitest.visaacceptance.com")  # VAS CAS host
 
 body = {
     "clientReferenceInformation": {
@@ -331,13 +331,18 @@ def _environment_switch_template() -> str:
     return """### environment_switch
 
 ```bash
-# Sandbox / CAS
+# VAS sandbox / CAS
 export VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com
 # use sandbox MID + REST keys
 
-# Production / live
+# VAS production / live
 export VAS_SMB_RUN_ENVIRONMENT=https://api.visaacceptance.com
 # use production MID + REST keys (never the sandbox secret/P12)
+
+# Authorize.Net XML hosts stay separate during dual-run:
+# ANET sandbox:    https://apitest.authorize.net/xml/v1/request.api
+# ANET production: https://api.authorize.net/xml/v1/request.api
+# Do not point VAS REST at an Authorize.Net host, and do not point ANET XML at a VAS host.
 ```
 
 Keep two secret sets. Dual-run in sandbox until capture/refund/void/reporting parity is verified.

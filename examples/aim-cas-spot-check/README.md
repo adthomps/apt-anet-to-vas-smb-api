@@ -3,9 +3,11 @@
 Guidance walkthrough for Adam’s sandbox/CAS check of the locked AIM path.
 
 - Locked mapping: **AIM, ANET API (XML/JSON/SOAP) → Direct custom API REST**
-- Environment: **sandbox/CAS only**
-- Host: `https://apitest.visaacceptance.com`
+- Environment: **VAS sandbox/CAS only**
+- VAS CAS host: `https://apitest.visaacceptance.com`
 - HTTP Signature host header: `apitest.visaacceptance.com`
+- Authorize.Net sandbox XML host (retired dual-run side): `https://apitest.authorize.net/xml/v1/request.api`
+- Do not treat `apitest` as belonging to only one system.
 - This example does **not** send a live request. The gate script refuses a POST until Adam later says to send one.
 
 Do not mix another host into this walkthrough.

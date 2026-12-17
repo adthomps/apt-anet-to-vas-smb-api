@@ -43,7 +43,7 @@ Always call tools in this order. Do not draft code changes from memory.
 ## Guidance
 
 1. Support **both** auth modes; prefer JWT for greenfield; HTTP Signature OK for fast POC with a JWT plan.
-2. Cover **sandbox/CAS** (`https://apitest.visaacceptance.com`) and **production** (`https://api.visaacceptance.com`).
+2. Cover **VAS CAS/sandbox** (`https://apitest.visaacceptance.com`) and **VAS production** (`https://api.visaacceptance.com`). Dual-run ANET XML stays on `https://apitest.authorize.net/xml/v1/request.api` (sandbox) and `https://api.authorize.net/xml/v1/request.api` (production). Do not treat `apitest` as a VAS-only alias.
 3. Cover **hosted + custom**.
 4. Pay by Link and Invoicing live execution stays on `@visaacceptance/mcp`. This MCP only drafts those moves.
 5. Never invent credentials; use env placeholders only.

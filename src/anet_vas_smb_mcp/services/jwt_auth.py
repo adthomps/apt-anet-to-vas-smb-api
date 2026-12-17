@@ -27,7 +27,7 @@ def jwt_code_change_suggestions(language: str = "python") -> str:
 1. Replace ANET `API Login ID` / `Transaction Key` config with env:
    - `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, `VAS_SMB_P12_PATH`, `VAS_SMB_P12_PASSWORD`
 2. Add a small `createAuthHeaders(method, path, body)` helper that builds the JWT Authorization header from the P12 (use official REST SDK if available).
-3. Point base URL at sandbox first (`VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com`), then swap host + keys for production.
+3. Point the VAS base URL at CAS first (`VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com`), then swap host + keys for VAS production `https://api.visaacceptance.com`. Do not use an Authorize.Net host for VAS JWT calls.
 4. Keep card data out of logs; prefer hosted capture (UC/Microform) when PCI scope must shrink.
 """.strip()
 
