@@ -17,9 +17,11 @@ from typing import Optional
 from mcp.server.fastmcp import FastMCP
 
 from anet_vas_smb_mcp.prompts import guidance
+from anet_vas_smb_mcp.prompts.guidance import WORKFLOW_PROMPT
 from anet_vas_smb_mcp.tools import (
     BlueprintToolHandler,
     CoverageToolHandler,
+    InventoryToolHandler,
     LiveApiToolHandler,
     MigrationToolHandler,
 )
@@ -31,10 +33,11 @@ logger = logging.getLogger(__name__)
 BASE_DIR: Optional[Path] = None
 LOGGING_ENABLED: bool = False
 
-mcp = FastMCP("anet-vas-smb-mcp")
+mcp = FastMCP("anet-vas-smb-mcp", instructions=WORKFLOW_PROMPT)
 migration_handler = MigrationToolHandler()
 blueprint_handler = BlueprintToolHandler()
 coverage_handler = CoverageToolHandler()
+inventory_handler = InventoryToolHandler()
 live_handler = LiveApiToolHandler()
 
 
@@ -61,7 +64,7 @@ def _configure_logging(enabled: bool, base_dir: Optional[Path]) -> None:
 def get_integration_overview() -> str:
     """Return an ANET → VAS SMB integration overview, environments, styles, and workflow.
 
-    Use this first when drafting a migration or new VAS SMB integration blueprint.
+    Call get_guidance_identity first, then inventory_anet_integration. This overview does not replace that order.
     """
     return migration_handler.get_integration_overview()
 
@@ -93,10 +96,11 @@ def draft_integration_blueprint(
     focus: str = "payments",
     blueprint_id: str = "",
     path_mode: str = "modify_existing",
+    answers: str = "",
 ) -> str:
     """Draft a markdown blueprint/guide for modifying or building a VAS SMB integration.
 
-    Call after map_anet_concept / get_field_map / get_integration_flow.
+    Call after inventory, the open questions, and draft_migration_plan.
     Covers hosted or custom style, Sandbox or Production, JWT, and modify-existing
     vs build-new including Sandbox-then-Production cutover.
 
@@ -115,6 +119,7 @@ def draft_integration_blueprint(
         focus=focus,
         blueprint_id=blueprint_id,
         path_mode=path_mode,
+        answers=answers,
     )
 
 
@@ -126,10 +131,11 @@ def suggest_code_changes(
     language: str = "python",
     current_stack: str = "anet_xml",
     path_mode: str = "modify_existing",
+    answers: str = "",
 ) -> str:
     """Return concrete code-change suggestions for ANET → VAS SMB (what to change in the repo).
 
-    Call after map_anet_concept and draft_integration_blueprint.
+    Call after draft_migration_plan. A SIM request returns the Unified Checkout change only.
 
     Args:
         style: hosted | custom
@@ -146,6 +152,7 @@ def suggest_code_changes(
         language=language,
         current_stack=current_stack,
         path_mode=path_mode,
+        answers=answers,
     )
 
 
@@ -167,6 +174,81 @@ def get_integration_style_guide(style: str = "overview") -> str:
         style: overview | hosted | custom
     """
     return blueprint_handler.get_integration_style_guide(style=style)
+
+
+@mcp.tool()
+def get_guidance_identity() -> str:
+    """Identify this guidance server before a scan continues.
+
+    Returns the package version, the JWT-only auth paragraph, and the required tools.
+    Quote this reply. If it is stale, stop and reload the MCP.
+    """
+    return inventory_handler.get_guidance_identity()
+
+
+@mcp.tool()
+def inventory_anet_integration(files: str, hint: str = "") -> str:
+    """Identify an Authorize.Net integration from source excerpts.
+
+    Pass files as a JSON list of path and excerpt. Do not pass .dev.vars, .env, or .p12 paths.
+    The server does not open a folder and does not call the network.
+    Returns the detected product, evidence, checkout facts, and open questions.
+
+    Args:
+        files: JSON list of objects with path and excerpt.
+        hint: Optional product name the client already suspects.
+    """
+    return inventory_handler.inventory_anet_integration(files=files, hint=hint)
+
+
+@mcp.tool()
+def draft_migration_plan(
+    files: str = "",
+    environment: str = "",
+    jwt_form: str = "",
+    language: str = "",
+    path_mode: str = "modify_existing",
+    answers: str = "",
+    destination: str = "",
+) -> str:
+    """Return the scoped build plan from inventory findings and user answers.
+
+    Unanswered choices stay open. Sample values are not answers.
+    HTTP Signature is refused.
+
+    Args:
+        files: Same JSON excerpts passed to inventory_anet_integration.
+        environment: sandbox or production, when answered or found.
+        jwt_form: p12, shared_secret, or rest_sdk, when the user chose one.
+        language: Implementation language, when found or answered.
+        path_mode: modify_existing or build_new.
+        answers: JSON object of question ids to answers.
+        destination: Confirmed destination, when the user chose it.
+    """
+    return inventory_handler.draft_migration_plan(
+        files=files,
+        environment=environment,
+        jwt_form=jwt_form,
+        language=language,
+        path_mode=path_mode,
+        answers=answers,
+        destination=destination,
+    )
+
+
+@mcp.tool()
+def check_replacement(files: str, answers: str = "") -> str:
+    """Compare replacement excerpts with the inventory and the answers.
+
+    Flags dropped sale type, changed amount, HTTP Signature, missing session fields,
+    missing MLE shapes, missing receipt or cancel routes, and a remaining Authorize.Net form post.
+    This tool does not rewrite the folder and does not send a payment.
+
+    Args:
+        files: JSON list of replacement path and excerpt.
+        answers: JSON object of the answers the replacement was supposed to use.
+    """
+    return inventory_handler.check_replacement(files=files, answers=answers)
 
 
 @mcp.tool()
@@ -228,7 +310,8 @@ def get_migration_checklist(path_mode: str = "modify_existing") -> str:
 def get_code_template(template_type: str = "basic_payment", language: str = "python") -> str:
     """Return a placeholder code/template sketch (env names only — never invent secrets).
 
-    Templates: basic_payment | jwt_auth | partner_solution_id | environment_switch.
+    Templates: basic_payment | jwt_auth | uc_session | uc_browser | payment_token | partner_solution_id | environment_switch.
+    A SIM coding start uses uc_session, not basic_payment.
 
     Args:
         template_type: Which template to return.
@@ -326,11 +409,11 @@ def get_response_code_guide(status: str = "", reason: str = "") -> str:
 
 @mcp.prompt()
 def anet_to_vas_workflow(focus: str = "SIM", path_mode: str = "modify_existing") -> str:
-    """Force the map → field map → flow → blueprint → code-change workflow."""
+    """Force the identity → inventory → questions → plan → coding-start workflow."""
     return (
         guidance.WORKFLOW_PROMPT
         + f"\n\nCurrent focus: `{focus}`. Path mode: `{path_mode}`.\n"
-        "Start with map_anet_concept for that focus."
+        "Start with get_guidance_identity, then inventory_anet_integration."
     )
 
 

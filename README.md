@@ -6,10 +6,14 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 
 **Primary product:** guidance — not live transaction execution. There is no dual run.
 
-## What it does (0.4.0 prototype)
+## What it does (0.5.0 prototype)
 
 | Tool | Purpose |
 |------|---------|
+| `get_guidance_identity` | Package version, JWT-only auth paragraph, and required tools. Quote this before a scan continues |
+| `inventory_anet_integration` | Identify the Authorize.Net product from excerpts and list open questions |
+| `draft_migration_plan` | Scoped build plan from inventory findings and user answers |
+| `check_replacement` | Compare replacement excerpts with the inventory and the answers |
 | `get_integration_overview` | Platform briefing + workflow |
 | `get_product_mapping_table` | Locked destinations plus products that follow the current integration |
 | `list_blueprints` | Curated hosted/custom blueprints |
@@ -30,7 +34,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_code_template` | Placeholder sketches (env names only) |
 | `check_credential_status` | Optional env presence helper |
 
-Required assistant order: `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_api_sample` → `draft_integration_blueprint` → `suggest_code_changes`. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence.
+Required assistant order: `get_guidance_identity` → `inventory_anet_integration` → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_api_sample` → ask open questions → `draft_migration_plan` → `get_code_template` → `suggest_code_changes` → `check_replacement`. `get_migration_checklist` is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. Leave one `anet-vas-smb-mcp` server connected.
 
 ### Locked product mappings
 

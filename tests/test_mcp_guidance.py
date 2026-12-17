@@ -13,9 +13,11 @@ if str(SRC) not in sys.path:
 
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
 from anet_vas_smb_mcp.services.jwt_auth import jwt_code_change_suggestions  # noqa: E402
+from anet_vas_smb_mcp.prompts.guidance import WORKFLOW_PROMPT  # noqa: E402
 from anet_vas_smb_mcp.tools import (  # noqa: E402
     BlueprintToolHandler,
     CoverageToolHandler,
+    InventoryToolHandler,
     MigrationToolHandler,
 )
 from anet_vas_smb_mcp.utils.catalog import (  # noqa: E402
@@ -37,6 +39,10 @@ REQUIRED_TOOLS = (
     "get_migration_checklist",
     "get_host_inventory",
     "get_response_code_guide",
+    "get_guidance_identity",
+    "inventory_anet_integration",
+    "draft_migration_plan",
+    "check_replacement",
 )
 
 LOCKED_DESTINATIONS = (
@@ -72,6 +78,7 @@ class GuidanceMcpTests(unittest.TestCase):
         cls.migration = MigrationToolHandler()
         cls.coverage = CoverageToolHandler()
         cls.blueprint = BlueprintToolHandler()
+        cls.inventory = InventoryToolHandler()
 
     def test_tool_registry(self) -> None:
         names = set(mcp._tool_manager._tools.keys())  # noqa: SLF001
@@ -479,6 +486,157 @@ class GuidanceMcpTests(unittest.TestCase):
         cim = self.coverage.get_field_map("CIM")
         self.assertIn("/tms/v2/customers/{customerTokenId}/payment-instruments", cim)
         self.assertIn("manual", cim.lower())
+
+    def test_inventory_sim_dpm_aim_and_secrets(self) -> None:
+        import json
+
+        sim_files = json.dumps(
+            [
+                {
+                    "path": "public/index.html",
+                    "excerpt": "Amount: 1.00 USD. Gateway https://test.authorize.net/gateway/transact.dll",
+                },
+                {
+                    "path": "src/index.js",
+                    "excerpt": (
+                        "x_login, x_method: \"CC\", x_type: \"AUTH_CAPTURE\", x_amount: \"1.00\", "
+                        "x_fp_sequence, x_fp_timestamp, x_fp_hash, x_relay_response: \"FALSE\", "
+                        "fingerprint. ANET_SIGNATURE_KEY=super-secret-value"
+                    ),
+                },
+            ]
+        )
+        sim = self.inventory.inventory_anet_integration(sim_files)
+        self.assertIn("Detected product: `SIM`", sim)
+        self.assertIn("1.00", sim)
+        self.assertIn("page text", sim)
+        self.assertIn("AUTH_CAPTURE", sim)
+        self.assertNotIn("super-secret-value", sim)
+        self.assertIn("redacted", sim.lower())
+        refused = self.inventory.inventory_anet_integration(
+            json.dumps([{"path": ".dev.vars", "excerpt": "ANET_SIGNATURE_KEY=nope"}])
+        )
+        self.assertIn("refused", refused.lower())
+        self.assertNotIn("nope", refused)
+        dpm = self.inventory.inventory_anet_integration(
+            json.dumps(
+                [
+                    {
+                        "path": "form.html",
+                        "excerpt": "x_card_num x_exp_date hosted form post",
+                    }
+                ]
+            )
+        )
+        self.assertIn("Detected product: `DPM`", dpm)
+        aim = self.inventory.inventory_anet_integration(
+            json.dumps(
+                [
+                    {
+                        "path": "charge.xml",
+                        "excerpt": "<createTransactionRequest><transactionType>authCaptureTransaction</transactionType></createTransactionRequest>",
+                    }
+                ]
+            )
+        )
+        self.assertIn("Detected product: `AIM`", aim)
+        plan = self.inventory.draft_migration_plan(files=sim_files)
+        self.assertIn("Replacement ready: `no`", plan)
+        self.assertIn("`jwt_form`", plan)
+        self.assertIn("`country`", plan)
+        self.assertNotIn("HTTP Signature headers", plan)
+        self.assertNotIn("v-c-date", plan)
+        answered = self.inventory.draft_migration_plan(
+            files=sim_files,
+            jwt_form="shared_secret",
+            destination="Unified Checkout",
+            answers=json.dumps(
+                {
+                    "country": "US",
+                    "locale": "en_US",
+                    "origin": "https://checkout.example",
+                    "client_version": "1.0",
+                    "receipt_url": "https://checkout.example/receipt",
+                    "cancel_url": "https://checkout.example/cancel",
+                    "add_payment_types": "no",
+                    "collect_billing": "no",
+                    "collect_shipping": "no",
+                    "collect_email": "no",
+                    "save_credentials": "no",
+                    "payer_auth": "no",
+                    "fraud": "no",
+                    "fulfillment_needs_webhook": "wait",
+                    "send_receipt_email": "no",
+                    "language": "javascript",
+                }
+            ),
+        )
+        self.assertIn("Replacement ready: `yes`", answered)
+        self.assertIn("shared secret key pair", answered)
+        self.assertIn("1.00", answered)
+        self.assertIn("POST /uc/v1/sessions", answered)
+        self.assertIn("uc_session", answered)
+
+    def test_sim_map_suggestions_templates_and_refusals(self) -> None:
+        field_map = self.coverage.get_field_map("SIM")
+        for needle in (
+            "x_fp_sequence",
+            "x_fp_timestamp",
+            "AUTH_CAPTURE",
+            "x_relay_response",
+            "x_description",
+            "x_cancel_url",
+            "JWT claim",
+        ):
+            self.assertIn(needle, field_map)
+        sim = self.blueprint.suggest_code_changes(
+            style="hosted", auth_mode="shared_secret", focus="SIM", language="node"
+        )
+        self.assertIn("Unified Checkout", sim)
+        self.assertIn("POST /uc/v1/sessions", sim)
+        self.assertIn("shared secret key pair", sim)
+        self.assertNotIn("Pay by Link", sim)
+        self.assertNotIn("Invoicing", sim)
+        simple = self.blueprint.suggest_code_changes(
+            style="hosted", auth_mode="jwt", focus="Simple Checkout"
+        )
+        self.assertIn("Pay by Link", simple)
+        blueprint = self.blueprint.draft_integration_blueprint(
+            style="hosted",
+            environment="sandbox",
+            auth_mode="shared_secret",
+            focus="SIM",
+        )
+        self.assertIn("shared_secret", blueprint)
+        self.assertIn("shared secret key pair", blueprint)
+        for tool_out in (
+            self.blueprint.draft_integration_blueprint(auth_mode="http_signature"),
+            self.blueprint.suggest_code_changes(auth_mode="http_signature"),
+            self.migration.get_code_template("http_signature"),
+            self.inventory.draft_migration_plan(jwt_form="http_signature"),
+            self.migration.get_auth_guidance("http_signature"),
+        ):
+            self.assertIn("HTTP Signature is out", tool_out)
+            self.assertNotIn("Blueprint:", tool_out)
+        template = self.migration.get_code_template("uc_session", "node")
+        self.assertIn("allowedPaymentTypes", template)
+        self.assertIn("clientVersion", template)
+        self.assertIn("https", template)
+        self.assertNotIn("v-c-date", template)
+        self.assertNotIn("HTTP Signature is out", template.replace("HTTP Signature. This guide uses JWT.", ""))
+        self.assertIn("encryptedRequest", template)
+        identity = self.inventory.get_guidance_identity()
+        self.assertIn("JWT only", identity)
+        self.assertIn("shared_secret", identity)
+        auth_line = next(line for line in identity.splitlines() if line.startswith("- Auth paragraph:"))
+        self.assertNotIn("September 2026", auth_line)
+        self.assertIn("HTTP Signature is out", auth_line)
+        self.assertTrue(WORKFLOW_PROMPT.strip().startswith("You are integrating"))
+        self.assertIn("inventory_anet_integration", WORKFLOW_PROMPT)
+        self.assertIn("Ask the open questions", WORKFLOW_PROMPT)
+        overview = self.migration.get_integration_overview()
+        self.assertNotIn("September 2026", overview)
+        self.assertIn("JWT only", overview)
 
 
 if __name__ == "__main__":
