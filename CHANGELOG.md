@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Aligned identity, workflow prompt, skill, and README so `get_catalog_endpoint` sits before `get_api_sample` in the required tool order. Unit and smoke prove that order.
 - Ask before requiring partner `solutionId`. Do not add OAuth. Coding starts keep `VAS_SMB_*` placeholders and mirror the secret store the inventory showed, or ask when the excerpts do not show it. Status and error text may stay. Do not log a capture-context JWT, complete-result JWT, PAN, or CVV. Unknown-topic replies keep the prose sentence and also return the unknown name and available names. An unknown catalog path is refused and is not invented.
 - Added one loadable router skill at `skills/anet-to-vas-migration/SKILL.md` plus destination references. MCP resources return the same text. Catalog facts stay in the tools. Skill-file packaging waits. The MCP still does not send a payment.
 - Added `get_catalog_endpoint` for required and optional properties on catalog paths this MCP already names. Replies include source stamps, the official hubs, and per-endpoint MLE applicability (Optional is required; no crypto samples). Missing merchant values stay questions. Answered PAN, CVV, account, and routing values are marked supplied and are not printed. Boarding stays refused. Unified Checkout session requests keep `allowedPaymentTypes`, `clientVersion`, country, locale, amount, currency, and https origins. eCheck notes do not assume USD or US. The MCP still does not send a payment.

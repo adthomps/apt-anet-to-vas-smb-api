@@ -124,8 +124,8 @@ Optional extra Cursor checks:
 - `get_auth_guidance` `p12`, `shared_secret`, and `rest_sdk` (setup steps for that form; SMB portals; locked hosts). `rest_sdk` with no language must ask for language.
 - `get_host_inventory` (Production and Sandbox hosts, the two VAS SMB portals, and Authorize.Net webhook management URLs)
 - `get_response_code_guide` with status `DECLINED` (held-for-review labels stay separate and unpaired; reply points at the official Sandbox test-data and response-code pages and does not paste a test-card table)
-- `get_api_sample` `uc_session` (must include `allowedPaymentTypes`, `clientVersion`, and an `https` origin)
 - `get_catalog_endpoint` `uc_session` (must list this guide's required session fields, mark `allowedPaymentTypes` and `clientVersion` as required by this guide, include the official hubs, and keep unanswered merchant values as questions)
+- `get_api_sample` `uc_session` (must include `allowedPaymentTypes`, `clientVersion`, and an `https` origin)
 
 ## 5. Local tests
 
