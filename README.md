@@ -122,6 +122,7 @@ src/anet_vas_smb_mcp/
   prompts/
   tools/                    # migration + blueprint (+ credential helper)
   services/                 # JWT guidance helpers
+examples/sim-unified-checkout-demo/   # sandbox SIM Worker the MCP can read; deploy steps in its RUNBOOK.md
 skills/
 tests/                        # stdlib unittest, no network / no secrets
 ```

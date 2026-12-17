@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "sim-unified-checkout-demo",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-16",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "DEMO_AMOUNT": "1.00",
+    "SIM_GATEWAY_URL": "https://test.authorize.net/gateway/transact.dll"
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  }
+}

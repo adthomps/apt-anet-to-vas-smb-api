@@ -1,0 +1,14 @@
+{
+  "name": "sim-unified-checkout-demo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test scripts/test-fingerprint.mjs",
+    "types": "wrangler types"
+  },
+  "devDependencies": {
+    "wrangler": "^4.175.0"
+  }
+}

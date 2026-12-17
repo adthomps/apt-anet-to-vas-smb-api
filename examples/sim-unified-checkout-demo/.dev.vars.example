@@ -1,0 +1,6 @@
+# Copy to .dev.vars for local wrangler dev. Do not commit .dev.vars.
+# Values come from the Authorize.Net sandbox Merchant Interface.
+# API Credentials: API Login ID.
+# API Credentials & Keys: New Signature Key. The Signature Key is a hex string.
+ANET_API_LOGIN_ID=""
+ANET_SIGNATURE_KEY=""
