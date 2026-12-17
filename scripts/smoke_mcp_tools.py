@@ -998,6 +998,34 @@ def main() -> int:
         webhook_endpoint[:200],
     )
 
+
+    unknown = c.get_integration_flow("not-a-flow", "sandbox")
+    check(
+        "unknown_topic:stable_shape",
+        "Unknown topic `not-a-flow`" in unknown
+        and '"unknown":"not-a-flow"' in unknown.replace(" ", "")
+        and '"available":' in unknown.replace(" ", ""),
+        unknown[:200],
+    )
+    unknown_path = c.get_api_sample("POST /invented/v9/payments", "sandbox")
+    path_payload = json.loads(unknown_path.split("```json", 1)[1].split("```", 1)[0])
+    check(
+        "unknown_catalog_path:refused",
+        "Unknown topic `POST /invented/v9/payments`" in unknown_path
+        and path_payload.get("unknown") == "POST /invented/v9/payments"
+        and "POST /uc/v1/sessions" in (path_payload.get("available") or [])
+        and "POST /invented/v9/payments" not in (path_payload.get("available") or []),
+        unknown_path[:200],
+    )
+    partner_ask = m.get_code_template("partner_solution_id")
+    check(
+        "partner_logging_secrets",
+        "Ask whether this is a partner" in partner_ask
+        and "Do not log the capture-context JWT" in partner_ask + m.get_code_template("basic_payment", language="python", answers=json.dumps({"language":"python"}))
+        and "4111111111111111" not in partner_ask,
+        partner_ask[:200],
+    )
+
     refused = b.draft_integration_blueprint(auth_mode="http_signature")
     check(
         "draft_integration_blueprint:http_signature_refused",

@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors, guidance
+from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.services.jwt_auth import (
     describe_jwt_plan,
     jwt_code_change_suggestions,
@@ -15,6 +16,7 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     JWT_FORMS,
     http_signature_refusal,
     is_http_signature,
+    replacement_constraint_lines,
     resolve_coding_language,
 )
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
@@ -461,6 +463,13 @@ class BlueprintToolHandler:
         else:
             lines.append("JWT form is unanswered. Ask before the coding start chooses P12, shared secret, or REST Client SDK.")
         lines.append(jwt_code_change_suggestions(lang, form_key))
+        lines.append("")
+        constraints = replacement_constraint_lines(files, answers)
+        if isinstance(constraints, str):
+            return constraints
+        lines.extend(["## Partner and secrets", ""])
+        lines.extend(constraints)
+        lines.append(f"- {LOGGING_RULE}")
         lines.append("")
 
         lines.extend(

@@ -435,7 +435,8 @@ def jwt_code_change_suggestions(language: str = "", jwt_form: str = "") -> str:
 4. Point the SDK at the locked Sandbox host `https://apitest.visaacceptance.com` or Production host `https://api.visaacceptance.com`. Do not use an Authorize.Net host.
 5. Treat Optional request and response MLE as required. Name `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256. Do not copy crypto samples.
 6. Do not require a hand-built auth-header helper as the coding path. Use the official client.
-7. Keep card data out of logs. Prefer Unified Checkout when the current integration is hosted capture.
+7. The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV. Prefer Unified Checkout when the current integration is hosted capture.
+8. Ask whether this is a partner or technology-partner integration when the code and the answers do not show one. Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists. OAuth stays out.
 """.strip()
 
     header_helper = (
@@ -463,8 +464,9 @@ def jwt_code_change_suggestions(language: str = "", jwt_form: str = "") -> str:
 2. {header_helper}
 3. JWT claims include `request-method`, `request-resource-path`, and `v-c-jwt-version` `2`. `exp` is Unix seconds and cannot exceed two minutes after `iat`. Digest is a JWT claim.
 4. Point the VAS base URL at Sandbox first (`VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com`), then swap host and keys for Production `https://api.visaacceptance.com`. Do not use an Authorize.Net host for VAS JWT calls.
-5. Keep card data out of logs. Prefer Unified Checkout when the current integration is hosted capture.
+5. The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV. Prefer Unified Checkout when the current integration is hosted capture.
 6. Treat Optional MLE endpoints as required. Name the shapes `encryptedRequest` and `encryptedResponse`. Do not copy crypto samples from this MCP.
+7. Ask whether this is a partner or technology-partner integration when the code and the answers do not show one. Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists. OAuth stays out.
 """.strip()
 
 

@@ -23,13 +23,14 @@ Call the tools in this order. Do not draft a replacement from memory.
 6. `get_auth_guidance` for the chosen JWT form.
 7. `get_host_inventory`.
 8. `get_response_code_guide`.
-9. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale.
-10. Ask the open questions the inventory returned, and wait.
-11. `draft_migration_plan` with those answers.
-12. `get_code_template` for the coding start.
-13. `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
-14. After the client writes the replacement, `check_replacement`.
-15. `get_migration_checklist` only before Production.
+9. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path.
+10. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale.
+11. Ask the open questions the inventory returned, and wait.
+12. `draft_migration_plan` with those answers.
+13. `get_code_template` for the coding start.
+14. `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
+15. After the client writes the replacement, `check_replacement`.
+16. `get_migration_checklist` only before Production.
 
 On a connected client, the prompt `anet_to_vas_workflow` is the callable sequence. This skill quotes that order. When the prompt order changes, this order changes with it.
 
@@ -41,9 +42,11 @@ Use only what the code shows and what the user answered. A sample, a usual optio
 
 When VAS needs a value or a capability the Authorize.Net app does not show, ask and wait. Carry what the current integration already has.
 
-When the code and the answers do not show a partner or technology-partner integration, ask. Do not add partner fields because a usual partner option exists.
+When the code and the answers do not show a partner or technology-partner integration, ask. Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists. OAuth stays out.
 
-Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed. If the excerpts do not show that store, ask.
+Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed. If the excerpts do not show that store, ask. Do not write a new secret-file layout. Do not copy `.env.example` to `.env` unless that is the store the inventory showed.
+
+The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV.
 
 ## Locks
 
