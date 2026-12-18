@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- 0.7.0 packaging: the wheel now bundles the skill (`anet_vas_smb_mcp/bundled_skills/`) next to the catalogs, so `pipx`, `uvx`, and `pip` installs serve the same skill resources without a checkout. A checkout still wins when present. The repo-level `skills/` folder stays the single source; `setup.py` copies it at build time.
+- Dropped the unused `requests` dependency. `mcp` minimum is now 1.10 (needed for elicitation). SPDX license metadata and project URLs.
+- `docs/install.md`: pipx/uvx installs from GitHub or PyPI, Cursor, Claude Desktop, and Claude Code configs, subagent and skill install, and the release steps.
+- CI workflow: tests and smoke on Ubuntu and Windows with Python 3.10 and 3.13, wheel and sdist build, `scripts/check_dist.py`, and a clean install run from outside the repo.
+- Release workflow: on a `v*` tag that matches the package version, test, build, check, and publish to PyPI through trusted publishing. Nothing publishes until a maintainer sets up the PyPI trusted publisher and pushes a tag.
 - 0.6.0: the move from Authorize.Net to VAS SMB. Router skill renamed to `skills/anet-to-vas-smb-move` (resources `skill://anet-to-vas-smb-move/...`) and worded as a move, not a migration.
 - `gather_anet_excerpts` no longer needs `source`. With none, it reads the client's workspace roots, asks the user through MCP elicitation, or returns a `needs_target` question. No scan runs until a target is confirmed. `owner/repo` and `file://` sources are accepted.
 - New `write_discovery_report` (five audiences: merchant developer, ISV developer, sales engineer, merchant owner, support) and `suggest_enhancements`.

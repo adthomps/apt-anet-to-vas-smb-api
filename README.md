@@ -2,11 +2,11 @@
 
 Local **Model Context Protocol** server that helps AI assistants **draft blueprints/guides** and **concrete code-change suggestions** for moving integrations from **Authorize.Net (ANET)** to **Visa Acceptance Solutions for SMB**.
 
-Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersource-developer-mcp): Python **FastMCP**, **stdio**, light deps (`mcp`, `requests`), env-based config (no secrets in repo).
+Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersource-developer-mcp): Python **FastMCP**, **stdio**, one dependency (`mcp`), env-based config (no secrets in repo).
 
 **Primary product:** guidance — not live transaction execution. There is no dual run.
 
-## What it does (0.6.0 prototype)
+## What it does (0.7.0)
 
 | Tool | Purpose |
 |------|---------|
@@ -42,7 +42,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 
 Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `write_discovery_report` → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_catalog_endpoint` → `get_api_sample` → ask open questions and offer `suggest_enhancements` → `draft_migration_plan` → `get_code_template` → `suggest_code_changes` → optional dry-run `propose_file_writes` → `check_replacement` → `get_compile_test_commands`. `get_migration_checklist` is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
 
-Load the router skill at `skills/anet-to-vas-smb-move/SKILL.md`. After inventory names the product, open the matching file under `skills/anet-to-vas-smb-move/references/`. A client that only has the MCP connection can read the same text from resources `skill://anet-to-vas-smb-move` and one resource per destination reference. Catalog facts stay in the tools. Skill-file packaging waits.
+Load the router skill at `skills/anet-to-vas-smb-move/SKILL.md`. After inventory names the product, open the matching file under `skills/anet-to-vas-smb-move/references/`. A client that only has the MCP connection can read the same text from resources `skill://anet-to-vas-smb-move` and one resource per destination reference. Catalog facts stay in the tools. An installed package (pipx, uvx, pip) serves the same skill text from a copy bundled into the wheel.
 
 ### The move: VAS SMB package, plugins, and cutover notices
 
@@ -90,7 +90,18 @@ Official docs:
 Step-by-step Windows guide: **[`docs/run-and-test.md`](docs/run-and-test.md)**  
 (prerequisites, editable venv, Cursor MCP reload, Cursor smoke, unittest/smoke, AIM Sandbox placeholders, expected pass/fail, what is not published yet).
 
-## Quick start (light POC)
+## Install
+
+Install the command once and point any MCP client at it. Full steps, client configs (Cursor, Claude Desktop, Claude Code), and the release process: **[`docs/install.md`](docs/install.md)**.
+
+```bash
+pipx install git+https://github.com/adthomps/apt-anet-to-vas-smb-api
+anet-vas-smb-mcp --help
+```
+
+After the first PyPI release: `pipx install anet-vas-smb-mcp` or `uvx anet-vas-smb-mcp start`.
+
+## Quick start from a checkout
 
 ```powershell
 cd "C:\Users\sanch\Documents\Github-New\APT ANET to VAS SMB MCP API"

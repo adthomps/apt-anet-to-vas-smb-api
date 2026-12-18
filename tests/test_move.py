@@ -233,5 +233,22 @@ class LegacyRefundPathTests(unittest.TestCase):
         self.assertIn("Remaining Authorize.Net payment path", out)
 
 
+class PackagingTests(unittest.TestCase):
+    def test_build_bundles_skills(self) -> None:
+        pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertIn("bundled_skills/**/*.md", pyproject)
+        self.assertNotIn("requests", pyproject)
+        self.assertIn("recursive-include skills *.md", (ROOT / "MANIFEST.in").read_text(encoding="utf-8"))
+        self.assertIn("bundled_skills", (ROOT / "setup.py").read_text(encoding="utf-8"))
+
+    def test_version_matches(self) -> None:
+        import re
+
+        from anet_vas_smb_mcp import __version__
+
+        pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        self.assertEqual(re.search(r'^version = "([^"]+)"', pyproject, re.M).group(1), __version__)
+
+
 if __name__ == "__main__":
     unittest.main()
