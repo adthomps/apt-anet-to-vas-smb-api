@@ -170,6 +170,28 @@ class SupervisedToolHandler:
         lines.extend(["", "## Inventory from gathered excerpts", "", inventory])
         return "\n".join(lines)
 
+    def collect_excerpts(self, source: str, max_files: int = MAX_GATHER_FILES) -> tuple[str, dict[str, Any]]:
+        """Return (files JSON, meta) for a local path or public GitHub URL, or (error text, meta)."""
+        raw = (source or "").strip()
+        limit = max(1, min(int(max_files or MAX_GATHER_FILES), MAX_GATHER_FILES))
+        if _looks_like_url(raw):
+            items, meta = _gather_github(raw, limit)
+        else:
+            items, meta = _gather_local(Path(raw).expanduser(), limit)
+        if isinstance(items, str):
+            meta["error"] = True
+            return items, meta
+        usable = [item for item in items if not item.get("refused")]
+        meta["refused"] = [item.get("path") for item in items if item.get("refused")]
+        if not usable:
+            meta["error"] = True
+            return "No usable source excerpts were gathered from that path or URL.", meta
+        files_json = json.dumps(
+            [{"path": item["path"], "excerpt": item["excerpt"]} for item in usable],
+            ensure_ascii=True,
+        )
+        return files_json, meta
+
     def propose_file_writes(
         self,
         proposals: str,

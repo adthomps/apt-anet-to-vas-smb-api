@@ -57,7 +57,7 @@ User-level config on this Surface may also live at `%USERPROFILE%\.cursor\mcp.js
 
 Leave one `anet-vas-smb-mcp` server connected. A user-level copy can answer while this checkout is current.
 
-Load `skills/anet-to-vas-migration/SKILL.md` when the request is an Authorize.Net to VAS SMB move. After inventory names the product, open the matching destination reference. A connected client can also read MCP resources `skill://anet-to-vas-migration` and the destination-reference resources. Those resources return the same text as the files. Catalog facts stay in the tools.
+Load `skills/anet-to-vas-smb-move/SKILL.md` when the request is an Authorize.Net to VAS SMB move. After inventory names the product, open the matching destination reference. A connected client can also read MCP resources `skill://anet-to-vas-smb-move` and the destination-reference resources. Those resources return the same text as the files. Catalog facts stay in the tools.
 
 Call `get_guidance_identity` first. Quote the auth paragraph. It must say JWT only and that HTTP Signature is out. `shared_secret` is a JWT form. If the paragraph mentions September 2026, or says HTTP Signature is fine for a sandbox proof of concept, stop and reload the MCP.
 

@@ -1,0 +1,17 @@
+<html>
+<head><script src="https://jstest.authorize.net/v1/Accept.js"></script></head>
+<body>
+<form id="pay">
+  <input name="cardNumber" />
+  <button type="button" onclick="sendPaymentDataToAnet()">Pay</button>
+</form>
+<script>
+function sendPaymentDataToAnet() {
+  var secureData = { authData: { clientKey: window.CLIENT_KEY, apiLoginID: window.LOGIN_ID }, cardData: {} };
+  Accept.dispatchData(secureData, function (response) {
+    fetch('/pay', { method: 'POST', body: JSON.stringify(response.opaqueData) });
+  });
+}
+</script>
+</body>
+</html>

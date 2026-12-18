@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- 0.6.0: the move from Authorize.Net to VAS SMB. Router skill renamed to `skills/anet-to-vas-smb-move` (resources `skill://anet-to-vas-smb-move/...`) and worded as a move, not a migration.
+- `gather_anet_excerpts` no longer needs `source`. With none, it reads the client's workspace roots, asks the user through MCP elicitation, or returns a `needs_target` question. No scan runs until a target is confirmed. `owner/repo` and `file://` sources are accepted.
+- New `write_discovery_report` (five audiences: merchant developer, ISV developer, sales engineer, merchant owner, support) and `suggest_enhancements`.
+- New `config/move_catalog.json`: the VAS SMB package confirmed by Adam, platform plugin replacements (Adobe Commerce, OpenCart, PrestaShop, Shopify, WooCommerce, NetSuite; QuickBooks and Sage coming soon), enhancement rules, and audiences.
+- Inventory adds Platform plugins, VAS SMB package fit, Move notices (stored-card data transfer, Authorize.Net refunds after cutover), and Enhancement opportunities.
+- AIM detection also reads `x_tran_key`, the SOAP endpoint, and Authorize.Net SDK imports. Accept.js wins over DPM when card fields feed `Accept.dispatchData` and no fingerprint shows.
+- `check_replacement` accepts an Authorize.Net refund/void-only path when `anet_legacy_refund_path` is answered yes. Any new Authorize.Net charge is still flagged.
+- New skill references: `platform-plugins.md`, `enhancements.md`, `cutover.md`. New `.claude/agents/` subagents. New `tests/test_move.py` with fixtures under `tests/fixtures/`.
 - Supervised migration surfaces: `gather_anet_excerpts` (local path or public GitHub URL into the excerpt inventory path), `propose_file_writes` (dry-run default; opt-in apply only after required answers and `write_confirm`), CIM/ARB acknowledgment required before `check_replacement` can pass, and `get_compile_test_commands` (commands and expected outcomes only). Secret paths stay refused. No merchant-value invention. No CIM/ARB migration-file invention. No payment send. No full unattended autonomy. Packaging stays last.
 - Aligned identity, workflow prompt, skill, and README so `get_catalog_endpoint` sits before `get_api_sample` in the required tool order. Unit and smoke prove that order.
 - Ask before requiring partner `solutionId`. Do not add OAuth. Coding starts keep `VAS_SMB_*` placeholders and mirror the secret store the inventory showed, or ask when the excerpts do not show it. Status and error text may stay. Do not log a capture-context JWT, complete-result JWT, PAN, or CVV. Unknown-topic replies keep the prose sentence and also return the unknown name and available names. An unknown catalog path is refused and is not invented.

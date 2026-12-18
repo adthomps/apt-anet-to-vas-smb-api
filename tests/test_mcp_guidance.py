@@ -1564,7 +1564,7 @@ class GuidanceMcpTests(unittest.TestCase):
 
     def test_router_skill_and_mcp_resources(self) -> None:
         folder = skill_dir()
-        self.assertEqual(folder, ROOT / "skills" / "anet-to-vas-migration")
+        self.assertEqual(folder, ROOT / "skills" / "anet-to-vas-smb-move")
         self.assertTrue((folder / "SKILL.md").is_file())
         self.assertFalse((ROOT / "skills" / "SKILL.md").exists())
         self.assertFalse((folder / "migration-skills.md").exists())
@@ -1573,7 +1573,7 @@ class GuidanceMcpTests(unittest.TestCase):
 
         skill = read_skill_text()
         self.assertTrue(skill.startswith("---\n"))
-        self.assertIn("name: anet-to-vas-migration", skill)
+        self.assertIn("name: anet-to-vas-smb-move", skill)
         for needle in (
             "Authorize.Net",
             "ANET",
@@ -1676,7 +1676,7 @@ class GuidanceMcpTests(unittest.TestCase):
             return out
 
         resources = asyncio.run(_read_resources())
-        self.assertEqual(resources["skill://anet-to-vas-migration"], skill)
+        self.assertEqual(resources["skill://anet-to-vas-smb-move"], skill)
 
         package_data = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         self.assertIn('anet_vas_smb_mcp = ["config/*.json", "static/templates/**/*"]', package_data)

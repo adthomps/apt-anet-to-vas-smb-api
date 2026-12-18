@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 from typing import Optional
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import Context, FastMCP
 
 from anet_vas_smb_mcp.prompts import guidance
 from anet_vas_smb_mcp.prompts.guidance import WORKFLOW_PROMPT
@@ -24,10 +24,17 @@ from anet_vas_smb_mcp.tools import (
     InventoryToolHandler,
     LiveApiToolHandler,
     MigrationToolHandler,
+    MoveToolHandler,
     SupervisedToolHandler,
 )
 from anet_vas_smb_mcp.utils.constants import EnvNames, PathConstants
 from anet_vas_smb_mcp.utils.path_utils import ensure_app_directories, get_logs_dir
+from anet_vas_smb_mcp.utils.target import (
+    context_providers,
+    needs_target_reply,
+    resolve_target,
+    target_line,
+)
 from anet_vas_smb_mcp.utils.skill_files import SKILL_RESOURCE_URIS, resource_text
 
 logger = logging.getLogger(__name__)
@@ -42,6 +49,7 @@ coverage_handler = CoverageToolHandler()
 inventory_handler = InventoryToolHandler()
 supervised_handler = SupervisedToolHandler(inventory_handler)
 live_handler = LiveApiToolHandler()
+move_handler = MoveToolHandler()
 
 
 def _configure_logging(enabled: bool, base_dir: Optional[Path]) -> None:
@@ -215,19 +223,81 @@ def inventory_anet_integration(files: str, hint: str = "") -> str:
 
 
 @mcp.tool()
-def gather_anet_excerpts(source: str, hint: str = "", max_files: int = 40) -> str:
+async def gather_anet_excerpts(source: str = "", hint: str = "", max_files: int = 40, ctx: Context | None = None) -> str:
     """Gather text excerpts from a local path or public GitHub URL, then inventory them.
+
+    `source` is optional. When the request names no folder or repository, the server checks the
+    client's workspace roots and asks the user (MCP elicitation) to confirm or name one. A client
+    without those features gets a `needs_target` reply with the exact question to ask the user.
+    No scan runs until a target is confirmed. The server never guesses a target.
 
     Secret paths stay refused. Private repos are not cloned with stored credentials.
     Ask-and-wait rules still apply. Merchant values are not assumed from samples.
     This tool does not send a payment.
 
     Args:
-        source: Local filesystem path or public github.com / raw.githubusercontent.com URL.
+        source: Local folder path, public github.com / raw.githubusercontent.com URL, or owner/repo. Optional.
         hint: Optional product name the client already suspects.
         max_files: Cap on usable text files (max 40).
     """
-    return supervised_handler.gather_anet_excerpts(source=source, hint=hint, max_files=max_files)
+    roots, elicitor = context_providers(ctx)
+    resolution = await resolve_target(source, roots, elicitor)
+    if not resolution.resolved:
+        return needs_target_reply(resolution, "gather_anet_excerpts")
+    reply = supervised_handler.gather_anet_excerpts(source=resolution.source, hint=hint, max_files=max_files)
+    return target_line(resolution) + "\n\n" + reply
+
+
+@mcp.tool()
+async def write_discovery_report(
+    files: str = "",
+    source: str = "",
+    audience: str = "merchant_developer",
+    hint: str = "",
+    max_files: int = 40,
+    ctx: Context | None = None,
+) -> str:
+    """Write ANET_DISCOVERY.md content for the move from Authorize.Net to VAS SMB.
+
+    Pass `files` (excerpts) or `source` (local path or public GitHub URL). With neither, the
+    server resolves the target the same way as `gather_anet_excerpts` and asks the user rather
+    than guessing. The report covers the current integration, companions, platform plugin
+    swaps, VAS SMB package fit, stored-card and refund notices, optional enhancements, and
+    open questions, shaped for one audience.
+
+    Args:
+        files: JSON list of path and excerpt. Optional when source is given.
+        source: Local folder path, GitHub URL, or owner/repo. Optional.
+        audience: merchant_developer, isv_developer, sales_engineer, merchant_owner, or support.
+        hint: Optional product name the client already suspects.
+        max_files: Cap on usable text files when gathering (max 40).
+    """
+    target = ""
+    if not files.strip():
+        roots, elicitor = context_providers(ctx)
+        resolution = await resolve_target(source, roots, elicitor)
+        if not resolution.resolved:
+            return needs_target_reply(resolution, "write_discovery_report")
+        files, meta = supervised_handler.collect_excerpts(resolution.source, max_files)
+        if meta.get("error"):
+            return files
+        target = resolution.source
+    return move_handler.write_discovery_report(files=files, audience=audience, hint=hint, target=target)
+
+
+@mcp.tool()
+def suggest_enhancements(files: str = "", product: str = "", companions: str = "") -> str:
+    """List optional VAS SMB enhancements the merchant does not use on Authorize.Net today.
+
+    Each item names the VAS SMB capability, a rough effort (none, config, code), and what it
+    improves. Enhancements stay optional and separate from the core move.
+
+    Args:
+        files: JSON list of path and excerpt. Optional when product is given.
+        product: Current Authorize.Net integration, for example SIM, AIM, or Accept.js.
+        companions: Comma-separated companions, for example CIM,ARB.
+    """
+    return move_handler.suggest_enhancements(files=files, product=product, companions=companions)
 
 
 @mcp.tool()
@@ -570,24 +640,33 @@ def get_response_code_guide(status: str = "", reason: str = "") -> str:
 def _register_skill_resources() -> None:
     """Expose the router skill and destination references as MCP resources."""
     descriptions = {
-        "skill://anet-to-vas-migration": (
-            "Router skill for an Authorize.Net to VAS SMB migration. "
-            "Same text as skills/anet-to-vas-migration/SKILL.md."
+        "skill://anet-to-vas-smb-move": (
+            "Router skill for an Authorize.Net to VAS SMB move. "
+            "Same text as skills/anet-to-vas-smb-move/SKILL.md."
         ),
-        "skill://anet-to-vas-migration/references/hosted-checkout": (
+        "skill://anet-to-vas-smb-move/references/hosted-checkout": (
             "Hosted-checkout procedure after inventory. Same text as the matching skill reference."
         ),
-        "skill://anet-to-vas-migration/references/direct-api": (
+        "skill://anet-to-vas-smb-move/references/direct-api": (
             "Direct API procedure after inventory. Same text as the matching skill reference."
         ),
-        "skill://anet-to-vas-migration/references/webhooks": (
+        "skill://anet-to-vas-smb-move/references/webhooks": (
             "Webhook procedure after inventory. Same text as the matching skill reference."
         ),
-        "skill://anet-to-vas-migration/references/companions": (
+        "skill://anet-to-vas-smb-move/references/companions": (
             "Companion procedure after inventory names a companion. Same text as the matching skill reference."
         ),
-        "skill://anet-to-vas-migration/references/pointer-products": (
+        "skill://anet-to-vas-smb-move/references/pointer-products": (
             "Pay by Link and Invoicing pointer procedure. Same text as the matching skill reference."
+        ),
+        "skill://anet-to-vas-smb-move/references/platform-plugins": (
+            "Platform plugin swap procedure. Same text as the matching skill reference."
+        ),
+        "skill://anet-to-vas-smb-move/references/enhancements": (
+            "Optional VAS SMB enhancements procedure. Same text as the matching skill reference."
+        ),
+        "skill://anet-to-vas-smb-move/references/cutover": (
+            "Stored-card transfer, Authorize.Net refund path, and retirement notices. Same text as the matching skill reference."
         ),
     }
     for uri in SKILL_RESOURCE_URIS:

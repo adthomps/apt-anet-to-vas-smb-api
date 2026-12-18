@@ -86,6 +86,8 @@ def main() -> int:
         "propose_file_writes",
         "check_replacement",
         "get_compile_test_commands",
+        "write_discovery_report",
+        "suggest_enhancements",
     ]
     missing_tools = [name for name in required_tools if name not in tool_names]
     check(
@@ -105,9 +107,9 @@ def main() -> int:
     skill = read_skill_text()
     check(
         "router_skill_loadable",
-        folder == ROOT / "skills" / "anet-to-vas-migration"
+        folder == ROOT / "skills" / "anet-to-vas-smb-move"
         and (folder / "SKILL.md").is_file()
-        and "name: anet-to-vas-migration" in skill
+        and "name: anet-to-vas-smb-move" in skill
         and "get_guidance_identity" in skill
         and "inventory_anet_integration" in skill
         and "check_replacement" in skill

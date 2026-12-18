@@ -63,3 +63,11 @@ def looks_like_catalog_endpoint(topic: str) -> bool:
     return text.startswith("/") or upper.startswith(
         ("GET /", "POST /", "PUT /", "PATCH /", "DELETE /")
     )
+
+
+@lru_cache(maxsize=1)
+def load_move_catalog() -> dict[str, Any]:
+    """VAS SMB package, platform plugin replacements, enhancements, and audiences."""
+    package = "anet_vas_smb_mcp.config"
+    with resources.files(package).joinpath("move_catalog.json").open("r", encoding="utf-8") as handle:
+        return json.load(handle)

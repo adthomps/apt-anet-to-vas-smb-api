@@ -386,6 +386,9 @@ class InventoryToolHandler:
                 lines.append(f"- `{host}`")
         else:
             lines.append("- (none shown)")
+        from anet_vas_smb_mcp.tools.move_tools import move_sections  # local import: move_tools imports this module
+
+        lines.extend(move_sections(facts, product, companions))
         lines.extend(["", "## Open questions", ""])
         if questions:
             for question in questions:
@@ -644,8 +647,20 @@ class InventoryToolHandler:
             flags.append("Authorize.Net form post or SIM fingerprint is still present.")
         if _has_silent_post(lowered):
             flags.append("Authorize.Net Silent Post is still present.")
+        legacy_refund_note = ""
         if _has_vas_path(lowered) and _has_anet_payment_path(lowered):
-            flags.append("Remaining Authorize.Net payment path is still beside the VAS path.")
+            if _is_legacy_refund_only(lowered) and _legacy_refund_answered(answer_map):
+                legacy_refund_note = (
+                    "Authorize.Net refund/void-only path kept for payments taken before cutover "
+                    "(`anet_legacy_refund_path` answered). Retire it when the refund window for the "
+                    "last Authorize.Net payment closes. This is not a dual run."
+                )
+            else:
+                flags.append(
+                    "Remaining Authorize.Net payment path is still beside the VAS path. "
+                    "If it only refunds or voids payments taken on Authorize.Net before cutover, "
+                    "answer `anet_legacy_refund_path` yes and keep only refundTransaction/voidTransaction there."
+                )
 
         if kind == "uc":
             for field in ("allowedpaymenttypes", "clientversion"):
@@ -727,9 +742,14 @@ class InventoryToolHandler:
                     "- Acknowledgment: unanswered. Set `answers.cim_arb_manual_move_ack` to `yes` after the user acknowledges. "
                     "`check_replacement` cannot pass until then."
                 )
+            lines.append(
+                "- The code and system changes for TMS and Subscriptions stay in scope. Only the existing stored data waits on the transfer."
+            )
         else:
             lines.append("- No CIM or ARB companion signals were detected in the source excerpts.")
         lines.append("")
+        if legacy_refund_note:
+            lines.extend(["## Authorize.Net follow-on path", "", f"- {legacy_refund_note}", ""])
         if flags:
             lines.append("## Flags")
             lines.append("")
@@ -1057,11 +1077,18 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
             missing.append(f"SIM signal missing: {name}")
     sim = all(sim_bits.values())
     dpm = bool(facts.get("card_inputs"))
+    accept_js = bool(re.search(r"Accept\.js|opaqueData", blob))
     if dpm:
         evidence.append("DPM signal present: card fields on the merchant page")
-    accept_js = bool(re.search(r"Accept\.js|opaqueData", blob))
     accept_hosted = bool(re.search(r"accept\.authorize\.net/payment/payment|test\.authorize\.net/payment/payment|Accept Hosted", blob, re.I))
-    aim = bool(re.search(r"createTransactionRequest", blob))
+    aim = bool(
+        re.search(
+            r"createTransactionRequest|\bx_tran_key\b|api\.authorize\.net/soap|apitest\.authorize\.net/soap"
+            r"|from\s+authorizenet\s+import|require\(\s*['\"]authorizenet['\"]\s*\)|net\.authorize\.api"
+            r"|AuthorizeNet\.Api|authorizenet/authorizenet|AuthorizeNet::API",
+            blob,
+        )
+    )
     simple = bool(re.search(r"buy now|simple checkout|payment button|\bQR\b", blob, re.I))
     invoicing = bool(re.search(r"\binvoice", blob, re.I))
     silent = bool(re.search(r"silent post|x_silent_post", blob, re.I))
@@ -1069,6 +1096,9 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     if sim and dpm:
         evidence.append("SIM and DPM signals are both present. Card-field evidence decides DPM.")
         return "DPM", evidence, missing
+    if dpm and accept_js and not sim and "x_fp_hash" not in fields:
+        evidence.append("Accept.js signal present: card fields feed Accept.dispatchData, not a DPM post")
+        return "Accept.js", evidence, []
     if dpm and not sim:
         return "DPM", evidence, []
     if sim:
@@ -1080,7 +1110,7 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
         evidence.append("Accept.js signal present")
         return "Accept.js", evidence, []
     if aim:
-        evidence.append("AIM signal present: createTransactionRequest")
+        evidence.append("AIM signal present: createTransactionRequest, x_tran_key, SOAP endpoint, or an Authorize.Net SDK import")
         return "AIM", evidence, []
     if simple:
         evidence.append("Simple Checkout signal present")
@@ -1328,6 +1358,40 @@ def _has_vas_path(lowered: str) -> bool:
             "/microform/v2/",
         )
     )
+
+
+ANET_NEW_PAYMENT_TYPES = (
+    "authcapturetransaction",
+    "authonlytransaction",
+    "captureonlytransaction",
+    "priorauthcapturetransaction",
+    "transact.dll",
+    "x_fp_hash",
+    "accept.authorize.net/payment",
+    "js.authorize.net/v1/accept",
+    "jstest.authorize.net",
+    "x_relay_url",
+    "createcustomerprofilerequest",
+    "createcustomerpaymentprofilerequest",
+    "arbcreatesubscriptionrequest",
+    "arbupdatesubscriptionrequest",
+)
+LEGACY_REFUND_KEYS = ("anet_legacy_refund_path", "legacy_refund_path", "anet_refund_path")
+
+
+def _is_legacy_refund_only(lowered: str) -> bool:
+    """True when the remaining Authorize.Net calls only refund or void older payments."""
+    if not re.search(r"refundtransaction|voidtransaction", lowered):
+        return False
+    return not any(token in lowered for token in ANET_NEW_PAYMENT_TYPES)
+
+
+def _legacy_refund_answered(answers: dict[str, Any]) -> bool:
+    for key in LEGACY_REFUND_KEYS:
+        value = str(answers.get(key) or "").strip().lower()
+        if value in YES_ANSWERS or value in {"refund_only", "refund only"}:
+            return True
+    return False
 
 
 def _has_anet_payment_path(lowered: str) -> bool:
