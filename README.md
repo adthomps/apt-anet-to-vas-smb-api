@@ -6,13 +6,15 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 
 **Primary product:** guidance — not live transaction execution. There is no dual run.
 
-## What it does (0.5.0 prototype)
+## What it does (0.6.0 prototype)
 
 | Tool | Purpose |
 |------|---------|
 | `get_guidance_identity` | Package version, JWT-only auth paragraph, required tools, identity source stamp, and the official Authorize.Net, VAS, and VAS SMB hubs. Quote this before a scan continues |
 | `inventory_anet_integration` | Identify the Authorize.Net product and companions from excerpts and list open questions |
-| `gather_anet_excerpts` | Accept a local path or public GitHub URL, refuse secret files, build excerpts, then inventory them |
+| `gather_anet_excerpts` | Accept a local path, public GitHub URL, or owner/repo, refuse secret files, build excerpts, then inventory them. With no source it checks the client's workspace roots and asks the user (MCP elicitation), or returns a `needs_target` question. It never guesses a target |
+| `write_discovery_report` | `ANET_DISCOVERY.md` content for one audience: `merchant_developer`, `isv_developer`, `sales_engineer`, `merchant_owner`, or `support`. Covers platform plugin swaps, VAS SMB package fit, stored-card and refund notices, optional enhancements, and open questions |
+| `suggest_enhancements` | Optional VAS SMB features the merchant does not use on Authorize.Net today, with rough effort and what each improves |
 | `draft_migration_plan` | Scoped build plan from inventory findings and user answers |
 | `propose_file_writes` | Opt-in / dry-run file proposals after required answers. Default dry-run. Never auto-writes the merchant tree |
 | `check_replacement` | Compare replacement excerpts with the inventoried destination, inventory findings, and the answers. CIM/ARB acknowledgment required before pass when those companions were detected |
@@ -38,9 +40,23 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_code_template` | Placeholder sketches (env names only). Omitted language asks. |
 | `check_credential_status` | Optional env presence helper |
 
-Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_catalog_endpoint` → `get_api_sample` → ask open questions → `draft_migration_plan` → `get_code_template` → `suggest_code_changes` → optional dry-run `propose_file_writes` → `check_replacement` → `get_compile_test_commands`. `get_migration_checklist` is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
+Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `write_discovery_report` → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_catalog_endpoint` → `get_api_sample` → ask open questions and offer `suggest_enhancements` → `draft_migration_plan` → `get_code_template` → `suggest_code_changes` → optional dry-run `propose_file_writes` → `check_replacement` → `get_compile_test_commands`. `get_migration_checklist` is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
 
-Load the router skill at `skills/anet-to-vas-migration/SKILL.md`. After inventory names the product, open the matching file under `skills/anet-to-vas-migration/references/`. A client that only has the MCP connection can read the same text from resources `skill://anet-to-vas-migration` and one resource per destination reference. Catalog facts stay in the tools. Skill-file packaging waits.
+Load the router skill at `skills/anet-to-vas-smb-move/SKILL.md`. After inventory names the product, open the matching file under `skills/anet-to-vas-smb-move/references/`. A client that only has the MCP connection can read the same text from resources `skill://anet-to-vas-smb-move` and one resource per destination reference. Catalog facts stay in the tools. Skill-file packaging waits.
+
+### The move: VAS SMB package, plugins, and cutover notices
+
+This guide treats the work as a **move** from Authorize.Net to VAS SMB, which runs on the Cybersource platform.
+
+- **VAS SMB package.** Plans build only on Virtual Terminal, Reports, Search, REST API, Unified Checkout, Flex, TMS, Subscriptions, Invoicing, Pay by Link, FME, 3DS / Payer Authentication, Webhooks, and MLE. Anything else is marked confirm entitlement. Source: `config/move_catalog.json`.
+- **Platform plugins.** When the scan shows Adobe Commerce, OpenCart, PrestaShop, Shopify, WooCommerce, or NetSuite with an Authorize.Net module, the move is a plugin swap to the listed VAS SMB replacement. QuickBooks and Sage replacements are coming soon.
+- **Stored cards.** Code and system changes for TMS and Subscriptions are in scope. Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer.
+- **Refunds after cutover.** Payments taken on Authorize.Net are still refunded or voided there. `check_replacement` accepts a refund/void-only Authorize.Net path when `anet_legacy_refund_path` is answered yes, and still flags any new Authorize.Net charge.
+- **Enhancements.** Every inventory and discovery report ends with optional VAS SMB features to adopt now or later.
+
+### Subagents
+
+`.claude/agents/` holds subagent definitions for Claude Code: `anet-scanner` (read-only scan of large repos), `anet-move-planner`, `anet-move-implementer` (one per area), `anet-move-reviewer` (PCI and security), and `anet-move-test-planner`.
 
 ### Locked product mappings
 
@@ -134,13 +150,15 @@ src/anet_vas_smb_mcp/
   server.py
   config/api_catalog.json        # curated catalog (no OpenAPI ingest)
   config/guidance_catalog.json   # field maps, flows, samples, troubleshooting
+  config/move_catalog.json       # VAS SMB package, platform plugin replacements, enhancements, audiences
   prompts/
   tools/                    # migration + blueprint (+ credential helper)
   services/                 # JWT guidance helpers
 examples/sim-unified-checkout-demo/   # separate sandbox SIM demo material; RUNBOOK.md stays in that folder. The MCP may read excerpts the user supplies. The catalog does not absorb this demo.
 examples/aim-cas-spot-check/          # separate Sandbox spot-check material
-skills/anet-to-vas-migration/         # loadable router skill and destination references
-tests/                        # stdlib unittest, no network / no secrets
+skills/anet-to-vas-smb-move/         # loadable router skill and destination references
+.claude/agents/               # scanner, planner, implementer, reviewer, test-planner subagents
+tests/                        # stdlib unittest, no network / no secrets; tests/fixtures holds small ANET sample trees
 ```
 
 ## Related

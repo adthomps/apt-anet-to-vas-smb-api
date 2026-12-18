@@ -179,11 +179,12 @@ CHECKLIST_CUTOVER = """
 """.strip()
 
 WORKFLOW_PROMPT = """
-You are integrating Authorize.Net → Visa Acceptance Solutions SMB using the `anet-vas-smb-mcp` tools.
+You are integrating Authorize.Net → Visa Acceptance Solutions SMB (a move onto the Cybersource platform) using the `anet-vas-smb-mcp` tools.
 
 Required tool order:
 1. `get_guidance_identity`. Quote the auth paragraph. Stop and reload if it is stale.
-2. `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Read the page, the server route, and the payment fields.
+2. `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Read the page, the server route, and the payment fields. When the user named no folder or repository, call `gather_anet_excerpts` with no source: it asks the user. Never guess a target.
+   Then `write_discovery_report` for the audience the user named (merchant_developer by default). When the inventory shows a platform plugin, the move is a plugin swap: point to the VAS SMB replacement it names.
 3. `map_anet_concept` (and `get_product_mapping_table` if the product set is unclear)
 4. `get_field_map`
 5. `get_integration_flow` for the locked destination on Sandbox
@@ -192,7 +193,7 @@ Required tool order:
 8. `get_response_code_guide`
 9. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path
 10. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale
-11. Ask the open questions the inventory and the locked rules did not answer. When CIM or ARB is detected, require `cim_arb_manual_move_ack`.
+11. Ask the open questions the inventory and the locked rules did not answer. When CIM or ARB is detected, require `cim_arb_manual_move_ack`. Offer the optional enhancements from `suggest_enhancements` and record which ones the merchant wants now, later, or not at all.
 12. `draft_migration_plan` with those answers
 13. `get_code_template` for the coding start
 14. `suggest_code_changes` for that scope, using the same answers
@@ -213,5 +214,8 @@ Rules:
 - Do not treat `apitest` as a VAS-only alias.
 - Authentication is JWT only. Do not offer HTTP Signature. Official pages that still name HTTP Signature are not the auth source for this guide.
 - Quote the auth paragraph, the session field list, the Sandbox host, and decline status DECLINED.
-- There is no dual run.
+- There is no dual run. New payments never go to Authorize.Net. Payments taken on Authorize.Net before cutover are still refunded, voided, or captured on Authorize.Net; a refund/void-only path stays until that refund window closes (`anet_legacy_refund_path`).
+- Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer. The code and system changes for TMS and Subscriptions stay in scope.
+- Build only on the VAS SMB package. A need outside it is marked confirm entitlement.
+- Call this a move from Authorize.Net to VAS SMB, not a migration.
 """.strip()

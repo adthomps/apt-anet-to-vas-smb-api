@@ -1,0 +1,429 @@
+"""Move-level views over an inventory: VAS SMB package fit, platform plugin swaps,
+optional enhancements, and a discovery report shaped for five audiences.
+
+Everything here reads the same excerpt facts as `inventory_anet_integration`.
+Nothing here opens a network connection, sends a payment, or invents a merchant value.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from anet_vas_smb_mcp.tools.inventory_tools import (
+    _collect_facts,
+    _detect_companions,
+    _detect_product,
+    _open_questions,
+    _parse_files,
+)
+from anet_vas_smb_mcp.utils.catalog import load_move_catalog
+
+AUDIENCE_ALIASES = {
+    "": "merchant_developer",
+    "developer": "merchant_developer",
+    "dev": "merchant_developer",
+    "merchant_developer": "merchant_developer",
+    "merchant developer": "merchant_developer",
+    "isv": "isv_developer",
+    "isv_developer": "isv_developer",
+    "platform": "isv_developer",
+    "partner": "isv_developer",
+    "sales": "sales_engineer",
+    "se": "sales_engineer",
+    "sales_engineer": "sales_engineer",
+    "solutions_engineer": "sales_engineer",
+    "solutions engineer": "sales_engineer",
+    "owner": "merchant_owner",
+    "merchant": "merchant_owner",
+    "merchant_owner": "merchant_owner",
+    "business": "merchant_owner",
+    "support": "support",
+    "onboarding": "support",
+}
+
+SIZE_BY_PRODUCT = {
+    "SIM": "medium",
+    "DPM": "medium",
+    "SIM and DPM": "medium",
+    "Accept Hosted": "medium",
+    "Accept.js": "medium",
+    "AIM": "medium",
+    "Simple Checkout": "small",
+    "Invoicing": "small",
+    "Silent Post": "small",
+    "Relay Response": "small",
+}
+
+PLAIN_PRODUCT = {
+    "SIM": "a hosted payment form (SIM)",
+    "DPM": "a payment form on the merchant's own page (DPM)",
+    "SIM and DPM": "a hosted and self-hosted payment form (SIM and DPM)",
+    "Accept Hosted": "the Authorize.Net hosted payment page (Accept Hosted)",
+    "Accept.js": "card capture in the browser (Accept.js)",
+    "AIM": "a direct server-to-server payment API (AIM or the XML/JSON API)",
+    "Simple Checkout": "payment buttons or links (Simple Checkout)",
+    "Invoicing": "emailed invoices (Invoicing)",
+    "Silent Post": "background payment notifications (Silent Post)",
+    "Relay Response": "a return page after payment (Relay Response)",
+}
+
+
+def _match(blob: str, signal: str) -> bool:
+    if not signal:
+        return False
+    return bool(re.search(rf"(?i)(?<![A-Za-z0-9_]){re.escape(signal)}(?![A-Za-z0-9_])", blob))
+
+
+def normalize_audience(value: str) -> str:
+    return AUDIENCE_ALIASES.get((value or "").strip().lower(), "")
+
+
+def detect_platforms(blob: str, paths: list[str] | None = None) -> list[dict[str, Any]]:
+    """Find e-commerce or accounting platforms and whether their Authorize.Net module shows."""
+    haystack = blob + "\n" + "\n".join(paths or [])
+    found: list[dict[str, Any]] = []
+    for row in (load_move_catalog().get("platforms") or {}).get("rows") or []:
+        platform_hits = [s for s in row.get("platform_signals") or [] if _match(haystack, str(s))]
+        module_hits = [s for s in row.get("anet_module_signals") or [] if _match(haystack, str(s))]
+        if not platform_hits:
+            continue
+        found.append(
+            {
+                "id": row.get("id"),
+                "name": row.get("name"),
+                "platform_signals": platform_hits,
+                "anet_module_signals": module_hits,
+                "anet_module_shown": bool(module_hits),
+                "replacement": row.get("replacement"),
+                "url": row.get("url") or "",
+                "status": row.get("status"),
+            }
+        )
+    return found
+
+
+def package_fit(product: str, companions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Map each detected product and companion to VAS SMB package capabilities."""
+    package = load_move_catalog().get("vas_smb_package") or {}
+    names = {row["id"]: row["name"] for row in package.get("capabilities") or []}
+    fit = package.get("product_fit") or {}
+    rows: list[dict[str, Any]] = []
+    items = []
+    if product and product != "unidentified":
+        items.append(product)
+    items.extend(str(item.get("id") or "") for item in companions or [])
+    for item in items:
+        if not item:
+            continue
+        caps = fit.get(item)
+        if caps is None:
+            rows.append({"item": item, "capabilities": [], "status": "unknown"})
+        elif not caps:
+            rows.append({"item": item, "capabilities": [], "status": "confirm_entitlement"})
+        else:
+            rows.append({"item": item, "capabilities": [names.get(c, c) for c in caps], "status": "in_package"})
+    return rows
+
+
+def suggest_enhancement_rows(product: str, companions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    catalog = load_move_catalog()
+    names = {row["id"]: row["name"] for row in (catalog.get("vas_smb_package") or {}).get("capabilities") or []}
+    companion_ids = {str(item.get("id") or "") for item in companions or []}
+    rows: list[dict[str, Any]] = []
+    for row in (catalog.get("enhancements") or {}).get("rows") or []:
+        when_products = row.get("when_products")
+        when_companions = row.get("when_companions")
+        if when_products and product not in when_products:
+            continue
+        if when_companions and not companion_ids.intersection(when_companions):
+            continue
+        if companion_ids.intersection(row.get("unless_companions") or []):
+            continue
+        if product in (row.get("unless_products") or []):
+            continue
+        rows.append(
+            {
+                "id": row["id"],
+                "title": row["title"],
+                "capability": names.get(row.get("capability"), row.get("capability")),
+                "effort": row.get("effort"),
+                "gain": row.get("gain"),
+            }
+        )
+    return rows
+
+
+def platform_lines(platforms: list[dict[str, Any]]) -> list[str]:
+    catalog = load_move_catalog().get("platforms") or {}
+    if not platforms:
+        return ["- No e-commerce or accounting platform shown. Treat this as custom code."]
+    lines = [str(catalog.get("rule") or "")]
+    for item in platforms:
+        signals = ", ".join(f"`{s}`" for s in item["platform_signals"])
+        lines.append(f"- {item['name']}: platform signals {signals}.")
+        if item["anet_module_shown"]:
+            mods = ", ".join(f"`{s}`" for s in item["anet_module_signals"])
+            lines.append(f"  Authorize.Net module shown ({mods}). This is a plugin swap.")
+        else:
+            lines.append(
+                "  The Authorize.Net module itself is not shown. Ask whether payments run through the platform's "
+                "Authorize.Net plugin or through custom code."
+            )
+        if item["status"] == "coming_soon":
+            lines.append("  VAS SMB replacement: coming soon. Tell the merchant it is not available yet.")
+        else:
+            lines.append(f"  VAS SMB replacement: {item['replacement']} ({item['url']}).")
+    lines.append(f"- {catalog.get('signals_note')}")
+    return lines
+
+
+def package_lines(rows: list[dict[str, Any]]) -> list[str]:
+    package = load_move_catalog().get("vas_smb_package") or {}
+    lines = [str(package.get("rule") or "")]
+    if not rows:
+        lines.append("- Nothing identified yet to place in the package.")
+        return lines
+    for row in rows:
+        if row["status"] == "in_package":
+            lines.append(f"- `{row['item']}` moves to {', '.join(row['capabilities'])}. In the VAS SMB package.")
+        elif row["status"] == "confirm_entitlement":
+            lines.append(
+                f"- `{row['item']}` has no home in the VAS SMB package. Mark it confirm entitlement; do not assume it."
+            )
+        else:
+            lines.append(f"- `{row['item']}` is not in the package map yet. Mark it confirm entitlement.")
+    return lines
+
+
+def enhancement_lines(rows: list[dict[str, Any]]) -> list[str]:
+    rule = (load_move_catalog().get("enhancements") or {}).get("rule") or ""
+    lines = [rule]
+    if not rows:
+        lines.append("- None suggested for this inventory.")
+        return lines
+    for row in rows:
+        lines.append(f"- {row['title']}: {row['gain']} Uses {row['capability']}; effort: {row['effort']}.")
+    return lines
+
+
+def notice_lines(product: str, companions: list[dict[str, Any]]) -> list[str]:
+    catalog = load_move_catalog()
+    lines: list[str] = []
+    companion_ids = {str(item.get("id") or "") for item in companions or []}
+    if companion_ids.intersection({"CIM", "ARB"}):
+        lines.append(f"- Stored card data: {catalog['stored_data_notice']}")
+    if product != "unidentified" or companion_ids:
+        lines.append(f"- Authorize.Net payments after cutover: {catalog['legacy_refund_notice']}")
+    return lines
+
+
+def move_sections(facts: dict[str, Any], product: str, companions: list[dict[str, Any]]) -> list[str]:
+    """Extra inventory sections: platform, package fit, move notices, enhancements."""
+    blob = str(facts.get("blob") or "")
+    platforms = detect_platforms(blob, list(facts.get("paths") or []))
+    lines = ["", "## Platform plugins", ""]
+    lines.extend(platform_lines(platforms))
+    lines.extend(["", "## VAS SMB package fit", ""])
+    lines.extend(package_lines(package_fit(product, companions)))
+    notices = notice_lines(product, companions)
+    if notices:
+        lines.extend(["", "## Move notices", ""])
+        lines.extend(notices)
+    lines.extend(["", "## Enhancement opportunities (optional)", ""])
+    lines.extend(enhancement_lines(suggest_enhancement_rows(product, companions)))
+    return lines
+
+
+def _size(product: str, companions: list[dict[str, Any]], platforms: list[dict[str, Any]]) -> str:
+    if any(item["anet_module_shown"] for item in platforms):
+        return "small (plugin swap)"
+    size = SIZE_BY_PRODUCT.get(product, "unknown until the product is identified")
+    ids = {str(item.get("id") or "") for item in companions or []}
+    if ids.intersection({"CIM", "ARB"}):
+        size = "large (stored-card and subscription changes, plus the separate data transfer)"
+    return size
+
+
+class MoveToolHandler:
+    def analyze(self, files: str, hint: str = "") -> dict[str, Any] | str:
+        parsed = _parse_files(files)
+        if isinstance(parsed, str):
+            return parsed
+        usable = [item for item in parsed if not item.get("refused")]
+        if not usable:
+            return "No usable excerpts. Secret files are refused. Pass source excerpts."
+        facts = _collect_facts(usable)
+        product, evidence, missing = _detect_product(facts, hint)
+        companions = _detect_companions(facts, hint)
+        facts["companions"] = companions
+        platforms = detect_platforms(str(facts.get("blob") or ""), list(facts.get("paths") or []))
+        return {
+            "facts": facts,
+            "product": product,
+            "evidence": evidence,
+            "missing": missing,
+            "companions": companions,
+            "platforms": platforms,
+            "fit": package_fit(product, companions),
+            "enhancements": suggest_enhancement_rows(product, companions),
+            "questions": _open_questions(product, facts, {}),
+            "refused": [item.get("path") for item in parsed if item.get("refused")],
+        }
+
+    def suggest_enhancements(self, files: str = "", product: str = "", companions: str = "") -> str:
+        if files.strip():
+            result = self.analyze(files)
+            if isinstance(result, str):
+                return result
+            prod, comps = result["product"], result["companions"]
+        else:
+            prod = (product or "").strip()
+            comps = [{"id": c.strip()} for c in (companions or "").split(",") if c.strip()]
+            if not prod and not comps:
+                return (
+                    "Pass `files` (source excerpts), or `product` and optional `companions` "
+                    "(comma-separated, for example CIM,ARB)."
+                )
+        lines = [
+            "# Enhancement opportunities",
+            "",
+            f"- Current integration: `{prod or 'unidentified'}`",
+            "- Companions: " + (", ".join(f"`{c.get('id')}`" for c in comps) or "(none)"),
+            "",
+        ]
+        lines.extend(enhancement_lines(suggest_enhancement_rows(prod, comps)))
+        lines.extend(
+            [
+                "",
+                "Ask the merchant which ones they want now, later, or not at all. "
+                "Opted-in items go into the plan as separate steps after the core move.",
+            ]
+        )
+        return "\n".join(lines)
+
+    def write_discovery_report(
+        self, files: str, audience: str = "merchant_developer", hint: str = "", target: str = ""
+    ) -> str:
+        key = normalize_audience(audience)
+        audiences = load_move_catalog().get("audiences") or {}
+        if not key:
+            return (
+                f"Unknown audience `{audience}`. Available: " + ", ".join(f"`{a}`" for a in audiences)
+            )
+        result = self.analyze(files, hint)
+        if isinstance(result, str):
+            return result
+        product = result["product"]
+        companions = result["companions"]
+        platforms = result["platforms"]
+        facts = result["facts"]
+        size = _size(product, companions, platforms)
+        plugin = any(item["anet_module_shown"] for item in platforms)
+
+        lines = [
+            "# ANET_DISCOVERY.md",
+            "",
+            "Move from Authorize.Net to Visa Acceptance Solutions SMB (VAS SMB).",
+            f"Audience: {audiences[key]}",
+            "",
+        ]
+        if target:
+            lines.append(f"- Scan target: `{target}`")
+        lines.append(f"- Current integration: `{product}`")
+        lines.append("- Companions: " + (", ".join(f"`{c.get('id')}`" for c in companions) or "(none)"))
+        lines.append("- Platform: " + (", ".join(p["name"] for p in platforms) or "custom code"))
+        lines.append(f"- Rough size: {size}")
+        lines.append("")
+
+        if key == "merchant_owner":
+            lines.extend(["## What changes", ""])
+            plain = PLAIN_PRODUCT.get(product, "an Authorize.Net integration we still need to identify")
+            lines.append(f"- Today the business takes payments through {plain}.")
+            if plugin:
+                lines.append("- The move is mostly a plugin swap on your store or accounting platform.")
+            for row in result["fit"]:
+                if row["status"] == "in_package":
+                    lines.append(f"- `{row['item']}` moves to {', '.join(row['capabilities'])} in VAS SMB.")
+                else:
+                    lines.append(f"- `{row['item']}` needs a check that your VAS SMB account includes it.")
+            lines.extend(["", "## Things to plan for", ""])
+            lines.extend(notice_lines(product, companions) or ["- Nothing special beyond the switch itself."])
+            lines.extend(["", "## What you could gain (optional)", ""])
+            for row in result["enhancements"]:
+                lines.append(f"- {row['title']}: {row['gain']}")
+            return "\n".join(lines)
+
+        if key == "sales_engineer":
+            lines.extend(["## Summary", ""])
+            lines.append(
+                f"- `{product}` with {len(companions)} companion product(s); rough size {size}. "
+                "This is a planning estimate, not a quote."
+            )
+            if plugin:
+                lines.append("- Plugin swap: point the merchant to the platform replacement below.")
+        else:
+            lines.extend(["## Evidence", ""])
+            lines.extend(f"- {line}" for line in result["evidence"] or ["(none)"])
+            lines.append("")
+            lines.append("Files read: " + (", ".join(f"`{p}`" for p in facts.get("paths") or []) or "(none)"))
+            if result["refused"]:
+                lines.append("Refused secret paths: " + ", ".join(f"`{p}`" for p in result["refused"]))
+            if facts.get("redacted"):
+                lines.append("Secret-looking values were redacted.")
+
+        lines.extend(["", "## Platform plugins", ""])
+        lines.extend(platform_lines(platforms))
+        lines.extend(["", "## VAS SMB package fit", ""])
+        lines.extend(package_lines(result["fit"]))
+        notices = notice_lines(product, companions)
+        if notices:
+            lines.extend(["", "## Move notices", ""])
+            lines.extend(notices)
+        lines.extend(["", "## Enhancement opportunities (optional)", ""])
+        lines.extend(enhancement_lines(result["enhancements"]))
+
+        if key == "isv_developer":
+            lines.extend(["", "## Partner and multi-merchant questions", ""])
+            lines.append(
+                "- Is this a partner or technology-partner integration? Do not add "
+                "`clientReferenceInformation.partner.solutionId` until the code or the user supplies it."
+            )
+            lines.append("- How many merchant IDs does this integration serve, and how are their credentials stored?")
+            lines.append("- Should each merchant move on its own schedule, or all at once?")
+
+        if key == "support":
+            lines.extend(["", "## Go-live checks", ""])
+            lines.append("- JWT form chosen and keys loaded from the secret store the inventory showed.")
+            lines.append("- Sandbox payment, refund, and void tested by the developer before Production.")
+            lines.append("- Webhook subscription active and its healthCheckUrl answering, when webhooks are in scope.")
+            lines.append("- Authorize.Net refund and void path still reachable for payments taken before cutover.")
+            lines.append("- Use `troubleshoot_integration` and `get_response_code_guide` when a symptom appears.")
+
+        if key in {"merchant_developer", "isv_developer", "support"}:
+            lines.extend(["", "## Open questions", ""])
+            if result["questions"]:
+                lines.extend(f"- `{q['id']}`: {q['question']}" for q in result["questions"])
+            else:
+                lines.append("- None from this inventory.")
+
+        if key in {"merchant_developer", "isv_developer"}:
+            lines.extend(
+                [
+                    "",
+                    "## Next calls",
+                    "",
+                    "- `inventory_anet_integration` with the same excerpts for full checkout facts",
+                    "- Ask the open questions and wait",
+                    "- `draft_migration_plan` with the answers",
+                    "- `check_replacement` after the client writes the replacement",
+                ]
+            )
+        lines.extend(
+            [
+                "",
+                "Guidance only. This MCP does not send a payment. Save this report as `ANET_DISCOVERY.md` "
+                "in the merchant's repository if the developer wants it kept.",
+            ]
+        )
+        return "\n".join(lines)

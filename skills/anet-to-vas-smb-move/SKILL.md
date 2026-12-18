@@ -1,11 +1,13 @@
 ---
-name: anet-to-vas-migration
+name: anet-to-vas-smb-move
 description: Use this skill when the user is moving Authorize.Net SIM, DPM, Accept Hosted, Accept.js, Accept UI, AIM, XML, JSON, SOAP, Simple Checkout, Invoicing, Relay Response, Silent Post, CIM, ARB, reporting, ACH, wallets, PayPal, 3-D Secure, AVS, or CVV to Visa Acceptance Solutions SMB, or when they ask for a blueprint, field map, JWT setup, or replacement check for that move. Trigger phrases include Authorize.Net, ANET, x_fp_hash, createTransactionRequest, Accept.js, and Unified Checkout migration.
 ---
 
-# Authorize.Net to VAS SMB migration
+# Authorize.Net to VAS SMB move
 
 Load this skill when the request matches the description. Then follow the procedure below. Catalog facts stay in the MCP tools.
+
+This is a move from Authorize.Net (ANET) to Visa Acceptance Solutions SMB (VAS SMB), which runs on the Cybersource platform. Call it a move, not a migration. Build only on the VAS SMB package: Virtual Terminal, Reports, Search, REST API, Unified Checkout, Flex, TMS, Subscriptions, Invoicing, Pay by Link, FME, 3DS / Payer Authentication, Webhooks, and MLE. A need outside the package is marked confirm entitlement.
 
 ## Guidance only
 
@@ -17,6 +19,8 @@ Call the tools in this order. Do not draft a replacement from memory.
 
 1. `get_guidance_identity`. Quote the auth paragraph. Stop if it is stale.
 2. `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Read the page, the server route, and the payment fields. A folder name or a client hint is not enough. Secret paths stay refused.
+   When the user named no folder or repository, call `gather_anet_excerpts` with no source. It checks the workspace roots and asks the user. Never guess a target.
+   Then call `write_discovery_report` for the audience the user named: merchant_developer (default), isv_developer, sales_engineer, merchant_owner, or support. When the inventory shows a platform plugin, open `references/platform-plugins.md`.
 3. `map_anet_concept`, and `get_product_mapping_table` when the product set is unclear.
 4. `get_field_map`.
 5. `get_integration_flow` for the locked destination on Sandbox.
@@ -25,7 +29,7 @@ Call the tools in this order. Do not draft a replacement from memory.
 8. `get_response_code_guide`.
 9. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path.
 10. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale.
-11. Ask the open questions the inventory returned, and wait. When CIM or ARB is detected, require acknowledgment that a manual profile/subscription move is needed.
+11. Ask the open questions the inventory returned, and wait. When CIM or ARB is detected, require acknowledgment that a manual profile/subscription move is needed. Open `references/cutover.md`. Offer the optional enhancements from `suggest_enhancements` (see `references/enhancements.md`) and record what the merchant opts into.
 12. `draft_migration_plan` with those answers.
 13. `get_code_template` for the coding start.
 14. `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
@@ -55,7 +59,7 @@ The developer may keep status and error text. Do not log the capture-context JWT
 - JWT only, in three forms: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the default. `jwt` means JWT only.
 - HTTP Signature is out of this guide.
 - Call `get_auth_guidance` for the form the user chose. Do not paste a signing recipe. Do not copy crypto samples.
-- There is no dual run. No Authorize.Net credential carries over.
+- There is no dual run. No Authorize.Net credential carries over. Payments taken on Authorize.Net before cutover are still refunded or voided on Authorize.Net until that refund window closes (`references/cutover.md`).
 - Locked destinations stay locked. Hosted checkout goes to Unified Checkout. A direct API goes to the matching REST path. Additional products follow the current integration.
 - Treat Optional request and response MLE as required. GET and DELETE request MLE stays N/A. Not Enabled stays Not Enabled. Name `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256 only.
 - Payment and Unified Checkout webhook MLE uses a separate subscription certificate.
@@ -83,6 +87,9 @@ After inventory names the product, open the matching reference. Do not load ever
 | Silent Post, Authorize.Net webhooks, and Relay Response when fulfillment cannot depend on the browser return | `references/webhooks.md` |
 | CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV, once named | `references/companions.md` |
 | Simple Checkout or Invoicing | `references/pointer-products.md` |
+| A platform plugin (Adobe Commerce, OpenCart, PrestaShop, Shopify, WooCommerce, NetSuite, QuickBooks, Sage) | `references/platform-plugins.md` |
+| Any product, before the plan and before Production | `references/cutover.md` |
+| Any product, after the core move is mapped | `references/enhancements.md` |
 
 If inventory names more than one of those, open each matching reference. The companion still follows the current integration.
 
