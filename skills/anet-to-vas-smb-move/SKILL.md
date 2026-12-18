@@ -42,7 +42,15 @@ On a connected client, the prompt `anet_to_vas_workflow` is the callable sequenc
 
 ## Ask and wait
 
-Ask the questions `inventory_anet_integration` returned. This skill does not keep its own question list.
+This skill owns the required asks and the tool order. Unanswered asks win over silent tool defaults.
+
+Ask the questions `inventory_anet_integration` returned. This skill does not keep its own question list beyond the gates below.
+
+Before `get_code_template`, `suggest_code_changes`, `propose_file_writes`, or a coding start from a plan draft:
+
+1. Language must be answered or shown by inventory. Do not assume Python.
+2. JWT form must be `p12`, `shared_secret`, or `rest_sdk`. `jwt` is not a form.
+3. Required merchant values the inventory did not show stay open. Placeholders are not answers.
 
 Use only what the code shows and what the user answered. A sample, a usual option, and silence are not answers. An unanswered choice stays open.
 
@@ -53,6 +61,16 @@ When the code and the answers do not show a partner or technology-partner integr
 Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed. If the excerpts do not show that store, ask. Do not write a new secret-file layout. Do not copy `.env.example` to `.env` unless that is the store the inventory showed.
 
 The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV.
+
+## Official REST Client SDK
+
+When the answered JWT form is REST Client SDK, point the merchant replacement at the official Visa Acceptance / CyberSource REST Client SDKs. Call `get_auth_guidance` with mode=`rest_sdk` after language is known.
+
+- REST API SDKs index: https://developer.visaacceptance.com/resources/rest-api-sdks.html
+- Install intro: https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-sdk-intro/restgs-sdk-install-intro.html
+- SDK setup tutorial: https://docs.visaacceptance.com/experience/merchant/get-started/rest-sdk/sdk-integration/
+
+Do not download SDKs from this MCP. Do not vendor SDK binaries. Do not ship a live version index. Language-aware package names wait for the answered language. Placeholders only — no filled SA→UC bodies or test cards. Live Pay by Link / Invoicing create stays on `@visaacceptance/mcp`.
 
 ## Locks
 
@@ -70,9 +88,10 @@ The developer may keep status and error text. Do not log the capture-context JWT
 
 ## Authority order
 
-1. MCP tool replies and the project locks.
-2. Official pages on the three locked hubs, when a tool marked a field unconfirmed.
-3. This skill and its references, as pointers. Skill text is not a higher source than the tools.
+1. This skill owns tool order and required asks. Unanswered asks win over silent defaults.
+2. MCP tool replies and the project locks own catalog facts, hosts, MLE rows, and refuse rules.
+3. Official pages on the three locked hubs, when a tool marked a field unconfirmed.
+4. Destination references under `references/`, as pointers after inventory names the product.
 
 An unconfirmed field stays unconfirmed until an official page or the user settles it. Do not use a live call as the tiebreaker. This MCP must not send a payment.
 

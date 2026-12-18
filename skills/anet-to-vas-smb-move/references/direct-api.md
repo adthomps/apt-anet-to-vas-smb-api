@@ -13,10 +13,17 @@ The locked destination is the matching REST path for that current integration. C
 5. A card number stays a placeholder until the code or the user supplied one. Do not fill a test card into the replacement.
 6. Direct eCheck fields stay the VAS-branded debit fields the field map returns.
 7. The coding start follows the direct REST template the tools return. Do not start an AIM replacement from `uc_session`.
+8. When JWT form is REST Client SDK, call `get_auth_guidance` with mode=`rest_sdk` and point the merchant tree at the official Visa Acceptance / CyberSource REST Client SDK for that language. Do not download the SDK from this MCP.
 
 ## Ask and wait
 
-Ask for amount, currency, sale type, language, JWT form, and any required payment field the inventory did not show. A sample, a usual option, and silence are not answers.
+Ask for amount, currency, sale type, language, JWT form, and any required payment field the inventory did not show. Language and JWT form must be answered before `get_code_template` or `suggest_code_changes`. A sample, a usual option, and silence are not answers. Do not assume Python or a JWT form.
+
+## Official REST Client SDK
+
+- Index: https://developer.visaacceptance.com/resources/rest-api-sdks.html
+- Install intro: https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-sdk-intro/restgs-sdk-install-intro.html
+- Setup tutorial: https://docs.visaacceptance.com/experience/merchant/get-started/rest-sdk/sdk-integration/
 
 ## Facts that stay in tools
 

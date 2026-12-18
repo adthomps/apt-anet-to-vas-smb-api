@@ -415,6 +415,8 @@ class GuidanceMcpTests(unittest.TestCase):
             language="python",
         )
         self.assertIn("REST Client SDK", sdk_suggest)
+        self.assertIn("https://developer.visaacceptance.com/resources/rest-api-sdks.html", sdk_suggest)
+        self.assertIn("does not download SDKs", sdk_suggest)
         self.assertNotIn("createAuthHeaders", sdk_suggest)
         sample = self.coverage.get_api_sample("jwt_headers", "sandbox")
         self.assertIn("request-method", sample)
@@ -753,9 +755,17 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertNotIn("Pay by Link", sim)
         self.assertNotIn("Invoicing", sim)
         simple = self.blueprint.suggest_code_changes(
-            style="hosted", auth_mode="jwt", focus="Simple Checkout", language="javascript"
+            style="hosted",
+            auth_mode="shared_secret",
+            focus="Simple Checkout",
+            language="javascript",
         )
         self.assertIn("Pay by Link", simple)
+        jwt_form_ask = self.blueprint.suggest_code_changes(
+            style="custom", auth_mode="jwt", focus="AIM", language="python"
+        )
+        self.assertIn("Which JWT form", jwt_form_ask)
+        self.assertNotIn("```python", jwt_form_ask)
         blueprint = self.blueprint.draft_integration_blueprint(
             style="hosted",
             environment="sandbox",
@@ -773,7 +783,9 @@ class GuidanceMcpTests(unittest.TestCase):
         ):
             self.assertIn("HTTP Signature is out", tool_out)
             self.assertNotIn("Blueprint:", tool_out)
-        template = self.migration.get_code_template("uc_session", "node")
+        template = self.migration.get_code_template(
+            "uc_session", "node", jwt_form="shared_secret"
+        )
         self.assertIn("allowedPaymentTypes", template)
         self.assertIn("clientVersion", template)
         self.assertIn("https", template)
@@ -846,7 +858,9 @@ class GuidanceMcpTests(unittest.TestCase):
             self.coverage.get_field_map("AIM"),
             self.coverage.get_integration_flow("aim", "sandbox"),
             self.coverage.get_api_sample("payment_refund", "sandbox"),
-            self.blueprint.suggest_code_changes(focus="payments", language="python"),
+            self.blueprint.suggest_code_changes(
+                focus="payments", language="python", auth_mode="shared_secret"
+            ),
         )
         for out in refund_replies:
             self.assertIn(refund_path, out)
@@ -920,7 +934,7 @@ class GuidanceMcpTests(unittest.TestCase):
             ]
         )
         from_inventory = self.migration.get_code_template(
-            "basic_payment", files=sim_files
+            "basic_payment", files=sim_files, jwt_form="shared_secret"
         )
         self.assertIn("Node.js sketch", from_inventory)
         self.assertIn("POST /pts/v2/payments", from_inventory)
@@ -929,16 +943,31 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertNotIn('"USD"', from_inventory)
         answered = self.blueprint.suggest_code_changes(
             style="custom",
-            auth_mode="jwt",
+            auth_mode="shared_secret",
             focus="AIM",
             answers=json.dumps({"language": "python"}),
         )
         self.assertIn("Language: `python`", answered)
-        passed = self.migration.get_code_template("uc_session", language="node")
+        jwt_only_lang = self.blueprint.suggest_code_changes(
+            style="custom",
+            auth_mode="jwt",
+            focus="AIM",
+            answers=json.dumps({"language": "python"}),
+        )
+        self.assertIn("Which JWT form", jwt_only_lang)
+        self.assertNotIn("Language: `python`", jwt_only_lang)
+        passed = self.migration.get_code_template(
+            "uc_session", language="node", jwt_form="shared_secret"
+        )
         self.assertIn("Node.js sketch", passed)
         self.assertNotIn("21.00", passed)
         self.assertNotIn("PANENTRY", passed)
         self.assertNotIn("https://merchant.example", passed)
+        template_needs_form = self.migration.get_code_template(
+            "basic_payment", language="python"
+        )
+        self.assertIn("Which JWT form", template_needs_form)
+        self.assertNotIn("```python", template_needs_form)
 
         merchant_values = (
             "10.00",
@@ -959,7 +988,9 @@ class GuidanceMcpTests(unittest.TestCase):
             "2026-12-16",
             "2026-12-31",
         )
-        python_start = self.migration.get_code_template("basic_payment", language="python")
+        python_start = self.migration.get_code_template(
+            "basic_payment", language="python", jwt_form="shared_secret"
+        )
         for value in merchant_values:
             self.assertNotIn(value, python_start, value)
         self.assertIn("<AMOUNT_FROM_INVENTORY_OR_ANSWER>", python_start)
@@ -967,6 +998,13 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("Do not include a card number until", python_start)
         self.assertIn("uc_session", python_start)
         self.assertIn("not `basic_payment`", python_start)
+        rest_sdk_start = self.migration.get_code_template(
+            "basic_payment", language="python", jwt_form="rest_sdk"
+        )
+        self.assertIn("Official REST Client SDK resources", rest_sdk_start)
+        self.assertIn("https://developer.visaacceptance.com/resources/rest-api-sdks.html", rest_sdk_start)
+        self.assertNotIn("4111111111111111", rest_sdk_start)
+        self.assertNotIn("```python", rest_sdk_start)
 
         for row in self.guidance.get("samples") or []:
             sample_id = str(row.get("id"))
@@ -1610,7 +1648,11 @@ class GuidanceMcpTests(unittest.TestCase):
             "references/companions.md",
             "references/pointer-products.md",
             "Do not load every destination reference at the start",
-            "MCP tool replies and the project locks",
+            "This skill owns tool order and required asks",
+            "Unanswered asks win over silent defaults",
+            "Official REST Client SDK",
+            "https://developer.visaacceptance.com/resources/rest-api-sdks.html",
+            "Do not download SDKs from this MCP",
             "does not send a payment",
         ):
             self.assertIn(needle, skill)
@@ -1623,6 +1665,9 @@ class GuidanceMcpTests(unittest.TestCase):
         direct = read_skill_text("references/direct-api.md")
         self.assertIn("matching REST path", direct)
         self.assertIn("placeholder", direct)
+        self.assertIn("rest-api-sdks.html", direct)
+        self.assertIn("Language and JWT form must be answered", direct)
+        self.assertIn("Language and JWT form must be answered", hosted)
         webhooks = read_skill_text("references/webhooks.md")
         self.assertIn("official names", webhooks)
         self.assertIn("Do not invent", webhooks)

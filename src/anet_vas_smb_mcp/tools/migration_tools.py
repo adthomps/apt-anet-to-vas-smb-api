@@ -10,7 +10,9 @@ from anet_vas_smb_mcp.services.jwt_auth import (
     describe_jwt_plan,
     jwt_auth_template,
     jwt_code_change_suggestions,
+    jwt_form_unanswered_reply,
     normalize_jwt_form,
+    official_sdk_resources,
     parse_auth_answers,
     p12_setup_steps,
     rest_sdk_setup_reply,
@@ -491,34 +493,41 @@ class MigrationToolHandler:
         if isinstance(constraints, str):
             return constraints
 
+        answer_map = parse_auth_answers(answers)
+        form = normalize_jwt_form(jwt_form) or normalize_jwt_form(
+            str(answer_map.get("jwt_form") or "")
+        )
+
         if key in {"jwt_auth", "jwt"}:
-            form = normalize_jwt_form(jwt_form)
             if not form:
                 return jwt_auth_template("", jwt_form)
             lang, language_error = resolve_coding_language(language, files, answers)
             if language_error:
                 return language_error
-            body = jwt_auth_template(lang, jwt_form)
+            body = jwt_auth_template(lang, form)
             return body + "\n\n" + "\n".join(constraints) + "\n- " + security.LOGGING_RULE
 
         if key in {"uc_browser", "environment_switch", "partner_solution_id"}:
             lang = language.strip().lower()
-        else:
-            lang, language_error = resolve_coding_language(language, files, answers)
-            if language_error:
-                return language_error
+            if key == "uc_browser":
+                body = _uc_browser_template()
+            elif key == "partner_solution_id":
+                body = _partner_solution_template(lang, constraints)
+            else:
+                body = _environment_switch_template()
+            return body + "\n\n" + "\n".join(constraints) + "\n- " + security.LOGGING_RULE
+
+        lang, language_error = resolve_coding_language(language, files, answers)
+        if language_error:
+            return language_error
+        if not form:
+            return jwt_form_unanswered_reply()
         if key == "basic_payment":
-            body = _basic_payment_template(lang, constraints)
+            body = _basic_payment_template(lang, constraints, form)
         elif key == "uc_session":
-            body = _uc_session_template(lang)
-        elif key == "uc_browser":
-            body = _uc_browser_template()
+            body = _uc_session_template(lang, form)
         elif key == "payment_token":
-            body = _payment_token_template(lang)
-        elif key == "partner_solution_id":
-            body = _partner_solution_template(lang, constraints)
-        elif key == "environment_switch":
-            body = _environment_switch_template()
+            body = _payment_token_template(lang, form)
         else:
             return errors.unknown_topic(template_type, list(templates.keys()))
         return body + "\n\n" + "\n".join(constraints) + "\n- " + security.LOGGING_RULE
@@ -528,7 +537,47 @@ def _partner_shown_in_constraints(constraints: list[str]) -> bool:
     return any("Partner integration: yes." in line for line in constraints)
 
 
-def _basic_payment_template(language: str, constraints: list[str] | None = None) -> str:
+def _coding_language_label(language: str) -> str:
+    key = (language or "").strip().lower()
+    if key in {"node", "nodejs", "javascript", "js", "ts", "typescript"}:
+        return "Node.js"
+    if key in {"python", "py"}:
+        return "Python"
+    if key in {"java"}:
+        return "Java"
+    if key in {"php"}:
+        return "PHP"
+    if key in {"ruby"}:
+        return "Ruby"
+    if key in {"dotnet", "dotnet_framework", "csharp", "c#", ".net"}:
+        return ".NET"
+    if key in {"dotnet_standard", "netstandard"}:
+        return ".NET Standard"
+    return language.strip() or "answered language"
+
+
+def _auth_env_notes(jwt_form: str) -> str:
+    form = normalize_jwt_form(jwt_form)
+    if form == "p12":
+        return (
+            "JWT form: P12 certificate. Placeholders: `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, "
+            "`VAS_SMB_P12_PATH`, `VAS_SMB_P12_PASSWORD`."
+        )
+    if form == "shared_secret":
+        return (
+            "JWT form: shared secret key pair. Placeholders: `VAS_SMB_MERCHANT_ID`, "
+            "`VAS_SMB_API_KEY_ID`, `VAS_SMB_SECRET_KEY`."
+        )
+    return (
+        "JWT form: REST Client SDK. Use the official SDK for JWT construction. "
+        "Keep `VAS_SMB_*` placeholders. Call `get_auth_guidance` mode=`rest_sdk` for install and config."
+    )
+
+
+def _basic_payment_template(
+    language: str, constraints: list[str] | None = None, jwt_form: str = ""
+) -> str:
+    form = normalize_jwt_form(jwt_form)
     partner = _partner_shown_in_constraints(constraints or [])
     node_partner = (
         "\n    partner: { solutionId: process.env.VAS_SMB_SOLUTION_ID }" if partner else ""
@@ -536,21 +585,49 @@ def _basic_payment_template(language: str, constraints: list[str] | None = None)
     python_partner = (
         ',\n        "partner": {"solutionId": os.getenv("VAS_SMB_SOLUTION_ID")}' if partner else ""
     )
-    if language in {"node", "nodejs", "javascript", "ts", "typescript"}:
-        return f"""### basic_payment (Node.js sketch — placeholders only)
+    label = _coding_language_label(language)
+    auth_note = _auth_env_notes(form)
+    sdk_block = (
+        "\n\n" + official_sdk_resources(language)
+        if form == "rest_sdk"
+        else ""
+    )
+    header = f"""### basic_payment ({label} sketch — placeholders only)
 
 AIM coding start. Names `POST /pts/v2/payments`. Placeholders are not merchant facts.
 A SIM coding start uses `uc_session`, not `basic_payment`.
 Hosted checkout completes with a transient token and posts no card number.
 Do not include a card number until the code or the user supplied one.
 Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed.
-{security.LOGGING_RULE}
+{auth_note}
+{security.LOGGING_RULE}"""
+
+    if form == "rest_sdk":
+        return f"""{header}
+
+Use the official REST Client SDK for the payment call. Do not invent a second hand-built signing helper.
+Body placeholders only:
+
+- `clientReferenceInformation.code`: `<ORDER_CODE_FROM_CODE_OR_ANSWER>`
+- `processingInformation.capture`: `<CAPTURE_FROM_INVENTORY_SALE_TYPE>`
+- `orderInformation.amountDetails.totalAmount`: `<AMOUNT_FROM_INVENTORY_OR_ANSWER>`
+- `orderInformation.amountDetails.currency`: `<CURRENCY_FROM_INVENTORY_OR_ANSWER>`
+{sdk_block}
+""".strip()
+
+    if language in {"node", "nodejs", "javascript", "ts", "typescript"}:
+        secret_line = (
+            "const p12Path = process.env.VAS_SMB_P12_PATH;"
+            if form == "p12"
+            else "const secretKey = process.env.VAS_SMB_SECRET_KEY;"
+        )
+        return f"""{header}
 
 ```js
 // Fill from env — never hardcode secrets
 const merchantId = process.env.VAS_SMB_MERCHANT_ID;
 const apiKeyId = process.env.VAS_SMB_API_KEY_ID;
-const secretKey = process.env.VAS_SMB_SECRET_KEY;
+{secret_line}
 const baseUrl = process.env.VAS_SMB_RUN_ENVIRONMENT;
 
 const body = {{
@@ -570,22 +647,21 @@ const body = {{
 ```
 """.strip()
 
-    return f"""### basic_payment (Python sketch — placeholders only)
-
-AIM coding start. Names `POST /pts/v2/payments`. Placeholders are not merchant facts.
-A SIM coding start uses `uc_session`, not `basic_payment`.
-Hosted checkout completes with a transient token and posts no card number.
-Do not include a card number until the code or the user supplied one.
-Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed.
-{security.LOGGING_RULE}
+    if language in {"python", "py"}:
+        secret_lines = (
+            "p12_path = os.environ.get(\"VAS_SMB_P12_PATH\")\n"
+            "p12_password = os.environ.get(\"VAS_SMB_P12_PASSWORD\")"
+            if form == "p12"
+            else "secret_key = os.environ.get(\"VAS_SMB_SECRET_KEY\")"
+        )
+        return f"""{header}
 
 ```python
 import os
 
 merchant_id = os.environ["VAS_SMB_MERCHANT_ID"]
 api_key_id = os.environ["VAS_SMB_API_KEY_ID"]
-p12_path = os.environ.get("VAS_SMB_P12_PATH")  # P12 JWT form
-secret_key = os.environ.get("VAS_SMB_SECRET_KEY")  # shared secret key pair JWT form
+{secret_lines}
 base_url = os.environ.get("VAS_SMB_RUN_ENVIRONMENT")  # locked VAS host for the answered environment
 
 body = {{
@@ -606,18 +682,34 @@ body = {{
 ```
 """.strip()
 
+    return f"""{header}
 
-def _uc_session_template(language: str) -> str:
-    lang = "Node.js" if language in {"node", "nodejs", "javascript", "ts", "typescript"} else "Python"
+Language `{label}` is answered. Keep the payment body as placeholders only. Do not emit a silent Python or Node sample for this language.
+Body placeholders:
+
+- `clientReferenceInformation.code`: `<ORDER_CODE_FROM_CODE_OR_ANSWER>`
+- `processingInformation.capture`: `<CAPTURE_FROM_INVENTORY_SALE_TYPE>`
+- `orderInformation.amountDetails.totalAmount`: `<AMOUNT_FROM_INVENTORY_OR_ANSWER>`
+- `orderInformation.amountDetails.currency`: `<CURRENCY_FROM_INVENTORY_OR_ANSWER>`
+""".strip()
+
+
+def _uc_session_template(language: str, jwt_form: str = "") -> str:
+    lang = _coding_language_label(language)
+    form = normalize_jwt_form(jwt_form)
+    auth_note = _auth_env_notes(form)
+    sdk_block = "\n\n" + official_sdk_resources(language) if form == "rest_sdk" else ""
     return f"""### uc_session ({lang} sketch — placeholders only)
 
 Sandbox `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
 Required body fields: `allowedPaymentTypes`, `clientVersion`, `country`, `locale`, amount, currency, and `https` `targetOrigins`.
 Fill each value from the inventory or the user answer. Keep every merchant value as a placeholder until the inventory or the user supplied that value. Placeholders are not merchant facts.
 Hosted checkout starts carry no card number.
+{auth_note}
 JWT headers: `content-type`, `host`, `Authorization: Bearer`.
 MLE shapes: `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256. Do not copy a crypto sample.
 The browser receives the capture context only. Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT.
+{sdk_block}
 """.strip()
 
 
@@ -631,8 +723,11 @@ A declined shopper can retry. A new session is required when the previous sessio
 """.strip()
 
 
-def _payment_token_template(language: str) -> str:
-    lang = "Node.js" if language in {"node", "nodejs", "javascript", "ts", "typescript"} else "Python"
+def _payment_token_template(language: str, jwt_form: str = "") -> str:
+    lang = _coding_language_label(language)
+    form = normalize_jwt_form(jwt_form)
+    auth_note = _auth_env_notes(form)
+    sdk_block = "\n\n" + official_sdk_resources(language) if form == "rest_sdk" else ""
     return f"""### payment_token ({lang} sketch — placeholders only)
 
 When the Unified Checkout session did not complete the sale, the server posts `POST /pts/v2/payments` with `tokenInformation.transientTokenJwt`.
@@ -640,6 +735,8 @@ When the Unified Checkout session did not complete the sale, the server posts `P
 Amount and currency come from the inventory or an answer. Keep those values as placeholders until then.
 Placeholders are not merchant facts. Hosted checkout starts carry no card number.
 No card number belongs in this start.
+{auth_note}
+{sdk_block}
 """.strip()
 
 
