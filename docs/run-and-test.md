@@ -138,7 +138,7 @@ cd "C:\Users\sanch\Documents\Github-New\APT ANET to VAS SMB MCP API"
 .\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py
 ```
 
-`tests/test_demo_detection_harness.py` scores gather/inventory (and related gates) against `tests/fixtures/demo_expectations/`. It uses in-repo examples and committed synthetics so CI does not need a laptop-only path. Optional local override: set `ANET_DEMO_SIM_HOST_PATH` to a host path Adam supplies. No folder named `ANET Demos` is assumed. After green MCP ladder + tests, optional human Sandbox payment spot-checks are listed in `docs/sandbox-payment-spot-check.md` (not automated).
+`tests/test_demo_detection_harness.py` scores gather/inventory (and related gates) against `tests/fixtures/demo_expectations/`. It uses in-repo examples and committed synthetics so CI does not need a laptop-only path. Optional local override: set `ANET_DEMO_SIM_HOST_PATH` to a host path Adam supplies. No folder named `ANET Demos` is assumed. Green harness is a CI scorecard only — it does not finish the laptop demo × ladder. Follow `docs/laptop-demo-ladder-runbook.md` for the per-fixture stages 0–6 checklist. After green MCP ladder + tests, optional human Sandbox payment spot-checks are listed in `docs/sandbox-payment-spot-check.md` (not automated).
 
 Expected on this prototype branch:
 
