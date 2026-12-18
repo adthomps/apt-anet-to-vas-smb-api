@@ -1,0 +1,24 @@
+{
+  "id": "sim-unified-checkout-demo",
+  "description": "In-repo SIM Worker demo → Unified Checkout (Flex only if UC impossible).",
+  "source": {
+    "kind": "local_path",
+    "path": "examples/sim-unified-checkout-demo",
+    "optional_override_env": "ANET_DEMO_SIM_HOST_PATH"
+  },
+  "stages": ["gather", "inventory"],
+  "expect": {
+    "product": "SIM",
+    "companions_exclude": ["CIM", "ARB"],
+    "destination_substrings": ["Unified Checkout"],
+    "must_contain": [
+      "Detected product: `SIM`",
+      "No folder named ANET Demos is assumed",
+      "Demo material stays outside the catalog"
+    ],
+    "must_not_contain": ["ANET_SIGNATURE_KEY=", "super-secret"],
+    "secret_refuse": false,
+    "cim_arb_ack_required": false,
+    "wrong_routing_notes": "Do not force AIM/basic_payment for this SIM tree. Session checks apply only after UC destination is confirmed."
+  }
+}

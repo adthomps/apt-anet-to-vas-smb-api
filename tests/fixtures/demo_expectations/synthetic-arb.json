@@ -1,0 +1,23 @@
+{
+  "id": "synthetic-arb",
+  "description": "Synthetic ARB create excerpt; companions CIM+ARB with ack gate.",
+  "source": {
+    "kind": "local_path",
+    "path": "tests/fixtures/demo_excerpts/arb"
+  },
+  "stages": ["gather", "inventory", "check_cim_ack"],
+  "expect": {
+    "product": "unidentified",
+    "companions_include": ["ARB", "CIM"],
+    "destination_substrings": [],
+    "must_contain": [
+      "`ARB`",
+      "`CIM`",
+      "`cim_arb_manual_move_ack`",
+      "does not invent those steps"
+    ],
+    "secret_refuse": false,
+    "cim_arb_ack_required": true,
+    "wrong_routing_notes": "Primary product stays unidentified; companions still require manual-move acknowledgment. Invent no ARB export steps."
+  }
+}

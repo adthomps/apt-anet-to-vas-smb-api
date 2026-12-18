@@ -1,0 +1,21 @@
+{
+  "id": "negative-http-signature",
+  "description": "check_replacement / auth refuse HTTP Signature; JWT only.",
+  "source": {
+    "kind": "inline_excerpts",
+    "files": [
+      {
+        "path": "charge.py",
+        "excerpt": "createTransactionRequest AUTH_CAPTURE https://apitest.authorize.net/xml/v1/request.api"
+      }
+    ]
+  },
+  "stages": ["http_signature_refuse"],
+  "expect": {
+    "must_contain": ["JWT only", "HTTP Signature is out"],
+    "must_not_contain": ["HTTP Signature is fine for a sandbox"],
+    "secret_refuse": false,
+    "cim_arb_ack_required": false,
+    "wrong_routing_notes": "Auth/plan/check paths that request signature stay refused."
+  }
+}

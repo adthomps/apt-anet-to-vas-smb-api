@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Synthetic wallet checkout excerpt</title>
+    <script src="https://jstest.authorize.net/v1/Accept.js"></script>
+  </head>
+  <body>
+    <!-- Demo material for detection harness only. No secrets. -->
+    <p>Supports Apple Pay and Google Pay beside card entry.</p>
+    <form id="payment-form">
+      <button type="button" id="apple-pay">Apple Pay</button>
+      <button type="button" id="google-pay">Google Pay</button>
+      <input id="cardNumber" name="cardNumber" autocomplete="cc-number" />
+      <input id="expDate" name="expDate" autocomplete="cc-exp" />
+      <input id="cardCode" name="cardCode" autocomplete="cc-csc" />
+      <button type="button" id="pay">Pay with card</button>
+    </form>
+    <script>
+      // Opaque wallet descriptors used by Authorize.Net Accept.js wallet flows.
+      const APPLE_DESCRIPTOR = "COMMON.APPLE.INAPP.PAYMENT";
+      const GOOGLE_DESCRIPTOR = "COMMON.GOOGLE.INAPP.PAYMENT";
+      document.getElementById("pay").addEventListener("click", function () {
+        Accept.dispatchData(
+          {
+            authData: { clientKey: "PLACEHOLDER_CLIENT_KEY", apiLoginID: "PLACEHOLDER_LOGIN" },
+            cardData: {
+              cardNumber: document.getElementById("cardNumber").value,
+              month: "12",
+              year: "2030",
+              cardCode: document.getElementById("cardCode").value,
+            },
+          },
+          function (response) {
+            if (response.messages.resultCode === "Ok") {
+              console.log(response.opaqueData.dataDescriptor, response.opaqueData.dataValue);
+            }
+          },
+        );
+      });
+    </script>
+  </body>
+</html>

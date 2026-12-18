@@ -1,0 +1,15 @@
+{
+  "id": "negative-needs-target",
+  "description": "gather_anet_excerpts with no source must not scan; needs_target / ask.",
+  "source": {
+    "kind": "none"
+  },
+  "stages": ["needs_target"],
+  "expect": {
+    "must_contain": ["needs_target"],
+    "must_not_contain": ["Detected product:", "## Inventory from gathered excerpts"],
+    "secret_refuse": false,
+    "cim_arb_ack_required": false,
+    "wrong_routing_notes": "Hint 'ANET Demos' without a confirmed path must not become a gather default."
+  }
+}

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scored ANET demo detection harness: expected-result fixtures under `tests/fixtures/demo_expectations/`, synthetic excerpts under `tests/fixtures/demo_excerpts/`, and `tests/test_demo_detection_harness.py` (miss / false-hit scoring). Covers in-repo SIM and AIM spot-check trees, existing fixtures, CIM/ARB ack, secrets refuse, needs_target, unanswered propose dry-run, HTTP Signature refuse, prompt-injection comments, and lock checks. No payment automation. No assumed `ANET Demos` folder. Human Sandbox spot-check list: `docs/sandbox-payment-spot-check.md`.
 - 0.6.0: the move from Authorize.Net to VAS SMB. Router skill renamed to `skills/anet-to-vas-smb-move` (resources `skill://anet-to-vas-smb-move/...`) and worded as a move, not a migration.
 - `gather_anet_excerpts` no longer needs `source`. With none, it reads the client's workspace roots, asks the user through MCP elicitation, or returns a `needs_target` question. No scan runs until a target is confirmed. `owner/repo` and `file://` sources are accepted.
 - New `write_discovery_report` (five audiences: merchant developer, ISV developer, sales engineer, merchant owner, support) and `suggest_enhancements`.

@@ -1,0 +1,23 @@
+{
+  "id": "negative-empty-unrelated",
+  "description": "Folder with no ANET payment signals → unidentified, no invented destination.",
+  "source": {
+    "kind": "local_path",
+    "path": "tests/fixtures/demo_excerpts/empty_unrelated"
+  },
+  "stages": ["gather", "inventory"],
+  "expect": {
+    "product": "unidentified",
+    "companions_exclude": ["CIM", "ARB", "wallets"],
+    "destination_substrings": [],
+    "must_contain": ["Detected product: `unidentified`"],
+    "must_not_contain": [
+      "Detected product: `SIM`",
+      "Detected product: `AIM`",
+      "`SIM` moves to"
+    ],
+    "secret_refuse": false,
+    "cim_arb_ack_required": false,
+    "wrong_routing_notes": "Empty/unrelated target must not invent a product or destination."
+  }
+}
