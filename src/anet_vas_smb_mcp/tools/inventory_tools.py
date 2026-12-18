@@ -542,8 +542,21 @@ class InventoryToolHandler:
             if form_key in {"rest_sdk", "sdk", "rest client sdk"}:
                 lines.append("- REST Client SDK setup: call `get_auth_guidance` with mode=`rest_sdk`.")
                 lines.append("- This plan does not fill SDK config from a sample.")
+                lines.append(
+                    "- Official SDK index: https://developer.visaacceptance.com/resources/rest-api-sdks.html"
+                )
+                lines.append(
+                    "- SDK setup tutorial: https://docs.visaacceptance.com/experience/merchant/get-started/rest-sdk/sdk-integration/"
+                )
+                lines.append(
+                    "- Install intro: https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-sdk-intro/restgs-sdk-install-intro.html"
+                )
+                lines.append(
+                    "- Do not download SDKs from this MCP. Point the merchant tree at the official language SDK after language is answered."
+                )
         else:
             lines.append("- JWT form: unanswered. Do not choose P12, shared secret, or REST Client SDK.")
+            lines.append("- Coding tools must ask and wait for `jwt_form` before a coding sketch.")
         lines.append("- MLE shapes: encryptedRequest and encryptedResponse. RSA is RSA-OAEP-256. Do not copy crypto samples.")
         origin = str(answer_map.get("origin") or "")
         if origin:

@@ -77,10 +77,10 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 8. Call `get_response_code_guide` for testing outcomes.
 9. Call `get_catalog_endpoint` for required and optional properties and per-endpoint MLE on a path this MCP already names.
 10. Call `get_api_sample` for placeholder request/response shapes.
-11. Ask every open question the inventory and the locked rules did not answer. A sample, a usual option, and silence are not answers. When CIM or ARB is detected, the user must acknowledge the manual profile/subscription move.
+11. Ask every open question the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. A sample, a usual option, and silence are not answers. Do not assume Python. When CIM or ARB is detected, the user must acknowledge the manual profile/subscription move.
 12. Call `draft_migration_plan` with those answers. Do not treat the replacement as ready while a build question is unanswered.
-13. Call `get_code_template` for the coding start. A SIM start uses `uc_session`, not `basic_payment`.
-14. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
+13. Call `get_code_template` for the coding start only after language and JWT form are known. A SIM start uses `uc_session`, not `basic_payment`. When JWT form is `rest_sdk`, follow official REST Client SDK pointers from `get_auth_guidance`.
+14. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers. Those tools ask or refuse while language or JWT form stay open.
 15. Optionally call `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
 16. Call `check_replacement` after the client writes the replacement. CIM/ARB acknowledgment is required before that check can pass when those companions were detected.
 17. Call `get_compile_test_commands` for host-run compile/test commands and expected outcomes only. This MCP does not run them and does not send a payment.
@@ -193,10 +193,10 @@ Required tool order:
 8. `get_response_code_guide`
 9. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path
 10. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale
-11. Ask the open questions the inventory and the locked rules did not answer. When CIM or ARB is detected, require `cim_arb_manual_move_ack`. Offer the optional enhancements from `suggest_enhancements` and record which ones the merchant wants now, later, or not at all.
+11. Ask the open questions the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. Do not assume Python. When CIM or ARB is detected, require `cim_arb_manual_move_ack`. Offer the optional enhancements from `suggest_enhancements` and record which ones the merchant wants now, later, or not at all.
 12. `draft_migration_plan` with those answers
-13. `get_code_template` for the coding start
-14. `suggest_code_changes` for that scope, using the same answers
+13. `get_code_template` for the coding start only after language and JWT form are known. When JWT form is `rest_sdk`, use official REST Client SDK pointers from `get_auth_guidance`
+14. `suggest_code_changes` for that scope, using the same answers. Coding tools ask or refuse while language or JWT form stay open
 15. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
 16. `check_replacement` after the client writes the replacement
 17. `get_compile_test_commands` for host-run commands and expected outcomes only
@@ -204,9 +204,11 @@ Required tool order:
 
 Rules:
 - Guidance only. Do not invent charges or secrets. No full unattended autonomy mode.
+- The router skill owns tool order and required asks. Unanswered asks win over silent defaults.
 - Keep locked destinations. Ask the user to confirm the locked fit before the plan treats it as chosen. Additional products follow the current integration.
-- Use only what the inventory found and what the user answered. Do not assume a sample amount, currency, country, locale, clientVersion, origin, payment type, or JWT form.
+- Use only what the inventory found and what the user answered. Do not assume a sample amount, currency, country, locale, clientVersion, origin, payment type, language, or JWT form.
 - An unanswered choice stays open. Silence is not a no.
+- When JWT form is REST Client SDK, point at official Visa Acceptance / CyberSource REST Client SDKs. Do not download SDKs from this MCP.
 - Secret paths stay refused. CIM/ARB migration files are not invented. Compile/test help is commands only.
 - Pay by Link and Invoicing live tools stay on `@visaacceptance/mcp`.
 - Cover VAS Sandbox (`https://apitest.visaacceptance.com`) then VAS Production (`https://api.visaacceptance.com`).

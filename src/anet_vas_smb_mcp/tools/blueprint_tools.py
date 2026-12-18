@@ -10,7 +10,10 @@ from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.services.jwt_auth import (
     describe_jwt_plan,
     jwt_code_change_suggestions,
+    jwt_form_unanswered_reply,
     normalize_jwt_form,
+    official_sdk_resources,
+    parse_auth_answers,
 )
 from anet_vas_smb_mcp.tools.inventory_tools import (
     JWT_FORMS,
@@ -366,9 +369,14 @@ class BlueprintToolHandler:
                 "- `get_host_inventory` and `get_response_code_guide`",
                 "- `troubleshoot_integration` if host/auth/webhook/session issues appear",
                 (
-                    "- `get_code_template` for `uc_session` then `uc_browser`. Do not start a SIM replacement from `basic_payment`."
+                    "- `get_code_template` for `uc_session` then `uc_browser` after language and JWT form are answered. Do not start a SIM replacement from `basic_payment`."
                     if style_key == "hosted" or "sim" in focus_key or focus_key in {"uc", "unified checkout"}
-                    else "- `get_code_template` for `basic_payment` or `jwt_auth`"
+                    else "- `get_code_template` for `basic_payment` or `jwt_auth` after language and JWT form are answered"
+                ),
+                (
+                    "- Coding tools refuse while language or JWT form stay unanswered. Do not assume Python or a JWT form."
+                    if not form_key
+                    else "- Pass the same language and JWT form into `suggest_code_changes` and `get_code_template`."
                 ),
                 f"- `get_migration_checklist` with path_mode=`{path_key}` before production cutover",
                 "",
@@ -411,34 +419,6 @@ class BlueprintToolHandler:
         if style_key not in {"hosted", "custom"}:
             return errors.unknown_topic(style, ["hosted", "custom"])
 
-        lines = [
-            "# Concrete code-change suggestions",
-            "",
-            f"- Style: `{style_key}`",
-            f"- Auth: `{auth_key}`",
-            f"- Focus: `{focus_key}`",
-            f"- Language: `{lang}`",
-            f"- Assumed current stack: `{stack}`",
-            f"- Path: `{path_key}`",
-            "",
-            "## Cross-cutting changes",
-            "",
-            "1. Add env-based config (see `.env.example`) — remove hardcoded ANET login/transaction keys.",
-            "2. Introduce a single `VasSmbClient` (or official REST SDK wrapper) with pluggable auth.",
-            "3. Parameterize base URL for Sandbox vs Production.",
-            "4. Add structured logging that redacts secrets, PANs, and P12 passwords.",
-            "5. Move the ANET path to VAS. There is no dual run. Prove Sandbox before Production.",
-            "6. Apply `get_field_map` replacements before deleting ANET request builders.",
-            "",
-        ]
-
-        if style_key == "hosted":
-            lines.extend(_hosted_code_changes(focus_key, lang))
-        else:
-            lines.extend(_custom_code_changes(focus_key, lang, stack))
-
-        lines.append("## Auth-specific changes")
-        lines.append("")
         jwt_aliases = {
             "jwt",
             "p12",
@@ -456,17 +436,53 @@ class BlueprintToolHandler:
             return errors.unknown_topic(
                 auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
             )
-        form_key = normalize_jwt_form(auth_key)
-        form_label = JWT_FORMS.get(form_key, "")
-        if form_label:
-            lines.append(f"JWT form: {form_label}.")
-        else:
-            lines.append("JWT form is unanswered. Ask before the coding start chooses P12, shared secret, or REST Client SDK.")
-        lines.append(jwt_code_change_suggestions(lang, form_key))
-        lines.append("")
+        answer_map = parse_auth_answers(answers)
+        form_key = normalize_jwt_form(auth_key) or normalize_jwt_form(
+            str(answer_map.get("jwt_form") or "")
+        )
+        if not form_key:
+            return jwt_form_unanswered_reply()
+        form_label = JWT_FORMS.get(form_key, form_key)
+
         constraints = replacement_constraint_lines(files, answers)
         if isinstance(constraints, str):
             return constraints
+
+        lines = [
+            "# Concrete code-change suggestions",
+            "",
+            f"- Style: `{style_key}`",
+            f"- Auth: `{form_key}`",
+            f"- Focus: `{focus_key}`",
+            f"- Language: `{lang}`",
+            f"- Assumed current stack: `{stack}`",
+            f"- Path: `{path_key}`",
+            f"- JWT form: {form_label}",
+            "",
+            "## Cross-cutting changes",
+            "",
+            "1. Add env-based config (see `.env.example`) — remove hardcoded ANET login/transaction keys.",
+            "2. Introduce a single `VasSmbClient` (or official REST Client SDK) with pluggable JWT auth.",
+            "3. Parameterize base URL for Sandbox vs Production.",
+            "4. Add structured logging that redacts secrets, PANs, and P12 passwords.",
+            "5. Move the ANET path to VAS. There is no dual run. Prove Sandbox before Production.",
+            "6. Apply `get_field_map` replacements before deleting ANET request builders.",
+            "",
+        ]
+
+        if style_key == "hosted":
+            lines.extend(_hosted_code_changes(focus_key, lang))
+        else:
+            lines.extend(_custom_code_changes(focus_key, lang, stack))
+
+        lines.append("## Auth-specific changes")
+        lines.append("")
+        lines.append(f"JWT form: {form_label}.")
+        lines.append(jwt_code_change_suggestions(lang, form_key))
+        if form_key == "rest_sdk":
+            lines.append("")
+            lines.append(official_sdk_resources(lang))
+        lines.append("")
         lines.extend(["## Partner and secrets", ""])
         lines.extend(constraints)
         lines.append(f"- {LOGGING_RULE}")
@@ -477,15 +493,15 @@ class BlueprintToolHandler:
                 "## File-level checklist (typical repo)",
                 "",
                 "- `config` / settings module: ANET keys → `VAS_SMB_*`",
-                "- HTTP client / gateway adapter: XML builder → REST JSON + auth headers",
+                "- HTTP client / gateway adapter: XML builder → REST JSON + JWT (hand-built or official REST Client SDK)",
                 "- Payment service: charge/capture/refund/void method signatures → `/pts/v2/...`",
                 "- Frontend (if hosted): Accept.js / SIM → UC or Microform session flow",
-                "- Tests: point at sandbox host; use test PANs only",
+                "- Tests: point at Sandbox host; look up official Sandbox test data — do not fill test cards into the replacement",
                 "- Deploy: separate secret stores for sandbox vs production",
                 "",
                 "## Partner extras",
                 "",
-                "- Thread `VAS_SMB_SOLUTION_ID` into `clientReferenceInformation.partner.solutionId`.",
+                "- Thread `VAS_SMB_SOLUTION_ID` into `clientReferenceInformation.partner.solutionId` only when partner integration was answered yes.",
                 "- Ensure merchant id claims are the **transacting** MID.",
             ]
         )

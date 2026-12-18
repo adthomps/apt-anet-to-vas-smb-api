@@ -13,6 +13,83 @@ JWT_FORM_ASK = (
     "or REST Client SDK? `jwt` means JWT only. It does not choose a form. No form is assumed."
 )
 
+
+def jwt_form_unanswered_reply() -> str:
+    return "\n".join(
+        [
+            "# JWT form unanswered",
+            "",
+            f"- {JWT_FORM_ASK}",
+            "- Pass `jwt_form` / `auth_mode` as `p12`, `shared_secret`, or `rest_sdk`, or answer `jwt_form`.",
+            "- A sample, a usual option, and silence are not answers. Do not assume a form.",
+            "- Do not emit a coding sketch, file write, or filled auth config until the form is known.",
+            "- When the answered form is REST Client SDK, call `get_auth_guidance` with mode=`rest_sdk` "
+            "for official Visa Acceptance / CyberSource REST Client SDK pointers.",
+        ]
+    )
+
+
+def official_sdk_resources(language: str = "") -> str:
+    """Name and link official REST Client SDK resources. Ask when language is unanswered."""
+    catalog = _rest_sdk_catalog()
+    install_page = catalog.get("install_page") or (
+        "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/"
+        "rest-getting-started/restgs-sdk-intro/restgs-sdk-install-intro.html"
+    )
+    tutorial = catalog.get("setup_tutorial") or (
+        "https://docs.visaacceptance.com/experience/merchant/get-started/rest-sdk/sdk-integration/"
+    )
+    sdks_page = catalog.get("sdks_page") or (
+        "https://developer.visaacceptance.com/resources/rest-api-sdks.html"
+    )
+    lines = [
+        "## Official REST Client SDK resources",
+        "",
+        "- Point the merchant replacement at the official Visa Acceptance / CyberSource REST Client SDK.",
+        "- This MCP does not download SDKs, vendor binaries, or ship a live version index.",
+        f"- REST API SDKs index: {sdks_page}",
+        f"- Install intro (VAS JWT hosts): {install_page}",
+        f"- SDK setup tutorial: {tutorial}",
+        "- Configure the locked VAS hosts `apitest.visaacceptance.com` / `api.visaacceptance.com`. "
+        "Do not copy a host printed only on a GitHub README.",
+        "- Live Pay by Link / Invoicing create stays on `@visaacceptance/mcp`. This MCP drafts only.",
+    ]
+    lang = normalize_language(language)
+    if not lang:
+        lines.extend(
+            [
+                "",
+                "Language is unanswered. Ask which language the official REST Client SDK should use. "
+                "Do not default to Python. Stop before naming one language package.",
+            ]
+        )
+        return "\n".join(lines)
+    languages = catalog.get("languages") or {}
+    row = languages.get(lang) or {}
+    if not row:
+        lines.extend(
+            [
+                "",
+                f"Language `{language}` is not on the confirmed install table. "
+                "Ask which official SDK language to use. Do not invent a package.",
+            ]
+        )
+        return "\n".join(lines)
+    lines.extend(
+        [
+            "",
+            f"- Language: {row.get('label')}",
+            f"- Minimum SDK version: `{row.get('minimum_version')}` or later (from the official install table).",
+            f"- Install guidance: {row.get('install')}",
+            f"- Language README: {row.get('readme')}",
+            f"- Language MLE page: {row.get('mle_md')}",
+            "- Placeholders only. Do not fill SA→UC bodies or test cards into the replacement.",
+        ]
+    )
+    if row.get("retired_note"):
+        lines.append(f"- {row.get('retired_note')}")
+    return "\n".join(lines)
+
 FORM_ALIASES = {
     "p12": "p12",
     "certificate": "p12",
@@ -263,13 +340,6 @@ def rest_sdk_setup_reply(
     tls_proxy: str = "",
 ) -> str:
     catalog = _rest_sdk_catalog()
-    install_page = catalog.get("install_page") or (
-        "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/"
-        "rest-getting-started/restgs-sdk-intro/restgs-sdk-install-intro.html"
-    )
-    tutorial = catalog.get("setup_tutorial") or (
-        "https://docs.visaacceptance.com/experience/merchant/get-started/rest-sdk/sdk-integration/"
-    )
     confirmed = catalog.get("confirmed_on") or "2026-12-17"
     table_note = catalog.get("table_note") or ""
     lang = normalize_language(language)
@@ -282,11 +352,12 @@ def rest_sdk_setup_reply(
         "- This form uses the official REST Client SDK. The SDK constructs the JWT. This reply does not also teach a second hand-built signing path unless the user asks for that path.",
         "- Authentication still uses a P12 certificate or a shared secret key pair. The REST Client SDK is the client form. It does not replace those keys.",
         "- The official getting-started pages still walk a first transaction with a shared secret. This guide does not treat shared secret as the default.",
-        f"- Official install page: {install_page}",
-        f"- Official SDK setup tutorial: {tutorial}",
         f"- Version table confirmed on `{confirmed}`. {table_note}".strip(),
         "- The official install page points at GitHub for install steps. Quote the language README when that page was confirmed. Do not invent a package name.",
         "- SDK config uses the locked VAS hosts. Do not copy a host printed on a GitHub README.",
+        "- This MCP does not download SDKs on tool call, vendor SDK binaries, or ship a live version index.",
+        "",
+        official_sdk_resources(language),
         "",
         shared_jwt_setup_facts(environment),
     ]
@@ -425,7 +496,8 @@ def jwt_code_change_suggestions(language: str = "", jwt_form: str = "") -> str:
                 "### Code-change suggestions — REST Client SDK\n\n"
                 "Language is unanswered. Ask which language the official REST Client SDK should use. "
                 "Do not default to Python.\n"
-                "Call `get_auth_guidance` with mode=`rest_sdk` after the language is known."
+                "Call `get_auth_guidance` with mode=`rest_sdk` after the language is known.\n\n"
+                + official_sdk_resources("")
             )
         return f"""### Code-change suggestions — REST Client SDK ({lang_label})
 
@@ -437,6 +509,8 @@ def jwt_code_change_suggestions(language: str = "", jwt_form: str = "") -> str:
 6. Do not require a hand-built auth-header helper as the coding path. Use the official client.
 7. The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV. Prefer Unified Checkout when the current integration is hosted capture.
 8. Ask whether this is a partner or technology-partner integration when the code and the answers do not show one. Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists. OAuth stays out.
+
+{official_sdk_resources(language)}
 """.strip()
 
     header_helper = (

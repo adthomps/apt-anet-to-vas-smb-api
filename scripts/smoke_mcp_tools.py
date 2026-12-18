@@ -412,9 +412,22 @@ def main() -> int:
     )
 
     sug = b.suggest_code_changes(
-        style="hosted", auth_mode="jwt", focus="Simple Checkout", language="python"
+        style="hosted",
+        auth_mode="shared_secret",
+        focus="Simple Checkout",
+        language="python",
     )
     check("suggest_code_changes:simple_checkout", "Pay by Link" in sug, sug[:220])
+    jwt_form_ask = b.suggest_code_changes(
+        style="custom", auth_mode="jwt", focus="AIM", language="python"
+    )
+    check(
+        "suggest_code_changes:jwt_form_unanswered",
+        "Which JWT form" in jwt_form_ask
+        and "```python" not in jwt_form_ask
+        and "Concrete code-change suggestions" not in jwt_form_ask,
+        jwt_form_ask[:220],
+    )
 
     unanswered_jwt = jwt_code_change_suggestions("node")
     node_jwt = jwt_code_change_suggestions("node", "shared_secret")
@@ -626,12 +639,16 @@ def main() -> int:
         "official REST Client SDK" in sdk_auth
         and "constructs the JWT" in sdk_auth
         and "pip install cybersource-rest-client-python" in sdk_auth
+        and "https://developer.visaacceptance.com/resources/rest-api-sdks.html" in sdk_auth
+        and "https://docs.visaacceptance.com/experience/merchant/get-started/rest-sdk/sdk-integration/"
+        in sdk_auth
         and "encryptedRequest" in sdk_auth
         and "encryptedResponse" in sdk_auth
         and "Which signing key" in sdk_auth
         and "4111111111111111" not in sdk_auth
         and "businesscenter" not in sdk_auth.lower()
-        and "createAuthHeaders" not in sdk_auth,
+        and "createAuthHeaders" not in sdk_auth
+        and "does not download" in sdk_auth.lower(),
         sdk_auth[:200],
     )
     inventory = m.get_host_inventory()
@@ -856,8 +873,17 @@ def main() -> int:
         and "```python" not in unanswered_suggest,
         unanswered_template[:200],
     )
+    template_jwt_ask = m.get_code_template("basic_payment", language="python")
+    check(
+        "get_code_template:jwt_form_unanswered",
+        "Which JWT form" in template_jwt_ask and "```python" not in template_jwt_ask,
+        template_jwt_ask[:200],
+    )
     sim_suggest = b.suggest_code_changes(
-        style="hosted", auth_mode="jwt", focus="SIM", files=sim_files
+        style="hosted",
+        auth_mode="shared_secret",
+        focus="SIM",
+        files=sim_files,
     )
     check(
         "suggest_code_changes:SIM_scoped",
@@ -868,8 +894,10 @@ def main() -> int:
         and "`uc_session`" in sim_suggest,
         sim_suggest[:200],
     )
-    template = m.get_code_template("uc_session", "node")
-    payment_start = m.get_code_template("basic_payment", language="python")
+    template = m.get_code_template("uc_session", "node", jwt_form="shared_secret")
+    payment_start = m.get_code_template(
+        "basic_payment", language="python", jwt_form="shared_secret"
+    )
     payment_sample = c.get_api_sample("payment_sale", "sandbox")
     session_sample = c.get_api_sample("uc_session", "sandbox")
     codes_full = m.get_response_code_guide()
@@ -1112,7 +1140,7 @@ def main() -> int:
     check(
         "partner_logging_secrets",
         "Ask whether this is a partner" in partner_ask
-        and "Do not log the capture-context JWT" in partner_ask + m.get_code_template("basic_payment", language="python", answers=json.dumps({"language":"python"}))
+        and "Do not log the capture-context JWT" in partner_ask + m.get_code_template("basic_payment", language="python", jwt_form="shared_secret", answers=json.dumps({"language":"python"}))
         and "4111111111111111" not in partner_ask,
         partner_ask[:200],
     )
