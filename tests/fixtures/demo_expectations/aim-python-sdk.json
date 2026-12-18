@@ -1,0 +1,19 @@
+{
+  "id": "aim-python-sdk",
+  "description": "Committed AIM Python SDK fixture → custom REST.",
+  "source": {
+    "kind": "local_path",
+    "path": "tests/fixtures/aim_python_sdk"
+  },
+  "stages": ["gather", "inventory"],
+  "expect": {
+    "product": "AIM",
+    "companions_exclude": ["CIM", "ARB"],
+    "destination_substrings": ["REST API"],
+    "must_contain": ["Detected product: `AIM`", "`AIM` moves to REST API"],
+    "must_not_contain": ["Unified Checkout session"],
+    "secret_refuse": false,
+    "cim_arb_ack_required": false,
+    "wrong_routing_notes": "Do not apply UC-only session checks to this AIM path."
+  }
+}

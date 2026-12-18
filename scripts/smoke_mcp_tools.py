@@ -817,6 +817,27 @@ def main() -> int:
         and "ANET_SIGNATURE_KEY=" not in json.dumps(guidance_catalog),
         demo_rule[:200],
     )
+    expect_dir = ROOT / "tests" / "fixtures" / "demo_expectations"
+    expect_ids = {path.stem for path in expect_dir.glob("*.json")}
+    required_expect = {
+        "sim-unified-checkout-demo",
+        "aim-cas-spot-check",
+        "synthetic-arb",
+        "synthetic-silent-post",
+        "synthetic-wallets",
+        "synthetic-prompt-injection",
+        "negative-secrets-path",
+        "negative-needs-target",
+        "locks-identity-hosts",
+    }
+    check(
+        "demo_detection:expectation_fixtures",
+        expect_dir.is_dir()
+        and required_expect.issubset(expect_ids)
+        and (ROOT / "tests" / "test_demo_detection_harness.py").is_file()
+        and (ROOT / "docs" / "sandbox-payment-spot-check.md").is_file(),
+        f"fixtures={sorted(expect_ids)}",
+    )
     plan = inv.draft_migration_plan(files=sim_files, jwt_form="shared_secret")
     check(
         "draft_migration_plan:shared_secret_unready",

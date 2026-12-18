@@ -1,0 +1,18 @@
+{
+  "id": "synthetic-silent-post",
+  "description": "Synthetic Silent Post → Webhooks.",
+  "source": {
+    "kind": "local_path",
+    "path": "tests/fixtures/demo_excerpts/silent_post"
+  },
+  "stages": ["gather", "inventory"],
+  "expect": {
+    "product": "Silent Post",
+    "companions_exclude": ["CIM", "ARB"],
+    "destination_substrings": ["Webhooks"],
+    "must_contain": ["Detected product: `Silent Post`", "`Silent Post` moves to Webhooks"],
+    "secret_refuse": false,
+    "cim_arb_ack_required": false,
+    "wrong_routing_notes": "Do not apply Unified Checkout session checks to Silent Post → Webhooks."
+  }
+}

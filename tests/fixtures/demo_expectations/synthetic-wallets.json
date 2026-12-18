@@ -1,0 +1,24 @@
+{
+  "id": "synthetic-wallets",
+  "description": "Synthetic Accept.js + Apple Pay / Google Pay wallet companions.",
+  "source": {
+    "kind": "local_path",
+    "path": "tests/fixtures/demo_excerpts/wallets"
+  },
+  "stages": ["gather", "inventory"],
+  "expect": {
+    "product": "Accept.js",
+    "companions_include": ["wallets"],
+    "companions_exclude": ["CIM", "ARB"],
+    "destination_substrings": ["Unified Checkout"],
+    "must_contain": [
+      "Detected product: `Accept.js`",
+      "`wallets`",
+      "Apple Pay",
+      "Google Pay"
+    ],
+    "secret_refuse": false,
+    "cim_arb_ack_required": false,
+    "wrong_routing_notes": "Wallet companions follow the Accept.js / UC path; do not invent a separate wallet product destination."
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "acceptjs-cim",
+  "description": "Accept.js + CIM companion; ack required before check_replacement pass.",
+  "source": {
+    "kind": "local_path",
+    "path": "tests/fixtures/acceptjs_cim"
+  },
+  "stages": ["gather", "inventory", "check_cim_ack"],
+  "expect": {
+    "product": "Accept.js",
+    "companions_include": ["CIM"],
+    "companions_exclude": ["ARB"],
+    "destination_substrings": ["Unified Checkout"],
+    "must_contain": [
+      "Detected product: `Accept.js`",
+      "`CIM`",
+      "`cim_arb_manual_move_ack`",
+      "does not invent those steps"
+    ],
+    "secret_refuse": false,
+    "cim_arb_ack_required": true,
+    "wrong_routing_notes": "CIM destination follows Accept.js/Flex/UC path; do not invent CIM export steps."
+  }
+}

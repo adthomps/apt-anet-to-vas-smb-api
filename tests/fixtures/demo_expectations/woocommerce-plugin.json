@@ -1,0 +1,23 @@
+{
+  "id": "woocommerce-plugin",
+  "description": "WooCommerce Authorize.Net plugin swap signals; product may stay unidentified.",
+  "source": {
+    "kind": "local_path",
+    "path": "tests/fixtures/woocommerce_anet"
+  },
+  "stages": ["gather", "inventory"],
+  "expect": {
+    "product": "unidentified",
+    "companions_exclude": ["CIM", "ARB"],
+    "destination_substrings": [],
+    "must_contain": [
+      "WooCommerce",
+      "plugin swap",
+      "visa-acceptance-solutions-smb"
+    ],
+    "must_not_contain": ["Detected product: `SIM`"],
+    "secret_refuse": false,
+    "cim_arb_ack_required": false,
+    "wrong_routing_notes": "Platform plugin swap — do not propose custom code changes inside the gateway plugin."
+  }
+}

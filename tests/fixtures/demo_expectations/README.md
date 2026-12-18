@@ -1,0 +1,9 @@
+# Demo detection expectations
+
+JSON cases for `tests/test_demo_detection_harness.py`.
+
+Each case names an explicit gather source (in-repo path, synthetic excerpts dir, or a negative-only stage). No case assumes a folder named `ANET Demos`. Optional laptop overrides use env vars only when Adam supplies a host path.
+
+Expectations are grounded in what `gather_anet_excerpts` / `inventory_anet_integration` return from the code on disk — not README labels alone, and not sample values as merchant answers.
+
+Demo material stays outside the guidance catalog.
