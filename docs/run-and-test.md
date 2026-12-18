@@ -18,7 +18,7 @@ C:\Users\sanch\Documents\Github-New\APT ANET to VAS SMB MCP API
 
 Open **that folder** in Cursor (`File → Open Folder…`). Do not open a parent folder. The project MCP config is `.cursor\mcp.json` in the repo root.
 
-Guidance tools need no credentials. Copy `.env.example` only when you later want env names documented. Do not commit real secrets. `get_code_template` and `suggest_code_changes` ask when language is omitted. Templates and samples use placeholders, not merchant values.
+Guidance tools need no credentials. Copy `.env.example` only when you later want env names documented. Do not commit real secrets. `get_code_template` and `suggest_code_changes` ask or refuse when language or JWT form is omitted — no silent Python default. When JWT form is `rest_sdk`, replies point at official Visa Acceptance / CyberSource REST Client SDK pages (language-aware when answered); this MCP does not download SDKs. Templates and samples use placeholders, not merchant values.
 
 ## 2. Install the editable venv
 
@@ -121,7 +121,8 @@ Optional extra Cursor checks:
 - `map_anet_concept` `AIM`
 - `get_field_map` `AIM`
 - `get_auth_guidance` `jwt` (must keep the three JWT forms, ask which form to use, mention JWT claims `request-method`, `request-resource-path`, and `v-c-jwt-version`; must say HTTP Signature is out; must not return REST Client SDK install help)
-- `get_auth_guidance` `p12`, `shared_secret`, and `rest_sdk` (setup steps for that form; SMB portals; locked hosts). `rest_sdk` with no language must ask for language.
+- `get_auth_guidance` `p12`, `shared_secret`, and `rest_sdk` (setup steps for that form; SMB portals; locked hosts; official SDK index/tutorial links on `rest_sdk`). `rest_sdk` with no language must ask for language and must not default to Python.
+- `get_code_template` / `suggest_code_changes` with language but no JWT form must ask which form; with neither must ask language first.
 - `get_host_inventory` (Production and Sandbox hosts, the two VAS SMB portals, and Authorize.Net webhook management URLs)
 - `get_response_code_guide` with status `DECLINED` (held-for-review labels stay separate and unpaired; reply points at the official Sandbox test-data and response-code pages and does not paste a test-card table)
 - `get_catalog_endpoint` `uc_session` (must list this guide's required session fields, mark `allowedPaymentTypes` and `clientVersion` as required by this guide, include the official hubs, and keep unanswered merchant values as questions)

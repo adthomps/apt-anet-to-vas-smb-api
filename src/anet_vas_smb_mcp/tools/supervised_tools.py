@@ -14,6 +14,11 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+from anet_vas_smb_mcp.services.jwt_auth import (
+    jwt_form_unanswered_reply,
+    normalize_jwt_form,
+    official_sdk_resources,
+)
 from anet_vas_smb_mcp.tools.inventory_tools import (
     EXCERPT_LIMIT,
     InventoryToolHandler,
@@ -25,6 +30,8 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     _open_questions,
     _parse_answers,
     _parse_files,
+    http_signature_refusal,
+    is_http_signature,
     is_secret_path_name,
     language_unanswered_reply,
     resolve_coding_language,
@@ -370,6 +377,12 @@ class SupervisedToolHandler:
             return answer_map
         product_label = (product or str(answer_map.get("product") or "")).strip() or "replacement"
         env_label = str(answer_map.get("environment") or "").strip().lower()
+        raw_form = str(answer_map.get("jwt_form") or "").strip()
+        if is_http_signature(raw_form):
+            return http_signature_refusal()
+        form_key = normalize_jwt_form(raw_form)
+        if raw_form and not form_key:
+            return jwt_form_unanswered_reply()
         host = ApiHosts.VAS_CAS if env_label in {"", "sandbox", "cas", "test"} else ApiHosts.VAS_PRODUCTION
         if env_label not in {"", "sandbox", "cas", "test", "production", "live"}:
             host = "(ask which environment first)"
@@ -383,11 +396,26 @@ class SupervisedToolHandler:
             f"- Language: `{lang}`",
             f"- Product context: `{product_label}`",
             f"- VAS host for human Sandbox/Production checks: `{host}`",
+            (
+                f"- JWT form: `{form_key}`"
+                if form_key
+                else "- JWT form: unanswered. Ask before treating auth compile/test as settled."
+            ),
             "",
             "## Host commands",
             "",
         ]
         lines.extend(_language_commands(lang))
+        if form_key == "rest_sdk":
+            lines.extend(
+                [
+                    "",
+                    official_sdk_resources(lang),
+                    "",
+                    "- After installing the official REST Client SDK in the merchant tree, run that language's "
+                    "usual compile/unit tests. This MCP does not download the SDK or POST a payment.",
+                ]
+            )
         lines.extend(
             [
                 "",
@@ -403,6 +431,7 @@ class SupervisedToolHandler:
                 "## Out of scope for this MCP",
                 "",
                 "- Running these commands",
+                "- Downloading or vendoring official SDK binaries",
                 "- POSTing a payment",
                 "- Filling merchant secrets or demo cards into the replacement",
             ]

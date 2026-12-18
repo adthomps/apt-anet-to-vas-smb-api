@@ -17,7 +17,9 @@ The locked destination is Unified Checkout. Flex is the fallback only when Unifi
 
 ## Ask and wait
 
-Ask for amount, currency, country, locale, origins, payment types, client version, receipt, cancel, and JWT form when the inventory did not show them. Use the questions the inventory returned. A sample, a usual option, and silence are not answers.
+Ask for amount, currency, country, locale, origins, payment types, client version, receipt, cancel, language, and JWT form when the inventory did not show them. Use the questions the inventory returned. Language and JWT form must be answered before `get_code_template` or `suggest_code_changes`. A sample, a usual option, and silence are not answers. Do not assume Python or a JWT form.
+
+When JWT form is REST Client SDK, call `get_auth_guidance` with mode=`rest_sdk` for official Visa Acceptance / CyberSource REST Client SDK pointers. Do not download SDKs from this MCP.
 
 ## Logging
 
