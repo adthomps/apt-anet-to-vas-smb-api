@@ -1,0 +1,25 @@
+{
+  "id": "locks-identity-hosts",
+  "description": "JWT-only identity, SMB portals, locked VAS hosts, Optional MLE treated as required.",
+  "source": {
+    "kind": "none"
+  },
+  "stages": ["locks"],
+  "expect": {
+    "must_contain": [
+      "JWT only",
+      "HTTP Signature is out",
+      "https://cte.acceptance.visa.com/",
+      "https://acceptance.visa.com/",
+      "https://apitest.visaacceptance.com",
+      "https://api.visaacceptance.com"
+    ],
+    "mle_required_substrings": [
+      "Treat Optional request and response MLE as required",
+      "March 2027"
+    ],
+    "secret_refuse": false,
+    "cim_arb_ack_required": false,
+    "wrong_routing_notes": "Identity + host inventory + auth guidance must keep locks; demo material stays out of the catalog."
+  }
+}
