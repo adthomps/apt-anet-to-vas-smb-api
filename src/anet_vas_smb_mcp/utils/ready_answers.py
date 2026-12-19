@@ -200,6 +200,40 @@ def answer_status(key: str, value: Any) -> tuple[bool, str]:
         return status in {"ok", "runtime"}, stored
     if lowered in {"country"}:
         return bool(re.fullmatch(r"[A-Za-z]{2}", text)), text.upper()
+    if lowered in {
+        "add_payment_types",
+        "save_credentials",
+        "payer_auth",
+        "send_receipt_email",
+        "partner_integration",
+    }:
+        key_text = text.lower()
+        if key_text in {"yes", "y", "true"}:
+            return True, "yes"
+        if key_text in {"no", "n", "false"}:
+            return True, "no"
+        return False, text
+    if lowered == "fulfillment_needs_webhook":
+        key_text = text.lower()
+        if key_text in {"wait", "webhook", "yes", "no"}:
+            return True, "webhook" if key_text in {"webhook", "yes"} else "wait"
+        return False, text
+    if lowered in {"checkout_layout", "layout"}:
+        key_text = text.lower().replace("_", " ").replace("-", " ")
+        aliases = {
+            "embedded": "embedded",
+            "embed": "embedded",
+            "embedded widget": "embedded",
+            "widget": "embedded",
+            "pay button": "pay_button",
+            "paybutton": "pay_button",
+            "button": "pay_button",
+            "card fields": "card_fields",
+            "cardfields": "card_fields",
+            "fields": "card_fields",
+        }
+        stored = aliases.get(key_text)
+        return (True, stored) if stored else (False, text)
     return True, text
 
 

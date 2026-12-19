@@ -55,7 +55,7 @@ Before `get_code_template`, `suggest_code_changes`, `propose_file_writes`, or a 
 
 Use only what the code shows and what the user answered. A sample, a usual option, and silence are not answers. An unanswered choice stays open.
 
-When VAS needs a value or a capability the Authorize.Net app does not show, ask and wait. Carry what the current integration already has. Question copy matches the detected product. Do not re-ask a locked destination or a carried amount, currency, country, AVS, billing, email, CVV, or secret store. AVS and CVV stay on the locked checkout path.
+When VAS needs a value or a capability the Authorize.Net app does not show, ask and wait. Carry what the current integration already has. Question copy matches the detected product. Do not re-ask a locked destination or a carried amount, currency, country, AVS, billing, email, CVV, or secret store. AVS and CVV stay on the locked checkout path. Ask only for JWT form when the code does not show one, checkout layout, payment types beyond the current page, 3-D Secure, saved cards, and receipt email when those are not already decided, a webhook only when fulfillment cannot wait, locale, https origin or origin rule, receipt URL, and cancel URL when the code does not show them, secret store only when the scan does not show one, and CIM/ARB acknowledgment without inventing steps. Do not ask about HTTP Signature, whether to skip MLE, or CIM/ARB export steps. Optional MLE is required and is not an enhancement.
 
 When the code and the answers do not show a partner or technology-partner integration, ask. Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists. OAuth stays out.
 
