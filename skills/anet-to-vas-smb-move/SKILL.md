@@ -21,7 +21,7 @@ Call the tools in this order. Do not draft a replacement from memory.
 2. `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Read the page, the server route, and the payment fields. A folder name or a client hint is not enough. Secret paths stay refused. Do not gather until one current server is connected.
    When the user named no folder or repository, call `gather_anet_excerpts` with no source. It checks the workspace roots and asks the user. Never guess a target.
    Then call `write_discovery_report` for the audience the user named: merchant_developer (default), isv_developer, sales_engineer, merchant_owner, or support. Everyday names ("Sales Engineer", "owner", "dev", "ISV", "support agent") map to those ids. `merchant_owner` gets a plain-language report and `sales_engineer` a scoping sheet; both can be shared as-is. For a Virtual Terminal or Invoicing merchant with little or no code, pass `hint` ("Virtual Terminal", "Invoicing"). When the inventory shows a platform plugin, open `references/platform-plugins.md`.
-3. `map_anet_concept`, and `get_product_mapping_table` when the product set is unclear.
+3. When tools cannot identify the integration or solution, ask the questionnaire inventory returned. Wait. Label every answer as a user claim, not a code signal. Do not ask the merchant to pick a locked destination. Then call `map_anet_concept`, and `get_product_mapping_table` when the product set is unclear. Do not next-call `SIM` while the product is unidentified.
 4. `get_field_map`.
 5. `get_integration_flow` for the locked destination on Sandbox.
 6. `get_auth_guidance` for the chosen JWT form.
@@ -32,7 +32,7 @@ Call the tools in this order. Do not draft a replacement from memory.
 10. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale.
 11. Ask the open questions the inventory returned, and wait. Ask the "Needed to start" group first; the "Needed before go-live" group can wait until before Production. When CIM or ARB is detected, require acknowledgment that existing profiles and subscriptions need the official PCI-compliant data transfer (code cannot move them; the TMS and Subscriptions code changes stay in scope). Open `references/cutover.md`. Offer the optional enhancements from `suggest_enhancements` (see `references/enhancements.md`) and record what the merchant opts into.
 12. `draft_move_plan` (older name `draft_migration_plan`) with those answers. The plan has one section per workstream found in the code: `checkout` (Unified Checkout), `server_charge` (`POST /pts/v2/payments`), `cim_to_tms`, `arb_to_subscriptions` (stop ARB only after the Subscriptions schedule is live), `webhooks` (VAS webhooks with `v-c-signature`), `reporting` (Transaction Search), `anet_refund_only` (refund/void/capture of pre-cutover Authorize.Net payments stays on Authorize.Net until the last refund window closes), and `plugin_swap` (install the replacement plugin, enter VAS SMB credentials, keep the old plugin for refunds only; no code questions and no replacement-check gate). Each section lists what changes, the scanned files and lines, catalog endpoints, its own open questions, and its Sandbox checks. Work through every section; do not stop at the first product.
-13. `get_code_template` for the coding start.
+13. `get_code_template` for the coding start only after the required answers are present. When source files show a hosted or card-on-page product, the default coding start is `uc_session`.
 14. `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
 15. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree. Do not invent CIM/ARB migration files.
 16. After the client writes the replacement, `check_replacement`. That check cannot pass while the CIM/ARB acknowledgment is unanswered.
@@ -119,7 +119,7 @@ If inventory names more than one of those, open each matching reference. The com
 
 ## Hand-off
 
-After the client writes the replacement, call `check_replacement` with the replacement excerpts and the same answers. When CIM or ARB was detected, include `cim_arb_manual_move_ack`. Call `get_compile_test_commands` for host commands only. Produce a Sandbox checklist for the developer. Do not loop a live call.
+After the client writes the replacement, call `check_replacement` with the replacement excerpts, the same answers, and `source_files`. Without `source_files`, the check cannot pass when CIM or ARB may be present. When CIM or ARB was detected, include `cim_arb_manual_move_ack`. Call `get_compile_test_commands` for host commands only. Produce a Sandbox checklist for the developer. Do not loop a live call.
 
 When a symptom appears, use the prompt `troubleshoot_vas_smb` and `troubleshoot_integration` (support triage: `references/support.md`). Call `get_migration_checklist` only before Production.
 

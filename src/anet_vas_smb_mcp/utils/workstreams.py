@@ -189,6 +189,7 @@ START_QUESTIONS = {
     "cim_arb_manual_move_ack",
     "link_shape",
     "client_version",
+    "vas_solution_id",
 }
 
 
@@ -237,6 +238,15 @@ def detect_workstreams(
 
     platforms = _active_platforms(facts, code)
     plugin = bool(platforms)
+    plugin_paths = {str(loc.get("path") or "") for loc in where("plugin_swap")} if plugin else set()
+
+    def beside_plugin(locations: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not plugin:
+            return locations
+        return [loc for loc in locations if str(loc.get("path") or "") not in plugin_paths]
+
+    custom_checkout = bool(beside_plugin(where("checkout")))
+    custom_charge = bool(beside_plugin(where("server_charge")))
     if plugin:
         names = ", ".join(str(p.get("name")) for p in platforms)
         add("plugin_swap", where("plugin_swap"), f"Platform with its Authorize.Net module: {names}.")
@@ -248,10 +258,12 @@ def detect_workstreams(
                 GATEWAY_NAME_NOTE + (" " + SHOPIFY_ADMIN_NOTE if any(p.get("id") == "shopify" for p in platforms) else ""),
             )
 
-    if not plugin:
-        if product in HOSTED_PRODUCTS:
-            add("checkout", where("checkout"))
-        elif product in {"Simple Checkout"}:
+    if (not plugin) or custom_checkout or custom_charge:
+        if product in HOSTED_PRODUCTS or (
+            custom_checkout and product not in {"AIM", "Simple Checkout", "Invoicing", "Reporting"}
+        ):
+            add("checkout", beside_plugin(where("checkout")))
+        elif product in {"Simple Checkout"} and not plugin:
             add("pay_by_link", where("pay_by_link"))
         raw = where("raw_card")
         if facts.get("raw_card_on_server") and raw:
@@ -261,13 +273,15 @@ def detect_workstreams(
                 "Raw card data reaches the server today. The move adds a Unified Checkout capture step "
                 "(Flex only when Unified Checkout cannot) so card data stops reaching your server.",
             )
-        charge = where("server_charge")
+        charge = beside_plugin(where("server_charge"))
         if product == "Accept Hosted":
             # The hosted token request names a transactionType but is not a server charge.
-            charge = locate(items, r"create_?transaction_?(?:request|controller)|\bcreate_transaction\b", limit=6)
+            charge = beside_plugin(
+                locate(items, r"create_?transaction_?(?:request|controller)|\bcreate_transaction\b", limit=6)
+            )
         if charge and product not in {"Reporting"}:
             add("server_charge", charge)
-        elif product == "AIM":
+        elif product == "AIM" and not plugin:
             add("server_charge", [])
 
     if "CIM" in companion_ids:
@@ -300,8 +314,17 @@ def detect_workstreams(
             vt,
             "Mentioned in docs; no code to change." if docs_only else "No code to change.",
         )
-    if facts.get("partner_shown") or where("partner_onboarding"):
-        add("partner_onboarding", where("partner_onboarding"))
+    partner_yes = str(answers.get("partner_integration") or answers.get("partner") or "").strip().lower() in {
+        "yes",
+        "y",
+        "true",
+        "partner",
+        "isv",
+        "technology partner",
+        "tech partner",
+    }
+    if facts.get("partner_shown") or partner_yes:
+        add("partner_onboarding", where("partner_onboarding") if facts.get("partner_shown") else [])
     if facts.get("multi_tenant"):
         add(
             "partner_onboarding",

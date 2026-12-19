@@ -933,15 +933,40 @@ class GuidanceMcpTests(unittest.TestCase):
                 },
                 {
                     "path": "src/index.js",
-                    "excerpt": 'x_login x_method: "CC" x_type: "AUTH_CAPTURE" x_amount: "1.00"',
+                    "excerpt": (
+                        'x_login x_method: "CC" x_type: "AUTH_CAPTURE" x_amount: "1.00" '
+                        "x_fp_sequence x_fp_timestamp x_fp_hash fingerprint"
+                    ),
                 },
             ]
         )
-        from_inventory = self.migration.get_code_template(
+        refused_start = self.migration.get_code_template(
             "basic_payment", files=sim_files, jwt_form="shared_secret"
         )
-        self.assertIn("Node.js sketch", from_inventory)
-        self.assertIn("POST /pts/v2/payments", from_inventory)
+        self.assertIn("Coding start refused", refused_start)
+        self.assertNotIn("```", refused_start)
+        from_inventory = self.migration.get_code_template(
+            "uc_session",
+            files=sim_files,
+            language="node",
+            jwt_form="shared_secret",
+            answers=json.dumps(
+                {
+                    "country": "US",
+                    "locale": "en_US",
+                    "origin": "https://checkout.example",
+                    "receipt_url": "https://checkout.example/receipt",
+                    "cancel_url": "https://checkout.example/cancel",
+                    "checkout_layout": "embedded",
+                    "secret_store": "env",
+                    "environment": "sandbox",
+                    "partner_integration": "no",
+                }
+            ),
+        )
+        self.assertIn("uc_session", from_inventory)
+        self.assertIn("POST", from_inventory)
+        self.assertIn("/uc/v1/sessions", from_inventory)
         self.assertNotIn("4111111111111111", from_inventory)
         self.assertNotIn("10.00", from_inventory)
         self.assertNotIn('"USD"', from_inventory)
@@ -1369,6 +1394,14 @@ class GuidanceMcpTests(unittest.TestCase):
                 ]
             ),
             product="Silent Post",
+            source_files=json.dumps(
+                [
+                    {
+                        "path": "silent-post.js",
+                        "excerpt": "x_relay_url silent post https://merchant.example/relay",
+                    }
+                ]
+            ),
         )
         self.assertIn("Unified Checkout session checks: not applied", webhook)
         self.assertNotIn("Session field missing", webhook)

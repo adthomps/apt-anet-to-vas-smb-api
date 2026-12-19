@@ -2,7 +2,7 @@
 
 Open this reference when inventory names Simple Checkout or Invoicing.
 
-Simple Checkout moves to Pay by Link. Invoicing moves to Invoicing. Confirm that locked fit with the user before the plan treats it as chosen.
+Simple Checkout moves to Pay by Link. Invoicing moves to Invoicing. Those destinations are locked. Do not ask the merchant to confirm the locked fit or to pick a destination.
 
 ## Procedure
 

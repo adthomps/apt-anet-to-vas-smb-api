@@ -90,7 +90,7 @@
         "id": "shopify",
         "name": "Shopify",
         "platform_signals": ["myshopify.com", "shopify.app.toml", "Shopify.theme"],
-        "anet_module_signals": ["authorize_net", "Authorize.Net gateway"],
+        "anet_module_signals": ["Authorize.Net gateway"],
         "module_note": "The Authorize.Net gateway is configured in Shopify admin, not in app code. Swap it there. Custom app code that reads the gateway name must accept the replacement gateway's name; that part is code.",
         "replacement": "Visa Acceptance Solutions SMB",
         "url": "https://apps.shopify.com/visa-acceptance-solutions-smb",
@@ -100,7 +100,8 @@
         "id": "woocommerce",
         "name": "WooCommerce",
         "platform_signals": ["WooCommerce", "WC_Payment_Gateway", "woocommerce_payment_gateways"],
-        "anet_module_signals": ["WC_Gateway_Authorize_Net", "WC_Gateway_Authorize_Net_CIM", "woocommerce-gateway-authorize-net", "woocommerce-gateway-authorize-net-cim", "authorize_net_cim", "authorize_net_cim_credit_card", "authorize_net_aim"],
+        "anet_module_signals": ["WC_Gateway_Authorize_Net", "WC_Gateway_Authorize_Net_CIM", "woocommerce-gateway-authorize-net", "woocommerce-gateway-authorize-net-cim", "authorize_net_cim", "authorize_net_cim_credit_card", "authorize_net_aim", "authorize_net_sim", "authorize_net_dpm"],
+        "module_products": {"authorize_net_aim": "AIM", "authorize_net_sim": "SIM", "authorize_net_dpm": "DPM"},
         "replacement": "Visa Acceptance Solutions SMB",
         "url": "https://wordpress.org/plugins/visa-acceptance-solutions-smb/",
         "status": "available"

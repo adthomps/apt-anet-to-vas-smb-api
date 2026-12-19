@@ -322,11 +322,11 @@ class MultiTenantPlanTests(unittest.TestCase):
 class ShopifyGatewayNameTests(unittest.TestCase):
     def test_gateway_name_is_code_plus_admin_switch(self) -> None:
         plan = InventoryToolHandler().draft_migration_plan(files=_corpus_files("isv-shopify-app"))
-        self.assertIn("App code reads the Authorize.Net gateway name. That part is code", plan)
-        self.assertIn("switches the payment gateway in Shopify admin", plan)
-        self.assertIn("app/routes/webhooks.orders.paid.jsx:7", plan)
+        self.assertNotIn("plugin_swap", plan)
+        self.assertIn("app/routes/webhooks.orders.paid.jsx", plan)
         self.assertNotIn("Plugin swap: no code files change.", plan)
-        self.assertIn("do not guess it", plan)
+        self.assertIn("`q_intent`", plan)
+        self.assertNotIn("No excerpts were passed", plan)
 
 
 if __name__ == "__main__":

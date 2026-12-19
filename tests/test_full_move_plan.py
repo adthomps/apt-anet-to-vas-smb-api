@@ -127,8 +127,8 @@ class MultiWorkstreamPlanTests(StructuredTestCase):
         fields = block(plan, "plan")
         self.assertIn("plugin_swap", fields["workstreams"])
         self.assertNotIn("checkout", fields["workstreams"])
-        self.assertEqual(fields["open_question_ids"], [])
-        self.assertEqual(fields["go_live_question_ids"], [])
+        self.assertNotIn("origin", fields["open_question_ids"])
+        self.assertIn("partner_integration", fields["go_live_question_ids"])
         self.assertIn("no `check_replacement` gate", plan)
         self.assertIn("keep the old plugin for refunds only", plan.lower())
 
@@ -393,13 +393,41 @@ class ReportingAndReplacementTests(StructuredTestCase):
         self.assertEqual(fields["workstreams"], ["reporting"])
 
     def test_accept_hosted_basic_payment_points_to_uc_session(self) -> None:
-        body = MigrationToolHandler().get_code_template(
+        refused = MigrationToolHandler().get_code_template(
             "basic_payment",
             files=corpus_files("accept-hosted-token"),
             language="javascript",
             jwt_form="shared_secret",
         )
-        self.assertIn("Coding start for `Accept Hosted`: `uc_session`", body)
+        self.assertIn("Coding start refused", refused)
+        body = MigrationToolHandler().get_code_template(
+            "uc_session",
+            files=corpus_files("accept-hosted-token"),
+            language="javascript",
+            jwt_form="shared_secret",
+            answers=json.dumps(
+                {
+                    "country": "US",
+                    "locale": "en_US",
+                    "origin": "https://checkout.example",
+                    "receipt_url": "https://checkout.example/receipt",
+                    "cancel_url": "https://checkout.example/cancel",
+                    "checkout_layout": "embedded",
+                    "add_payment_types": "no",
+                    "save_credentials": "no",
+                    "payer_auth": "no",
+                    "fulfillment_needs_webhook": "wait",
+                    "send_receipt_email": "no",
+                    "currency": "USD",
+                    "amount": "1.00",
+                    "partner_integration": "no",
+                    "secret_store": "env",
+                    "environment": "sandbox",
+                }
+            ),
+        )
+        self.assertIn("uc_session", body)
+        self.assertNotIn("Coding start refused", body)
 
     def _check(self, case: str, **extra: str) -> str:
         folder = CORPUS / case / "replacement"

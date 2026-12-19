@@ -171,7 +171,9 @@
         "AcceptUI",
         "Accept UI",
         "Accept.js",
-        "Accept Hosted"
+        "Accept Hosted",
+        "accept_js",
+        "accept_hosted"
       ],
       "vas": [
         "Unified Checkout"
@@ -289,7 +291,8 @@
         "hosted": "Keep hosted capture on Unified Checkout if the shop also uses SIM/DPM. AIM rewrite is the server client, not the checkout widget.",
         "custom": "One gateway adapter: drop XML/SOAP builders, map sale/auth/capture/refund/void, store VAS ids, look up before retry on timeout. Official REST SDK preferred for signing."
       },
-      "do_not_duplicate": "Do not implement live Payments calls in this MCP. @visaacceptance/mcp covers live Invoicing and Pay by Link only \u2014 it is not a substitute for custom REST Payments guidance."
+      "do_not_duplicate": "Do not implement live Payments calls in this MCP. @visaacceptance/mcp covers live Invoicing and Pay by Link only \u2014 it is not a substitute for custom REST Payments guidance.",
+      "destination_id": "rest_api"
     },
     {
       "id": "invoicing_to_invoicing",
@@ -387,7 +390,8 @@
         "hosted": "Replace button snippets and printed QRs. Lowest-effort path is Portal Pay by Link with no custom code.",
         "custom": "If a platform creates ANET Simple Checkout buttons, call /ipl/v2/payment-links and store the returned hosted URL per merchant."
       },
-      "do_not_duplicate": "Do not ship a second live Pay by Link tool surface. @visaacceptance/mcp already has paymentLinks.create/list/get/update. This MCP only drafts the Simple Checkout move."
+      "do_not_duplicate": "Do not ship a second live Pay by Link tool surface. @visaacceptance/mcp already has paymentLinks.create/list/get/update. This MCP only drafts the Simple Checkout move.",
+      "destination_id": "pay_by_link"
     },
     {
       "id": "relay_response_to_uc_flex_webhooks",
@@ -551,7 +555,8 @@
         "custom"
       ],
       "product_mapping_id": "aim_anet_api_to_custom_rest",
-      "compass_id": "aim"
+      "compass_id": "aim",
+      "destination_id": "rest_api"
     },
     {
       "anet": "ANET API (XML/JSON createTransactionRequest)",
@@ -591,7 +596,8 @@
         "hosted"
       ],
       "product_mapping_id": "simple_checkout_to_pay_by_link",
-      "compass_id": "simple-checkout"
+      "compass_id": "simple-checkout",
+      "destination_id": "pay_by_link"
     },
     {
       "anet": "Relay Response",

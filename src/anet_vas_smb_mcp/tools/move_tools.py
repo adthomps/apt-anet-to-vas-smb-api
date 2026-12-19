@@ -75,7 +75,9 @@ def detect_platforms(blob: str, paths: list[str] | None = None) -> list[dict[str
     disabled (`=> 0`) is "installed but disabled". A custom accounting connector that calls
     Authorize.Net is code, not a plugin swap.
     """
-    haystack = blob + "\n" + "\n".join(paths or [])
+    from anet_vas_smb_mcp.utils.scan import strip_comments
+
+    haystack = strip_comments(blob, "module.js") + "\n" + "\n".join(paths or [])
     found: list[dict[str, Any]] = []
     for row in (load_move_catalog().get("platforms") or {}).get("rows") or []:
         platform_hits = [s for s in row.get("platform_signals") or [] if _match(haystack, str(s))]
@@ -166,10 +168,21 @@ def suggest_enhancement_rows(
     answers = answers or {}
     webhook_needed = str(answers.get("fulfillment_needs_webhook") or "").strip().lower() in {"webhook", "yes"}
     rows: list[dict[str, Any]] = []
+    from anet_vas_smb_mcp.utils.destination import destination_id
+
+    dest = destination_id(product, facts) if product and product not in {"unidentified", "Accept Customer", ""} else ""
+    if not dest:
+        return []
     for row in (catalog.get("enhancements") or {}).get("rows") or []:
         row_id = str(row.get("id") or "")
         when_products = row.get("when_products")
         when_companions = row.get("when_companions")
+        if row_id == "checkout_layout":
+            continue
+        if dest == "flex" and str(row.get("capability") or "") == "unified_checkout":
+            continue
+        if row_id == "webhooks" and dest == "webhooks":
+            continue
         if when_products and product not in when_products:
             continue
         if when_companions and not companion_ids.intersection(when_companions):
@@ -291,9 +304,12 @@ def move_sections(facts: dict[str, Any], product: str, companions: list[dict[str
     if notices:
         lines.extend(["", "## Move notices", ""])
         lines.extend(notices)
-    lines.extend(["", "## Enhancement opportunities (optional)", ""])
     uses = detect_portal_uses(facts, product)
-    lines.extend(enhancement_lines(suggest_enhancement_rows(product, companions, facts=facts, uses=uses)))
+    enhancement_rows = suggest_enhancement_rows(product, companions, facts=facts, uses=uses)
+    if enhancement_rows:
+        lines.extend(["", "## Enhancement opportunities (optional)", ""])
+        lines.extend(enhancement_lines(enhancement_rows))
+        lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
     return lines
 
 
@@ -397,6 +413,9 @@ class MoveToolHandler:
         if not usable:
             return "No usable excerpts. Secret files are refused. Pass source excerpts."
         facts = _collect_facts(usable)
+        from anet_vas_smb_mcp.tools.inventory_tools import _mark_plugin_method
+
+        _mark_plugin_method(facts)
         product, evidence, missing = _detect_product(facts, hint)
         companions = _detect_companions(facts, hint)
         facts["companions"] = companions
@@ -448,7 +467,11 @@ class MoveToolHandler:
         if uses:
             names = {"virtual_terminal": "Virtual Terminal", "invoicing": "Invoicing"}
             lines.insert(4, "- Already in use (not offered as extras): " + ", ".join(names[u] for u in uses))
-        lines.extend(enhancement_lines(suggest_enhancement_rows(prod, comps, facts=facts, uses=uses)))
+        rows = suggest_enhancement_rows(prod, comps, facts=facts, uses=uses)
+        if not rows:
+            lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
+        else:
+            lines.extend(enhancement_lines(rows))
         lines.extend(
             [
                 "",
