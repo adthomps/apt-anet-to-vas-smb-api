@@ -805,6 +805,7 @@ def _render_locked_mapping(row: dict[str, Any]) -> list[str]:
     lines = [
         f"### {anet} → {vas}",
         f"- Mapping id: `{row.get('id')}`",
+        f"- Destination id: `{row.get('destination_id') or ''}`" if row.get("destination_id") else "- Destination id: (from locked VAS product)",
         f"- Style: `{row.get('style')}`",
         f"- Notes: {row.get('notes')}",
         "",

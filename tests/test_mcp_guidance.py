@@ -61,7 +61,7 @@ REQUIRED_TOOLS = (
 
 LOCKED_DESTINATIONS = (
     ("SIM", "Unified Checkout"),
-    ("DPM", "Flex"),
+    ("DPM", "Unified Checkout"),
     ("AIM", "Direct custom API REST"),
     ("Invoicing", "Invoicing"),
     ("Simple Checkout", "Pay by Link"),
@@ -105,12 +105,14 @@ class GuidanceMcpTests(unittest.TestCase):
     def test_locked_product_mappings(self) -> None:
         table = self.migration.get_product_mapping_table()
         self.assertIn("SIM, DPM", table)
-        self.assertIn("Unified Checkout or Flex", table)
+        self.assertIn("Unified Checkout", table)
+        self.assertNotIn("| Unified Checkout or Flex |", table)
+        self.assertIn("| Unified Checkout |", table)
         self.assertIn("Direct custom API REST", table)
         self.assertNotIn("Direct custom API REST or Payments REST", table)
         self.assertIn("Invoicing", table)
         self.assertIn("Pay by Link", table)
-        self.assertIn("Unified Checkout or Flex and/or Webhooks", table)
+        self.assertIn("Unified Checkout and/or Webhooks", table)
         self.assertIn("Silent Post", table)
         for concept, expect in LOCKED_DESTINATIONS:
             out = self.migration.map_anet_concept(concept)
@@ -325,7 +327,8 @@ class GuidanceMcpTests(unittest.TestCase):
             auth_mode="jwt",
             focus="DPM",
         )
-        self.assertIn("flex_token_payment", dpm)
+        self.assertIn("uc_capture_complete", dpm)
+        self.assertNotIn("flex_token_payment", dpm)
 
     def test_cim_arb_maps_flows_and_blueprints(self) -> None:
         cim = self.migration.map_anet_concept("CIM")
@@ -684,6 +687,8 @@ class GuidanceMcpTests(unittest.TestCase):
             )
         )
         self.assertIn("Detected product: `DPM`", dpm)
+        self.assertIn("Destination id: `unified_checkout`", dpm)
+        self.assertNotIn("`destination`", dpm)
         aim = self.inventory.inventory_anet_integration(
             json.dumps(
                 [
