@@ -25,6 +25,7 @@ Call the tools in this order. Do not draft a replacement from memory.
 4. `get_field_map`.
 5. `get_integration_flow` for the locked destination on Sandbox.
 6. `get_auth_guidance` for the chosen JWT form.
+   Optional, after the developer creates Sandbox shared-secret keys and before writing code: `verify_sandbox_credentials` with `confirm="yes"` sends one signed, non-payment GET to the Sandbox host only and reports which credential is wrong. Ask before calling it. It never sends a payment.
 7. `get_host_inventory`.
 8. `get_response_code_guide`.
 9. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path.

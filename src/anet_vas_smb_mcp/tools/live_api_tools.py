@@ -1,9 +1,14 @@
-"""Live API tool handlers — credential checks only until Adam enables calling."""
+"""Live API tool handlers: env presence status and the opt-in Sandbox credential check.
+
+Only `verify_sandbox_credentials` (alias `ping_environment`) opens a network
+connection, and only to the Sandbox host after `confirm="yes"`. It never sends a payment.
+"""
 
 from __future__ import annotations
 
 from anet_vas_smb_mcp.config.settings import Settings, load_settings
 from anet_vas_smb_mcp.prompts import errors
+from anet_vas_smb_mcp.services.sandbox_check import run_sandbox_check
 
 
 class LiveApiToolHandler:
@@ -41,20 +46,19 @@ class LiveApiToolHandler:
             lines.append(errors.missing_credentials(missing))
         else:
             lines.append(
-                "Credentials appear configured (presence only — values are not validated "
-                "against the network in this scaffold)."
+                "Credentials appear configured (presence only — this tool does not call the network). "
+                "To check them against the Sandbox host, call `verify_sandbox_credentials` "
+                'with `confirm="yes"`.'
             )
             lines.append("")
             lines.append(errors.live_api_disabled())
         return "\n".join(lines)
 
-    def ping_environment(self) -> str:
-        """Scaffold: does not call the network yet."""
-        status = self.check_credential_status()
-        return (
-            status
-            + "\n\n### ping_environment\n\n"
-            "Network ping is intentionally not implemented in 0.1.0. "
-            "Once live mode is approved, this tool will perform a minimal authenticated "
-            "read against the configured `VAS_SMB_RUN_ENVIRONMENT`."
-        )
+    def verify_sandbox_credentials(self, confirm: str = "", environment: str = "") -> str:
+        """Opt-in: one signed, read-only GET to the Sandbox host. Refuses without confirm."""
+        settings = self.refresh_settings()
+        return run_sandbox_check(settings, confirm=confirm, environment=environment)
+
+    def ping_environment(self, confirm: str = "", environment: str = "") -> str:
+        """Alias of `verify_sandbox_credentials` (kept for existing clients)."""
+        return self.verify_sandbox_credentials(confirm=confirm, environment=environment)

@@ -427,6 +427,8 @@ class InventoryToolHandler:
             "or it uses the retired sandbox deadline wording, stop and reload `anet-vas-smb-mcp`. Do not continue into a replacement.",
             "- Leave one `anet-vas-smb-mcp` server connected. A stale user-level server can answer while this checkout is current.",
             "- Refuse to start a migration when gather-to-check tools are missing or the auth paragraph is stale.",
+            "- Network: only `verify_sandbox_credentials` calls VAS, and only the Sandbox host after `confirm=\"yes\"` "
+            "with one read-only GET. This MCP never sends a payment and never calls Production.",
         ]
         lines.extend(identity_gate_lines(auth))
         return "\n".join(lines)
