@@ -29,6 +29,7 @@ from anet_vas_smb_mcp.tools import (
 )
 from anet_vas_smb_mcp.utils.constants import EnvNames, PathConstants
 from anet_vas_smb_mcp.utils.path_utils import ensure_app_directories, get_logs_dir
+from anet_vas_smb_mcp.utils.redact import echo_safe, mask_text
 from anet_vas_smb_mcp.utils.target import (
     context_providers,
     needs_target_reply,
@@ -52,6 +53,56 @@ live_handler = LiveApiToolHandler()
 move_handler = MoveToolHandler()
 
 
+# Tools that can change files on the developer's machine. Every other tool only reads.
+WRITE_TOOLS = {"propose_file_writes"}
+# Tools that may read the network (public GitHub) or the local tree when gathering.
+OPEN_WORLD_TOOLS = {"gather_anet_excerpts", "write_discovery_report", "verify_sandbox_credentials", "ping_environment"}
+
+
+def _tool_annotations(name: str):
+    try:
+        from mcp.types import ToolAnnotations
+    except ImportError:  # pragma: no cover - older mcp
+        return None
+    if name in WRITE_TOOLS:
+        return ToolAnnotations(
+            readOnlyHint=False,
+            destructiveHint=True,
+            idempotentHint=False,
+            openWorldHint=False,
+        )
+    return ToolAnnotations(readOnlyHint=True, openWorldHint=name in OPEN_WORLD_TOOLS)
+
+
+def _tool():
+    """Register a tool whose output never echoes a secret from its arguments."""
+
+    def decorator(fn):
+        safe = echo_safe(fn)
+        annotations = _tool_annotations(fn.__name__)
+        if annotations is not None:
+            try:
+                mcp.tool(annotations=annotations)(safe)
+                return safe
+            except TypeError:  # pragma: no cover - mcp without annotations support
+                pass
+        mcp.tool()(safe)
+        return safe
+
+    return decorator
+
+
+def _prompt():
+    """Register a prompt whose text never echoes a secret from its arguments."""
+
+    def decorator(fn):
+        safe = echo_safe(fn)
+        mcp.prompt()(safe)
+        return safe
+
+    return decorator
+
+
 def _configure_logging(enabled: bool, base_dir: Optional[Path]) -> None:
     """Logging must not write to stdout (MCP stdio transport)."""
     root = logging.getLogger()
@@ -71,7 +122,7 @@ def _configure_logging(enabled: bool, base_dir: Optional[Path]) -> None:
     logger.info("Logging enabled at %s", log_path)
 
 
-@mcp.tool()
+@_tool()
 def get_integration_overview() -> str:
     """Return an ANET → VAS SMB integration overview, environments, styles, and workflow.
 
@@ -80,7 +131,7 @@ def get_integration_overview() -> str:
     return migration_handler.get_integration_overview()
 
 
-@mcp.tool()
+@_tool()
 def list_vas_smb_apis(detailed: bool = False) -> str:
     """List Visa Acceptance SMB API product surfaces from the curated catalog.
 
@@ -92,7 +143,7 @@ def list_vas_smb_apis(detailed: bool = False) -> str:
     return migration_handler.list_vas_smb_apis(detailed=detailed)
 
 
-@mcp.tool()
+@_tool()
 def list_blueprints() -> str:
     """List curated integration blueprints (hosted + custom) as compact JSON.
 
@@ -101,7 +152,7 @@ def list_blueprints() -> str:
     return blueprint_handler.list_blueprints()
 
 
-@mcp.tool()
+@_tool()
 def draft_integration_blueprint(
     style: str = "custom",
     environment: str = "sandbox",
@@ -136,7 +187,7 @@ def draft_integration_blueprint(
     )
 
 
-@mcp.tool()
+@_tool()
 def suggest_code_changes(
     style: str = "custom",
     auth_mode: str = "jwt",
@@ -174,7 +225,7 @@ def suggest_code_changes(
     )
 
 
-@mcp.tool()
+@_tool()
 def get_environment_guide(environment: str = "overview") -> str:
     """Explain ANET XML hosts and VAS Sandbox vs Production hosts, portals, keys, and cutover practices.
 
@@ -184,7 +235,7 @@ def get_environment_guide(environment: str = "overview") -> str:
     return blueprint_handler.get_environment_guide(environment=environment)
 
 
-@mcp.tool()
+@_tool()
 def get_integration_style_guide(style: str = "overview") -> str:
     """Explain hosted vs custom integration styles and which APIs each typically uses.
 
@@ -194,7 +245,7 @@ def get_integration_style_guide(style: str = "overview") -> str:
     return blueprint_handler.get_integration_style_guide(style=style)
 
 
-@mcp.tool()
+@_tool()
 def get_guidance_identity() -> str:
     """Identify this guidance server before a scan continues.
 
@@ -206,7 +257,7 @@ def get_guidance_identity() -> str:
     return inventory_handler.get_guidance_identity()
 
 
-@mcp.tool()
+@_tool()
 def inventory_anet_integration(files: str, hint: str = "") -> str:
     """Identify an Authorize.Net integration from source excerpts.
 
@@ -223,7 +274,7 @@ def inventory_anet_integration(files: str, hint: str = "") -> str:
     return inventory_handler.inventory_anet_integration(files=files, hint=hint)
 
 
-@mcp.tool()
+@_tool()
 async def gather_anet_excerpts(source: str = "", hint: str = "", max_files: int = 40, ctx: Context | None = None) -> str:
     """Gather text excerpts from a local path or public GitHub URL, then inventory them.
 
@@ -249,7 +300,7 @@ async def gather_anet_excerpts(source: str = "", hint: str = "", max_files: int 
     return target_line(resolution) + "\n\n" + reply
 
 
-@mcp.tool()
+@_tool()
 async def write_discovery_report(
     files: str = "",
     source: str = "",
@@ -286,7 +337,7 @@ async def write_discovery_report(
     return move_handler.write_discovery_report(files=files, audience=audience, hint=hint, target=target)
 
 
-@mcp.tool()
+@_tool()
 def suggest_enhancements(files: str = "", product: str = "", companions: str = "") -> str:
     """List optional VAS SMB enhancements the merchant does not use on Authorize.Net today.
 
@@ -301,7 +352,7 @@ def suggest_enhancements(files: str = "", product: str = "", companions: str = "
     return move_handler.suggest_enhancements(files=files, product=product, companions=companions)
 
 
-@mcp.tool()
+@_tool()
 def draft_migration_plan(
     files: str = "",
     environment: str = "",
@@ -336,7 +387,7 @@ def draft_migration_plan(
     )
 
 
-@mcp.tool()
+@_tool()
 def propose_file_writes(
     proposals: str,
     answers: str = "",
@@ -366,7 +417,7 @@ def propose_file_writes(
     )
 
 
-@mcp.tool()
+@_tool()
 def check_replacement(
     files: str,
     answers: str = "",
@@ -401,7 +452,7 @@ def check_replacement(
     )
 
 
-@mcp.tool()
+@_tool()
 def get_compile_test_commands(
     language: str = "",
     files: str = "",
@@ -427,7 +478,7 @@ def get_compile_test_commands(
     )
 
 
-@mcp.tool()
+@_tool()
 def get_product_mapping_table() -> str:
     """Return the locked ANET → VAS product mappings with decision depth.
 
@@ -439,7 +490,7 @@ def get_product_mapping_table() -> str:
     return migration_handler.get_product_mapping_table()
 
 
-@mcp.tool()
+@_tool()
 def map_anet_concept(anet_concept: str) -> str:
     """Map a legacy Authorize.Net concept to VAS, including pick rules and replacements.
 
@@ -457,7 +508,7 @@ def map_anet_concept(anet_concept: str) -> str:
     return migration_handler.map_anet_concept(anet_concept)
 
 
-@mcp.tool()
+@_tool()
 def get_auth_guidance(
     mode: str = "overview",
     language: str = "",
@@ -490,7 +541,7 @@ def get_auth_guidance(
     )
 
 
-@mcp.tool()
+@_tool()
 def get_migration_checklist(path_mode: str = "modify_existing") -> str:
     """Return a practical ANET → VAS SMB migration checklist (sandbox then production).
 
@@ -500,7 +551,7 @@ def get_migration_checklist(path_mode: str = "modify_existing") -> str:
     return migration_handler.get_migration_checklist(path_mode=path_mode)
 
 
-@mcp.tool()
+@_tool()
 def get_code_template(
     template_type: str = "basic_payment",
     language: str = "",
@@ -532,7 +583,7 @@ def get_code_template(
     )
 
 
-@mcp.tool()
+@_tool()
 def get_field_map(anet_concept: str) -> str:
     """Map ANET fields/concepts to VAS fields for a locked product path.
 
@@ -546,7 +597,7 @@ def get_field_map(anet_concept: str) -> str:
     return coverage_handler.get_field_map(anet_concept)
 
 
-@mcp.tool()
+@_tool()
 def get_integration_flow(flow: str, environment: str = "sandbox") -> str:
     """Return a step flow for a locked destination on Sandbox or Production.
 
@@ -561,7 +612,7 @@ def get_integration_flow(flow: str, environment: str = "sandbox") -> str:
     return coverage_handler.get_integration_flow(flow=flow, environment=environment)
 
 
-@mcp.tool()
+@_tool()
 def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> str:
     """Return required and optional properties for a catalog path this MCP already names.
 
@@ -579,7 +630,7 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
     return coverage_handler.get_catalog_endpoint(endpoint=endpoint, answers=answers, files=files)
 
 
-@mcp.tool()
+@_tool()
 def get_api_sample(sample_id: str, environment: str = "sandbox") -> str:
     """Return a minimal request/response sample with placeholders only (no secrets).
 
@@ -594,7 +645,7 @@ def get_api_sample(sample_id: str, environment: str = "sandbox") -> str:
     return coverage_handler.get_api_sample(sample_id=sample_id, environment=environment)
 
 
-@mcp.tool()
+@_tool()
 def troubleshoot_integration(
     symptom: str,
     environment: str = "sandbox",
@@ -613,7 +664,7 @@ def troubleshoot_integration(
     )
 
 
-@mcp.tool()
+@_tool()
 def get_host_inventory() -> str:
     """Return the Production and Sandbox host and portal inventory for humans and AI readers.
 
@@ -623,7 +674,7 @@ def get_host_inventory() -> str:
     return migration_handler.get_host_inventory()
 
 
-@mcp.tool()
+@_tool()
 def get_response_code_guide(status: str = "", reason: str = "") -> str:
     """Return Visa Acceptance response-code testing guidance from the official page.
 
@@ -690,22 +741,22 @@ def _register_skill_resources() -> None:
 _register_skill_resources()
 
 
-@mcp.prompt()
+@_prompt()
 def anet_to_vas_workflow(focus: str = "SIM", path_mode: str = "modify_existing") -> str:
     """Force the identity → inventory → questions → plan → coding-start workflow."""
     return (
         guidance.WORKFLOW_PROMPT
-        + f"\n\nCurrent focus: `{focus}`. Path mode: `{path_mode}`.\n"
+        + f"\n\nCurrent focus: `{mask_text(focus)}`. Path mode: `{mask_text(path_mode)}`.\n"
         "Start with get_guidance_identity, then inventory_anet_integration."
     )
 
 
-@mcp.prompt()
+@_prompt()
 def troubleshoot_vas_smb(symptom: str = "http_401") -> str:
     """Guide the assistant to call troubleshoot_integration and related auth/sample tools."""
     return (
         "Diagnose a VAS SMB integration issue using MCP tools only.\n"
-        f"1. Call troubleshoot_integration with symptom=`{symptom}`.\n"
+        f"1. Call troubleshoot_integration with symptom=`{mask_text(symptom)}`.\n"
         "2. Call get_auth_guidance for JWT.\n"
         "3. Call get_api_sample for jwt_headers.\n"
         "4. Call get_host_inventory or get_environment_guide if the host may be wrong.\n"
@@ -713,7 +764,7 @@ def troubleshoot_vas_smb(symptom: str = "http_401") -> str:
     )
 
 
-@mcp.tool()
+@_tool()
 def check_credential_status() -> str:
     """Report whether VAS SMB credential env vars are present (names only; no secret values).
 
@@ -722,7 +773,7 @@ def check_credential_status() -> str:
     return live_handler.check_credential_status()
 
 
-@mcp.tool()
+@_tool()
 def verify_sandbox_credentials(confirm: str = "", environment: str = "sandbox") -> str:
     """Opt-in Sandbox credential check: the only tool that makes a network call.
 
@@ -740,7 +791,7 @@ def verify_sandbox_credentials(confirm: str = "", environment: str = "sandbox") 
     return live_handler.verify_sandbox_credentials(confirm=confirm, environment=environment)
 
 
-@mcp.tool()
+@_tool()
 def ping_environment(confirm: str = "", environment: str = "sandbox") -> str:
     """Alias of `verify_sandbox_credentials`. Network call to the Sandbox host only with confirm="yes"."""
     return live_handler.ping_environment(confirm=confirm, environment=environment)
