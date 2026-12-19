@@ -276,6 +276,11 @@ def answer_status(key: str, value: Any) -> tuple[bool, str]:
     if lowered in {"allowedpaymenttypes", "allowed_payment_types", "payment_types"}:
         status, stored = normalize_payment_types(value)
         return status == "ok", stored
+    if lowered in {"jwt_form", "auth_mode"}:
+        from anet_vas_smb_mcp.services.jwt_auth import normalize_jwt_form
+
+        form = normalize_jwt_form(text)
+        return (True, form) if form else (False, text)
     if lowered in {"country"}:
         return bool(re.fullmatch(r"[A-Za-z]{2}", text)), text.upper()
     if lowered in {

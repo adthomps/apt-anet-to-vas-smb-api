@@ -69,11 +69,11 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 
 1. Call `get_guidance_identity`. Quote the auth paragraph. Refuse to start when gather-to-check tools are missing or the auth paragraph is stale. Connect one current `anet-vas-smb-mcp` server before gather.
 2. Call `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Do not start from an earlier notes file. Then call `write_discovery_report` for the audience the user named.
-3. When the product is unclear, call `map_anet_concept`, and `get_product_mapping_table` when the product set is unclear. Do not assume SIM while the product is unidentified.
+3. When tools cannot identify the integration or solution, ask the questionnaire the inventory returned. Wait. Label every answer as a user claim, not a code signal. Then call `map_anet_concept`, and `get_product_mapping_table` when the product set is unclear. Do not assume SIM while the product is unidentified.
 4. Ask every open question the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. A sample, a usual option, and silence are not answers. Do not assume Python. When CIM or ARB is detected, the user must acknowledge that existing profiles/subscriptions need the official PCI-compliant data transfer.
 5. Call `draft_move_plan` (the older name `draft_migration_plan` still works) with those answers. Do not treat the replacement as ready while a build question is unanswered. A destination argument is not evidence when no source was passed and the product is unidentified.
 6. Call lookup tools when the destination needs them: `get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, `get_response_code_guide`, `get_catalog_endpoint`, and `get_api_sample`.
-7. Call `get_code_template` for the coding start only after language and JWT form are known. A hosted or card-on-page start uses `uc_session`, not `basic_payment`. When JWT form is `rest_sdk`, follow official REST Client SDK pointers from `get_auth_guidance`.
+7. Call `get_code_template` for the coding start only after the required start answers are known. A hosted or card-on-page start uses `uc_session`, not `basic_payment`. A Flex lock uses `flex_session`. When JWT form is `rest_sdk`, follow official REST Client SDK pointers from `get_auth_guidance`.
 8. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers. Those tools ask or refuse while language or JWT form stay open.
 9. Optionally call `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
 10. Call `check_replacement` after the client writes the replacement. CIM/ARB acknowledgment is required before that check can pass when those companions were detected.
@@ -179,22 +179,23 @@ Required tool order:
 1. `get_guidance_identity`. Quote the auth paragraph. Refuse to start when gather-to-check tools are missing or the auth paragraph is stale. Connect one current `anet-vas-smb-mcp` server before gather.
 2. `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Read the page, the server route, and the payment fields. When the user named no folder or repository, call `gather_anet_excerpts` with no source: it asks the user. Never guess a target.
    Then `write_discovery_report` for the audience the user named (merchant_developer by default). When the inventory shows a platform plugin, the move is a plugin swap: point to the VAS SMB replacement it names.
-3. `map_anet_concept` (and `get_product_mapping_table` if the product set is unclear)
-4. `get_field_map`
-5. `get_integration_flow` for the locked destination on Sandbox
-6. `get_auth_guidance` for the chosen JWT form
-7. `get_host_inventory`
-8. `get_response_code_guide`
-9. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path
-10. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale
-11. Ask the open questions the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. Do not assume Python. When CIM or ARB is detected, require `cim_arb_manual_move_ack`. Offer the optional enhancements from `suggest_enhancements` and record which ones the merchant wants now, later, or not at all.
-12. `draft_migration_plan` with those answers
-13. `get_code_template` for the coding start only after language and JWT form are known. When JWT form is `rest_sdk`, use official REST Client SDK pointers from `get_auth_guidance`
-14. `suggest_code_changes` for that scope, using the same answers. Coding tools ask or refuse while language or JWT form stay open
-15. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
-16. `check_replacement` after the client writes the replacement
-17. `get_compile_test_commands` for host-run commands and expected outcomes only
-18. `get_migration_checklist` only before production
+3. When tools cannot identify the integration or solution, ask the questionnaire the inventory returned. Wait. Those answers are user claims, not code signals.
+4. Ask the open questions the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. Do not assume Python. When CIM or ARB is detected, require `cim_arb_manual_move_ack`. Offer the optional enhancements from `suggest_enhancements` and record which ones the merchant wants now, later, or not at all.
+5. `map_anet_concept` (and `get_product_mapping_table` if the product set is unclear). Do not assume SIM while the product is unidentified.
+6. `draft_migration_plan` with those answers
+7. `get_field_map`
+8. `get_integration_flow` for the locked destination on Sandbox
+9. `get_auth_guidance` for the chosen JWT form
+10. `get_host_inventory`
+11. `get_response_code_guide`
+12. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path
+13. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale
+14. `get_code_template` for the coding start only after the required start answers are known. A Flex lock uses `flex_session`. When JWT form is `rest_sdk`, use official REST Client SDK pointers from `get_auth_guidance`
+15. `suggest_code_changes` for that scope, using the same answers. Coding tools ask or refuse while required start answers stay open
+16. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
+17. `check_replacement` after the client writes the replacement
+18. `get_compile_test_commands` for host-run commands and expected outcomes only
+19. `get_migration_checklist` only before production
 
 Rules:
 - Guidance only. Do not invent charges or secrets. No full unattended autonomy mode.

@@ -17,5 +17,5 @@
     "responseCode": "<PROCESSOR_RESPONSE_CODE>"
   },
   "submitTimeUtc": "<SUBMIT_TIME_UTC>",
-  "notes": "Placeholder success shape for a CAS sale. Store id for later capture, refund, or void. Do not keep the retired ANET transId as the follow-up identifier."
+  "notes": "Placeholder success shape for a Sandbox sale. Store id for later capture, refund, or void. Do not keep the retired ANET transId as the follow-up identifier."
 }

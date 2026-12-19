@@ -53,7 +53,7 @@ This guide treats the work as a **move** from Authorize.Net to VAS SMB, which ru
 - **Platform plugins.** When the scan shows Adobe Commerce, OpenCart, PrestaShop, Shopify, WooCommerce, or NetSuite with an Authorize.Net module, the move is a plugin swap to the listed VAS SMB replacement. QuickBooks and Sage replacements are coming soon.
 - **Stored cards.** Code and system changes for TMS and Subscriptions are in scope. Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer.
 - **Refunds after cutover.** Payments taken on Authorize.Net are still refunded or voided there. `check_replacement` accepts a refund/void-only Authorize.Net path when `anet_legacy_refund_path` is answered yes, and still flags any new Authorize.Net charge.
-- **Enhancements.** Every inventory and discovery report ends with optional VAS SMB features to adopt now or later.
+- **Enhancements.** Optional VAS SMB features wait until the core move is mapped and a destination is locked.
 
 ### Subagents
 

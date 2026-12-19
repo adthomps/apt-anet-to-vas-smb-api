@@ -131,24 +131,17 @@ class MigrationToolHandler:
             return refusal
         product = product_from_concept(anet_concept)
         flex_lock = False
-        if files.strip():
-            from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_answers, _parse_files
-            from anet_vas_smb_mcp.utils.destination import destination_id
-            from anet_vas_smb_mcp.utils.questionnaire import walk_product
+        walk = ""
+        dest = ""
+        if files.strip() or str(answers or "").strip():
+            from anet_vas_smb_mcp.utils.destination import files_lock
 
-            parsed_files = _parse_files(files)
-            if isinstance(parsed_files, str):
-                return parsed_files
-            usable_files = [item for item in parsed_files if not item.get("refused")]
-            if usable_files:
-                facts = _collect_facts(usable_files)
-                code_product, _evidence, _missing = _detect_product(facts, "")
-                facts["code_product"] = code_product
-                answer_map = _parse_answers(answers) if str(answers or "").strip() else {}
-                if isinstance(answer_map, str):
-                    return answer_map
-                walk = walk_product(code_product, answer_map)
-                flex_lock = destination_id(walk if walk != "unidentified" else code_product, facts, answers=answer_map) == "flex"
+            locked = files_lock(files, answers)
+            if isinstance(locked, str):
+                return locked
+            walk = str(locked.get("product") or "")
+            dest = str(locked.get("dest") or "")
+            flex_lock = bool(locked.get("flex"))
         if product and not flex_lock:
             conflict = conflict_stop_for_product(product)
             if conflict:
@@ -160,7 +153,18 @@ class MigrationToolHandler:
             return support
         needle = CONCEPT_REDIRECTS.get(needle, needle)
         if needle in {"payment", "payments"}:
-            needle = "aim"
+            if dest == "unified_checkout" or dest == "flex":
+                needle = "sim"
+            elif dest == "pay_by_link":
+                needle = "simple checkout"
+            elif dest == "invoicing":
+                needle = "invoicing"
+            elif dest == "webhooks":
+                needle = "silent post"
+            else:
+                needle = "aim"
+        elif walk == "Simple Checkout" and needle in {"sim", "dpm", "accept hosted", "accept.js", "accept_js"}:
+            needle = "simple checkout"
         product_hits = _match_product_mappings(catalog.get("product_mappings", []), needle)
         mappings: list[dict[str, Any]] = catalog.get("anet_to_vas_mappings", [])
         hits = [
@@ -182,7 +186,8 @@ class MigrationToolHandler:
                 f"No direct mapping for `{mask_text(anet_concept)}`.\n\n"
                 "Closest catalog names:\n"
                 + "\n".join(f"- {k}" for k in closest)
-                + "\n\nTry `SIM`, `DPM`, `AIM`, `Simple Checkout`, `Invoicing`, `CIM`, `ARB`, `refund`. "
+                + "\n\nName the Authorize.Net product the code shows, or finish the questionnaire. "
+                "Do not start from `SIM` while the product is unidentified. "
                 "`get_product_mapping_table` lists every locked mapping."
             )
         lines = ["# ANET → VAS mapping results", ""]
@@ -201,13 +206,12 @@ class MigrationToolHandler:
             for row in product_hits:
                 rendered = _render_locked_mapping(row)
                 if flex_lock:
-                    rendered = [
-                        line.replace("Destination id: `unified_checkout`", "Destination id: `flex`")
-                        if "Destination id:" in line
-                        else line
-                        for line in rendered
-                    ]
+                    from anet_vas_smb_mcp.utils.destination import rewrite_flex_text
+
+                    rendered = [rewrite_flex_text(line) for line in rendered]
+                    rendered.append("- Destination id: `flex`")
                     rendered.append("- Flex session path: `POST /microform/v2/sessions`.")
+                    rendered.append("- Unified Checkout cannot do the job shown in the code.")
                 lines.extend(rendered)
                 lines.append("")
         if remaining_hits:
@@ -538,25 +542,18 @@ class MigrationToolHandler:
         catalog = load_api_catalog()
         templates = catalog.get("templates", {})
         key = template_type.strip().lower()
-        if key in {"", "basic_payment"} and template_type.strip().lower() in {"", "basic_payment"}:
-            from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_files
-            from anet_vas_smb_mcp.utils.destination import destination_id, is_hosted_uc_product
-            from anet_vas_smb_mcp.utils.questionnaire import effective_product, lock_for_claim
+        if key in {"", "basic_payment", "uc_session"}:
+            from anet_vas_smb_mcp.utils.destination import files_lock, is_hosted_uc_product
+            from anet_vas_smb_mcp.utils.questionnaire import lock_for_claim
 
-            answer_preview = parse_auth_answers(answers)
-            detected = "unidentified"
-            facts: dict[str, Any] = {}
-            if files.strip():
-                parsed_files = _parse_files(files)
-                if not isinstance(parsed_files, str):
-                    usable_files = [item for item in parsed_files if not item.get("refused")]
-                    if usable_files:
-                        facts = _collect_facts(usable_files)
-                        detected, _evidence, _missing = _detect_product(facts, "")
-                        facts["code_product"] = detected
-            detected, _source = effective_product(detected, answer_preview)
-            dest = destination_id(detected, facts, answers=answer_preview) or lock_for_claim(answer_preview)
-            if dest == "unified_checkout" or is_hosted_uc_product(detected):
+            locked = files_lock(files, answers)
+            if isinstance(locked, str):
+                return locked
+            detected = str(locked.get("product") or "unidentified")
+            dest = str(locked.get("dest") or "") or lock_for_claim(locked.get("answers") or {})
+            if dest == "flex" and key in {"", "basic_payment", "uc_session"}:
+                key = "flex_session"
+            elif key in {"", "basic_payment"} and (dest == "unified_checkout" or is_hosted_uc_product(detected)):
                 key = "uc_session"
         if key in {"http_signature_headers", "http_signature"}:
             return (
@@ -567,8 +564,8 @@ class MigrationToolHandler:
                 + "\n\n"
                 + jwt_code_change_suggestions(language.strip().lower(), jwt_form)
             )
-        if key not in templates:
-            known = list(templates.keys())
+        if key not in templates and key != "flex_session":
+            known = list(templates.keys()) + ["flex_session"]
             if looks_like_catalog_endpoint(template_type):
                 known = known_catalog_endpoints()
             return errors.unknown_topic(template_type, known)
@@ -611,9 +608,11 @@ class MigrationToolHandler:
             return jwt_form_unanswered_reply()
         answered = _answered_values(answer_map)
         if key == "basic_payment":
-            body = _hosted_redirect_lines(files) + _fill_answered(_basic_payment_template(lang, constraints, form), answered, lang)
+            body = _hosted_redirect_lines(files, answers) + _fill_answered(_basic_payment_template(lang, constraints, form), answered, lang)
         elif key == "uc_session":
             body = _uc_session_template(lang, form) + _answered_session_lines(answered)
+        elif key == "flex_session":
+            body = _flex_session_template(lang, form) + _answered_session_lines(answered)
         elif key == "payment_token":
             body = _payment_token_template(lang, form)
         else:
@@ -725,21 +724,25 @@ def _coding_start_gate(
     return "\n".join(lines)
 
 
-def _hosted_redirect_lines(files: str) -> str:
-    """basic_payment on a hosted or card-on-page source points to uc_session first (SIM, DPM, Accept Hosted, Accept.js)."""
+def _hosted_redirect_lines(files: str, answers: str = "") -> str:
+    """basic_payment on a hosted or card-on-page source points to the locked session start."""
     if not files.strip():
         return ""
-    from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_files
-    from anet_vas_smb_mcp.utils.destination import is_hosted_uc_product
+    from anet_vas_smb_mcp.utils.destination import files_lock, is_hosted_uc_product
 
-    parsed = _parse_files(files)
-    if isinstance(parsed, str):
+    locked = files_lock(files, answers)
+    if isinstance(locked, str):
         return ""
-    usable = [item for item in parsed if not item.get("refused")]
-    if not usable:
-        return ""
-    product, _evidence, _missing = _detect_product(_collect_facts(usable), "")
-    if not is_hosted_uc_product(product):
+    product = str(locked.get("product") or "")
+    dest = str(locked.get("dest") or "")
+    if dest == "flex":
+        return (
+            f"### Coding start for `{product}`: `flex_session`\n\n"
+            f"The source is `{product}`, and Unified Checkout cannot do the job shown in the code. "
+            "Start from `get_code_template` with `flex_session`, not `basic_payment` or `uc_session`. "
+            "The payment sketch below is only the server payment after the transient token.\n\n"
+        )
+    if not is_hosted_uc_product(product) and dest != "unified_checkout":
         return ""
     return (
         f"### Coding start for `{product}`: `uc_session`, then `uc_browser`\n\n"
@@ -814,6 +817,7 @@ A SIM coding start uses `uc_session`, not `basic_payment`.
 Hosted checkout completes with a transient token and posts no card number.
 Do not include a card number until the code or the user supplied one.
 Keep `VAS_SMB_*` names as placeholders. Place them in the secret store the inventory showed.
+MLE shapes: `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256. Do not copy a crypto sample.
 {auth_note}
 {security.LOGGING_RULE}"""
 
@@ -909,6 +913,27 @@ Body placeholders:
 """.strip()
 
 
+def _flex_session_template(language: str, jwt_form: str = "") -> str:
+    lang = _coding_language_label(language)
+    form = normalize_jwt_form(jwt_form)
+    auth_note = _auth_env_notes(form)
+    sdk_block = "\n\n" + official_sdk_resources(language) if form == "rest_sdk" else ""
+    return f"""### flex_session ({lang} sketch — placeholders only)
+
+Sandbox `POST /microform/v2/sessions` on `https://apitest.visaacceptance.com`.
+Unified Checkout cannot do the job shown in the code. This start stays on Flex.
+Required body fields: `targetOrigins` with an `https` origin, and `allowedCardNetworks` from the inventory or an answer.
+Fill each value from the inventory or the user answer. Keep every merchant value as a placeholder until the inventory or the user supplied that value. Placeholders are not merchant facts.
+Hosted checkout starts carry no card number.
+{auth_note}
+JWT headers: `content-type`, `host`, `Authorization: Bearer`.
+MLE shapes: `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256. Do not copy a crypto sample.
+The browser loads Flex Microform fields from that session. Sign the session request with JWT.
+Do not load `VAS.UnifiedCheckout` against a Flex session.
+{sdk_block}
+""".strip()
+
+
 def _uc_session_template(language: str, jwt_form: str = "") -> str:
     lang = _coding_language_label(language)
     form = normalize_jwt_form(jwt_form)
@@ -958,6 +983,13 @@ No card number belongs in this start.
 def _partner_solution_template(language: str, constraints: list[str] | None = None) -> str:
     partner = _partner_shown_in_constraints(constraints or [])
     unanswered = any("Partner integration: unanswered." in line for line in (constraints or []))
+    declined = any("Partner integration: no." in line for line in (constraints or []))
+    if declined:
+        return """### partner_solution_id
+
+Partner integration was answered no. Do not add `clientReferenceInformation.partner.solutionId`.
+Do not print attach JSON for a merchant path. OAuth stays out.
+""".strip()
     if unanswered and not partner:
         return """### partner_solution_id
 

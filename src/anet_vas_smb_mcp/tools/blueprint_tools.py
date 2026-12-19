@@ -454,23 +454,15 @@ class BlueprintToolHandler:
         if gate:
             return gate
         if style_key == "custom" and style.strip().lower() in {"", "custom"}:
-            from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_files
-            from anet_vas_smb_mcp.utils.destination import destination_id, is_hosted_uc_product
-            from anet_vas_smb_mcp.utils.questionnaire import effective_product, lock_for_claim
+            from anet_vas_smb_mcp.utils.destination import files_lock, is_hosted_uc_product
+            from anet_vas_smb_mcp.utils.questionnaire import lock_for_claim
 
-            detected = "unidentified"
-            facts: dict[str, Any] = {}
-            if files.strip():
-                parsed_files = _parse_files(files)
-                if not isinstance(parsed_files, str):
-                    usable_files = [item for item in parsed_files if not item.get("refused")]
-                    if usable_files:
-                        facts = _collect_facts(usable_files)
-                        detected, _evidence, _missing = _detect_product(facts, "")
-                        facts["code_product"] = detected
-            detected, _source = effective_product(detected, answer_map)
-            dest = destination_id(detected, facts, answers=answer_map) or lock_for_claim(answer_map)
-            if dest == "unified_checkout" or is_hosted_uc_product(detected):
+            locked = files_lock(files, answers)
+            if isinstance(locked, str):
+                return locked
+            detected = str(locked.get("product") or "unidentified")
+            dest = str(locked.get("dest") or "") or lock_for_claim(answer_map)
+            if dest in {"unified_checkout", "flex"} or is_hosted_uc_product(detected):
                 style_key = "hosted"
 
         lines = [
@@ -496,7 +488,14 @@ class BlueprintToolHandler:
         ]
 
         if style_key == "hosted":
-            lines.extend(_hosted_code_changes(focus_key, lang))
+            from anet_vas_smb_mcp.utils.destination import files_lock
+
+            locked = files_lock(files, answers)
+            dest = "" if isinstance(locked, str) else str(locked.get("dest") or "")
+            if dest == "flex":
+                lines.extend(_flex_code_changes(lang))
+            else:
+                lines.extend(_hosted_code_changes(focus_key, lang))
         else:
             lines.extend(_custom_code_changes(focus_key, lang, stack))
 
@@ -653,6 +652,25 @@ def _pick_blueprint(
         if b.get("id") == default_id:
             return b
     return styled[0]
+
+
+def _flex_code_changes(language: str) -> list[str]:
+    return [
+        "## Flex code changes",
+        "",
+        "1. Add a server route that creates the Flex session with `POST /microform/v2/sessions`.",
+        "2. Sign that POST with JWT.",
+        "3. Name MLE shapes `encryptedRequest` and `encryptedResponse` for that POST. RSA is RSA-OAEP-256. Do not copy a crypto sample.",
+        "4. Stop the Authorize.Net form post. Mount Flex Microform fields from the session.",
+        "5. Add a return route and confirm the VAS payment id on the server. A browser return is not that confirmation.",
+        "6. Add the receipt route and the cancel route from the answered URLs. Do not invent those URLs.",
+        "7. Keep secret names on the server. Carry the amount and currency the code or page showed.",
+        "8. Sandbox tests: session created, Flex fields mounted, approval and decline confirmed separately. There is no dual run.",
+        "9. Coding start: `flex_session`, then `payment_token` if the session did not complete the sale.",
+        "10. Unified Checkout cannot do the job shown in the code. Do not start from `POST /uc/v1/sessions`.",
+        f"11. Language note (`{mask_text(language)}`): keep secrets server-side only.",
+        "",
+    ]
 
 
 def _hosted_code_changes(focus: str, language: str) -> list[str]:

@@ -305,6 +305,11 @@ class SupervisedToolHandler:
                     "The origin is not a usable https page origin. "
                     "A package-registry host is not a Unified Checkout origin."
                 )
+        raw_form = str(answer_map.get("jwt_form") or "").strip()
+        if is_http_signature(raw_form):
+            return http_signature_refusal()
+        if raw_form and not normalize_jwt_form(raw_form):
+            return jwt_form_unanswered_reply()
         if not files.strip() and not questionnaire_complete(answer_map):
             return (
                 "# Propose writes refused\n\n"

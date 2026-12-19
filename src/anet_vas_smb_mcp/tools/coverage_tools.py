@@ -42,34 +42,37 @@ class CoverageToolHandler:
             return refusal
         product = product_from_concept(anet_concept)
         flex_lock = False
-        facts: dict[str, Any] = {}
-        if files.strip():
-            from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_answers, _parse_files
-            from anet_vas_smb_mcp.utils.destination import destination_id
-            from anet_vas_smb_mcp.utils.questionnaire import walk_product
+        dest = ""
+        walk = ""
+        if files.strip() or str(answers or "").strip():
+            from anet_vas_smb_mcp.utils.destination import files_lock
 
-            parsed = _parse_files(files)
-            if isinstance(parsed, str):
-                return parsed
-            usable = [item for item in parsed if not item.get("refused")]
-            if usable:
-                facts = _collect_facts(usable)
-                code_product, _evidence, _missing = _detect_product(facts, "")
-                facts["code_product"] = code_product
-                answer_map = _parse_answers(answers) if str(answers or "").strip() else {}
-                if isinstance(answer_map, str):
-                    return answer_map
-                walk = walk_product(code_product, answer_map)
-                flex_lock = destination_id(walk if walk != "unidentified" else code_product, facts, answers=answer_map) == "flex"
+            locked = files_lock(files, answers)
+            if isinstance(locked, str):
+                return locked
+            dest = str(locked.get("dest") or "")
+            walk = str(locked.get("product") or "")
+            flex_lock = bool(locked.get("flex"))
+        needle = anet_concept.strip().lower()
+        if needle in {"flex", "microform", "flex fields"}:
+            flex_lock = True
         if product and not flex_lock:
             conflict = conflict_stop_for_product(product)
             if conflict:
                 return conflict
         catalog = load_guidance_catalog()
-        needle = anet_concept.strip().lower()
         maps: list[dict[str, Any]] = catalog.get("field_maps") or []
-        if needle in {"payment", "payments"}:
-            hits = [row for row in maps if str(row.get("id") or "") == "aim_anet_api"]
+        if needle in {"flex", "microform", "flex fields"}:
+            hits = [row for row in maps if str(row.get("id") or "") == "sim_dpm"]
+        elif needle in {"payment", "payments"}:
+            if dest in {"unified_checkout", "flex"}:
+                hits = [row for row in maps if str(row.get("id") or "") == "sim_dpm"]
+            elif dest == "pay_by_link":
+                hits = [row for row in maps if str(row.get("id") or "") == "simple_checkout"]
+            else:
+                hits = [row for row in maps if str(row.get("id") or "") == "aim_anet_api"]
+        elif walk == "Simple Checkout" and needle in {"sim", "dpm", "accept hosted", "accept.js", "accept_js"}:
+            hits = [row for row in maps if str(row.get("id") or "") == "simple_checkout"]
         else:
             hits = [row for row in maps if _map_hit(row, needle)]
         if not hits:
@@ -78,14 +81,18 @@ class CoverageToolHandler:
                 f"No field map for `{mask_text(anet_concept)}`.\n\n"
                 "Available field maps:\n"
                 + "\n".join(f"- `{k}`" for k in known)
-                + "\n\nTry `SIM`, `AIM`, `Relay Response`, `Silent Post`, `Invoicing`, "
-                "`Simple Checkout`, `CIM`, `ARB`, `Reporting`, `ACH`, `Apple Pay`, "
-                "`Google Pay`, `PayPal`, `3DS`, `AVS`, `CVV`, or `AcceptUI`.\n\n"
+                + "\n\nName the Authorize.Net product the code shows, or finish the questionnaire. "
+                "Do not start from `SIM` while the product is unidentified.\n\n"
                 + errors.unknown_topic(anet_concept, known)
             )
         lines = ["# ANET → VAS field maps", ""]
         for row in hits:
-            lines.append(f"## `{row.get('id')}` — {row.get('locked')}")
+            locked_text = str(row.get("locked") or "")
+            if flex_lock:
+                from anet_vas_smb_mcp.utils.destination import rewrite_flex_text
+
+                locked_text = rewrite_flex_text(locked_text)
+            lines.append(f"## `{row.get('id')}` — {locked_text}")
             dest_id = "flex" if flex_lock else row.get("destination_id")
             if dest_id:
                 lines.append(f"- Destination id: `{dest_id}`")
@@ -107,8 +114,15 @@ class CoverageToolHandler:
                 ]
             )
             for item in row.get("rows") or []:
+                vas = str(item.get("vas") or "")
+                notes = str(item.get("notes") or "")
+                if flex_lock:
+                    from anet_vas_smb_mcp.utils.destination import rewrite_flex_text
+
+                    vas = rewrite_flex_text(vas)
+                    notes = rewrite_flex_text(notes)
                 lines.append(
-                    f"| `{item.get('anet')}` | {item.get('vas')} | {item.get('notes')} |"
+                    f"| `{item.get('anet')}` | {vas} | {notes} |"
                 )
             lines.append("")
         lines.append(
@@ -121,30 +135,32 @@ class CoverageToolHandler:
         env = _normalize_env(environment)
         if env is None:
             return errors.unknown_topic(environment, ["sandbox", "production", "live"])
-        if files.strip():
-            from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_answers, _parse_files
-            from anet_vas_smb_mcp.utils.destination import destination_id
-            from anet_vas_smb_mcp.utils.questionnaire import walk_product
+        dest = ""
+        walk = ""
+        if files.strip() or str(answers or "").strip():
+            from anet_vas_smb_mcp.utils.destination import files_lock
 
-            parsed = _parse_files(files)
-            if isinstance(parsed, str):
-                return parsed
-            usable = [item for item in parsed if not item.get("refused")]
-            if usable:
-                facts = _collect_facts(usable)
-                code_product, _evidence, _missing = _detect_product(facts, "")
-                facts["code_product"] = code_product
-                answer_map = _parse_answers(answers) if str(answers or "").strip() else {}
-                if isinstance(answer_map, str):
-                    return answer_map
-                walk = walk_product(code_product, answer_map)
-                if destination_id(walk if walk != "unidentified" else code_product, facts, answers=answer_map) == "flex":
-                    flow = "flex_token_payment"
+            locked = files_lock(files, answers)
+            if isinstance(locked, str):
+                return locked
+            dest = str(locked.get("dest") or "")
+            walk = str(locked.get("product") or "")
+            if dest == "flex":
+                flow = "flex_token_payment"
         needle = " ".join(flow.strip().lower().split())
         spaced = needle.replace("_", " ").replace("-", " ")
         refund_branch = spaced in REFUND_FLOW_KEYS
         if refund_branch:
             needle = spaced = "refund"
+        if needle in {"payment", "payments"}:
+            if dest == "flex":
+                needle = spaced = "flex_token_payment"
+            elif dest == "unified_checkout":
+                needle = spaced = "uc_capture_complete"
+            elif dest == "pay_by_link":
+                needle = spaced = "pay_by_link_pointer"
+        elif walk == "Simple Checkout" and needle in {"sim", "dpm", "accept hosted", "accept.js", "accept_js"}:
+            needle = spaced = "pay_by_link_pointer"
         flows: list[dict[str, Any]] = catalog.get("flows") or []
         exact = [row for row in flows if needle == str(row.get("id") or "").lower()]
         alias_exact = [
@@ -218,11 +234,30 @@ class CoverageToolHandler:
         if env is None:
             return errors.unknown_topic(environment, ["sandbox", "production", "live"])
         needle = sample_id.strip().lower()
+        product_samples = {
+            "sim": "uc_session",
+            "dpm": "uc_session",
+            "sim and dpm": "uc_session",
+            "accept.js": "uc_session",
+            "accept_js": "uc_session",
+            "acceptjs": "uc_session",
+            "accept ui": "uc_session",
+            "accept hosted": "uc_session",
+            "accept_hosted": "uc_session",
+            "flex": "flex_session",
+            "microform": "flex_session",
+            "aim": "payment_sale",
+            "simple checkout": "pay_by_link_pointer",
+            "simple_checkout": "pay_by_link_pointer",
+        }
         samples: list[dict[str, Any]] = catalog.get("samples") or []
+        mapped_sample = product_samples.get(needle) or product_samples.get(needle.replace("_", " "))
         hit = next(
             (row for row in samples if needle == str(row.get("id") or "").lower()),
             None,
         )
+        if hit is None and mapped_sample:
+            hit = next((row for row in samples if row.get("id") == mapped_sample), None)
         if hit is None:
             alias_exact = [
                 row
