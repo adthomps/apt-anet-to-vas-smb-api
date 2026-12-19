@@ -12,11 +12,11 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 |------|---------|
 | `get_guidance_identity` | Package version, JWT-only auth paragraph, required tools, identity source stamp, and the official Authorize.Net, VAS, and VAS SMB hubs. Quote this before a scan continues |
 | `inventory_anet_integration` | Identify the Authorize.Net product and companions from excerpts and list open questions |
-| `gather_anet_excerpts` | Accept a local path, public GitHub URL, or owner/repo, refuse secret files, build excerpts, then inventory them. With no source it checks the client's workspace roots and asks the user (MCP elicitation), or returns a `needs_target` question. It never guesses a target |
+| `gather_anet_excerpts` | Accept a local path, public GitHub URL, or owner/repo, refuse secret files (`.env*`, keys and certs, `secrets.*`, `.npmrc`, `credentials*`; `appsettings*.json` is read with secret values masked), skip links that leave the folder, huge, binary, and vendored files, build excerpts, then inventory them. With no source it checks the client's workspace roots and asks the user (MCP elicitation), or returns a `needs_target` question. It never guesses a target |
 | `write_discovery_report` | `ANET_DISCOVERY.md` content for one audience: `merchant_developer`, `isv_developer`, `sales_engineer`, `merchant_owner`, or `support`. Covers platform plugin swaps, VAS SMB package fit, stored-card and refund notices, optional enhancements, and open questions |
 | `suggest_enhancements` | Optional VAS SMB features the merchant does not use on Authorize.Net today, with rough effort and what each improves |
 | `draft_migration_plan` | Scoped build plan from inventory findings and user answers |
-| `propose_file_writes` | Opt-in / dry-run file proposals after required answers. Default dry-run. Never auto-writes the merchant tree |
+| `propose_file_writes` | Opt-in / dry-run file proposals after required answers. Default dry-run. Never auto-writes the merchant tree. Refuses secret, git hook, and CI paths, card numbers, literal keys, and HTTP Signature code. Replacing an existing file needs `answers.overwrite=yes`; the dry run shows a diff |
 | `check_replacement` | Compare replacement excerpts with the inventoried destination, inventory findings, and the answers. CIM/ARB acknowledgment required before pass when those companions were detected |
 | `get_compile_test_commands` | Language-aware compile/test commands and expected outcomes only. Does not run them or send a payment |
 | `get_integration_overview` | Platform briefing + workflow |
