@@ -18,6 +18,6 @@
     ],
     "secret_refuse": false,
     "cim_arb_ack_required": true,
-    "wrong_routing_notes": "Primary product stays unidentified; companions still require manual-move acknowledgment. Invent no ARB export steps."
+    "wrong_routing_notes": "Primary product stays unidentified; companions still require the data-transfer acknowledgment. Invent no ARB export steps."
   }
 }

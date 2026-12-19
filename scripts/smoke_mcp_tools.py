@@ -814,7 +814,7 @@ def main() -> int:
     check(
         "inventory_anet_integration:CIM_companion",
         "`CIM`" in cim_inventory
-        and "manual per-merchant move" in cim_inventory
+        and "official PCI-compliant data transfer" in cim_inventory
         and "does not invent those steps" in cim_inventory
         and "Do not invent a destination" in cim_inventory,
         cim_inventory[:200],
@@ -825,7 +825,7 @@ def main() -> int:
     check(
         "inventory_anet_integration:ARB_companion",
         "`ARB`" in arb_inventory
-        and "manual per-merchant move" in arb_inventory
+        and "official PCI-compliant data transfer" in arb_inventory
         and "Do not teach ARB numeric limits" in arb_inventory
         and "12 months" not in arb_inventory,
         arb_inventory[:200],
@@ -1024,7 +1024,7 @@ def main() -> int:
     check(
         "check_replacement:cim_arb_ack_required",
         "Pass: `no`" in cim_blocked
-        and "CIM/ARB manual-move acknowledgment is unanswered" in cim_blocked
+        and "CIM/ARB data-transfer acknowledgment is unanswered" in cim_blocked
         and "does not invent those steps" in cim_blocked,
         cim_blocked[:200],
     )

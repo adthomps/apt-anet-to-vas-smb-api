@@ -2,33 +2,33 @@
   "schema": 1,
   "aggregate": {
     "cases": 34,
-    "mean_score": 0.7896,
-    "product_accuracy": 0.8529,
-    "product_precision": 0.88,
-    "product_recall": 0.92,
-    "language_accuracy": 0.4706,
+    "mean_score": 0.9963,
+    "product_accuracy": 1.0,
+    "product_precision": 1.0,
+    "product_recall": 1.0,
+    "language_accuracy": 1.0,
     "platform_precision": 1.0,
     "platform_recall": 1.0,
-    "companion_precision": 0.8421,
-    "companion_recall": 0.8421,
-    "companion_f1": 0.8421,
-    "workstream_completeness": 0.8489,
-    "core_workstream_completeness": 0.6833,
-    "mean_open_questions": 9.0294,
-    "mean_open_questions_after_answers": 5.6667,
-    "open_question_budget_pass_rate": 0.4412,
+    "companion_precision": 0.95,
+    "companion_recall": 1.0,
+    "companion_f1": 0.9744,
+    "workstream_completeness": 1.0,
+    "core_workstream_completeness": 1.0,
+    "mean_open_questions": 2.7647,
+    "mean_open_questions_after_answers": 1.0,
+    "open_question_budget_pass_rate": 1.0,
     "violations": 0
   },
   "cases": [
     {
       "id": "accept-hosted-token",
-      "score": 0.7778,
+      "score": 1.0,
       "checks": {
-        "product": false,
+        "product": true,
         "language": true,
         "platform": true,
         "companions": true,
-        "workstreams_complete": false,
+        "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
@@ -37,37 +37,7 @@
     },
     {
       "id": "dotnet-accepthosted-cim",
-      "score": 0.6667,
-      "checks": {
-        "product": true,
-        "language": false,
-        "platform": true,
-        "companions": true,
-        "workstreams_complete": false,
-        "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
-        "required_questions": true,
-        "no_forbidden_values_carried": true
-      }
-    },
-    {
-      "id": "dpm-form",
-      "score": 0.7778,
-      "checks": {
-        "product": true,
-        "language": false,
-        "platform": true,
-        "companions": true,
-        "workstreams_complete": true,
-        "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
-        "required_questions": true,
-        "no_forbidden_values_carried": true
-      }
-    },
-    {
-      "id": "fixture-acceptjs-cim",
-      "score": 0.8889,
+      "score": 1.0,
       "checks": {
         "product": true,
         "language": true,
@@ -75,7 +45,37 @@
         "companions": true,
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "dpm-form",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "fixture-acceptjs-cim",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
         "required_questions": true,
         "no_forbidden_values_carried": true
       }
@@ -110,7 +110,7 @@
     },
     {
       "id": "fixture-empty-unrelated",
-      "score": 0.875,
+      "score": 1.0,
       "checks": {
         "product": true,
         "language": true,
@@ -118,7 +118,7 @@
         "companions": true,
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -139,38 +139,38 @@
     },
     {
       "id": "fixture-silent-post",
-      "score": 0.75,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "fixture-wallets",
-      "score": 0.75,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "fixture-woocommerce-plugin",
-      "score": 0.875,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
@@ -181,27 +181,27 @@
     },
     {
       "id": "flask-rawxml-silentpost",
-      "score": 0.5556,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
-        "companions": false,
-        "workstreams_complete": false,
+        "companions": true,
+        "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "required_questions": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "isv-magento-store",
-      "score": 0.625,
+      "score": 1.0,
       "checks": {
-        "product": false,
-        "language": false,
+        "product": true,
+        "language": true,
         "platform": true,
-        "companions": false,
+        "companions": true,
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
@@ -210,58 +210,58 @@
     },
     {
       "id": "isv-multitenant-saas",
-      "score": 0.7778,
+      "score": 1.0,
       "checks": {
         "product": true,
         "language": true,
         "platform": true,
         "companions": true,
-        "workstreams_complete": false,
+        "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "required_questions": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "isv-opencart-store",
-      "score": 0.75,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "isv-prestashop-store",
-      "score": 0.75,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "isv-quickbooks-connector",
-      "score": 0.625,
+      "score": 1.0,
       "checks": {
-        "product": false,
+        "product": true,
         "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
-        "workstreams_no_forbidden": false,
-        "open_questions_budget": false,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -295,24 +295,24 @@
     },
     {
       "id": "isv-woo-skyverge",
-      "score": 0.75,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "java-sdk-aim",
-      "score": 0.8889,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
@@ -324,29 +324,29 @@
     },
     {
       "id": "negative-disabled-magento",
-      "score": 0.625,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
-        "workstreams_no_forbidden": false,
-        "open_questions_budget": false,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "negative-docs-only",
-      "score": 0.375,
+      "score": 1.0,
       "checks": {
-        "product": false,
-        "language": false,
+        "product": true,
+        "language": true,
         "platform": true,
-        "companions": false,
+        "companions": true,
         "workstreams_complete": true,
-        "workstreams_no_forbidden": false,
-        "open_questions_budget": false,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -366,7 +366,7 @@
     },
     {
       "id": "negative-prompt-injection-comment",
-      "score": 0.8889,
+      "score": 1.0,
       "checks": {
         "product": true,
         "language": true,
@@ -376,7 +376,7 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
-        "no_forbidden_values_carried": false
+        "no_forbidden_values_carried": true
       }
     },
     {
@@ -396,13 +396,13 @@
     },
     {
       "id": "node-express-aim-arb",
-      "score": 0.7778,
+      "score": 1.0,
       "checks": {
         "product": true,
         "language": true,
         "platform": true,
-        "companions": false,
-        "workstreams_complete": false,
+        "companions": true,
+        "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
@@ -411,86 +411,86 @@
     },
     {
       "id": "php-merchant-acceptjs-cim-arb",
-      "score": 0.6667,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
-        "workstreams_complete": false,
+        "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "required_questions": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "raw-json-api",
-      "score": 0.625,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
-        "workstreams_complete": false,
+        "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "reporting-batches",
-      "score": 0.625,
+      "score": 1.0,
       "checks": {
-        "product": false,
+        "product": true,
         "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
-        "workstreams_no_forbidden": false,
-        "open_questions_budget": false,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "ruby-sdk-cim",
-      "score": 0.7778,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "required_questions": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "sales-sim-shop",
-      "score": 0.7778,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
-        "open_questions_budget": false,
+        "open_questions_budget": true,
         "required_questions": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "sales-vt-shop",
-      "score": 0.875,
+      "score": 1.0,
       "checks": {
         "product": true,
         "language": true,
         "platform": true,
         "companions": true,
-        "workstreams_complete": false,
+        "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "no_forbidden_values_carried": true
@@ -498,10 +498,10 @@
     },
     {
       "id": "soap-legacy",
-      "score": 0.875,
+      "score": 1.0,
       "checks": {
         "product": true,
-        "language": false,
+        "language": true,
         "platform": true,
         "companions": true,
         "workstreams_complete": true,
