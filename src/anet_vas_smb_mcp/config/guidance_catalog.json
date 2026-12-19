@@ -210,7 +210,7 @@
         },
         {
           "anet": "Accept Hosted form token",
-          "vas": "POST /uc/v1/sessions with allowedPaymentTypes, clientVersion, country, locale, amount, currency, and https targetOrigins",
+          "vas": "POST /uc/v1/sessions with allowedPaymentTypes, country, locale, amount, currency, and https targetOrigins. Omit clientVersion by default.",
           "notes": "Unified Checkout is the locked Accept Hosted destination. Retired form URLs are test.authorize.net and accept.authorize.net payment pages."
         },
         {
@@ -820,7 +820,7 @@
       ],
       "steps": [
         "Shopper opens the merchant order page and sees the carried order text, line items, and amount.",
-        "Server creates POST /uc/v1/sessions on {host}. Required fields: allowedPaymentTypes, clientVersion, country, locale, amount, currency, and https targetOrigins. Use the amount and currency from the inventory. Ask for country, locale, clientVersion, and the https origin when the code does not show them. Do not copy sample placeholders.",
+        "Server creates POST /uc/v1/sessions on {host}. Required fields: allowedPaymentTypes, country, locale, amount, currency, and https targetOrigins. Omit clientVersion by default. An optional pin is MAJOR or MAJOR.MINOR only. Use the amount and currency from the inventory. Ask for country, locale, and the https origin when the code does not show them. Do not copy sample placeholders.",
         "Server signs that session request with JWT. HTTP Signature is out of this guide even when an official Unified Checkout page still mentions it. Optional request and response MLE uses encryptedRequest and encryptedResponse. RSA is RSA-OAEP-256.",
         "Server returns the session to the browser. The page loads clientLibrary with clientLibraryIntegrity from the session. Those names are on the Unified Checkout Get Started page.",
         "Browser calls VAS.UnifiedCheckout, creates the checkout, and mounts it. Do not mount Flex fields on a Unified Checkout session.",
@@ -1066,7 +1066,6 @@
         "allowedPaymentTypes": [
           "<PAYMENT_TYPES_FROM_ANSWER>"
         ],
-        "clientVersion": "<CLIENT_VERSION_FROM_ANSWER>",
         "country": "<COUNTRY_FROM_CODE_OR_ANSWER>",
         "locale": "<LOCALE_FROM_ANSWER>",
         "data": {
@@ -1078,7 +1077,7 @@
           }
         }
       },
-      "response_notes": "Required fields are allowedPaymentTypes, clientVersion, country, locale, amount, currency, and targetOrigins. Origins must contain https. Do not copy the minimum example that omits allowedPaymentTypes and clientVersion or that uses http://localhost:8080. Every merchant value in this body is a placeholder. Placeholders are not merchant facts. Use the amount and currency from the inventory or an answer. Ask for country, locale, clientVersion, origin, and payment types the code does not show. Body response is a captureContext JWT. The browser loads clientLibrary and clientLibraryIntegrity from the session and calls VAS.UnifiedCheckout. Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT."
+      "response_notes": "Required fields are allowedPaymentTypes, country, locale, amount, currency, and targetOrigins. Omit clientVersion by default. An optional pin is MAJOR or MAJOR.MINOR only. Origins must contain https and a hostname, not an IP. https://localhost is accepted. Do not copy the minimum example that omits allowedPaymentTypes or that uses http://localhost:8080. Every merchant value in this body is a placeholder. Placeholders are not merchant facts. Use the amount and currency from the inventory or an answer. Ask for country, locale, origin, and payment types the code does not show. Body response is a captureContext JWT. The browser loads clientLibrary and clientLibraryIntegrity from the session and calls VAS.UnifiedCheckout. Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT. Optional MLE stays required ahead of March 1, 2027. A plain Sandbox 201 does not change that lock."
     },
     {
       "id": "flex_session",
@@ -1697,7 +1696,7 @@
       ],
       "checks": [
         "A session create failure is a session error. It is not a payment decline.",
-        "Required session fields are allowedPaymentTypes, clientVersion, country, locale, amount, currency, and https targetOrigins.",
+        "Required session fields are allowedPaymentTypes, country, locale, amount, currency, and https targetOrigins. Omit clientVersion by default.",
         "Ask for any required merchant value the inventory did not show. Do not copy a sample value.",
         "The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV."
       ],

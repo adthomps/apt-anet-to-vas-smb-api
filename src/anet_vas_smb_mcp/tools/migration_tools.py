@@ -702,7 +702,7 @@ def _uc_session_template(language: str, jwt_form: str = "") -> str:
     return f"""### uc_session ({lang} sketch — placeholders only)
 
 Sandbox `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
-Required body fields: `allowedPaymentTypes`, `clientVersion`, `country`, `locale`, amount, currency, and `https` `targetOrigins`.
+Required body fields: `allowedPaymentTypes`, `country`, `locale`, amount, currency, and `https` `targetOrigins`. Omit `clientVersion` by default. An optional pin is MAJOR or MAJOR.MINOR only.
 Fill each value from the inventory or the user answer. Keep every merchant value as a placeholder until the inventory or the user supplied that value. Placeholders are not merchant facts.
 Hosted checkout starts carry no card number.
 {auth_note}

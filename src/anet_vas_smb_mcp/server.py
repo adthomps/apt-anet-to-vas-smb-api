@@ -566,8 +566,8 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
 
     Call after get_field_map and before the coding start. Resolves only paths and sample ids
     already listed in the catalog. Unknown paths are refused. Missing merchant values stay
-    questions. Unified Checkout session requests keep allowedPaymentTypes, clientVersion,
-    country, locale, amount, currency, and https origins.
+    questions. Unified Checkout session requests keep allowedPaymentTypes,
+    country, locale, amount, currency, and https origins. Omit clientVersion by default.
 
     Args:
         endpoint: Catalog path or sample id, such as POST /uc/v1/sessions, uc_session,

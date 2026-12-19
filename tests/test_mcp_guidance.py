@@ -629,6 +629,7 @@ class GuidanceMcpTests(unittest.TestCase):
         for needle in (
             "allowedPaymentTypes",
             "clientVersion",
+            "omit",
             "<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>",
             "https",
             "placeholders are not merchant facts",
@@ -640,7 +641,8 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertEqual(origins, ["<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>"])
         self.assertIn("must contain https", (uc_sample.get("response_notes") or "").lower())
         self.assertIn("allowedPaymentTypes", uc_sample.get("request") or {})
-        self.assertIn("clientVersion", uc_sample.get("request") or {})
+        self.assertNotIn("clientVersion", uc_sample.get("request") or {})
+        self.assertIn("omit", (uc_sample.get("response_notes") or "").lower())
         cim = self.coverage.get_field_map("CIM")
         self.assertIn("/tms/v2/customers/{customerTokenId}/payment-instruments", cim)
         self.assertIn("manual", cim.lower())
@@ -1285,7 +1287,7 @@ class GuidanceMcpTests(unittest.TestCase):
             answers=json.dumps({"amount": "1.00"}),
         )
         self.assertIn("Session field missing: allowedpaymenttypes.", sim_missing)
-        self.assertIn("Session field missing: clientversion.", sim_missing)
+        self.assertNotIn("Session field missing: clientversion.", sim_missing)
         self.assertIn("MLE shapes missing on the session POST.", sim_missing)
 
         leftover = self.inventory.check_replacement(
@@ -1388,6 +1390,7 @@ class GuidanceMcpTests(unittest.TestCase):
         for needle in (
             "allowedPaymentTypes",
             "clientVersion",
+            "omit by default",
             "country",
             "locale",
             "totalAmount",

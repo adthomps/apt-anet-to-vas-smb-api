@@ -26,6 +26,16 @@ from anet_vas_smb_mcp.utils.destination import (
     is_hosted_uc_product,
     locked_destination as locked_destination_text,
 )
+from anet_vas_smb_mcp.utils.ready_answers import (
+    jwt_claim_flags,
+    jwt_teaching_lines,
+    mle_lock_flags,
+    normalize_answer_set,
+    normalize_client_version,
+    origin_flags,
+    ready_bit,
+    ready_lines,
+)
 
 EXCERPT_LIMIT = 12000
 REDACTION = "<redacted>"
@@ -180,11 +190,6 @@ SIM_QUESTIONS = (
     (
         "origin",
         "The Authorize.Net app does not show the browser https origin. Unified Checkout needs an https targetOrigins value that matches the page. What exact https origin should the session use?",
-        True,
-    ),
-    (
-        "client_version",
-        "The Authorize.Net app does not show clientVersion. The sample value is a placeholder. What clientVersion should this replacement use?",
         True,
     ),
     (
@@ -543,9 +548,7 @@ class InventoryToolHandler:
         if conflict:
             return conflict_reply(product, conflict)
         questions = _open_questions(product, facts, answer_map)
-        required_open = [item for item in questions if item.get("required")]
-        optional_open = [item for item in questions if not item.get("required")]
-        ready = not required_open and not optional_open and product != "unidentified"
+        ready = ready_bit(product, facts, answer_map, questions)
         locked = _locked_destination(product, facts)
         confirmed = _plan_destination(answer_map.get("destination"), locked, product, facts)
         env_label, host = _environment(answer_map.get("environment") or facts.get("environment"))
@@ -610,9 +613,14 @@ class InventoryToolHandler:
                 "The server confirms the VAS payment id. A browser return is not that confirmation."
             )
         lines.extend(["", "## Answers in this plan", ""])
+        answer_state = normalize_answer_set(answer_map)
+        stored = answer_state["stored"]
         if answer_map:
             for key in sorted(answer_map):
-                value = answer_map[key]
+                if key in answer_state["invalid"]:
+                    lines.append(f"- {key}: unnormalized `{answer_map[key]}`")
+                    continue
+                value = stored.get(key, answer_map[key])
                 if key == "environment":
                     label, _host = _environment(value)
                     if label:
@@ -620,6 +628,7 @@ class InventoryToolHandler:
                 lines.append(f"- {key}: {value}")
         else:
             lines.append("- No user answers yet.")
+        lines.extend(ready_lines(answer_map, facts))
         lines.extend(["", "## Session and auth", ""])
         if env_label and host:
             lines.append(f"- Environment: {env_label}")
@@ -628,9 +637,11 @@ class InventoryToolHandler:
             lines.append("- Environment: unanswered. Do not assume Sandbox.")
         lines.append("- Session call: `POST /uc/v1/sessions` when the locked destination is Unified Checkout.")
         lines.append(
-            "- Required session fields: allowedPaymentTypes, clientVersion, country, locale, "
-            "amount, currency, and https targetOrigins."
+            "- Required session fields: allowedPaymentTypes, country, locale, "
+            "amount, currency, and https targetOrigins. Omit clientVersion by default. "
+            "An optional pin is MAJOR or MAJOR.MINOR only."
         )
+        lines.extend(jwt_teaching_lines())
         lines.append("- Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT.")
         lines.append("- Browser loads clientLibrary and clientLibraryIntegrity from the session.")
         lines.append("- Session response field source: Unified Checkout Get Started page.")
@@ -778,13 +789,29 @@ class InventoryToolHandler:
                 )
 
         if kind == "uc":
-            for field in ("allowedpaymenttypes", "clientversion"):
-                if field not in lowered:
-                    flags.append(f"Session field missing: {field}.")
+            if "allowedpaymenttypes" not in lowered:
+                flags.append("Session field missing: allowedpaymenttypes.")
+            version_status, _version = normalize_client_version(
+                answer_map.get("client_version") or answer_map.get("clientVersion") or ""
+            )
+            if version_status == "invalid":
+                flags.append(
+                    "clientVersion pin must be MAJOR or MAJOR.MINOR. Free-text such as exclude is not a pin. "
+                    "Omit is the default."
+                )
+            if "clientversion" in lowered:
+                pin = re.search(r"clientversion[\"']?\s*[:=]\s*[\"']?([^\s,\"']+)", blob, re.I)
+                if pin and normalize_client_version(pin.group(1))[0] == "invalid":
+                    flags.append(
+                        "Replacement clientVersion is not a MAJOR or MAJOR.MINOR pin. Omit the field or pin a version."
+                    )
             if "https://" not in lowered:
                 flags.append("Session field missing: https://.")
             if "targetorigins" in lowered and "https://" not in lowered:
                 flags.append("targetOrigins does not show an https origin.")
+            flags.extend(origin_flags(blob, answer_map))
+            flags.extend(jwt_claim_flags(blob))
+            flags.extend(mle_lock_flags(blob))
             if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
                 flags.append("MLE shapes missing on the session POST.")
             if "rsa-oaep-256" not in lowered:
@@ -797,7 +824,11 @@ class InventoryToolHandler:
                 flags.append("Cancel route missing after the cancel URL was answered.")
             if _inventory_sale_type(source_facts, answer_map) and not _replacement_keeps_sale(lowered):
                 flags.append("Sale type dropped. AUTH_CAPTURE is not in the replacement excerpts.")
-        elif kind == "payment":
+        else:
+            flags.extend(jwt_claim_flags(blob))
+            flags.extend(mle_lock_flags(blob))
+            flags.extend(origin_flags(blob, answer_map))
+        if kind == "payment":
             if "/pts/v2/payments" not in lowered and "pts/v2/payments" not in lowered:
                 flags.append("Payment path missing. Direct API destination uses POST /pts/v2/payments.")
             if _inventory_sale_type(source_facts, answer_map) and not _replacement_keeps_sale(lowered):
@@ -1297,7 +1328,8 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
 
 
 def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]) -> list[dict[str, Any]]:
-    answered = {str(key).strip().lower() for key, value in answers.items() if str(value).strip()}
+    state = normalize_answer_set(answers)
+    answered = set(state["ready_keys"])
     questions: list[dict[str, Any]] = []
 
     def add(qid: str, text: str, required: bool) -> None:
@@ -1356,6 +1388,45 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
             add("currency", "Neither the form nor the page shows a currency. What currency should the session use?", True)
         if not facts.get("amount"):
             add("amount", "The source does not show an amount. What amount should the session use?", True)
+        if "locale" in state["invalid"]:
+            rewritten = False
+            for item in questions:
+                if item["id"] == "locale":
+                    item["question"] = (
+                        "That answer is not a locale tag. Confirm a locale tag such as en_US. "
+                        "Do not store the language word."
+                    )
+                    rewritten = True
+                    break
+            if not rewritten:
+                add(
+                    "locale",
+                    "That answer is not a locale tag. Confirm a locale tag such as en_US. Do not store the language word.",
+                    True,
+                )
+        if any(key in state["invalid"] for key in ("origin", "targetorigins", "https_origin")):
+            rewritten = False
+            for item in questions:
+                if item["id"] == "origin":
+                    item["question"] = (
+                        "That origin is not ready. Use an https hostname, https://localhost, "
+                        "or a changing public https origin runtime rule. Do not use http or an IP address."
+                    )
+                    rewritten = True
+                    break
+            if not rewritten:
+                add(
+                    "origin",
+                    "That origin is not ready. Use an https hostname, https://localhost, or a changing public https origin runtime rule. Do not use http or an IP address.",
+                    True,
+                )
+        version_raw = answers.get("client_version") or answers.get("clientVersion") or ""
+        if version_raw and normalize_client_version(version_raw)[0] == "invalid":
+            add(
+                "client_version",
+                "clientVersion pin must be MAJOR or MAJOR.MINOR. Free-text such as exclude is not a pin. Omit is the default.",
+                True,
+            )
     elif product == "AIM":
         if not facts.get("x_type"):
             add("capture", "The source does not show AUTH_CAPTURE or AUTH_ONLY. Should the VAS payment capture, or authorize only?", True)
@@ -1744,6 +1815,15 @@ def _constraint_lines(facts: dict[str, Any], answers: dict[str, Any]) -> list[st
             "- Secret store: unanswered. Ask before a coding start writes config. "
             "Do not copy `.env.example` to `.env` unless that is the store the inventory showed."
         )
+    lines.extend(ready_lines(answers, facts))
+    product = ""
+    if facts:
+        product, _evidence, _missing = _detect_product(facts, "")
+        facts = dict(facts)
+        facts["companions"] = facts.get("companions") or _detect_companions(facts, "")
+    questions = _open_questions(product or "unidentified", facts, answers) if facts else []
+    ready = ready_bit(product or "unidentified", facts, answers, questions) if facts else False
+    lines.append(f"- Ready for coding start: `{'yes' if ready else 'no'}`")
     return lines
 
 
