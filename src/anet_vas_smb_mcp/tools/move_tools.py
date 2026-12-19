@@ -30,6 +30,7 @@ from anet_vas_smb_mcp.tools.audience_reports import (
     unknown_audience_reply,
 )
 from anet_vas_smb_mcp.utils.catalog import load_move_catalog
+from anet_vas_smb_mcp.utils.multitenant import multi_tenant_plan_lines
 from anet_vas_smb_mcp.utils.structured import maybe_append, structured_enabled, summary_fields
 
 SIZE_BY_PRODUCT = {
@@ -555,6 +556,7 @@ class MoveToolHandler:
             )
             lines.append("- How many merchant IDs does this integration serve, and how are their credentials stored?")
             lines.append("- Should each merchant move on its own schedule, or all at once?")
+            lines.extend(multi_tenant_plan_lines(facts))
 
         if key == "support":
             lines.extend(["", "## Go-live checks", ""])
@@ -647,6 +649,7 @@ class MoveToolHandler:
             )
             lines.append("- How many merchant IDs does this integration serve, and how are their credentials stored?")
             lines.append("- Should each merchant move on its own schedule, or all at once?")
+            lines.extend(multi_tenant_plan_lines(facts))
 
         if key == "support":
             lines.extend(["", "## Go-live checks", ""])

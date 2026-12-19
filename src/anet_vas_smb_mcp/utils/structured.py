@@ -123,6 +123,7 @@ def summary_fields(
         "open_question_ids": [str(item.get("id")) for item in questions or [] if item.get("stage", "start") == "start"],
         "go_live_question_ids": [str(item.get("id")) for item in questions or [] if item.get("stage") == "go_live"],
         "secret_refusals": sorted(str(path) for path in refused or []),
+        "multi_tenant": bool(facts.get("multi_tenant")),
     }
 
 

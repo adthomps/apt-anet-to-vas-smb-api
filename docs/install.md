@@ -68,6 +68,26 @@ Claude Code also picks up the subagents in `.claude/agents/` when you work insid
 
 Ask the assistant to scan a folder or GitHub repository for the Authorize.Net integration. If you don't name one, the server asks: it offers the folder open in your editor, shows a short form, or has the assistant ask you. It never guesses.
 
+### GitHub repositories
+
+- A URL without a branch (`https://github.com/owner/repo`) scans the repository's default branch, read from the GitHub API. If that lookup fails, `main` is tried, then `master`.
+- Private repositories and higher rate limits: set `GITHUB_TOKEN` (or `GH_TOKEN`) in the MCP server's environment. A read-only, fine-grained token scoped to the one repository (Contents: read) is enough. The token is sent only to `api.github.com` and `raw.githubusercontent.com` over https and is never printed; the gather reply says only `authenticated: yes` or `authenticated: no`.
+- Without a token, a private repository answers 404 or 403; the reply says to set `GITHUB_TOKEN` or to clone the repository and scan the local folder. A rate-limit answer names the reset time.
+
+```json
+{
+  "mcpServers": {
+    "anet-vas-smb-mcp": {
+      "command": "anet-vas-smb-mcp",
+      "args": ["start"],
+      "env": { "GITHUB_TOKEN": "<read-only token, kept in your client's secret settings>" }
+    }
+  }
+}
+```
+
+Do not commit a config file that holds the token.
+
 ## Releasing (maintainers)
 
 1. Bump `version` in `pyproject.toml` and `src/anet_vas_smb_mcp/__init__.py`, and add a CHANGELOG entry.
