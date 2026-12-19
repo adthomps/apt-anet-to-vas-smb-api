@@ -42,6 +42,8 @@ class SampleProductDetectionTests(unittest.TestCase):
         )
         self.assertIn("Detected product: `SIM`", out)
         self.assertIn("Unified Checkout", out)
+        present = next(line for line in out.splitlines() if line.startswith("Present fields:"))
+        self.assertNotIn("x_card_num", present)
 
     def test_absent_tran_key_assertion_does_not_turn_simple_checkout_into_aim(self) -> None:
         out = inventory(
@@ -217,6 +219,38 @@ class SampleProductDetectionTests(unittest.TestCase):
         )
         self.assertIn("Detected product: `AIM`", out)
         self.assertIn("jwt_form: shared_secret", out)
+
+    def test_absence_assertion_on_the_same_line_keeps_a_real_aim_signal(self) -> None:
+        out = inventory(
+            [
+                {
+                    "path": "src/charge.js",
+                    "excerpt": (
+                        'assert.equal(html.includes("x_card_num"), false); '
+                        "createTransactionRequest"
+                    ),
+                }
+            ]
+        )
+        self.assertIn("Detected product: `AIM`", out)
+        self.assertIn("`AIM` moves to REST API", out)
+
+    def test_real_card_field_stays_present_beside_an_absence_assertion(self) -> None:
+        out = inventory(
+            [
+                {
+                    "path": "public/index.html",
+                    "excerpt": (
+                        'Direct Post. <input name="x_card_num"> fingerprint x_fp_hash '
+                        "https://test.authorize.net/gateway/transact.dll "
+                        'assert.equal(names.includes("x_card_num"), false);'
+                    ),
+                }
+            ]
+        )
+        self.assertIn("Detected product: `DPM`", out)
+        present = next(line for line in out.splitlines() if line.startswith("Present fields:"))
+        self.assertIn("x_card_num", present)
 
     def test_invoice_number_api_field_is_invoicing_when_no_charge_product(self) -> None:
         out = inventory(

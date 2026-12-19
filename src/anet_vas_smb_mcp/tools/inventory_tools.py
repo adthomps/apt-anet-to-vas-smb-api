@@ -1043,7 +1043,8 @@ def _jwt_form_blob(items: list[dict[str, Any]]) -> str:
 def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     blob = "\n".join(str(item.get("excerpt") or "") for item in items)
     paths = [str(item.get("path") or "") for item in items]
-    fields_present = [name for name, pattern in FIELD_PATTERNS.items() if re.search(pattern, blob)]
+    signal_blob = _detection_blob(blob)
+    fields_present = [name for name, pattern in FIELD_PATTERNS.items() if re.search(pattern, signal_blob)]
     watched_absent = [
         "x_currency_code",
         "x_description",
@@ -1192,7 +1193,7 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "language": language,
         "environment": environment,
         "jwt_form": detect_jwt_form(_jwt_form_blob(items)),
-        "card_inputs": bool(re.search(r"\bx_card_num\b|name=[\"']card", _detection_blob(blob), re.I)),
+        "card_inputs": bool(re.search(r"\bx_card_num\b|name=[\"']card", signal_blob, re.I)),
         "scan_complete": bool(page and server and payment and not notes_only),
         "truncated": any(item.get("truncated") for item in items),
         "redacted": any(item.get("redacted") for item in items),
@@ -1309,10 +1310,8 @@ _ABSENCE_ASSERTION = re.compile(
 
 
 def _detection_blob(blob: str) -> str:
-    """Ignore test lines that only assert a payment field is absent."""
-    return "\n".join(
-        line for line in str(blob or "").splitlines() if not _ABSENCE_ASSERTION.search(line)
-    )
+    """Remove a test assertion that a payment field is absent. Keep the rest of the line."""
+    return _ABSENCE_ASSERTION.sub(" ", str(blob or ""))
 
 
 def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], list[str]]:
