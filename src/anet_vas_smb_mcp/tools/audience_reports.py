@@ -558,8 +558,19 @@ def owner_report(result: dict[str, Any], hint: str = "") -> str:
     else:
         lines.append("- What you use today: not clear yet from what we could see. Your developer can confirm.")
     lines.append(f"- Rough size: {size}. A planning estimate, not a quote.")
+    multi_tenant = bool(result["facts"].get("multi_tenant"))
+    if multi_tenant:
+        # SaaS operator: the platform's merchants take the payments, each on its own account.
+        lines.append(
+            "- Your platform's merchants take the payments, each with its own Authorize.Net account."
+        )
 
     lines.extend(["", "## What changes for you", ""])
+    if multi_tenant:
+        lines.append(
+            "- Each of your platform's merchants gets its own Visa Acceptance Solutions SMB account and moves on "
+            "its own schedule, starting with one pilot merchant."
+        )
     for ws in ws_ids:
         text = OWNER_CHANGES.get(ws)
         if ws == "plugin_swap" and plugin:
@@ -597,10 +608,16 @@ def owner_report(result: dict[str, Any], hint: str = "") -> str:
     if stored:
         what = _join([{"CIM": "saved cards", "ARB": "recurring billing subscriptions"}[x] for x in _stored_data(result)])
         lines.append(f"- [ ] Request the official card-data transfer for your {what}. Code cannot move this data.")
-    lines.append(
-        "- [ ] Keep your Authorize.Net account open for refunds until the refund window for your last "
-        "Authorize.Net payment closes."
-    )
+    if multi_tenant:
+        lines.append(
+            "- [ ] Have each of your platform's merchants keep its Authorize.Net account open for refunds until "
+            "that merchant's last refund window closes."
+        )
+    else:
+        lines.append(
+            "- [ ] Keep your Authorize.Net account open for refunds until the refund window for your last "
+            "Authorize.Net payment closes."
+        )
     lines.append("- [ ] Get Visa Acceptance Solutions SMB Sandbox (test) and Production (live) access.")
     if plugin and plugin.get("status") != "coming_soon":
         lines.append(f"- [ ] Ask whoever runs your store to install the {plugin['replacement']} plugin.")

@@ -24,6 +24,13 @@ DATA_TRANSFER = "official PCI-compliant data transfer"
 HOSTED_PRODUCTS = {"SIM", "DPM", "SIM and DPM", "Accept.js", "Accept Hosted", "Relay Response"}
 PAYMENT_PRODUCTS = HOSTED_PRODUCTS | {"AIM", "Simple Checkout", "Invoicing", "Silent Post"}
 
+GATEWAY_NAME_NOTE = (
+    "App code reads the Authorize.Net gateway name. That part is code: update it to recognise the replacement "
+    "gateway's name as well (read the name from a Sandbox order placed through the replacement; do not guess it), "
+    "and keep recognising the old name for orders taken before cutover."
+)
+SHOPIFY_ADMIN_NOTE = "The merchant switches the payment gateway in Shopify admin (Settings > Payments); no app code does that."
+
 # Display order in the plan.
 ORDER = (
     "plugin_swap",
@@ -97,6 +104,11 @@ SIGNALS: dict[str, str] = {
     "anet_refund_only": (
         r"refund_?transaction|void_?transaction|prior_?auth_?capture_?transaction|REFUNDTRANSACTION|VOIDTRANSACTION"
     ),
+    # App code that branches on the Authorize.Net gateway name (Shopify `gateway === "authorize_net"`).
+    "gateway_name_code": (
+        r"(?:gateway|payment_?method|payment_?gateway)\w*[\"'\]]*\s*(?:===?|!==?)\s*[\"']authorize[_-]?net\w*[\"']"
+        r"|[\"']authorize[_-]?net\w*[\"']\s*(?:===?|!==?)\s*[\w.]*(?:gateway|payment_?method)"
+    ),
     "plugin_swap": r"WC_Gateway_Authorize_Net\w*|authorize_net_\w+|Magento_Authorizenet\w*|authorizenet_\w+|authorizeaim|module-authorizenet\S*",
 }
 
@@ -154,6 +166,7 @@ QUESTION_WORKSTREAM = {
     "link_shape": "pay_by_link",
     "amount_mode": "pay_by_link",
     "anet_legacy_refund_path": "anet_refund_only",
+    "vas_boarding_scope": "partner_onboarding",
 }
 
 # Questions needed to start building (Sandbox). Everything else is needed before go-live.
@@ -227,6 +240,13 @@ def detect_workstreams(
     if plugin:
         names = ", ".join(str(p.get("name")) for p in platforms)
         add("plugin_swap", where("plugin_swap"), f"Platform with its Authorize.Net module: {names}.")
+        gateway_code = where("gateway_name_code")
+        if gateway_code:
+            add(
+                "plugin_swap",
+                gateway_code,
+                GATEWAY_NAME_NOTE + (" " + SHOPIFY_ADMIN_NOTE if any(p.get("id") == "shopify" for p in platforms) else ""),
+            )
 
     if not plugin:
         if product in HOSTED_PRODUCTS:
@@ -282,6 +302,13 @@ def detect_workstreams(
         )
     if facts.get("partner_shown") or where("partner_onboarding"):
         add("partner_onboarding", where("partner_onboarding"))
+    if facts.get("multi_tenant"):
+        add(
+            "partner_onboarding",
+            list(facts.get("multi_tenant_locations") or []),
+            "Multi-tenant: Authorize.Net credentials are held per tenant. Each tenant moves on its own, "
+            "pilot tenant first; see the Multi-tenant move section.",
+        )
     if plugin:
         for ws_id in ("payer_auth", "wallets", "cim_to_tms"):
             if ws_id in found:
@@ -295,6 +322,10 @@ def detect_workstreams(
     if takes_payments:
         add("anet_refund_only", where("anet_refund_only"))
     return [found[ws] for ws in ORDER if ws in found]
+
+
+def plugin_reads_gateway_name(row: dict[str, Any]) -> bool:
+    return row.get("id") == "plugin_swap" and any(GATEWAY_NAME_NOTE in str(note) for note in row.get("notes") or [])
 
 
 def workstream_ids(
@@ -464,7 +495,12 @@ def workstream_sections(
         lines.append("- What changes:")
         for change in CHANGES.get(ws_id, []):
             lines.append(f"  - {change}")
-        if ws_id == "plugin_swap":
+        if ws_id == "plugin_swap" and plugin_reads_gateway_name(row):
+            lines.append(
+                "  - The platform swap is configuration. The app code that reads the gateway name (Found in, below) "
+                "is code and changes with it."
+            )
+        elif ws_id == "plugin_swap":
             lines.append("  - No code questions and no `check_replacement` gate: the swap is configuration.")
         found_at = format_locations(row.get("locations") or [])
         lines.append(f"- Found in: {found_at}" if found_at else "- Found in: (no line-level signal in the excerpts)")
