@@ -455,7 +455,19 @@ class MigrationToolHandler:
         )
         return "\n".join(lines).strip()
 
-    def get_migration_checklist(self, path_mode: str = "modify_existing") -> str:
+    def get_migration_checklist(self, path_mode: str = "modify_existing", audience: str = "developer") -> str:
+        from anet_vas_smb_mcp.tools.audience_reports import (
+            BUSINESS_AUDIENCES,
+            business_checklist,
+            normalize_audience,
+            unknown_audience_reply,
+        )
+
+        who = normalize_audience(audience)
+        if not who:
+            return unknown_audience_reply(audience)
+        if who in BUSINESS_AUDIENCES:
+            return business_checklist()
         key = path_mode.strip().lower() or "modify_existing"
         if key in {"modify", "existing", "migrate"}:
             key = "modify_existing"
