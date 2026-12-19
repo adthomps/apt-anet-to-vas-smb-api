@@ -78,7 +78,9 @@ Do not download SDKs from this MCP. Do not vendor SDK binaries. Do not ship a li
 - HTTP Signature is out of this guide.
 - Call `get_auth_guidance` for the form the user chose. Do not paste a signing recipe. Do not copy crypto samples.
 - There is no dual run. No Authorize.Net credential carries over. Payments taken on Authorize.Net before cutover are still refunded or voided on Authorize.Net until that refund window closes (`references/cutover.md`).
-- Locked destinations stay locked. Hosted checkout goes to Unified Checkout. A direct API goes to the matching REST path. Additional products follow the current integration.
+- Locked destinations stay locked. Hosted and card-on-page shapes (SIM, DPM, Accept Hosted, Accept.js, Accept UI, and aliases) go to Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. A direct API goes to the matching REST path. Additional products follow the current integration.
+- Do not ask the merchant to pick destination. The lock already names it.
+- If two tools disagree on destination, stop and show both results. Do not ask the merchant to break a lock.
 - Treat Optional request and response MLE as required. GET and DELETE request MLE stays N/A. Not Enabled stays Not Enabled. Name `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256 only.
 - Payment and Unified Checkout webhook MLE uses a separate subscription certificate.
 - Do not assume merchant values. A replacement uses code findings and user answers.

@@ -39,6 +39,9 @@ class CoverageToolHandler:
         lines = ["# ANET → VAS field maps", ""]
         for row in hits:
             lines.append(f"## `{row.get('id')}` — {row.get('locked')}")
+            if row.get("destination_id"):
+                lines.append(f"- Destination id: `{row.get('destination_id')}`")
+                lines.append("- Destination is locked. Do not ask the merchant to pick.")
             if row.get("pointer_only"):
                 lines.append("")
                 lines.append(
@@ -91,6 +94,8 @@ class CoverageToolHandler:
             locked = row.get("locked_for") or []
             if locked:
                 lines.append("- Locked for: " + ", ".join(locked))
+            if row.get("destination_id"):
+                lines.append(f"- Destination id: `{row.get('destination_id')}`")
             if row.get("pointer_only"):
                 lines.append(
                     "- Pointer only: do not duplicate `@visaacceptance/mcp` for live Invoicing / Pay by Link."

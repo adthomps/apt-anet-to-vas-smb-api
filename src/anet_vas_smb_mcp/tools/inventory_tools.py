@@ -18,6 +18,14 @@ from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.services.jwt_auth import detect_jwt_form
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.destination import (
+    conflict_reply,
+    destination_conflict,
+    destination_id,
+    destination_lines,
+    is_hosted_uc_product,
+    locked_destination as locked_destination_text,
+)
 
 EXCERPT_LIMIT = 12000
 REDACTION = "<redacted>"
@@ -146,13 +154,6 @@ SECRET_ASSIGN = re.compile(
 )
 
 SIM_QUESTIONS = (
-    (
-        "destination",
-        "Confirm the destination. The code shows a hosted card form with no card inputs. "
-        "The locked fit is Unified Checkout. Flex stays available only when Unified Checkout cannot do the job. "
-        "A recommendation is not an answer. Reply with the destination to use.",
-        True,
-    ),
     (
         "country",
         "The Authorize.Net app does not show country. Unified Checkout needs country. What two-letter country should the session use?",
@@ -302,6 +303,9 @@ class InventoryToolHandler:
         product, evidence, missing = _detect_product(facts, hint)
         companions = _detect_companions(facts, hint)
         facts["companions"] = companions
+        conflict = destination_conflict(product)
+        if conflict:
+            return conflict_reply(product, conflict)
         questions = _open_questions(product, facts, {})
         lines = [
             "# Authorize.Net inventory",
@@ -313,6 +317,8 @@ class InventoryToolHandler:
             "",
             f"- Detected product: `{product}`",
         ]
+        lines.extend(destination_lines(product, facts))
+        lines.append("")
         if hint.strip():
             lines.append(f"- Client hint: `{hint.strip()}`")
         if refused:
@@ -461,12 +467,15 @@ class InventoryToolHandler:
         shown_form = str(facts.get("jwt_form") or "").strip().lower()
         if shown_form and "jwt_form" not in answer_map:
             answer_map["jwt_form"] = shown_form
+        conflict = destination_conflict(product) if files.strip() else []
+        if conflict:
+            return conflict_reply(product, conflict)
         questions = _open_questions(product, facts, answer_map)
         required_open = [item for item in questions if item.get("required")]
         optional_open = [item for item in questions if not item.get("required")]
         ready = not required_open and not optional_open and product != "unidentified"
-        locked = _locked_destination(product)
-        confirmed = _confirmed_destination(answer_map.get("destination"), locked)
+        locked = _locked_destination(product, facts)
+        confirmed = _plan_destination(answer_map.get("destination"), locked, product, facts)
         env_label, host = _environment(answer_map.get("environment") or facts.get("environment"))
         form_key = str(answer_map.get("jwt_form") or "").strip().lower()
         form_label = JWT_FORMS.get(form_key, "")
@@ -489,15 +498,16 @@ class InventoryToolHandler:
         lines.extend(["", "## Detected companions", ""])
         lines.extend(_companion_lines(companions, product, ""))
         lines.extend(["", "## Destination", ""])
+        lines.extend(destination_lines(product, facts))
         lines.append(f"- Locked fit from the current rule: {locked}")
         if confirmed:
-            lines.append(f"- Confirmed destination: {confirmed}")
+            lines.append(f"- Destination used: {confirmed}")
         else:
-            lines.append("- Confirmed destination: unanswered. The plan does not choose one.")
-        if "flex" not in locked.lower():
-            lines.append("- Flex is not the choice while the locked fit can do the job.")
-        elif "unified checkout" in locked.lower():
-            lines.append("- Flex is the fallback only when Unified Checkout cannot do the job.")
+            lines.append("- Destination used: unidentified. Do not invent a destination.")
+        if is_hosted_uc_product(product) and destination_id(product, facts) == "unified_checkout":
+            lines.append("- Flex is not the choice while Unified Checkout can do the job shown in the code.")
+        elif destination_id(product, facts) == "flex":
+            lines.append("- Flex is used only because Unified Checkout cannot do the job shown in the code.")
         lines.extend(["", "## Carried from the code", ""])
         lines.append(f"- Amount: {facts.get('amount') or '(not shown; ask)'}")
         currency = facts.get("currency")
@@ -529,7 +539,7 @@ class InventoryToolHandler:
             lines.append(f"- VAS host: `{host}`")
         else:
             lines.append("- Environment: unanswered. Do not assume Sandbox.")
-        lines.append("- Session call: `POST /uc/v1/sessions` when the confirmed destination is Unified Checkout.")
+        lines.append("- Session call: `POST /uc/v1/sessions` when the locked destination is Unified Checkout.")
         lines.append(
             "- Required session fields: allowedPaymentTypes, clientVersion, country, locale, "
             "amount, currency, and https targetOrigins."
@@ -572,8 +582,10 @@ class InventoryToolHandler:
             lines.append("- Change the page so it stops the Authorize.Net form post and mounts Unified Checkout.")
             lines.append("- Add a return route, a receipt route, and a cancel route. Confirm the payment on the server.")
             lines.append("- Coding start: `uc_session`, then `uc_browser`. Do not start from `basic_payment`.")
+        elif confirmed and "flex" in confirmed.lower() and "unified checkout" not in confirmed.lower():
+            lines.append("- Unified Checkout cannot do the job shown in the code. Use the Flex fallback named in the lock.")
         else:
-            lines.append("- File list waits for the confirmed destination and the other answers.")
+            lines.append("- File list waits for a locked destination and the other answers.")
         lines.extend(["", "## Sandbox checks", ""])
         lines.append("- Session created. Checkout mounted.")
         lines.append("- Approval and decline judged with the response-code guide. Decline status is DECLINED.")
@@ -644,8 +656,11 @@ class InventoryToolHandler:
         usable = [item for item in parsed if not item.get("refused")]
         blob = "\n".join(str(item.get("excerpt") or "") for item in usable)
         lowered = blob.lower()
-        locked = _locked_destination(inventoried) if inventoried else "Unidentified. Do not invent a destination."
-        resolved = _resolved_destination(answer_map.get("destination"), locked, inventoried)
+        conflict = destination_conflict(inventoried) if inventoried else []
+        if conflict:
+            return conflict_reply(inventoried, conflict)
+        locked = _locked_destination(inventoried, source_facts) if inventoried else "Unidentified. Do not invent a destination."
+        resolved = _plan_destination(answer_map.get("destination"), locked, inventoried, source_facts)
         kind = _destination_kind(resolved, inventoried)
         source_blob = str(source_facts.get("blob") or "")
         flags: list[str] = []
@@ -1241,18 +1256,8 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
     return questions
 
 
-def _locked_destination(product: str) -> str:
-    return {
-        "SIM": "Unified Checkout. Flex only when Unified Checkout cannot do the job.",
-        "DPM": "Unified Checkout or Flex. Unified Checkout is preferred.",
-        "AIM": "Direct custom API REST.",
-        "Accept Hosted": "Unified Checkout.",
-        "Accept.js": "Unified Checkout when the current path is hosted. A direct nonce stays on the matching REST path.",
-        "Simple Checkout": "Pay by Link.",
-        "Invoicing": "Invoicing.",
-        "Silent Post": "Webhooks.",
-        "Relay Response": "Unified Checkout or Flex and/or Webhooks.",
-    }.get(product, "Unidentified. Do not invent a destination.")
+def _locked_destination(product: str, facts: dict[str, Any] | None = None) -> str:
+    return locked_destination_text(product, facts)
 
 
 def _confirmed_destination(value: Any, locked: str) -> str:
@@ -1260,6 +1265,22 @@ def _confirmed_destination(value: Any, locked: str) -> str:
     if not text:
         return ""
     return text
+
+
+def _plan_destination(
+    value: Any,
+    locked: str,
+    product: str,
+    facts: dict[str, Any] | None = None,
+) -> str:
+    if is_hosted_uc_product(product) or product == "Relay Response":
+        return locked_destination_text(product, facts)
+    confirmed = _confirmed_destination(value, locked)
+    if confirmed:
+        return confirmed
+    if product:
+        return locked
+    return "Unidentified. Do not invent a destination."
 
 
 PRODUCT_NAMES = {
@@ -1303,12 +1324,7 @@ def _normalize_product(value: str) -> str:
 
 
 def _resolved_destination(value: Any, locked: str, product: str) -> str:
-    confirmed = _confirmed_destination(value, locked)
-    if confirmed:
-        return confirmed
-    if product:
-        return locked
-    return "Unidentified. Do not invent a destination."
+    return _plan_destination(value, locked, product)
 
 
 def _destination_kind(destination: str, product: str) -> str:

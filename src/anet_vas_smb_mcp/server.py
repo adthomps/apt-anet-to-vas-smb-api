@@ -430,7 +430,7 @@ def get_compile_test_commands(
 def get_product_mapping_table() -> str:
     """Return the locked ANET → VAS product mappings with decision depth.
 
-    Destinations stay locked. Each path also returns when to pick UC vs Flex,
+    Destinations stay locked. Hosted and card-on-page shapes lock to Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. Each path also returns when Flex is the fallback,
     when Webhooks are required, retired ANET pieces, replacements, JWT notes,
     Sandbox vs Production, hosted vs custom hints,
     and what not to duplicate (@visaacceptance/mcp).
@@ -445,8 +445,8 @@ def map_anet_concept(anet_concept: str) -> str:
     Call this first. Then get_field_map → get_integration_flow → draft_integration_blueprint
     → suggest_code_changes.
 
-    Locked destinations: SIM/DPM → UC or Flex; AIM/ANET API → custom REST;
-    Relay Response → UC/Flex and/or Webhooks; Silent Post → Webhooks;
+    Locked destinations: SIM/DPM/Accept Hosted → Unified Checkout; AIM/ANET API → custom REST;
+    Relay Response → Unified Checkout and/or Webhooks; Silent Post → Webhooks;
     Invoicing → Invoicing; Simple Checkout → Pay by Link.
     Additional products follow the current integration.
 

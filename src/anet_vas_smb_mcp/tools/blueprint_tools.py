@@ -274,7 +274,7 @@ class BlueprintToolHandler:
             lines.extend(
                 [
                     "1. Keep card entry in hosted UI. Unified Checkout is first. Reference Flex only when there is no other option. Pay by Link and Invoicing stay on their locked destinations.",
-                    "2. Locked: SIM/DPM → UC or Flex; Simple Checkout → Pay by Link; Invoicing → Invoicing. Hosted checkout for added products goes to Unified Checkout.",
+                    "2. Locked: SIM/DPM → Unified Checkout; Simple Checkout → Pay by Link; Invoicing → Invoicing. Hosted checkout for added products goes to Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. Do not ask the merchant to pick destination.",
                     "3. Server only stores transient session/order ids — not raw PANs.",
                     "4. Configure sandbox keys first; mirror config for production with separate credentials.",
                     "",
@@ -560,11 +560,13 @@ def _flow_hint(
     ):
         return "arb_to_rbs"
     if pm_id and pm_id in mapping:
-        if "flex" in focus_l or "dpm" in focus_l:
+        if "flex" in focus_l and "dpm" not in focus_l:
             return "flex_token_payment"
         return mapping[pm_id]
-    if "flex" in focus_l or "dpm" in focus_l:
+    if "flex" in focus_l and "dpm" not in focus_l:
         return "flex_token_payment"
+    if "dpm" in focus_l:
+        return "uc_capture_complete"
     if "silent" in focus_l or "webhook" in focus_l:
         return "webhook_subscribe_verify"
     if "invoice" in focus_l:
@@ -653,9 +655,9 @@ def _hosted_code_changes(focus: str, language: str) -> list[str]:
         "1. SIM/DPM: replace hosted form posts with Unified Checkout (`POST /uc/v1/sessions`). Reference Flex only when there is no other option.",
         "2. Simple Checkout: replace with Pay by Link (`POST /ipl/v2/payment-links`).",
         "3. Invoicing: use VAS Invoicing (`/invoicing/v2`) — same product family.",
-        "4. Relay Response: retire `x_relay_url` pages; complete via UC/Flex and/or subscribe to Webhooks.",
+        "4. Relay Response: retire `x_relay_url` pages; complete via Unified Checkout and/or subscribe to Webhooks.",
         "5. Silent Post: replace Silent Post URL with signed webhook subscriptions (verify signature server-side).",
-        "6. Frontend: remove SIM/DPM/Accept.js posts; mount UC or Flex from server-issued session context.",
+        "6. Frontend: remove SIM/DPM/Accept.js posts; mount Unified Checkout from server-issued session context. Use Flex only when Unified Checkout cannot do the job shown in the code.",
         "7. Add confirm/webhook handler to finalize order state after hosted capture.",
         f"8. Language note (`{language}`): keep secrets server-side only; browser never sees shared secret or P12.",
         "",

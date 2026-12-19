@@ -161,7 +161,7 @@
         "accept ui",
         "accept hosted"
       ],
-      "locked": "SIM, DPM \u2192 Unified Checkout or Flex",
+      "locked": "SIM, DPM, Accept Hosted \u2192 Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code.",
       "rows": [
         {
           "anet": "x_login",
@@ -175,7 +175,7 @@
         },
         {
           "anet": "x_amount",
-          "vas": "data.orderInformation.amountDetails.totalAmount (UC) or Flex capture-context amount",
+          "vas": "data.orderInformation.amountDetails.totalAmount (Unified Checkout session)",
           "notes": "Use the amount from the inventory. Sample amounts are placeholders."
         },
         {
@@ -190,8 +190,8 @@
         },
         {
           "anet": "x_card_num / x_exp_date (DPM)",
-          "vas": "Flex hosted fields \u2192 transient token; never post PAN to your origin",
-          "notes": "UC widget also replaces DPM fields"
+          "vas": "Unified Checkout widget \u2192 transient token; never post PAN to your origin",
+          "notes": "Card fields stay on the Unified Checkout widget path. Flex only when Unified Checkout cannot do the job shown in the code."
         },
         {
           "anet": "x_relay_url",
@@ -205,13 +205,13 @@
         },
         {
           "anet": "DPM card inputs",
-          "vas": "POST /microform/v2/sessions \u2192 Flex fields \u2192 transient token \u2192 POST /pts/v2/payments",
-          "notes": "Keep page chrome; SAQ-A"
+          "vas": "POST /uc/v1/sessions \u2192 Unified Checkout widget \u2192 transient token",
+          "notes": "Keep page chrome on Unified Checkout. Flex Microform only when Unified Checkout cannot do the job shown in the code."
         },
         {
           "anet": "Accept Hosted form token",
           "vas": "POST /uc/v1/sessions with allowedPaymentTypes, clientVersion, country, locale, amount, currency, and https targetOrigins",
-          "notes": "Unified Checkout is the preferred Accept Hosted destination. Retired form URLs are test.authorize.net and accept.authorize.net payment pages."
+          "notes": "Unified Checkout is the locked Accept Hosted destination. Retired form URLs are test.authorize.net and accept.authorize.net payment pages."
         },
         {
           "anet": "Accept.js opaqueData.dataDescriptor / dataValue",
@@ -313,7 +313,8 @@
           "vas": "Page choice. Unified Checkout appearance only after the merchant confirms it",
           "notes": "Ask before treating appearance as the logo replacement."
         }
-      ]
+      ],
+      "destination_id": "unified_checkout"
     },
     {
       "id": "aim_anet_api",
@@ -413,16 +414,16 @@
         "x_relay_url",
         "relay url"
       ],
-      "locked": "Relay Response \u2192 Unified Checkout or Flex and/or Webhooks",
+      "locked": "Relay Response \u2192 Unified Checkout and/or Webhooks. Flex only when Unified Checkout cannot do the job shown in the code.",
       "rows": [
         {
           "anet": "x_relay_url",
-          "vas": "Merchant return URL after UC/Flex completion",
+          "vas": "Merchant return URL after Unified Checkout completion",
           "notes": "HTTPS origin must match targetOrigins"
         },
         {
           "anet": "Relay POST fields (x_trans_id, x_response_code, x_MD5_Hash)",
-          "vas": "UC/Flex transient token or completeMandate result + VAS payment id lookup",
+          "vas": "Unified Checkout transient token or completeMandate result + VAS payment id lookup",
           "notes": "Do not trust browser POST"
         },
         {
@@ -435,7 +436,8 @@
           "vas": "Webhook event uc.orders.transactionresults",
           "notes": "Use official Unified Checkout event names only."
         }
-      ]
+      ],
+      "destination_id": "unified_checkout"
     },
     {
       "id": "silent_post",
@@ -799,14 +801,22 @@
         "uc",
         "unified checkout",
         "sim",
-        "capture context"
+        "capture context",
+        "dpm",
+        "direct post",
+        "accept hosted",
+        "accept.js",
+        "accept ui"
       ],
       "title": "Unified Checkout capture context \u2192 complete",
       "style": "hosted",
       "locked_for": [
         "SIM",
-        "DPM when choosing UC",
-        "Relay Response UC path"
+        "DPM",
+        "Accept Hosted",
+        "Accept.js",
+        "Accept UI",
+        "Relay Response Unified Checkout path"
       ],
       "steps": [
         "Shopper opens the merchant order page and sees the carried order text, line items, and amount.",
@@ -823,22 +833,20 @@
         "If fulfillment cannot wait for the shopper, subscribe to Webhooks with product id unifiedCheckout and event uc.orders.transactionresults. Those names are on the Unified Checkout webhooks page.",
         "GET /flex/v2/payment-details/{jti} is the lookup when the receipt needs billing or shipping details Unified Checkout collected. This guide signs that call with JWT.",
         "Sandbox approval and decline are confirmed at https://cte.acceptance.visa.com/. Keep this flow on {env_label} host {host}. There is no dual run."
-      ]
+      ],
+      "destination_id": "unified_checkout"
     },
     {
       "id": "flex_token_payment",
       "aliases": [
         "flex",
         "microform",
-        "dpm",
         "flex fields"
       ],
       "title": "Flex fields \u2192 token \u2192 payment",
       "style": "hosted",
       "locked_for": [
-        "DPM",
-        "SIM when keeping page chrome",
-        "Relay Response Flex path"
+        "Hosted or card-on-page checkout only when Unified Checkout cannot do the job shown in the code"
       ],
       "steps": [
         "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign with JWT and matching REST keys. Request host is `{hostname}`.",
@@ -850,7 +858,8 @@
         "Do not load VAS.UnifiedCheckout against a Flex/Microform session, and do not feed a UC captureContext into Flex fields.",
         "Add Webhooks if paid-order side effects must not depend on the browser return.",
         "Keep this flow on {env_label} host {host} until Flex origins and keys for this environment are proven. Do not mix sandbox and production hosts in one process."
-      ]
+      ],
+      "destination_id": "flex"
     },
     {
       "id": "custom_rest_payment_refund_void",

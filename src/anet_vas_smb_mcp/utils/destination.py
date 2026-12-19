@@ -1,0 +1,248 @@
+"""Locked destinations for Authorize.Net → VAS SMB moves.
+
+Hosted and card-on-page shapes lock to Unified Checkout. Flex is used only
+when the scanned code shows a job Unified Checkout cannot do. Destination
+is never a merchant pick.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from anet_vas_smb_mcp.utils.catalog import (
+    load_api_catalog,
+    load_guidance_catalog,
+    load_move_catalog,
+)
+from anet_vas_smb_mcp.utils.skill_files import read_skill_text
+
+UC_ID = "unified_checkout"
+FLEX_ID = "flex"
+UC_LABEL = "Unified Checkout"
+FLEX_LABEL = "Flex"
+
+HOSTED_UC_PRODUCTS = frozenset(
+    {
+        "SIM",
+        "DPM",
+        "SIM and DPM",
+        "Accept Hosted",
+        "Accept.js",
+    }
+)
+
+UC_LOCK_TEXT = (
+    "Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code."
+)
+FLEX_FALLBACK_TEXT = (
+    "Flex. Unified Checkout cannot do the job shown in the code."
+)
+
+# Signals that the scanned job is outside Unified Checkout. Typical SIM, DPM,
+# Accept Hosted, Accept.js, and Accept UI shapes do not match these.
+_UC_CANNOT_SIGNALS = (
+    "unified checkout cannot",
+    "uc cannot",
+    "cannot use unified checkout",
+    "unifiedcheckout cannot",
+)
+
+
+def is_hosted_uc_product(product: str) -> bool:
+    return str(product or "").strip() in HOSTED_UC_PRODUCTS
+
+
+def uc_cannot_reason(facts: dict[str, Any] | None = None, blob: str = "") -> str:
+    """Return a code-backed reason only when excerpts show UC cannot do the job."""
+    text = blob or str((facts or {}).get("blob") or "")
+    lowered = text.lower()
+    for signal in _UC_CANNOT_SIGNALS:
+        if signal in lowered:
+            return (
+                "The scanned code shows Unified Checkout cannot do this job: "
+                f"`{signal}`."
+            )
+    return ""
+
+
+def destination_id(
+    product: str,
+    facts: dict[str, Any] | None = None,
+    blob: str = "",
+) -> str:
+    if is_hosted_uc_product(product):
+        if uc_cannot_reason(facts, blob):
+            return FLEX_ID
+        return UC_ID
+    return {
+        "AIM": "rest_api",
+        "Simple Checkout": "pay_by_link",
+        "Invoicing": "invoicing",
+        "Silent Post": "webhooks",
+        "Relay Response": UC_ID,
+    }.get(str(product or "").strip(), "")
+
+
+def locked_destination(
+    product: str,
+    facts: dict[str, Any] | None = None,
+    blob: str = "",
+) -> str:
+    if is_hosted_uc_product(product):
+        reason = uc_cannot_reason(facts, blob)
+        if reason:
+            return f"{FLEX_FALLBACK_TEXT} {reason}"
+        return UC_LOCK_TEXT
+    return {
+        "AIM": "Direct custom API REST.",
+        "Simple Checkout": "Pay by Link.",
+        "Invoicing": "Invoicing.",
+        "Silent Post": "Webhooks.",
+        "Relay Response": (
+            "Unified Checkout and/or Webhooks. Flex only when Unified Checkout "
+            "cannot do the job shown in the code."
+        ),
+    }.get(str(product or "").strip(), "Unidentified. Do not invent a destination.")
+
+
+def destination_id_from_text(text: str) -> str:
+    lowered = str(text or "").lower()
+    if not lowered.strip():
+        return ""
+    if "pay by link" in lowered:
+        return "pay_by_link"
+    if "invoicing" in lowered and "unified checkout" not in lowered:
+        return "invoicing"
+    if "direct custom api" in lowered or "matching rest" in lowered:
+        return "rest_api"
+    if "webhook" in lowered and "unified checkout" not in lowered:
+        return "webhooks"
+    # Prefer the locked primary. Dual "UC or Flex" peer wording is Flex-tied
+    # only when Unified Checkout is absent.
+    if "unified checkout" in lowered or "unified_checkout" in lowered:
+        return UC_ID
+    if "flex" in lowered or "microform" in lowered:
+        return FLEX_ID
+    return ""
+
+
+def _fit_id(capabilities: list[Any] | None) -> str:
+    values = [str(item).strip().lower() for item in (capabilities or []) if str(item).strip()]
+    if not values:
+        return ""
+    if UC_ID in values and FLEX_ID in values:
+        return "unified_checkout_or_flex"
+    return values[0]
+
+
+def destination_surfaces(product: str) -> dict[str, str]:
+    """Return one destination id per peer surface for a detected product."""
+    key = str(product or "").strip()
+    surfaces: dict[str, str] = {
+        "inventory": destination_id(key),
+    }
+    api = load_api_catalog()
+    mapping_id = ""
+    mapping_text = ""
+    for row in api.get("product_mappings") or []:
+        names = [str(item) for item in (row.get("anet") or [])]
+        if key in names or (key == "SIM and DPM" and ("SIM" in names or "DPM" in names)):
+            mapping_id = str(row.get("destination_id") or "")
+            vas = row.get("vas_heading") or " or ".join(row.get("vas") or [])
+            mapping_text = str(vas)
+            break
+    surfaces["map"] = mapping_id or destination_id_from_text(mapping_text)
+
+    guidance = load_guidance_catalog()
+    field_id = ""
+    field_text = ""
+    needle = key.lower()
+    for row in guidance.get("field_maps") or []:
+        aliases = [str(item).lower() for item in (row.get("aliases") or [])]
+        ident = str(row.get("id") or "").lower()
+        if needle == ident or needle in aliases or (
+            key in HOSTED_UC_PRODUCTS and ident == "sim_dpm"
+        ):
+            field_id = str(row.get("destination_id") or "")
+            field_text = str(row.get("locked") or "")
+            break
+    surfaces["field_map"] = field_id or destination_id_from_text(field_text)
+
+    fit = ((load_move_catalog().get("vas_smb_package") or {}).get("product_fit") or {})
+    surfaces["catalog"] = _fit_id(fit.get(key) if key != "SIM and DPM" else fit.get("SIM and DPM") or fit.get("DPM"))
+
+    skill = read_skill_text()
+    hosted = read_skill_text("references/hosted-checkout.md")
+    skill_blob = f"{skill}\n{hosted}"
+    if is_hosted_uc_product(key) or key == "Relay Response":
+        surfaces["skill"] = (
+            UC_ID
+            if "unified checkout" in skill_blob.lower()
+            and "flex only when unified checkout cannot" in skill_blob.lower()
+            else destination_id_from_text(skill_blob)
+        )
+    return surfaces
+
+
+def destination_conflict(product: str) -> list[tuple[str, str]]:
+    """Return disagreeing (surface, destination_id) pairs, or empty when they agree."""
+    if not str(product or "").strip() or str(product).strip() == "unidentified":
+        return []
+    surfaces = destination_surfaces(product)
+    expected = destination_id(product)
+    if not expected:
+        return []
+    disagreements: list[tuple[str, str]] = []
+    for name, found in surfaces.items():
+        if not found:
+            disagreements.append((name, found or "(missing)"))
+            continue
+        if found != expected:
+            disagreements.append((name, found))
+    return disagreements
+
+
+def conflict_reply(product: str, disagreements: list[tuple[str, str]]) -> str:
+    expected = destination_id(product)
+    lines = [
+        "# Destination conflict",
+        "",
+        "Two tools disagree on the destination. Stop. Do not ask the merchant to pick.",
+        "Do not continue to catalog, sample, or plan until the surfaces agree.",
+        "",
+        f"- Product: `{product}`",
+        f"- Lock destination id: `{expected}`",
+        "",
+        "## Disagreeing results",
+        "",
+    ]
+    surfaces = destination_surfaces(product)
+    for name, found in surfaces.items():
+        lines.append(f"- `{name}`: `{found or '(missing)'}`")
+    lines.extend(["", "## Both results", ""])
+    for name, found in disagreements:
+        lines.append(f"- `{name}` returned `{found}` while the lock is `{expected}`.")
+    return "\n".join(lines)
+
+
+def destination_lines(
+    product: str,
+    facts: dict[str, Any] | None = None,
+) -> list[str]:
+    dest_id = destination_id(product, facts)
+    locked = locked_destination(product, facts)
+    reason = uc_cannot_reason(facts)
+    lines = [
+        f"- Destination id: `{dest_id}`" if dest_id else "- Destination id: (none)",
+        f"- Locked destination: {locked}",
+    ]
+    if dest_id:
+        lines.append("- Destination is locked. Do not ask the merchant to pick.")
+    else:
+        lines.append("- Do not invent a destination.")
+    if dest_id == UC_ID:
+        lines.append("- Session path: `POST /uc/v1/sessions`.")
+        lines.append("- Flex is not the destination while Unified Checkout can do the job shown in the code.")
+    elif dest_id == FLEX_ID:
+        lines.append(f"- UC-cannot reason: {reason}")
+    return lines

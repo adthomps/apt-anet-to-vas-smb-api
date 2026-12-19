@@ -2,7 +2,7 @@
 
 Open this reference when inventory names SIM, DPM, Accept Hosted, Accept.js, Accept UI, or the checkout half of Relay Response.
 
-The locked destination is Unified Checkout. Flex is the fallback only when Unified Checkout cannot do the job. Confirm that locked fit with the user before the plan treats it as chosen. Do not reopen destination fit.
+The locked destination is Unified Checkout for SIM, DPM, Accept Hosted, Accept.js, Accept UI, and aliases. Flex is the fallback only when Unified Checkout cannot do the job shown in the code. Name that code-backed reason in the tool result. Do not ask the merchant to pick destination. Do not reopen destination fit. If two tools disagree, stop and show both.
 
 ## Procedure
 
@@ -17,7 +17,7 @@ The locked destination is Unified Checkout. Flex is the fallback only when Unifi
 
 ## Ask and wait
 
-Ask for amount, currency, country, locale, origins, payment types, client version, receipt, cancel, language, and JWT form when the inventory did not show them. Use the questions the inventory returned. Language and JWT form must be answered before `get_code_template` or `suggest_code_changes`. A sample, a usual option, and silence are not answers. Do not assume Python or a JWT form.
+Ask for amount, currency, country, locale, origins, payment types, client version, receipt, cancel, language, and JWT form when the inventory did not show them. Do not ask the merchant to pick destination. Use the questions the inventory returned. Language and JWT form must be answered before `get_code_template` or `suggest_code_changes`. A sample, a usual option, and silence are not answers. Do not assume Python or a JWT form.
 
 When JWT form is REST Client SDK, call `get_auth_guidance` with mode=`rest_sdk` for official Visa Acceptance / CyberSource REST Client SDK pointers. Do not download SDKs from this MCP.
 

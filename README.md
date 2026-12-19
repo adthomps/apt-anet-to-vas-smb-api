@@ -62,14 +62,14 @@ This guide treats the work as a **move** from Authorize.Net to VAS SMB, which ru
 
 | ANET | VAS |
 |------|-----|
-| SIM, DPM | Unified Checkout or Flex |
+| SIM, DPM | Unified Checkout |
 | AIM, ANET API (XML, JSON, SOAP) | Direct custom API REST |
 | Invoicing | Invoicing |
 | Simple Checkout | Pay by Link |
-| Relay Response | Unified Checkout or Flex and/or Webhooks |
+| Relay Response | Unified Checkout and/or Webhooks |
 | Silent Post | Webhooks |
 
-Unified Checkout is the preferred hosted destination. Reference Flex only when there is no other option.
+Unified Checkout is the locked hosted and card-on-page destination. Flex only when Unified Checkout cannot do the job shown in the code. Do not ask the merchant to pick destination.
 
 Additional products follow the current integration: Payments, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, and CVV. Hosted checkout goes to Unified Checkout. A direct API goes to the matching REST path. AVS and CVV stay on that card-payment path.
 

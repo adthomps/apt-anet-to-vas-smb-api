@@ -232,7 +232,7 @@ def main() -> int:
         and "Direct custom API REST" in table
         and "Direct custom API REST or Payments REST" not in table
         and "Relay Response" in table
-        and "Unified Checkout or Flex and/or Webhooks" in table
+        and "Unified Checkout and/or Webhooks" in table
         and "Silent Post" in table
         and "When to pick which product" in table
         and "What ANET pieces go away" in table
@@ -263,7 +263,7 @@ def main() -> int:
 
     for concept, expect, forbid in [
         ("SIM", "Unified Checkout", "Simple Checkout / Payment Button"),
-        ("DPM", "Flex", None),
+        ("DPM", "Unified Checkout", None),
         ("AIM", "custom", None),
         ("SOAP", "REST", None),
         ("Invoicing", "Invoicing", None),
