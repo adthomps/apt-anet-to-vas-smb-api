@@ -628,7 +628,7 @@
     {
       "anet": "Customer / CIM profiles / Customer Information Manager",
       "vas": "TMS /tms/v2/customers and POST /tms/v2/customers/{customerTokenId}/payment-instruments",
-      "notes": "CIM best fit is the customer-scoped payment-instrument path. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need a manual per-merchant move. This guide does not invent those steps.",
+      "notes": "CIM best fit is the customer-scoped payment-instrument path. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need the official PCI-compliant data transfer. This guide does not invent those steps.",
       "styles": [
         "custom"
       ],
@@ -664,7 +664,7 @@
     {
       "anet": "ARB subscriptions / Automatic Recurring Billing",
       "vas": "Subscription Billing /rbs/v1/*",
-      "notes": "Plans + subscriptions REST resources. Warning: existing ARB subscriptions need a manual per-merchant move. This guide does not invent those steps. Do not teach ARB numeric limits.",
+      "notes": "Plans + subscriptions REST resources. Warning: existing ARB subscriptions need the official PCI-compliant data transfer. This guide does not invent those steps. Do not teach ARB numeric limits.",
       "styles": [
         "custom"
       ]

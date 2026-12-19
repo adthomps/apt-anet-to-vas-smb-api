@@ -15,7 +15,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `gather_anet_excerpts` | Accept a local path, public GitHub URL, or owner/repo, refuse secret files (`.env*`, keys and certs, `secrets.*`, `.npmrc`, `credentials*`; `appsettings*.json` is read with secret values masked), skip links that leave the folder, huge, binary, and vendored files, build excerpts, then inventory them. With no source it checks the client's workspace roots and asks the user (MCP elicitation), or returns a `needs_target` question. It never guesses a target |
 | `write_discovery_report` | `ANET_DISCOVERY.md` content for one audience: `merchant_developer`, `isv_developer`, `sales_engineer`, `merchant_owner`, or `support`. Covers platform plugin swaps, VAS SMB package fit, stored-card and refund notices, optional enhancements, and open questions |
 | `suggest_enhancements` | Optional VAS SMB features the merchant does not use on Authorize.Net today, with rough effort and what each improves |
-| `draft_migration_plan` | Scoped build plan from inventory findings and user answers |
+| `draft_migration_plan` | Full move plan from inventory findings and user answers: one section per workstream found in the code (checkout, server charge, CIM to TMS, ARB to Subscriptions, webhooks, reporting, Authorize.Net refund-only path, plugin swap), each with files and lines, catalog endpoints, its own open questions, and Sandbox checks; questions grouped "needed to start" and "needed before go-live" |
 | `propose_file_writes` | Opt-in / dry-run file proposals after required answers. Default dry-run. Never auto-writes the merchant tree. Refuses secret, git hook, and CI paths, card numbers, literal keys, and HTTP Signature code. Replacing an existing file needs `answers.overwrite=yes`; the dry run shows a diff |
 | `check_replacement` | Compare replacement excerpts with the inventoried destination, inventory findings, and the answers. CIM/ARB acknowledgment required before pass when those companions were detected |
 | `get_compile_test_commands` | Language-aware compile/test commands and expected outcomes only. Does not run them or send a payment |
@@ -89,6 +89,8 @@ Official docs:
 
 Step-by-step Windows guide: **[`docs/run-and-test.md`](docs/run-and-test.md)**  
 (prerequisites, editable venv, Cursor MCP reload, Cursor smoke, unittest/smoke, AIM Sandbox placeholders, expected pass/fail, what is not published yet).
+
+Offline end-to-end eval: `python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json` (corpus, scoring, and how to add a case: [`tests/eval/README.md`](tests/eval/README.md)). Set `ANET_VAS_STRUCTURED=1` to make gather, inventory, report, and plan replies end with a small machine-readable `json` block.
 
 ## Install
 

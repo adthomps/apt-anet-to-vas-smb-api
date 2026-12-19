@@ -1,0 +1,2 @@
+# Eval corpus files are scanned byte-for-byte; keep LF on every OS so Windows and Linux score the same.
+tests/eval/corpus/** text eol=lf

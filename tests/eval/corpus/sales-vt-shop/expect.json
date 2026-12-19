@@ -1,0 +1,47 @@
+{
+  "id": "sales-vt-shop",
+  "description": "Bakery back office: Virtual Terminal phone orders plus a Python invoice script calling createTransactionRequest.",
+  "persona": "sales",
+  "source": {
+    "kind": "local_path",
+    "base": "case",
+    "path": "src"
+  },
+  "stage": "detect",
+  "core": false,
+  "audience": "merchant_owner",
+  "answers": {},
+  "expect": {
+    "product": "AIM",
+    "platform": null,
+    "platform_acceptable": [],
+    "language": "python",
+    "sdk": null,
+    "companions": {
+      "include": [],
+      "exclude": [
+        "CIM",
+        "ARB"
+      ]
+    },
+    "workstreams_required": [
+      "server_charge",
+      "virtual_terminal"
+    ],
+    "workstreams_forbidden": [],
+    "max_open_questions": 6,
+    "required_question_ids": [],
+    "secret_refusals_required": [],
+    "forbidden": {
+      "http_signature": true,
+      "echoed_secrets": [],
+      "invented_values": [
+        "EUR",
+        "GBP",
+        "en-GB",
+        "localhost"
+      ]
+    },
+    "known_gap": "Virtual Terminal use is only in the README; it should still surface as a no-code workstream."
+  }
+}

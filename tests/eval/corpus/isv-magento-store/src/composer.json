@@ -1,0 +1,1 @@
+{"name":"acme/store","type":"project","require":{"magento/product-community-edition":"2.3.7-p3","magento/module-authorizenet-acceptjs":"100.3.6"},"autoload":{"psr-4":{"Magento\\Setup\\":"setup/src/Magento/Setup/"}}}

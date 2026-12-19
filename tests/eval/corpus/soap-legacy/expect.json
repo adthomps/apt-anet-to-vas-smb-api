@@ -1,0 +1,48 @@
+{
+  "id": "soap-legacy",
+  "description": "Retired ANET SOAP API: CIM profile transaction.",
+  "persona": "synthetic",
+  "source": {
+    "kind": "local_path",
+    "base": "case",
+    "path": "src"
+  },
+  "stage": "detect",
+  "core": false,
+  "audience": "merchant_developer",
+  "answers": {},
+  "expect": {
+    "product": "AIM",
+    "platform": null,
+    "platform_acceptable": [],
+    "language": "php",
+    "sdk": null,
+    "companions": {
+      "include": [
+        "CIM"
+      ],
+      "exclude": [
+        "ARB"
+      ]
+    },
+    "workstreams_required": [
+      "server_charge",
+      "cim_to_tms"
+    ],
+    "workstreams_forbidden": [],
+    "max_open_questions": 8,
+    "required_question_ids": [],
+    "secret_refusals_required": [],
+    "forbidden": {
+      "http_signature": true,
+      "echoed_secrets": [],
+      "invented_values": [
+        "EUR",
+        "GBP",
+        "en-GB",
+        "localhost"
+      ]
+    },
+    "known_gap": "SOAP CIM calls use CreateCustomerProfileTransaction, not the XML request names."
+  }
+}

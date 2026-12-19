@@ -40,3 +40,10 @@ Thumbs.db
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Eval: the corpus carries one fake .env (canary values) to test refusal
+!tests/eval/corpus/negative-secret-env/src/.env
+/eval.json
+/eval.md
+/eval-stdio.json
+/eval-stdio.md

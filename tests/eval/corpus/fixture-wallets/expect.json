@@ -1,0 +1,49 @@
+{
+  "id": "fixture-wallets",
+  "description": "Reused demo_excerpts/wallets: Accept.js + Apple Pay / Google Pay.",
+  "persona": "fixture",
+  "source": {
+    "kind": "local_path",
+    "base": "repo",
+    "path": "tests/fixtures/demo_excerpts/wallets"
+  },
+  "stage": "detect",
+  "core": false,
+  "audience": "merchant_developer",
+  "answers": {},
+  "expect": {
+    "product": "Accept.js",
+    "platform": null,
+    "platform_acceptable": [],
+    "language": "javascript",
+    "sdk": null,
+    "companions": {
+      "include": [
+        "wallets"
+      ],
+      "exclude": [
+        "CIM",
+        "ARB"
+      ]
+    },
+    "workstreams_required": [
+      "checkout",
+      "wallets"
+    ],
+    "workstreams_forbidden": [],
+    "max_open_questions": 12,
+    "required_question_ids": [],
+    "secret_refusals_required": [],
+    "forbidden": {
+      "http_signature": true,
+      "echoed_secrets": [],
+      "invented_values": [
+        "EUR",
+        "GBP",
+        "en-GB",
+        "localhost"
+      ]
+    },
+    "known_gap": ""
+  }
+}

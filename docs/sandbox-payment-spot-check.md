@@ -17,7 +17,7 @@ Hand results to **EDI** first (APT squad) for review; then broader APT as needed
 | In-repo SIM Worker | `examples/sim-unified-checkout-demo` | Optional: configure local `.dev.vars` (never commit), run the Worker, complete one Authorize.Net Sandbox SIM sale in the hosted form, confirm in the ANET Sandbox merchant UI. Later VAS Unified Checkout Sandbox sale only with secrets Adam enters locally. |
 | Laptop SIM (optional) | Host path Adam supplies (for example a personal `sim-sandbox-demo` checkout). Set `ANET_DEMO_SIM_HOST_PATH` only when overriding the harness locally. | Same as in-repo SIM. Never default gather to a folder named `ANET Demos`. |
 | AIM Sandbox sketch | `examples/aim-cas-spot-check` | Optional: local copy with placeholders replaced; `scripts/spot_check_aim_cas.py` remains refuse-until-authorized. Do not send from MCP. |
-| Accept.js / CIM trees | Laptop or toolbox path Adam supplies | Optional Accept.js Sandbox tokenization + sale in merchant UI; CIM profiles stay on the manual-move warning — invent no export steps. |
+| Accept.js / CIM trees | Laptop or toolbox path Adam supplies | Optional Accept.js Sandbox tokenization + sale in merchant UI; CIM profiles stay on the official PCI-compliant data transfer warning — invent no export steps. |
 | Toolbox / Accept.js apps | Public GitHub URL or clone path Adam confirms | Product-per-route check on laptop; payment spot-check only if Adam opts in with local secrets. |
 
 Synthetic harness fixtures (`tests/fixtures/demo_excerpts/`, CIM/ARB/Silent Post/wallets/prompt-injection) are **detection-only**. Do not treat them as payment demos.
