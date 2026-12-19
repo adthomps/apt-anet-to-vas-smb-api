@@ -32,6 +32,7 @@ from anet_vas_smb_mcp.utils.ready_answers import (
     mle_lock_flags,
     normalize_answer_set,
     normalize_client_version,
+    normalize_origin,
     origin_flags,
     ready_bit,
     ready_lines,
@@ -203,49 +204,34 @@ SIM_QUESTIONS = (
         True,
     ),
     (
+        "checkout_layout",
+        "Unified Checkout can use an embedded widget, a Pay button, or card fields. Which checkout layout should this replacement use? Ask and wait. Do not assume a layout.",
+        True,
+    ),
+    (
         "add_payment_types",
-        "This app already offers the payment method the code shows. Unified Checkout can also offer wallets, eCheck, PayPal, and other listed types. Add any of those? Answer yes or no. Silence is not a no.",
-        False,
-    ),
-    (
-        "collect_billing",
-        "The form does not collect billing fields. Should Unified Checkout collect billing? Answer yes or no.",
-        False,
-    ),
-    (
-        "collect_shipping",
-        "The form does not collect shipping. Should Unified Checkout collect shipping? Answer yes or no.",
-        False,
-    ),
-    (
-        "collect_email",
-        "The form does not send a customer email. Should Unified Checkout collect email? Answer yes or no.",
-        False,
+        "This app already offers the payment method the code shows. Card-only stays card-only until the merchant adds types. Add wallets, eCheck, PayPal, or other listed types? Answer yes or no. Silence is not a no.",
+        True,
     ),
     (
         "save_credentials",
         "The form does not offer saved cards. Should the checkout offer a saved payment method? Existing CIM profiles still need the manual move warning. Answer yes or no.",
-        False,
+        True,
     ),
     (
         "payer_auth",
         "The form does not run Payer Authentication. Should this checkout run 3-D Secure? Answer yes or no. Do not enable it because Unified Checkout can.",
-        False,
-    ),
-    (
-        "fraud",
-        "The form does not show fraud checks. Should this checkout run fraud checks? Answer yes or no.",
-        False,
+        True,
     ),
     (
         "fulfillment_needs_webhook",
-        "Does fulfillment wait for the shopper to return, or does it need the webhook uc.orders.transactionresults? Answer wait or webhook.",
-        False,
+        "Does fulfillment wait for the shopper to return, or does it need the webhook uc.orders.transactionresults? Answer wait or webhook. Do not add a webhook from silence.",
+        True,
     ),
     (
         "send_receipt_email",
         "The Authorize.Net email receipt does not carry over. Should the merchant send its own receipt email? Answer yes or no.",
-        False,
+        True,
     ),
 )
 
@@ -277,9 +263,6 @@ def _shape_question(product: str, qid: str, text: str, facts: dict[str, Any]) ->
             else f"{lead} The source does not show a receipt URL. What https receipt URL should the replacement use?"
         ),
         "cancel_url": f"{lead} The source does not show a cancel URL. What https cancel URL should the replacement use?",
-        "collect_billing": f"{lead} The source does not collect billing fields. Should Unified Checkout collect billing? Answer yes or no.",
-        "collect_shipping": f"{lead} The source does not collect shipping. Should Unified Checkout collect shipping? Answer yes or no.",
-        "collect_email": f"{lead} The source does not send a customer email. Should Unified Checkout collect email? Answer yes or no.",
         "save_credentials": (
             f"{lead} The source does not offer saved cards. Should the checkout offer a saved payment method? "
             "Existing CIM profiles still need the manual move warning. Answer yes or no."
@@ -288,7 +271,10 @@ def _shape_question(product: str, qid: str, text: str, facts: dict[str, Any]) ->
             f"{lead} The source does not run Payer Authentication. Should this checkout run 3-D Secure? "
             "Answer yes or no. Do not enable it because Unified Checkout can."
         ),
-        "fraud": f"{lead} The source does not show fraud checks. Should this checkout run fraud checks? Answer yes or no.",
+        "checkout_layout": (
+            f"{lead} Unified Checkout can use an embedded widget, a Pay button, or card fields. "
+            "Which checkout layout should this replacement use? Ask and wait. Do not assume a layout."
+        ),
         "country": f"{lead} The source does not show country. Unified Checkout needs country. What two-letter country should the session use?",
         "locale": f"{lead} The source does not show locale. Unified Checkout needs locale. What locale should the session use?",
         "origin": (
@@ -425,6 +411,8 @@ class InventoryToolHandler:
         lines.append(f"- email: {facts.get('email') or ('shown' if facts.get('email_shown') else '(not shown)')}")
         lines.append(f"- CVV: {'shown' if facts.get('cvv_shown') else '(not shown)'}")
         lines.append(f"- card inputs: {'shown' if facts.get('card_inputs') else '(not shown)'}")
+        lines.append(f"- locale: {facts.get('locale') or '(not shown)'}")
+        lines.append(f"- origin: {facts.get('origin') or '(not shown)'}")
         lines.append("")
         lines.append("Present fields: " + (", ".join(facts.get("fields_present") or []) or "(none)"))
         lines.append("Absent from the form: " + (", ".join(facts.get("fields_absent") or []) or "(none listed)"))
@@ -1079,6 +1067,38 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if country_match:
             country = country_match.group(1).upper()
             country_source = "page or order code"
+    locale = ""
+    locale_match = re.search(
+        r"""(?:\blocale\b|\blang(?:uage)?\b)["']?\s*[:=]\s*["']([A-Za-z]{2}(?:[_-][A-Za-z]{2})?)["']""",
+        blob,
+        re.I,
+    )
+    if locale_match:
+        locale = locale_match.group(1).replace("-", "_")
+    origin = ""
+    for host in re.findall(r"https://[A-Za-z0-9._:-]+", blob):
+        host = host.rstrip(".-:")
+        lowered_host = host.lower()
+        if any(token in lowered_host for token in ("authorize.net", "visaacceptance.com", "cybersource.com")):
+            continue
+        status, stored = normalize_origin(host)
+        if status == "ok":
+            origin = stored
+            break
+    payer_auth_shown = bool(
+        re.search(
+            r"\b(?:cardholderAuthentication|payerAuthentication|3-D Secure|3DS|payer_authentication)\b",
+            blob,
+            re.I,
+        )
+    )
+    saved_cards_shown = bool(
+        re.search(r"\b(?:createCustomerProfileRequest|customerProfileId|saved cards?|paymentProfile)\b", blob, re.I)
+    )
+    receipt_email_shown = bool(
+        "x_email_customer" in fields_present
+        or re.search(r"\b(?:x_email_customer|email receipt|send.?receipt.?email)\b", blob, re.I)
+    )
     billing_fields = [
         name
         for name in ("x_address", "x_city", "x_state", "x_zip", "x_country")
@@ -1131,6 +1151,11 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "currency_source": currency_source,
         "country": country or "",
         "country_source": country_source,
+        "locale": locale,
+        "origin": origin,
+        "payer_auth_shown": payer_auth_shown,
+        "saved_cards_shown": saved_cards_shown,
+        "receipt_email_shown": receipt_email_shown,
         "billing_shown": billing_shown,
         "billing_fields": billing_fields,
         "email_shown": email_shown,
@@ -1365,23 +1390,25 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
             "Does this environment use a TLS-inspecting proxy? Answer yes or no. Wait before the coding start assumes the REST Client SDK can reach the locked host.",
             True,
         )
-    if product in {"SIM", "DPM", "Accept Hosted", "Accept.js"}:
+    if is_hosted_uc_product(product):
         fields = set(facts.get("fields_present") or [])
         for qid, text, required in SIM_QUESTIONS:
             if qid == "country" and facts.get("country"):
                 continue
-            if qid == "add_payment_types" and facts.get("x_method"):
-                add(qid, _shape_question(product, qid, text, facts), required)
+            if qid == "locale" and facts.get("locale"):
+                continue
+            if qid == "origin" and facts.get("origin"):
                 continue
             if qid == "receipt_url" and "x_receipt_link_url" in fields:
                 continue
             if qid == "cancel_url" and "x_cancel_url" in fields:
                 continue
-            if qid == "collect_billing" and facts.get("billing_shown"):
+            companion_ids = {str(item.get("id") or "") for item in facts.get("companions") or []}
+            if qid == "payer_auth" and (facts.get("payer_auth_shown") or "payer_authentication" in companion_ids):
                 continue
-            if qid == "collect_email" and facts.get("email_shown"):
+            if qid == "save_credentials" and (facts.get("saved_cards_shown") or "CIM" in companion_ids):
                 continue
-            if qid == "collect_shipping" and facts.get("shipping_shown"):
+            if qid == "send_receipt_email" and facts.get("receipt_email_shown"):
                 continue
             add(qid, _shape_question(product, qid, text, facts), required)
         if not facts.get("currency"):
@@ -1427,6 +1454,32 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
                 "clientVersion pin must be MAJOR or MAJOR.MINOR. Free-text such as exclude is not a pin. Omit is the default.",
                 True,
             )
+        menu_invalid = {
+            "checkout_layout": (
+                "That layout is not ready. Answer embedded widget, Pay button, or card fields."
+            ),
+            "add_payment_types": (
+                "That payment-type answer is not ready. Answer yes or no. Silence is not a no. "
+                "Card-only stays card-only until the merchant adds types."
+            ),
+            "save_credentials": "That saved-card answer is not ready. Answer yes or no.",
+            "payer_auth": "That 3-D Secure answer is not ready. Answer yes or no.",
+            "send_receipt_email": "That receipt-email answer is not ready. Answer yes or no.",
+            "fulfillment_needs_webhook": (
+                "That fulfillment answer is not ready. Answer wait or webhook. Do not add a webhook from silence."
+            ),
+        }
+        for key, text in menu_invalid.items():
+            if key not in state["invalid"]:
+                continue
+            rewritten = False
+            for item in questions:
+                if item["id"] == key:
+                    item["question"] = text
+                    rewritten = True
+                    break
+            if not rewritten:
+                add(key, text, True)
     elif product == "AIM":
         if not facts.get("x_type"):
             add("capture", "The source does not show AUTH_CAPTURE or AUTH_ONLY. Should the VAS payment capture, or authorize only?", True)

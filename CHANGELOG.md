@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Ask menu: inventory asks only for JWT form when missing, checkout layout, extra payment types, 3-D Secure, saved cards, receipt email, webhook when fulfillment cannot wait, locale, origin, receipt, cancel, secret store when missing, and CIM/ARB acknowledgment. Locked destination, carried amount/currency/country/AVS/CVV, HTTP Signature, skipping MLE, and CIM/ARB export steps are not asked. MLE is not an enhancement. Packaging stays last.
 - Ready answers: plan, catalog, templates, and `check_replacement` share one answer set and ready bit. clientVersion defaults to omit; optional pins are MAJOR or MAJOR.MINOR only. Locale stays a tag. Origin is https with a hostname. JWT claim, origin, leftover Authorize.Net path, and MLE-lock disagreements fail the replacement check. Optional MLE stays required ahead of March 1, 2027. Packaging stays last.
 - Inventory consistency: question copy matches the detected product; amount, currency, country, AVS/billing, email, CVV, and secret-store names are carried when present; only missing values are asked; AVS and CVV stay on the locked Unified Checkout path. Packaging stays last.
 - Destination lock: SIM, DPM, Accept Hosted, and aliases lock to Unified Checkout across skill, map, field map, move catalog, and inventory. Flex only when Unified Checkout cannot do the job shown in the code. Destination is not a merchant ask. If peer surfaces disagree, stop and show both. JWT only. Optional MLE stays required. Packaging stays last.
