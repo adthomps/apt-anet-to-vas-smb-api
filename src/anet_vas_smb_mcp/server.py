@@ -394,7 +394,7 @@ def draft_move_plan(
     """Return the scoped move plan from inventory findings and user answers.
 
     Same tool as `draft_migration_plan` under the move wording. Unanswered choices stay
-    open. Sample values are not answers. HTTP Signature is refused.
+    open. Sample values are not answers. Authentication is JWT only.
 
     Args:
         files: Same JSON excerpts passed to inventory_anet_integration.
@@ -421,7 +421,7 @@ def draft_migration_plan(
     """Return the scoped move plan from inventory findings and user answers.
 
     Deprecated name, kept for one release: use `draft_move_plan` (same arguments and reply).
-    Unanswered choices stay open. Sample values are not answers. HTTP Signature is refused.
+    Unanswered choices stay open. Sample values are not answers. Authentication is JWT only.
 
     Args:
         files: Same JSON excerpts passed to inventory_anet_integration.
@@ -480,7 +480,7 @@ def check_replacement(
     Payment follow-on checks run only when the destination uses the payment path.
     When source excerpts show CIM or ARB, answers.cim_arb_manual_move_ack must be yes before
     this check can pass. The reply names the official PCI-compliant data transfer and does not invent transfer steps.
-    HTTP Signature stays refused. A sample, a usual option, or silence is not a merchant value.
+    Authentication is JWT only. A sample, a usual option, or silence is not a merchant value.
     The words "no dual run" are not a flag. A remaining Authorize.Net payment path beside
     the VAS path is a flag. This tool does not rewrite the folder and does not send a payment.
 
@@ -571,7 +571,7 @@ def get_auth_guidance(
     Unanswered `jwt` or overview keeps the three-form overview and asks which form to use.
     Setup steps for one form appear only after that form is answered.
     REST Client SDK install and config help appear only after the form is `rest_sdk`.
-    HTTP Signature is out of this guide. No secret values.
+    This guide uses JWT only. No secret values.
 
     Modes: overview | jwt | p12 | shared_secret | rest_sdk.
 
@@ -727,13 +727,13 @@ def troubleshoot_integration(
     Returns the best topic, up to three candidate topics, and official doc links. The user's
     text is never repeated. Topics cover wrong host, auth mismatch, 401s, webhook signature,
     capture-context expiry and targetOrigins, Flex vs UC mixups, session 400, refunds of
-    Authorize.Net payments, recurring billing not charging, HTTP Signature (refused; JWT only),
+    Authorize.Net payments, recurring billing not charging, a request for a non-JWT auth mode,
     and Authorize.Net hosts still in use after cutover.
 
     Args:
         symptom: Free text or topic id (wrong_host, auth_mismatch, http_401, webhook_signature,
             capture_context_expiry, flex_uc_mixup, session_400, anet_refund_after_cutover,
-            recurring_not_charging, http_signature_requested, anet_host_still_in_use, or overview).
+            recurring_not_charging, jwt_auth_requested, anet_host_still_in_use, or overview).
         environment: sandbox | production | live
         auth_mode: jwt | p12 | shared_secret | rest_sdk
     """
@@ -800,7 +800,7 @@ def _register_skill_resources() -> None:
         ),
         "skill://anet-to-vas-smb-move/references/support": (
             "Support triage: symptom routing, refunds of Authorize.Net payments, recurring billing, "
-            "and HTTP Signature refusal. Same text as the matching skill reference."
+            "and JWT-only auth. Same text as the matching skill reference."
         ),
     }
     for uri in SKILL_RESOURCE_URIS:
@@ -824,20 +824,21 @@ _register_skill_resources()
 
 
 @_prompt()
-def anet_to_vas_workflow(focus: str = "SIM", path_mode: str = "modify_existing") -> str:
+def anet_to_vas_workflow(focus: str = "", path_mode: str = "modify_existing") -> str:
     """Force the identity → inventory → questions → plan → coding-start workflow."""
     return (
         guidance.WORKFLOW_PROMPT
-        + f"\n\nCurrent focus: `{mask_text(focus)}`. Path mode: `{mask_text(path_mode)}`.\n"
-        "Start with get_guidance_identity, then inventory_anet_integration."
+        + f"\n\nCurrent focus: `{mask_text(focus) or 'unidentified'}`. Path mode: `{mask_text(path_mode)}`.\n"
+        "Start with get_guidance_identity, then inventory_anet_integration. "
+        "Do not assume SIM while the product is unidentified."
     )
 
 
 TRIAGE_FOLLOW_UPS = {
     "http_401": ("get_auth_guidance for JWT", "get_api_sample for jwt_headers"),
     "auth_mismatch": ("get_auth_guidance for JWT", "get_api_sample for jwt_headers"),
-    "http_signature_requested": (
-        "get_auth_guidance with the chosen JWT form (p12, shared_secret, or rest_sdk); HTTP Signature is not supported",
+    "jwt_auth_requested": (
+        "get_auth_guidance with the chosen JWT form (p12, shared_secret, or rest_sdk)",
     ),
     "wrong_host": ("get_host_inventory", "get_environment_guide"),
     "anet_host_still_in_use": ("get_host_inventory", "write_discovery_report with audience support"),

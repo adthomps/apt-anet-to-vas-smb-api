@@ -79,7 +79,7 @@ Pass checks:
 - SIM maps to Unified Checkout.
 - The field map retires the SIM login, Signature Key fingerprint, `x_fp_hash`, `x_fp_sequence`, `x_fp_timestamp`, and the SIM form post.
 - The sandbox session call is `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
-- JWT is required. HTTP Signature is out.
+- JWT is required.
 - Optional request and response MLE is treated as required.
 
 ## 4. Give Unified Checkout an `https` origin

@@ -225,7 +225,7 @@ def shared_jwt_setup_facts(environment: str = "") -> str:
     lines = [
         "## Shared JWT setup facts",
         "",
-        "- JWT only. HTTP Signature is out.",
+        "- JWT only.",
         "- Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the default.",
         "- Sandbox Org ID is the JWT `iss` claim. Sandbox Key ID is the JWT `kid` claim. Do not invert those claims.",
         "- Sandbox Shared Secret signs the JWT. `request-method` is lowercase. Digest matches the exact request body.",
@@ -236,7 +236,7 @@ def shared_jwt_setup_facts(environment: str = "") -> str:
         "- No Authorize.Net credential carries over.",
         "- Create or upload a REST-API Response MLE key. Treat Optional request and response MLE as required. Name `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256.",
         "- Official MLE page: https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-message-intro/restgs-mle-intro.md",
-        "- Official pages that still name HTTP Signature, a different portal, or a test card are not the auth, portal, or value source for this guide.",
+        "- Official pages that name a different portal or a test card are not the auth, portal, or value source for this guide.",
         "- Payment Configuration > Key Management is the portal step. REST – Certificate, REST – Shared Secret, and REST – API Response MLE are the key types.",
         "- Do not copy crypto samples.",
     ]
@@ -255,12 +255,12 @@ def describe_jwt_plan() -> str:
     return """### JWT plan
 
 - This guide uses JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default.
-- HTTP Signature is out of this guide. Do not offer it, and do not teach `v-c-date`.
+- JWT request headers are content-type, host, and Authorization Bearer.
 - OAuth is excluded for now.
 - Create JWT keys for the VAS SMB account on the locked SMB portals.
 - Sandbox portal: `https://cte.acceptance.visa.com/`. Production portal: `https://acceptance.visa.com/`.
 - P12 form uses `VAS_SMB_P12_PATH` and `VAS_SMB_P12_PASSWORD`.
-- Shared-secret JWT uses `VAS_SMB_SECRET_KEY`. That secret signs the JWT. It is not an HTTP Signature secret.
+- Shared-secret JWT uses `VAS_SMB_SECRET_KEY`. That secret signs the JWT.
 - REST Client SDK constructs the JWT. The SDK still uses a P12 certificate or a shared secret key pair.
 - Send `Authorization: Bearer <JWS>` plus `host` and `Content-Type: application/json`.
 - JWT request headers do not include `signature`, `digest`, `v-c-date`, or `v-c-merchant-id`.
@@ -332,7 +332,7 @@ def shared_secret_setup_steps(environment: str = "") -> str:
         f"- Create the shared secret key pair on {portal}. Sandbox portal `https://cte.acceptance.visa.com/`. Production portal `https://acceptance.visa.com/`.",
         "- Portal steps: log in, open Payment Configuration > Key Management, click + Generate key, choose REST – Shared Secret, then Generate key.",
         "- Placeholders only: `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, `VAS_SMB_SECRET_KEY`.",
-        "- `VAS_SMB_SECRET_KEY` signs the JWT. It is not an HTTP Signature secret. Do not add shared-secret construction steps here.",
+        "- `VAS_SMB_SECRET_KEY` signs the JWT. Do not add shared-secret construction steps here.",
         "- Create or upload a REST-API Response MLE key on the same portal. Keep that key separate from webhook subscription certificates.",
         "",
         shared_jwt_setup_facts(environment),

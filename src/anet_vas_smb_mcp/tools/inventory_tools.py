@@ -444,8 +444,8 @@ def _shape_question(product: str, qid: str, text: str, facts: dict[str, Any]) ->
 def http_signature_refusal() -> str:
     return (
         "# Authentication\n\n"
-        "This guide uses JWT only. HTTP Signature is out of this guide. "
-        "Do not draft HTTP Signature headers, and do not teach `v-c-date`.\n\n"
+        "This guide uses JWT only. "
+        "Ask which JWT form to use.\n\n"
         "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. "
         "No one form is assumed. `shared_secret` is a JWT form.\n\n"
         + "\n".join(http_signature_answer_lines())
@@ -485,7 +485,7 @@ class InventoryToolHandler:
             f"- VAS hub: {vas}",
             f"- VAS SMB hub: {vas_smb}",
             "- Compass stays a naming aid. Official hubs are the identity source for Authorize.Net and VAS methods.",
-            "- If the quoted auth paragraph allows HTTP Signature for a sandbox proof of concept, "
+            "- If the quoted auth paragraph is not JWT only, "
             "or it uses the retired sandbox deadline wording, stop and reload `anet-vas-smb-mcp`. Do not continue into a replacement.",
             "- Leave one `anet-vas-smb-mcp` server connected. A stale user-level server can answer while this checkout is current.",
             "- Refuse to start a migration when gather-to-check tools are missing or the auth paragraph is stale.",
@@ -493,6 +493,7 @@ class InventoryToolHandler:
             "with one read-only GET. This MCP never sends a payment and never calls Production.",
         ]
         lines.extend(identity_gate_lines(auth))
+        lines.append("- Next tool: `gather_anet_excerpts` or `inventory_anet_integration`.")
         return "\n".join(lines)
 
     def inventory_anet_integration(self, files: str, hint: str = "", answers: str = "") -> str:
@@ -743,8 +744,6 @@ class InventoryToolHandler:
             return answer_map
         if jwt_form.strip():
             answer_map.setdefault("jwt_form", jwt_form.strip())
-        if destination.strip():
-            answer_map.setdefault("destination", destination.strip())
         if environment.strip():
             answer_map.setdefault("environment", environment.strip())
         if language.strip():
@@ -812,7 +811,7 @@ class InventoryToolHandler:
             f"- Replacement ready: `{'yes' if ready and confirmed else 'no'}`",
             "- Guidance only. This MCP does not send a payment.",
             "- There is no dual run.",
-            "- Authentication is JWT only. HTTP Signature is out.",
+            "- Authentication is JWT only.",
             "",
             "## Evidence",
             "",
@@ -892,7 +891,7 @@ class InventoryToolHandler:
         else:
             lines.append("- Destination is unidentified. Do not invent a Unified Checkout session.")
         lines.extend(jwt_teaching_lines())
-        lines.append("- Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT.")
+        lines.append("- Sign the session request with JWT.")
         lines.append("- Browser loads clientLibrary and clientLibraryIntegrity from the session.")
         lines.append("- Session response field source: Unified Checkout Get Started page.")
         if form_label:
@@ -995,6 +994,12 @@ class InventoryToolHandler:
             plan_fields["destination_id"] = dest_now
         plan_fields["workstreams"] = ws_ids
         plan_fields["replacement_ready"] = bool(ready and confirmed)
+        if ready and confirmed:
+            lines.append("- Next tool: `get_code_template`.")
+            plan_fields["next_tool"] = "get_code_template"
+        else:
+            lines.append("- Next tool: answer the open questions, then call `draft_move_plan` again.")
+            plan_fields["next_tool"] = "draft_move_plan"
         return maybe_append("\n".join(lines), "plan", plan_fields)
 
     def check_replacement(
@@ -1077,8 +1082,15 @@ class InventoryToolHandler:
             manual_move = ["claimed saved cards or subscriptions"]
         ack_ok = cim_arb_ack_answered(answer_map)
 
-        if "v-c-date" in lowered or "http signature" in lowered or "signature keyid" in lowered:
-            flags.append("HTTP Signature, v-c-date, or signature headers are present.")
+        if (
+            "v-c-date" in lowered
+            or "http signature" in lowered
+            or "signature keyid" in lowered
+            or "hmacsha256" in lowered
+        ):
+            flags.append("Leftover request-signature headers are present. Sign the request with JWT.")
+        if "x_fp_sequence" in lowered or "x_fp_timestamp" in lowered:
+            flags.append("Authorize.Net SIM fingerprint fields are still present.")
         if re.search(r"v-c-merchant-id\s*[:=]", lowered) and "authorization" not in lowered:
             flags.append("v-c-merchant-id appears as a header. The merchant id is a JWT claim.")
         if _has_form_post(lowered):
@@ -2446,6 +2458,10 @@ def _plan_destination(
     dest = destination_id(product, facts, answers=answers)
     if dest:
         return locked_destination_text(product, facts, answers=answers)
+    # A caller-supplied destination is not evidence. Without a code signal or a
+    # user claim that names the product, the destination stays unidentified.
+    if not product or product in {"unidentified", "Accept Customer"}:
+        return "Unidentified. Do not invent a destination."
     confirmed = _confirmed_destination(value, locked)
     if confirmed:
         return confirmed

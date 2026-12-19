@@ -55,7 +55,7 @@ JWT request headers:
 - `host`: `apitest.visaacceptance.com`
 - `authorization`: `Bearer <JWS_FROM_P12>`
 
-Do not send `signature`, `digest`, `v-c-date`, or `v-c-merchant-id` as HTTP headers.
+JWT requests send `Authorization: Bearer`. Do not send `signature`, `digest`, `v-c-date`, or `v-c-merchant-id` as HTTP headers.
 
 JWT claims include:
 

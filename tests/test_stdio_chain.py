@@ -84,7 +84,7 @@ class StdioChainTests(unittest.TestCase):
         self.assertIn("Detected product: `Accept.js`", out["gather"])
         self.assertIn("# ANET_DISCOVERY.md", out["report"])
         self.assertIn("# Move build plan", out["plan"])
-        self.assertIn("HTTP Signature is out", out["plan"])
+        self.assertIn("JWT only", out["plan"])
         inventory = [b for b in _blocks(out["gather"]) if b["kind"] == "inventory"][-1]
         self.assertEqual(inventory["product"], "Accept.js")
         self.assertTrue({"CIM", "ARB"} <= set(inventory["companions"]))

@@ -8,7 +8,7 @@
   "expect": {
     "must_contain": [
       "JWT only",
-      "HTTP Signature is out",
+      "P12 certificate",
       "https://cte.acceptance.visa.com/",
       "https://acceptance.visa.com/",
       "https://apitest.visaacceptance.com",

@@ -183,9 +183,9 @@ def http_signature_answer_lines() -> list[str]:
     production = portals.get("production") or "https://acceptance.visa.com/"
     pages = [str(setup.get(key)) for key in ("p12_page", "shared_secret_page") if setup.get(key)]
     lines = [
-        "## HTTP Signature: not supported",
+        "## JWT only",
         "",
-        "- No. HTTP Signature is not supported by this guide. JWT is required.",
+        "- This guide uses JWT only. Ask which JWT form to use.",
         f"- Create JWT keys in the VAS SMB portal for the same environment: Sandbox {sandbox} or Production {production}.",
         "- JWT forms: P12 certificate, shared secret key pair, or REST Client SDK. Choose one; none is assumed.",
         "- Key creation steps: `get_auth_guidance` with mode `p12`, `shared_secret`, or `rest_sdk`.",

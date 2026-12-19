@@ -255,8 +255,7 @@ class MigrationToolHandler:
         if mode_key in {"http_signature", "signature", "shared_secret_headers", "both"}:
             return (
                 "# Authentication guidance\n\n"
-                "This guide uses JWT only. HTTP Signature is out of this guide. "
-                "Do not offer it, and do not teach `v-c-date`.\n\n"
+                "This guide uses JWT only. Ask which JWT form to use.\n\n"
                 + "\n".join(http_signature_answer_lines())
                 + "\n\n"
                 "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. "
@@ -304,7 +303,7 @@ class MigrationToolHandler:
         blocks = [
             "# Authentication guidance",
             "",
-            "This guide uses **JWT only**. HTTP Signature is out. OAuth is excluded for now.",
+            "This guide uses **JWT only**. OAuth is excluded for now.",
             "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default.",
             "",
             f"## {jwt_mode.get('label')} (`{jwt_mode.get('id')}`)",
@@ -561,7 +560,7 @@ class MigrationToolHandler:
                 key = "uc_session"
         if key in {"http_signature_headers", "http_signature"}:
             return (
-                "HTTP Signature is out of this guide. Use JWT only.\n\n"
+                "This guide uses JWT only. Ask which JWT form to use.\n\n"
                 + "\n".join(http_signature_answer_lines())
                 + "\n\n"
                 + describe_jwt_plan()
@@ -924,7 +923,7 @@ Hosted checkout starts carry no card number.
 {auth_note}
 JWT headers: `content-type`, `host`, `Authorization: Bearer`.
 MLE shapes: `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256. Do not copy a crypto sample.
-The browser receives the capture context only. Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT.
+The browser receives the capture context only. Sign the session request with JWT.
 {sdk_block}
 """.strip()
 
@@ -1171,7 +1170,7 @@ def _support_concept_reply(needle: str) -> str:
     if needle in _HTTP_SIGNATURE_CONCEPTS:
         lines = ["# ANET \u2192 VAS mapping results", ""]
         lines.extend(http_signature_answer_lines())
-        lines.extend(["", "No mapping is offered because HTTP Signature is refused. Map to JWT instead."])
+        lines.extend(["", "This guide uses JWT only. Ask which JWT form to use."])
         return "\n".join(lines).strip()
     return ""
 

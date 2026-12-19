@@ -59,7 +59,7 @@ Leave one `anet-vas-smb-mcp` server connected. A user-level copy can answer whil
 
 Load `skills/anet-to-vas-smb-move/SKILL.md` when the request is an Authorize.Net to VAS SMB move. After inventory names the product, open the matching destination reference. A connected client can also read MCP resources `skill://anet-to-vas-smb-move` and the destination-reference resources. Those resources return the same text as the files. Catalog facts stay in the tools.
 
-Call `get_guidance_identity` first. Quote the auth paragraph. It must say JWT only and that HTTP Signature is out. `shared_secret` is a JWT form. If the paragraph mentions September 2026, or says HTTP Signature is fine for a sandbox proof of concept, stop and reload the MCP.
+Call `get_guidance_identity` first. Quote the auth paragraph. It must say JWT only and JWT only. `shared_secret` is a JWT form. If the paragraph mentions September 2026, or is not JWT only, stop and reload the MCP.
 
 In Agent chat, ask Cursor to call these tools. Credentials are not required.
 
@@ -120,7 +120,7 @@ Optional extra Cursor checks:
 
 - `map_anet_concept` `AIM`
 - `get_field_map` `AIM`
-- `get_auth_guidance` `jwt` (must keep the three JWT forms, ask which form to use, mention JWT claims `request-method`, `request-resource-path`, and `v-c-jwt-version`; must say HTTP Signature is out; must not return REST Client SDK install help)
+- `get_auth_guidance` `jwt` (must keep the three JWT forms, ask which form to use, mention JWT claims `request-method`, `request-resource-path`, and `v-c-jwt-version`; must say JWT only; must not return REST Client SDK install help)
 - `get_auth_guidance` `p12`, `shared_secret`, and `rest_sdk` (setup steps for that form; SMB portals; locked hosts; official SDK index/tutorial links on `rest_sdk`). `rest_sdk` with no language must ask for language and must not default to Python.
 - `get_code_template` / `suggest_code_changes` with language but no JWT form must ask which form; with neither must ask language first.
 - `get_host_inventory` (Production and Sandbox hosts, the two VAS SMB portals, and Authorize.Net webhook management URLs)

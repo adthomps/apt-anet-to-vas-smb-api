@@ -340,7 +340,7 @@ class CoverageToolHandler:
             hits = [ranked[0][1]] if ranked else []
             candidates = [row for _score, row in ranked[1:4]]
         if not hits and http_signature_asked:
-            hits = [row for row in rows if row.get("id") == "http_signature_requested"]
+            hits = [row for row in rows if row.get("id") == "jwt_auth_requested"]
         host = _vas_host(catalog, env)
         env_label = "Production" if env == "production" else "Sandbox"
         lines = [
@@ -396,7 +396,7 @@ class CoverageToolHandler:
         lines.append("")
         lines.append(
             "JWT reminder: `exp` is Unix seconds and cannot exceed two minutes after `iat`; "
-            "digest is a JWT claim and must match the body. HTTP Signature is out of this guide."
+            "digest is a JWT claim and must match the body. This guide uses JWT only."
         )
         lines.append("")
         lines.append("Related: `get_auth_guidance`, `get_api_sample`, `get_environment_guide`.")
@@ -421,7 +421,7 @@ class CoverageToolHandler:
             "signature",
         }:
             if mode_key in {"http_signature", "signature", "both"}:
-                blocks.append("HTTP Signature is out of this guide. JWT implementation follows.")
+                blocks.append("This guide uses JWT only. Ask which JWT form to use.")
                 blocks.append("")
             blocks.extend(_render_jwt_impl(impl.get("jwt") or {}))
             return "\n".join(blocks).strip()
@@ -439,27 +439,6 @@ REFUND_FLOW_KEYS = {
     "refundtransaction",
     "voidtransaction",
 }
-
-
-def _render_http_signature_impl(item: dict[str, Any]) -> list[str]:
-    hosts = item.get("hosts") or {}
-    lines = [
-        "## HTTP Signature implementation",
-        "",
-        f"- Required POST headers: {', '.join(f'`{h}`' for h in (item.get('required_headers_post') or []))}",
-        f"- Signed headers POST: `{item.get('signed_headers_post')}`",
-        f"- Signed headers GET: `{item.get('signed_headers_get')}`",
-        f"- Digest: {item.get('digest')}",
-        f"- Algorithm: `{item.get('algorithm')}`",
-        f"- Clock skew: {item.get('clock_skew')}",
-        f"- Secret handling: {item.get('secret')}",
-        f"- VAS Sandbox host header: `{hosts.get('sandbox')}`",
-        f"- VAS production host header: `{hosts.get('production')}`",
-        "- Common 401 causes:",
-    ]
-    for cause in item.get("common_401") or []:
-        lines.append(f"  - {cause}")
-    return lines
 
 
 def _render_jwt_impl(item: dict[str, Any]) -> list[str]:

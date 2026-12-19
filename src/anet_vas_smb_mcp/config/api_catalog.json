@@ -211,8 +211,8 @@
         "REST auth (JWT) for every server call \u2014 never sign in the browser"
       ],
       "auth_notes": {
-        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
-        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
+        "http_signature": "This guide uses JWT only.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027."
       },
       "environments": {
         "sandbox": "VAS Sandbox host https://apitest.visaacceptance.com. Separate REST keys. Test PANs only. Move until SIM/DPM URLs are gone. Do not point Unified Checkout session calls at an Authorize.Net host.",
@@ -280,8 +280,8 @@
         "SOAP ARB \u2192 /rbs/v1; SOAP CIM charge \u2192 TMS customer token on /pts/v2/payments"
       ],
       "auth_notes": {
-        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
-        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
+        "http_signature": "This guide uses JWT only.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027."
       },
       "environments": {
         "sandbox": "VAS Sandbox host https://apitest.visaacceptance.com. ANET sandbox XML stays on https://apitest.authorize.net/xml/v1/request.api. New sandbox REST keys; ANET sandbox login/key are not reused.",
@@ -328,8 +328,8 @@
         "Open-invoice move: recreate in VAS, then cancel the ANET invoice"
       ],
       "auth_notes": {
-        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
-        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
+        "http_signature": "This guide uses JWT only.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027."
       },
       "environments": {
         "sandbox": "Create and send test invoices against VAS Sandbox Portal + https://apitest.visaacceptance.com. Do not call VAS Invoicing on an Authorize.Net host.",
@@ -379,8 +379,8 @@
         "Optional Webhooks when a paid-link event must update the order"
       ],
       "auth_notes": {
-        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
-        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
+        "http_signature": "This guide uses JWT only.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027."
       },
       "environments": {
         "sandbox": "Mint test links on VAS Sandbox against https://apitest.visaacceptance.com. Replace sandbox ANET buttons before production cutover. Do not mint VAS links against an Authorize.Net host.",
@@ -437,8 +437,8 @@
         "REST auth on session-create and any capture follow-up"
       ],
       "auth_notes": {
-        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
-        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
+        "http_signature": "This guide uses JWT only.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027."
       },
       "environments": {
         "sandbox": "Point sandbox Unified Checkout and webhook URLs at a Sandbox-reachable HTTPS endpoint. VAS session and subscription APIs use https://apitest.visaacceptance.com with sandbox webhook secrets/keys.",
@@ -490,8 +490,8 @@
         "Subscribe to official VAS webhook events only: payments.authorization.status.accepted, payments.authorization.status.reviewed, payments.authorization.status.rejected, payments.authorization.status.partiallyApproved, payments.capture.status.accepted, payments.capture.status.updated, uc.orders.transactionresults, rbs.subscriptions.charge.created."
       ],
       "auth_notes": {
-        "http_signature": "HTTP Signature is out of this guide. Do not offer it as a current path.",
-        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide."
+        "http_signature": "This guide uses JWT only.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027."
       },
       "environments": {
         "sandbox": "Sandbox webhook URL must be reachable from VAS Sandbox. Manage subscriptions on https://apitest.visaacceptance.com with sandbox credentials. Test duplicate and bad-signature deliveries.",
@@ -509,7 +509,7 @@
       "id": "jwt",
       "label": "JWT",
       "best_for": "The authentication path for this guide",
-      "note": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027. HTTP Signature is out of this guide.",
+      "note": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027.",
       "credentials": [
         "VAS_SMB_MERCHANT_ID",
         "VAS_SMB_API_KEY_ID",
@@ -970,7 +970,7 @@
     }
   },
   "out_of_scope_auth": {
-    "http_signature": "HTTP Signature is out of this guide. Do not offer it, and do not teach v-c-date as a header.",
+    "http_signature": "This guide uses JWT only.",
     "oauth": "OAuth is excluded for now."
   },
   "companion_mappings": [

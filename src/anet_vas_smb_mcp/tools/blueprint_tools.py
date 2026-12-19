@@ -662,7 +662,7 @@ def _hosted_code_changes(focus: str, language: str) -> list[str]:
             "## SIM code changes",
             "",
             "1. Add a server route that creates the Unified Checkout session with `POST /uc/v1/sessions`.",
-            "2. Sign that POST with JWT. HTTP Signature is out.",
+            "2. Sign that POST with JWT.",
             "3. Name MLE shapes `encryptedRequest` and `encryptedResponse` for that POST. RSA is RSA-OAEP-256. Do not copy a crypto sample.",
             "4. Stop the SIM form post. Mount Unified Checkout from the session. Load `clientLibrary` and `clientLibraryIntegrity`.",
             "5. Add a return route and confirm the VAS payment id on the server. A browser return is not that confirmation.",

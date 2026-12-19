@@ -13,7 +13,7 @@ Authorize.Net merchants and partners move from legacy XML/SOAP (AIM, CIM, ARB, e
 to Visa Acceptance Solutions for SMB REST APIs (Payments, TMS, TSS, Invoicing, Pay by Link, RBS,
 Unified Checkout). Flex is referenced only when there is no other option.
 
-This guide is for moving from Authorize.Net to VAS. There is no dual run. Authentication is JWT only. HTTP Signature is out.
+This guide is for moving from Authorize.Net to VAS. There is no dual run. Authentication is JWT only.
 Boarding and account setup are separate and are not part of this guide.
 
 ## Product intent
@@ -68,24 +68,18 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 ## Recommended assistant workflow (required)
 
 1. Call `get_guidance_identity`. Quote the auth paragraph. Refuse to start when gather-to-check tools are missing or the auth paragraph is stale. Connect one current `anet-vas-smb-mcp` server before gather.
-2. Call `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Do not start from an earlier notes file.
-3. Call `get_product_mapping_table` / `map_anet_concept` for locked ANET → VAS products.
-4. Call `get_field_map` for ANET fields → VAS fields (include CIM when profiles exist).
-5. Call `get_integration_flow` for the destination path on Sandbox or Production.
-6. Call `get_auth_guidance` for JWT (P12, shared secret key pair, or REST Client SDK).
-7. Call `get_host_inventory` for Production and Sandbox hosts and portals.
-8. Call `get_response_code_guide` for testing outcomes.
-9. Call `get_catalog_endpoint` for required and optional properties and per-endpoint MLE on a path this MCP already names.
-10. Call `get_api_sample` for placeholder request/response shapes.
-11. Ask every open question the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. A sample, a usual option, and silence are not answers. Do not assume Python. When CIM or ARB is detected, the user must acknowledge that existing profiles/subscriptions need the official PCI-compliant data transfer.
-12. Call `draft_move_plan` (the older name `draft_migration_plan` still works) with those answers. Do not treat the replacement as ready while a build question is unanswered.
-13. Call `get_code_template` for the coding start only after language and JWT form are known. A SIM start uses `uc_session`, not `basic_payment`. When JWT form is `rest_sdk`, follow official REST Client SDK pointers from `get_auth_guidance`.
-14. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers. Those tools ask or refuse while language or JWT form stay open.
-15. Optionally call `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
-16. Call `check_replacement` after the client writes the replacement. CIM/ARB acknowledgment is required before that check can pass when those companions were detected.
-17. Call `get_compile_test_commands` for host-run compile/test commands and expected outcomes only. This MCP does not run them and does not send a payment.
-18. Call `troubleshoot_integration` when a symptom is known.
-19. Call `get_move_checklist` (older name `get_migration_checklist`) only before Production cutover. Pass `audience` merchant_owner or sales_engineer for the plain-language checklist.
+2. Call `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Do not start from an earlier notes file. Then call `write_discovery_report` for the audience the user named.
+3. When the product is unclear, call `map_anet_concept`, and `get_product_mapping_table` when the product set is unclear. Do not assume SIM while the product is unidentified.
+4. Ask every open question the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. A sample, a usual option, and silence are not answers. Do not assume Python. When CIM or ARB is detected, the user must acknowledge that existing profiles/subscriptions need the official PCI-compliant data transfer.
+5. Call `draft_move_plan` (the older name `draft_migration_plan` still works) with those answers. Do not treat the replacement as ready while a build question is unanswered. A destination argument is not evidence when no source was passed and the product is unidentified.
+6. Call lookup tools when the destination needs them: `get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, `get_response_code_guide`, `get_catalog_endpoint`, and `get_api_sample`.
+7. Call `get_code_template` for the coding start only after language and JWT form are known. A hosted or card-on-page start uses `uc_session`, not `basic_payment`. When JWT form is `rest_sdk`, follow official REST Client SDK pointers from `get_auth_guidance`.
+8. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers. Those tools ask or refuse while language or JWT form stay open.
+9. Optionally call `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
+10. Call `check_replacement` after the client writes the replacement. CIM/ARB acknowledgment is required before that check can pass when those companions were detected.
+11. Call `get_compile_test_commands` for host-run compile/test commands and expected outcomes only. This MCP does not run them and does not send a payment.
+12. Call `troubleshoot_integration` when a symptom is known.
+13. Call `get_move_checklist` (older name `get_migration_checklist`) only before Production cutover. Pass `audience` merchant_owner or sales_engineer for the plain-language checklist.
 
 Do not skip inventory or mapping. Quote the auth paragraph, the session field list, the Sandbox host, and the decline status `DECLINED`. If a required tool is missing, stop. Do not fill the gap from memory.
 
@@ -206,7 +200,7 @@ Rules:
 - Guidance only. Do not invent charges or secrets. No full unattended autonomy mode.
 - The router skill owns tool order and required asks. Unanswered asks win over silent defaults.
 - Keep locked destinations. Do not ask the merchant to pick destination. If two tool results disagree, stop and show both. Do not ask the user to resolve a lock. Do not continue to catalog, sample, or plan until inventory is internally consistent. Additional products follow the current integration.
-- The connected MCP owns destination, JWT claims, MLE, hosts, and open questions. Official pages may be cited. Web search and other-demo HTTP Signature are not fallbacks.
+- The connected MCP owns destination, JWT claims, MLE, hosts, and open questions. Official pages may be cited. Web search and another demo's auth method are not fallbacks.
 - Use only what the inventory found and what the user answered. Do not assume a sample amount, currency, country, locale, clientVersion, origin, payment type, language, or JWT form.
 - An unanswered choice stays open. Silence is not a no.
 - When JWT form is REST Client SDK, point at official Visa Acceptance / CyberSource REST Client SDKs. Do not download SDKs from this MCP.
@@ -215,7 +209,7 @@ Rules:
 - Cover VAS Sandbox (`https://apitest.visaacceptance.com`) then VAS Production (`https://api.visaacceptance.com`).
 - ANET XML hosts stay separate: Sandbox `https://apitest.authorize.net/xml/v1/request.api`, Production `https://api.authorize.net/xml/v1/request.api`.
 - Do not treat `apitest` as a VAS-only alias.
-- Authentication is JWT only. Do not offer HTTP Signature. Official pages that still name HTTP Signature are not the auth source for this guide.
+- Authentication is JWT only. Ask which JWT form to use: P12 certificate, shared secret key pair, or REST Client SDK.
 - Quote the auth paragraph, the session field list, the Sandbox host, and decline status DECLINED.
 - There is no dual run. New payments never go to Authorize.Net. Payments taken on Authorize.Net before cutover are still refunded, voided, or captured on Authorize.Net; a refund/void-only path stays until that refund window closes (`anet_legacy_refund_path`).
 - Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer. The code and system changes for TMS and Subscriptions stay in scope.

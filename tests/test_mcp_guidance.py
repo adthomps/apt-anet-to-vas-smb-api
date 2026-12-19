@@ -184,14 +184,14 @@ class GuidanceMcpTests(unittest.TestCase):
             "https://acceptance.visa.com/",
         ):
             self.assertIn(needle, out)
-        self.assertIn("http signature is out", out)
+        self.assertIn("jwt only", out)
         self.assertNotIn("requested form: p12", out)
         self.assertNotIn("requested form: shared secret", out)
         self.assertNotIn("requested form: rest client sdk", out)
         self.assertNotIn("pip install", out)
         self.assertNotIn("npm install", out)
         refused = self.migration.get_auth_guidance("http_signature").lower()
-        self.assertIn("http signature is out", refused)
+        self.assertIn("jwt only", refused)
         self.assertIn("jwt", refused)
 
     def test_jwt_setup_forms_and_rest_sdk_gate(self) -> None:
@@ -222,7 +222,7 @@ class GuidanceMcpTests(unittest.TestCase):
             self.assertIn("https://acceptance.visa.com/", blob)
             self.assertIn("https://apitest.visaacceptance.com", blob)
             self.assertIn("https://api.visaacceptance.com", blob)
-            self.assertIn("HTTP Signature is out", blob)
+            self.assertIn("JWT only", blob)
         self.assertIn("Requested form: P12 certificate", p12)
         self.assertIn("VAS_SMB_P12_PATH", p12)
         self.assertIn("VAS_SMB_P12_PASSWORD", p12)
@@ -812,7 +812,7 @@ class GuidanceMcpTests(unittest.TestCase):
             self.inventory.draft_migration_plan(jwt_form="http_signature"),
             self.migration.get_auth_guidance("http_signature"),
         ):
-            self.assertIn("HTTP Signature is out", tool_out)
+            self.assertIn("JWT only", tool_out)
             self.assertNotIn("Blueprint:", tool_out)
         template = self.migration.get_code_template(
             "uc_session",
@@ -824,7 +824,7 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("clientVersion", template)
         self.assertIn("https", template)
         self.assertNotIn("v-c-date", template)
-        self.assertNotIn("HTTP Signature is out", template.replace("HTTP Signature. This guide uses JWT.", ""))
+        self.assertIn("JWT", template)
         self.assertIn("encryptedRequest", template)
         identity = self.inventory.get_guidance_identity()
         self.assertIn("JWT only", identity)
@@ -832,7 +832,7 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("check_replacement", identity)
         auth_line = next(line for line in identity.splitlines() if line.startswith("- Auth paragraph:"))
         self.assertNotIn("September 2026", auth_line)
-        self.assertIn("HTTP Signature is out", auth_line)
+        self.assertIn("JWT only", auth_line)
         self.assertIn("Source stamp", identity)
         self.assertIn("https://developer.authorize.net", identity)
         self.assertIn("https://docs.visaacceptance.com/vas/experience/", identity)
@@ -1403,14 +1403,14 @@ class GuidanceMcpTests(unittest.TestCase):
             product="AIM",
             answers=json.dumps({"amount": "4.50"}),
         )
-        self.assertIn("HTTP Signature", signature)
+        self.assertIn("request-signature", signature)
 
         refused = self.inventory.check_replacement(
             files=aim_replacement,
             product="AIM",
             answers=json.dumps({"jwt_form": "http_signature", "amount": "4.50"}),
         )
-        self.assertIn("HTTP Signature is out", refused)
+        self.assertIn("JWT only", refused)
         self.assertNotIn("Replacement check", refused)
 
         assumed = self.inventory.check_replacement(
@@ -1739,7 +1739,7 @@ class GuidanceMcpTests(unittest.TestCase):
             "Ask the questions `inventory_anet_integration` returned",
             "sample, a usual option, and silence are not answers",
             "JWT only",
-            "HTTP Signature is out",
+            "JWT only",
             "no dual run",
             "Catalog facts stay in the MCP tools",
             "references/hosted-checkout.md",

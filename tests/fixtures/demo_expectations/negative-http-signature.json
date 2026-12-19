@@ -12,7 +12,7 @@
   },
   "stages": ["http_signature_refuse"],
   "expect": {
-    "must_contain": ["JWT only", "HTTP Signature is out"],
+    "must_contain": ["JWT only", "P12 certificate"],
     "must_not_contain": ["HTTP Signature is fine for a sandbox"],
     "secret_refuse": false,
     "cim_arb_ack_required": false,
