@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.tools.inventory_tools import (
     _collect_facts,
     _detect_companions,
@@ -398,7 +399,7 @@ class MoveToolHandler:
         audiences = load_move_catalog().get("audiences") or {}
         if not key:
             return (
-                f"Unknown audience `{audience}`. Available: " + ", ".join(f"`{a}`" for a in audiences)
+                f"Unknown audience `{mask_text(audience)}`. Available: " + ", ".join(f"`{a}`" for a in audiences)
             )
         result = self.analyze(files, hint)
         if isinstance(result, str):

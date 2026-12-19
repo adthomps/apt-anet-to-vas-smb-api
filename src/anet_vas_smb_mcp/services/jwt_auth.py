@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 
@@ -70,7 +71,7 @@ def official_sdk_resources(language: str = "") -> str:
         lines.extend(
             [
                 "",
-                f"Language `{language}` is not on the confirmed install table. "
+                f"Language `{mask_text(language)}` is not on the confirmed install table. "
                 "Ask which official SDK language to use. Do not invent a package.",
             ]
         )
@@ -388,7 +389,7 @@ def rest_sdk_setup_reply(
                 "",
                 "## Language",
                 "",
-                f"Language `{language}` is not on the confirmed install table. Ask which official SDK language to use. Do not invent a package.",
+                f"Language `{mask_text(language)}` is not on the confirmed install table. Ask which official SDK language to use. Do not invent a package.",
             ]
         )
         return "\n".join(lines).strip()

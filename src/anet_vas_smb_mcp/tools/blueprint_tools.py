@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.prompts import errors, guidance
 from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.services.jwt_auth import (
@@ -646,7 +647,7 @@ def _hosted_code_changes(focus: str, language: str) -> list[str]:
             "8. Sandbox tests: session created, checkout mounted, approval and decline confirmed separately. There is no dual run.",
             "9. Coding start: `uc_session`, then `uc_browser`, then `payment_token` if the session did not complete the sale.",
             "10. Webhooks stay optional. Add `uc.orders.transactionresults` only when fulfillment cannot wait for the shopper to return.",
-            f"11. Language note (`{language}`): keep secrets server-side only.",
+            f"11. Language note (`{mask_text(language)}`): keep secrets server-side only.",
             "",
         ]
     lines = [
@@ -659,7 +660,7 @@ def _hosted_code_changes(focus: str, language: str) -> list[str]:
         "5. Silent Post: replace Silent Post URL with signed webhook subscriptions (verify signature server-side).",
         "6. Frontend: remove SIM/DPM/Accept.js posts; mount Unified Checkout from server-issued session context. Use Flex only when Unified Checkout cannot do the job shown in the code.",
         "7. Add confirm/webhook handler to finalize order state after hosted capture.",
-        f"8. Language note (`{language}`): keep secrets server-side only; browser never sees shared secret or P12.",
+        f"8. Language note (`{mask_text(language)}`): keep secrets server-side only; browser never sees shared secret or P12.",
         "",
     ]
     focus_l = focus.lower()
@@ -719,6 +720,6 @@ def _custom_code_changes(focus: str, language: str, stack: str) -> list[str]:
                 "",
             ]
         )
-    lines.append(f"Language note (`{language}`): prefer stdlib + existing HTTP client; avoid new heavy frameworks for the POC.")
+    lines.append(f"Language note (`{mask_text(language)}`): prefer stdlib + existing HTTP client; avoid new heavy frameworks for the POC.")
     lines.append("")
     return lines
