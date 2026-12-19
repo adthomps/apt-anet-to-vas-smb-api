@@ -1,0 +1,77 @@
+# Install and connect
+
+The server is a Python package with one dependency (`mcp`) and a command, `anet-vas-smb-mcp`. It runs over stdio and needs no credentials for guidance tools.
+
+## Install
+
+Pick one. Python 3.10 or newer is required.
+
+| Method | Command | When |
+| --- | --- | --- |
+| pipx from GitHub | `pipx install git+https://github.com/adthomps/apt-anet-to-vas-smb-api` | Works today, no PyPI release needed |
+| uvx from GitHub | `uvx --from git+https://github.com/adthomps/apt-anet-to-vas-smb-api anet-vas-smb-mcp start` | Run without installing |
+| pipx from PyPI | `pipx install anet-vas-smb-mcp` | After the first PyPI release |
+| uvx from PyPI | `uvx anet-vas-smb-mcp start` | After the first PyPI release |
+| Editable checkout | `pip install -e .` in a venv | Working on this repo (see `docs/run-and-test.md`) |
+
+If the repository is private, the GitHub installs need your own Git credentials on that machine.
+
+Check it: `anet-vas-smb-mcp --help`.
+
+The installed package carries the skill (`skills/anet-to-vas-smb-move`) and all catalogs, so MCP resources such as `skill://anet-to-vas-smb-move` work without a checkout.
+
+## Connect a client
+
+### Cursor (`.cursor/mcp.json` or `%USERPROFILE%\.cursor\mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "anet-vas-smb-mcp": {
+      "type": "stdio",
+      "command": "anet-vas-smb-mcp",
+      "args": ["start"]
+    }
+  }
+}
+```
+
+With uvx instead of an install: `"command": "uvx", "args": ["anet-vas-smb-mcp", "start"]`.
+
+### Claude Desktop (`claude_desktop_config.json`)
+
+```json
+{
+  "mcpServers": {
+    "anet-vas-smb-mcp": {
+      "command": "anet-vas-smb-mcp",
+      "args": ["start"]
+    }
+  }
+}
+```
+
+### Claude Code
+
+```bash
+claude mcp add anet-vas-smb-mcp -- anet-vas-smb-mcp start
+```
+
+Claude Code also picks up the subagents in `.claude/agents/` when you work inside this repository. To use them in a merchant's repository, copy `.claude/agents/*.md` into that repository's `.claude/agents/` (or `~/.claude/agents/` for all projects). To load the skill as a Claude Code skill, copy `skills/anet-to-vas-smb-move/` into `~/.claude/skills/`.
+
+## Options
+
+- `--data-dir PATH`: where logs go (default `~/.anet_vas_smb_mcp/`).
+- `--enable-logging`: write a log file. Logs never go to stdout.
+
+## Scanning a folder or repo
+
+Ask the assistant to scan a folder or GitHub repository for the Authorize.Net integration. If you don't name one, the server asks: it offers the folder open in your editor, shows a short form, or has the assistant ask you. It never guesses.
+
+## Releasing (maintainers)
+
+1. Bump `version` in `pyproject.toml` and `src/anet_vas_smb_mcp/__init__.py`, and add a CHANGELOG entry.
+2. Merge to `main`, then push a tag `v<version>` (for example `v0.7.0`).
+3. `.github/workflows/release.yml` runs the tests, builds, checks the wheel, and publishes to PyPI through trusted publishing.
+
+Before the first release, add the repository as a trusted publisher on PyPI: project `anet-vas-smb-mcp`, workflow `release.yml`, environment `pypi`. No API token is stored in the repository.

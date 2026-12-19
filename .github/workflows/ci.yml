@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        run: python -m pip install -e .
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Smoke
+        run: python scripts/smoke_mcp_tools.py
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build wheel and sdist
+        run: |
+          python -m pip install build
+          python -m build
+      - name: Check the wheel carries the skill and catalogs
+        run: python scripts/check_dist.py dist
+      - name: Clean install runs outside the repo
+        run: |
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/clean/bin/anet-vas-smb-mcp --help
+          /tmp/clean/bin/python -c "from anet_vas_smb_mcp.utils.skill_files import skill_dir, read_skill_text; print(skill_dir()); assert 'anet-to-vas-smb-move' in read_skill_text()"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/

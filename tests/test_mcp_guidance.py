@@ -1729,8 +1729,11 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertEqual(resources["skill://anet-to-vas-smb-move"], skill)
 
         package_data = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
-        self.assertIn('anet_vas_smb_mcp = ["config/*.json", "static/templates/**/*"]', package_data)
-        self.assertNotIn("skills/", package_data)
+        # Packaging (0.7.0): the wheel bundles the repo skill at build time; a checkout still wins.
+        self.assertIn(
+            'anet_vas_smb_mcp = ["config/*.json", "static/templates/**/*", "bundled_skills/**/*.md"]',
+            package_data,
+        )
 
     def test_supervised_migration_surfaces(self) -> None:
         import json

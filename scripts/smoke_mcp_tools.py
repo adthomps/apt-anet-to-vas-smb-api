@@ -33,6 +33,10 @@ from anet_vas_smb_mcp.utils.skill_files import (  # noqa: E402
 
 
 def main() -> int:
+    # Windows consoles default to cp1252; tool replies contain arrows and other non-ASCII text.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     load_api_catalog.cache_clear()
     load_guidance_catalog.cache_clear()
     catalog = load_api_catalog()

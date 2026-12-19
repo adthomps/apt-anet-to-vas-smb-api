@@ -30,10 +30,11 @@ SKILL_RESOURCE_URIS = {
 
 
 def skill_dir() -> Path:
-    """Return skills/anet-to-vas-smb-move from this checkout.
+    """Return skills/anet-to-vas-smb-move.
 
-    Skill-file packaging waits. The loader reads the folder beside the
-    source tree or the current working directory.
+    A checkout wins: the loader looks beside the source tree and the current
+    working directory first. An installed package (pipx, uvx, pip) falls back
+    to the copy bundled into the wheel at build time.
     """
     starts = [Path(__file__).resolve(), Path.cwd().resolve()]
     seen: set[Path] = set()
@@ -45,9 +46,12 @@ def skill_dir() -> Path:
             candidate = parent / "skills" / SKILL_NAME
             if (candidate / ROUTER_RELATIVE).is_file():
                 return candidate
+    bundled = Path(__file__).resolve().parents[1] / "bundled_skills" / SKILL_NAME
+    if (bundled / ROUTER_RELATIVE).is_file():
+        return bundled
     raise FileNotFoundError(
-        "Loadable skill folder skills/anet-to-vas-smb-move was not found. "
-        "Skill packaging waits with packaging."
+        "Skill folder skills/anet-to-vas-smb-move was not found in a checkout or in the installed package. "
+        "Reinstall the package."
     )
 
 

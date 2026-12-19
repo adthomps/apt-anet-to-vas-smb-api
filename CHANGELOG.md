@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- 0.7.0 packaging: the wheel now bundles the skill (`anet_vas_smb_mcp/bundled_skills/`) next to the catalogs, so `pipx`, `uvx`, and `pip` installs serve the same skill resources without a checkout. A checkout still wins when present. The repo-level `skills/` folder stays the single source; `setup.py` copies it at build time.
+- Dropped the unused `requests` dependency. `mcp` minimum is now 1.10 (needed for elicitation). SPDX license metadata and project URLs.
+- `docs/install.md`: pipx/uvx installs from GitHub or PyPI, Cursor, Claude Desktop, and Claude Code configs, subagent and skill install, and the release steps.
+- CI workflow: tests and smoke on Ubuntu and Windows with Python 3.10 and 3.13, wheel and sdist build, `scripts/check_dist.py`, and a clean install run from outside the repo.
+- Release workflow: on a `v*` tag that matches the package version, test, build, check, and publish to PyPI through trusted publishing. Nothing publishes until a maintainer sets up the PyPI trusted publisher and pushes a tag.
 - Tests and evidence: cross-tool UC-first contract for DPM, inventory consistency fixtures, and chat-failure negatives for JWT claims, origin, clientVersion exclude, MLE-as-enhancement, and plan/catalog ready on the same answer set. Green harness is not laptop or human Sandbox proof. Packaging stays last.
 - Skill gates: conflict-stop shows both tool results and does not ask the user to resolve a lock; catalog, sample, and plan wait until inventory is internally consistent. One current `anet-vas-smb-mcp` before gather. Identity and the skill refuse to start when gather-to-check tools are missing or the auth paragraph is stale. The connected MCP owns destination, claims, MLE, hosts, and open questions. Official pages may be cited. Web search and other-demo HTTP Signature are not fallbacks. Packaging stays last.
 - Ask menu: inventory asks only for JWT form when missing, checkout layout, extra payment types, 3-D Secure, saved cards, receipt email, webhook when fulfillment cannot wait, locale, origin, receipt, cancel, secret store when missing, and CIM/ARB acknowledgment. Locked destination, carried amount/currency/country/AVS/CVV, HTTP Signature, skipping MLE, and CIM/ARB export steps are not asked. MLE is not an enhancement. Packaging stays last.
