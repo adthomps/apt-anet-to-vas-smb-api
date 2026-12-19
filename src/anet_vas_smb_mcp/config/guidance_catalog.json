@@ -778,13 +778,13 @@
       "rows": [
         {
           "anet": "billTo address / AVS",
-          "vas": "orderInformation.billTo on the card payment. Response may include processorInformation.avs",
-          "notes": "Not a separate destination."
+          "vas": "Billing on the locked checkout path: Unified Checkout collects billTo for hosted and card-on-page shapes; direct API uses orderInformation.billTo. Response may include processorInformation.avs",
+          "notes": "Not a separate destination. Hosted checkout keeps AVS on Unified Checkout, not REST API."
         },
         {
           "anet": "cardCode / CVV",
-          "vas": "paymentInformation.card.securityCode",
-          "notes": "Do not store the security code after authorization."
+          "vas": "CVV on the locked checkout path: Unified Checkout widget for hosted and card-on-page shapes; direct API uses paymentInformation.card.securityCode",
+          "notes": "Do not store the security code after authorization. Hosted checkout keeps CVV on Unified Checkout, not REST API."
         },
         {
           "anet": "AVS and card-code filters",

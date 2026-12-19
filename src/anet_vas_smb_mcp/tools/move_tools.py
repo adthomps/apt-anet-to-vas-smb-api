@@ -117,6 +117,19 @@ def package_fit(product: str, companions: list[dict[str, Any]]) -> list[dict[str
         if not item:
             continue
         caps = fit.get(item)
+        if item in {"AVS", "CVV"}:
+            if product and product != "unidentified":
+                # Companions stay on the locked checkout path of the current integration.
+                caps = fit.get(product) or caps
+            else:
+                rows.append(
+                    {
+                        "item": item,
+                        "capabilities": ["card-payment path of the current integration"],
+                        "status": "in_package",
+                    }
+                )
+                continue
         if caps is None:
             rows.append({"item": item, "capabilities": [], "status": "unknown"})
         elif not caps:

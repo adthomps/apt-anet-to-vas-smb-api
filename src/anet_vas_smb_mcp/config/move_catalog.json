@@ -36,8 +36,8 @@
       "reporting": ["reports", "search"],
       "wallets": ["unified_checkout", "rest_api"],
       "payer_authentication": ["payer_authentication"],
-      "AVS": ["rest_api"],
-      "CVV": ["rest_api"],
+      "AVS": ["unified_checkout", "rest_api"],
+      "CVV": ["unified_checkout", "rest_api"],
       "PayPal": []
     }
   },

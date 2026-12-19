@@ -125,6 +125,7 @@ FIELD_PATTERNS = {
     "x_cust_id": r"\bx_cust_id\b",
     "x_line_item": r"\bx_line_item\b",
     "x_email": r"\bx_email\b",
+    "x_email_customer": r"\bx_email_customer\b",
     "x_receipt_link_url": r"\bx_receipt_link_url\b",
     "x_cancel_url": r"\bx_cancel_url\b",
     "x_email_customer": r"\bx_email_customer\b",
@@ -133,6 +134,15 @@ FIELD_PATTERNS = {
     "x_freight": r"\bx_freight\b",
     "x_duty": r"\bx_duty\b",
     "x_card_num": r"\bx_card_num\b",
+    "x_card_code": r"\bx_card_code\b",
+    "x_exp_date": r"\bx_exp_date\b",
+    "x_address": r"\bx_address\b",
+    "x_city": r"\bx_city\b",
+    "x_state": r"\bx_state\b",
+    "x_zip": r"\bx_zip\b",
+    "x_country": r"\bx_country\b",
+    "x_ship_to_address": r"\bx_ship_to_address\b",
+    "x_ship_to_zip": r"\bx_ship_to_zip\b",
 }
 
 VALUE_PATTERNS = {
@@ -146,6 +156,9 @@ VALUE_PATTERNS = {
     "x_invoice_num": r"""x_invoice_num["']?\s*[:=]\s*["']([^"']+)["']""",
     "x_receipt_link_url": r"""x_receipt_link_url["']?\s*[:=]\s*["'](https://[^"']+)["']""",
     "x_cancel_url": r"""x_cancel_url["']?\s*[:=]\s*["'](https://[^"']+)["']""",
+    "x_country": r"""x_country["']?\s*[:=]\s*["']([A-Za-z]{2})["']""",
+    "x_email": r"""x_email["']?\s*[:=]\s*["']([^"']+@[^"']+)["']""",
+    "x_zip": r"""x_zip["']?\s*[:=]\s*["']([^"']+)["']""",
 }
 
 SECRET_ASSIGN = re.compile(
@@ -230,6 +243,59 @@ SIM_QUESTIONS = (
         False,
     ),
 )
+
+
+def _checkout_lead(product: str, facts: dict[str, Any]) -> str:
+    """Name the detected checkout shape. DPM with card inputs is not a SIM form."""
+    if product == "DPM" or (product == "SIM and DPM" and facts.get("card_inputs")):
+        return "This DPM page collects card inputs on the merchant site."
+    if product == "Accept.js":
+        return "This Accept.js page collects card inputs and tokenizes them."
+    if product == "Accept Hosted":
+        return "This Accept Hosted checkout uses a hosted payment page."
+    if product in {"SIM", "SIM and DPM"}:
+        return "This SIM hosted form has no card inputs on the merchant page."
+    if facts.get("card_inputs"):
+        return "This page collects card inputs on the merchant site."
+    return "This checkout source does not show the missing field."
+
+
+def _shape_question(product: str, qid: str, text: str, facts: dict[str, Any]) -> str:
+    """Rewrite SIM-default question copy so it matches the detected product."""
+    lead = _checkout_lead(product, facts)
+    rewrites = {
+        "receipt_url": (
+            f"{lead} The source does not show a receipt URL. "
+            "A Merchant Interface receipt setting may still exist and is not proven by this source. "
+            "What https receipt URL should the replacement use?"
+            if product == "SIM"
+            else f"{lead} The source does not show a receipt URL. What https receipt URL should the replacement use?"
+        ),
+        "cancel_url": f"{lead} The source does not show a cancel URL. What https cancel URL should the replacement use?",
+        "collect_billing": f"{lead} The source does not collect billing fields. Should Unified Checkout collect billing? Answer yes or no.",
+        "collect_shipping": f"{lead} The source does not collect shipping. Should Unified Checkout collect shipping? Answer yes or no.",
+        "collect_email": f"{lead} The source does not send a customer email. Should Unified Checkout collect email? Answer yes or no.",
+        "save_credentials": (
+            f"{lead} The source does not offer saved cards. Should the checkout offer a saved payment method? "
+            "Existing CIM profiles still need the manual move warning. Answer yes or no."
+        ),
+        "payer_auth": (
+            f"{lead} The source does not run Payer Authentication. Should this checkout run 3-D Secure? "
+            "Answer yes or no. Do not enable it because Unified Checkout can."
+        ),
+        "fraud": f"{lead} The source does not show fraud checks. Should this checkout run fraud checks? Answer yes or no.",
+        "country": f"{lead} The source does not show country. Unified Checkout needs country. What two-letter country should the session use?",
+        "locale": f"{lead} The source does not show locale. Unified Checkout needs locale. What locale should the session use?",
+        "origin": (
+            f"{lead} The source does not show the browser https origin. Unified Checkout needs an https "
+            "targetOrigins value that matches the page. What exact https origin should the session use?"
+        ),
+        "add_payment_types": (
+            f"{lead} This app already offers the payment method the code shows. Unified Checkout can also "
+            "offer wallets, eCheck, PayPal, and other listed types. Add any of those? Answer yes or no. Silence is not a no."
+        ),
+    }
+    return rewrites.get(qid, text)
 
 
 def http_signature_refusal() -> str:
@@ -339,6 +405,8 @@ class InventoryToolHandler:
             "amount",
             "currency",
             "currency_source",
+            "country",
+            "country_source",
             "x_type",
             "x_method",
             "relay",
@@ -348,6 +416,10 @@ class InventoryToolHandler:
         ):
             value = facts.get(key)
             lines.append(f"- {key}: {value if value else '(not shown)'}")
+        lines.append(f"- billing/AVS: {'shown' if facts.get('billing_shown') else '(not shown)'}")
+        lines.append(f"- email: {facts.get('email') or ('shown' if facts.get('email_shown') else '(not shown)')}")
+        lines.append(f"- CVV: {'shown' if facts.get('cvv_shown') else '(not shown)'}")
+        lines.append(f"- card inputs: {'shown' if facts.get('card_inputs') else '(not shown)'}")
         lines.append("")
         lines.append("Present fields: " + (", ".join(facts.get("fields_present") or []) or "(none)"))
         lines.append("Absent from the form: " + (", ".join(facts.get("fields_absent") or []) or "(none listed)"))
@@ -515,6 +587,21 @@ class InventoryToolHandler:
             lines.append(f"- Currency: {currency} ({facts.get('currency_source')})")
         else:
             lines.append("- Currency: not shown. Ask. Do not use a sample currency.")
+        country = facts.get("country")
+        if country:
+            lines.append(f"- Country: {country} ({facts.get('country_source')})")
+        else:
+            lines.append("- Country: not shown. Ask. Do not assume a country.")
+        lines.append(
+            f"- Billing/AVS: {'carried from the code' if facts.get('billing_shown') else 'not shown'}"
+        )
+        lines.append(
+            f"- Email: {facts.get('email') or ('carried from the code' if facts.get('email_shown') else 'not shown')}"
+        )
+        lines.append(f"- CVV: {'carried from the code' if facts.get('cvv_shown') else 'not shown'}")
+        stores = facts.get("secret_stores") or []
+        if stores:
+            lines.append("- Secret store: " + ", ".join(stores))
         lines.append(f"- Sale type: {facts.get('x_type') or '(not shown)'}")
         if str(facts.get("x_type") or "").upper() == "AUTH_CAPTURE":
             lines.append(
@@ -934,7 +1021,11 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if amount_match:
             values["x_amount"] = amount_match.group(1)
         else:
-            page_amount = re.search(r"Amount:\s*([0-9]+\.[0-9]{2})", blob)
+            page_amount = re.search(
+                r"(?:Amount:?\s*|total(?:Amount)?\s*[:=]\s*|order[_ ]total\s*[:=]\s*|charge total\s*[:=]\s*)([0-9]+\.[0-9]{2})",
+                blob,
+                re.I,
+            )
             if page_amount:
                 values["x_amount"] = page_amount.group(1)
     currency = values.get("x_currency_code")
@@ -944,6 +1035,40 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if page_currency:
             currency = page_currency.group(1)
             currency_source = "page text"
+    country = values.get("x_country", "").upper()
+    country_source = "form x_country" if country else ""
+    if not country:
+        country_match = re.search(
+            r"""(?:\bcountry\b|billTo\.country|orderInformation\.billTo\.country)["']?\s*[:=]\s*["']([A-Za-z]{2})["']""",
+            blob,
+            re.I,
+        )
+        if not country_match:
+            country_match = re.search(r"\bcountry\s+([A-Za-z]{2})\b", blob, re.I)
+        if country_match:
+            country = country_match.group(1).upper()
+            country_source = "page or order code"
+    billing_fields = [
+        name
+        for name in ("x_address", "x_city", "x_state", "x_zip", "x_country")
+        if name in fields_present
+    ]
+    billing_shown = bool(billing_fields) or bool(
+        re.search(r"\b(?:billTo|billing address|x_zip|avsResultCode|Address Verification)\b", blob, re.I)
+    )
+    email_shown = bool(
+        {"x_email", "x_email_customer"} & set(fields_present)
+        or re.search(r"\b(?:x_email|customer email|billTo\.email)\b", blob, re.I)
+        or values.get("x_email")
+    )
+    cvv_shown = bool(
+        "x_card_code" in fields_present
+        or re.search(r"\b(?:x_card_code|cardCode|cvvResultCode|CVV2?)\b", blob, re.I)
+    )
+    shipping_shown = bool(
+        {"x_ship_to_address", "x_ship_to_zip"} & set(fields_present)
+        or re.search(r"\b(?:x_ship_to_|shipTo|shipping address)\b", blob, re.I)
+    )
     hosts = sorted(set(re.findall(r"https://[A-Za-z0-9._:-]+(?:/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*)?", blob)))
     language = ""
     joined_paths = " ".join(paths).lower()
@@ -973,6 +1098,14 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "amount": values.get("x_amount", ""),
         "currency": currency or "",
         "currency_source": currency_source,
+        "country": country or "",
+        "country_source": country_source,
+        "billing_shown": billing_shown,
+        "billing_fields": billing_fields,
+        "email_shown": email_shown,
+        "email": values.get("x_email", ""),
+        "cvv_shown": cvv_shown,
+        "shipping_shown": shipping_shown,
         "x_type": values.get("x_type", ""),
         "x_method": values.get("x_method", ""),
         "relay": relay,
@@ -1060,6 +1193,12 @@ def _companion_lines(companions: list[dict[str, Any]], product: str, hint: str) 
         else:
             lines.append(f"  Destination {destination}. Current integration: `{product}`.")
         companion_id = str(item.get("id") or "")
+        if companion_id in {"AVS", "CVV"} and is_hosted_uc_product(product):
+            lines.append(
+                "  Stays on the locked Unified Checkout path. AVS and CVV are not a REST API destination."
+            )
+        if companion_id in {"AVS", "CVV"} and product == "AIM":
+            lines.append("  Stays on the REST API card-payment path of this direct integration.")
         if companion_id == "CIM":
             lines.append(
                 "  Existing CIM profiles need a manual per-merchant move to continue. This guide does not invent those steps."
@@ -1197,14 +1336,22 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
     if product in {"SIM", "DPM", "Accept Hosted", "Accept.js"}:
         fields = set(facts.get("fields_present") or [])
         for qid, text, required in SIM_QUESTIONS:
+            if qid == "country" and facts.get("country"):
+                continue
             if qid == "add_payment_types" and facts.get("x_method"):
-                add(qid, text, required)
+                add(qid, _shape_question(product, qid, text, facts), required)
                 continue
             if qid == "receipt_url" and "x_receipt_link_url" in fields:
                 continue
             if qid == "cancel_url" and "x_cancel_url" in fields:
                 continue
-            add(qid, text, required)
+            if qid == "collect_billing" and facts.get("billing_shown"):
+                continue
+            if qid == "collect_email" and facts.get("email_shown"):
+                continue
+            if qid == "collect_shipping" and facts.get("shipping_shown"):
+                continue
+            add(qid, _shape_question(product, qid, text, facts), required)
         if not facts.get("currency"):
             add("currency", "Neither the form nor the page shows a currency. What currency should the session use?", True)
         if not facts.get("amount"):
@@ -1212,7 +1359,8 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
     elif product == "AIM":
         if not facts.get("x_type"):
             add("capture", "The source does not show AUTH_CAPTURE or AUTH_ONLY. Should the VAS payment capture, or authorize only?", True)
-        add("bill_to", "The source does not show bill-to fields. Does this payment need bill-to for AVS? Answer yes or no, and give the fields if yes.", True)
+        if not facts.get("billing_shown"):
+            add("bill_to", "The source does not show bill-to fields. Does this payment need bill-to for AVS? Answer yes or no, and give the fields if yes.", True)
         add("follow_on", "The source does not show follow-on capture, refund, or void. Which of those does the replacement need?", True)
     elif product == "Simple Checkout":
         add("link_shape", "The source does not show button, link, or QR. Which one should Pay by Link use?", True)
