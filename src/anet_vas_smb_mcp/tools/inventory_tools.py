@@ -40,6 +40,8 @@ from anet_vas_smb_mcp.utils.ready_answers import (
     normalize_answer_set,
     normalize_client_version,
     normalize_origin,
+    normalize_page_url,
+    normalize_payment_types,
     origin_flags,
     ready_bit,
     ready_lines,
@@ -444,8 +446,8 @@ def _shape_question(product: str, qid: str, text: str, facts: dict[str, Any]) ->
 def http_signature_refusal() -> str:
     return (
         "# Authentication\n\n"
-        "This guide uses JWT only. HTTP Signature is out of this guide. "
-        "Do not draft HTTP Signature headers, and do not teach `v-c-date`.\n\n"
+        "This guide uses JWT only. "
+        "Ask which JWT form to use.\n\n"
         "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. "
         "No one form is assumed. `shared_secret` is a JWT form.\n\n"
         + "\n".join(http_signature_answer_lines())
@@ -485,7 +487,7 @@ class InventoryToolHandler:
             f"- VAS hub: {vas}",
             f"- VAS SMB hub: {vas_smb}",
             "- Compass stays a naming aid. Official hubs are the identity source for Authorize.Net and VAS methods.",
-            "- If the quoted auth paragraph allows HTTP Signature for a sandbox proof of concept, "
+            "- If the quoted auth paragraph is not JWT only, "
             "or it uses the retired sandbox deadline wording, stop and reload `anet-vas-smb-mcp`. Do not continue into a replacement.",
             "- Leave one `anet-vas-smb-mcp` server connected. A stale user-level server can answer while this checkout is current.",
             "- Refuse to start a migration when gather-to-check tools are missing or the auth paragraph is stale.",
@@ -493,6 +495,7 @@ class InventoryToolHandler:
             "with one read-only GET. This MCP never sends a payment and never calls Production.",
         ]
         lines.extend(identity_gate_lines(auth))
+        lines.append("- Next tool: `gather_anet_excerpts` or `inventory_anet_integration`.")
         return "\n".join(lines)
 
     def inventory_anet_integration(self, files: str, hint: str = "", answers: str = "") -> str:
@@ -531,11 +534,12 @@ class InventoryToolHandler:
             evidence = list(evidence) + [
                 f"User claim names `{walk}`. This is a user claim, not a code signal."
             ]
-        conflict = destination_conflict(code_product, facts) if code_product not in {"unidentified", "Accept Customer", ""} else []
+        dest_product = walk if product_source == "claim" and walk != "Accept Customer" else code_product
+        conflict = destination_conflict(dest_product, facts) if dest_product not in {"unidentified", "Accept Customer", ""} else []
         if conflict:
-            return conflict_reply(code_product, conflict, facts)
-        questions = _open_questions(walk if product_source == "claim" and walk != "Accept Customer" else code_product, facts, answer_map)
-        product = code_product
+            return conflict_reply(dest_product, conflict, facts)
+        questions = _open_questions(dest_product, facts, answer_map)
+        product = dest_product if dest_product not in {"unidentified", ""} else code_product
         lines = [
             "# Authorize.Net inventory",
             "",
@@ -546,9 +550,8 @@ class InventoryToolHandler:
             "",
             f"- Detected product: `{product}`",
         ]
-        dest_product = walk if product_source == "claim" and walk != "Accept Customer" else product
         lines.extend(destination_lines(dest_product, facts, answer_map))
-        lines.extend(claim_lines(product, answer_map))
+        lines.extend(claim_lines(code_product, answer_map))
         lines.append("")
         if hint.strip():
             lines.append(f"- Client hint: `{hint.strip()}`")
@@ -666,7 +669,7 @@ class InventoryToolHandler:
             lines.append("- (none shown)")
         from anet_vas_smb_mcp.tools.move_tools import move_sections  # local import: move_tools imports this module
 
-        lines.extend(move_sections(facts, product, companions))
+        lines.extend(move_sections(facts, dest_product, companions))
         lines.extend(["", "## Open questions", ""])
         if questions:
             lines.extend(grouped_question_lines(questions))
@@ -743,8 +746,6 @@ class InventoryToolHandler:
             return answer_map
         if jwt_form.strip():
             answer_map.setdefault("jwt_form", jwt_form.strip())
-        if destination.strip():
-            answer_map.setdefault("destination", destination.strip())
         if environment.strip():
             answer_map.setdefault("environment", environment.strip())
         if language.strip():
@@ -798,7 +799,7 @@ class InventoryToolHandler:
         if conflict:
             return conflict_reply(dest_product, conflict, facts)
         questions = _open_questions(dest_product, facts, answer_map)
-        ready = ready_bit(product, facts, answer_map, questions)
+        ready = ready_bit(dest_product, facts, answer_map, questions)
         locked = _locked_destination(dest_product, facts, answer_map)
         confirmed = _plan_destination(answer_map.get("destination"), locked, dest_product, facts, answer_map)
         env_label, host = _environment(answer_map.get("environment") or facts.get("environment"))
@@ -807,12 +808,12 @@ class InventoryToolHandler:
         lines = [
             "# Move build plan",
             "",
-            f"- Identified product: `{product}`",
+            f"- Identified product: `{dest_product}`",
             f"- Path mode: `{path_mode or 'modify_existing'}`",
             f"- Replacement ready: `{'yes' if ready and confirmed else 'no'}`",
             "- Guidance only. This MCP does not send a payment.",
             "- There is no dual run.",
-            "- Authentication is JWT only. HTTP Signature is out.",
+            "- Authentication is JWT only.",
             "",
             "## Evidence",
             "",
@@ -873,7 +874,7 @@ class InventoryToolHandler:
             lines.append(f"- VAS host: `{host}`")
         else:
             lines.append("- Environment: unanswered. Do not assume Sandbox.")
-        dest = destination_id(product, facts, answers=answer_map)
+        dest = destination_id(dest_product, facts, answers=answer_map)
         if dest == "unified_checkout":
             lines.append("- Session call: `POST /uc/v1/sessions` when the locked destination is Unified Checkout.")
             lines.append(
@@ -887,14 +888,19 @@ class InventoryToolHandler:
             lines.append("- Destination id `pay_by_link`. Pay by Link. Do not ask the merchant to confirm this locked fit.")
         elif dest == "flex":
             lines.append("- Flex is used only because Unified Checkout cannot do the job shown in the code.")
+            lines.append("- Session call: `POST /microform/v2/sessions`.")
         elif dest == "webhooks":
             lines.append("- Destination id `webhooks`.")
         else:
             lines.append("- Destination is unidentified. Do not invent a Unified Checkout session.")
         lines.extend(jwt_teaching_lines())
-        lines.append("- Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT.")
-        lines.append("- Browser loads clientLibrary and clientLibraryIntegrity from the session.")
-        lines.append("- Session response field source: Unified Checkout Get Started page.")
+        lines.append("- Sign the session request with JWT.")
+        if dest == "flex":
+            lines.append("- Browser loads Flex Microform fields from the session.")
+            lines.append("- Session response field source: Flex Microform Get Started page.")
+        elif dest == "unified_checkout":
+            lines.append("- Browser loads clientLibrary and clientLibraryIntegrity from the session.")
+            lines.append("- Session response field source: Unified Checkout Get Started page.")
         if form_label:
             lines.append(f"- JWT form: {form_label}")
             if form_key in {"rest_sdk", "sdk", "rest client sdk"}:
@@ -927,7 +933,7 @@ class InventoryToolHandler:
                 ready = False
             else:
                 lines.append(f"- Origin: `{origin_stored or origin}`")
-        lines.extend(workstream_sections(workstreams, questions, facts))
+        lines.extend(workstream_sections(workstreams, questions, facts, dest=dest))
         lines.extend(multi_tenant_plan_lines(facts))
         lines.extend(["", "## Files", ""])
         if "plugin_swap" in ws_ids:
@@ -995,6 +1001,12 @@ class InventoryToolHandler:
             plan_fields["destination_id"] = dest_now
         plan_fields["workstreams"] = ws_ids
         plan_fields["replacement_ready"] = bool(ready and confirmed)
+        if ready and confirmed:
+            lines.append("- Next tool: `get_code_template`.")
+            plan_fields["next_tool"] = "get_code_template"
+        else:
+            lines.append("- Next tool: answer the open questions, then call `draft_move_plan` again.")
+            plan_fields["next_tool"] = "draft_move_plan"
         return maybe_append("\n".join(lines), "plan", plan_fields)
 
     def check_replacement(
@@ -1077,8 +1089,16 @@ class InventoryToolHandler:
             manual_move = ["claimed saved cards or subscriptions"]
         ack_ok = cim_arb_ack_answered(answer_map)
 
-        if "v-c-date" in lowered or "http signature" in lowered or "signature keyid" in lowered:
-            flags.append("HTTP Signature, v-c-date, or signature headers are present.")
+        compact_sig = lowered.replace("-", "").replace("_", "").replace(" ", "")
+        if (
+            "v-c-date" in lowered
+            or "http signature" in lowered
+            or "signature keyid" in lowered
+            or "hmacsha256" in compact_sig
+        ):
+            flags.append("Leftover request-signature headers are present. Sign the request with JWT.")
+        if "x_fp_sequence" in lowered or "x_fp_timestamp" in lowered:
+            flags.append("Authorize.Net SIM fingerprint fields are still present.")
         if re.search(r"v-c-merchant-id\s*[:=]", lowered) and "authorization" not in lowered:
             flags.append("v-c-merchant-id appears as a header. The merchant id is a JWT claim.")
         if _has_form_post(lowered):
@@ -1130,10 +1150,51 @@ class InventoryToolHandler:
                 flags.append("RSA-OAEP-256 is not named.")
             receipt = str(answer_map.get("receipt_url") or "")
             cancel = str(answer_map.get("cancel_url") or "")
-            if receipt and receipt not in blob:
-                flags.append("Receipt route missing after the receipt URL was answered.")
-            if cancel and cancel not in blob:
-                flags.append("Cancel route missing after the cancel URL was answered.")
+            if receipt:
+                receipt_status, _receipt_stored = normalize_page_url(receipt)
+                if receipt_status != "ok":
+                    flags.append(
+                        "Receipt URL is not ready. Use an https URL with a hostname. "
+                        "An http URL does not pass this check."
+                    )
+                elif receipt not in blob:
+                    flags.append("Receipt route missing after the receipt URL was answered.")
+            if cancel:
+                cancel_status, _cancel_stored = normalize_page_url(cancel)
+                if cancel_status != "ok":
+                    flags.append(
+                        "Cancel URL is not ready. Use an https URL with a hostname. "
+                        "An http URL does not pass this check."
+                    )
+                elif cancel not in blob:
+                    flags.append("Cancel route missing after the cancel URL was answered.")
+            types_answer = (
+                answer_map.get("allowedPaymentTypes")
+                or answer_map.get("allowed_payment_types")
+                or answer_map.get("payment_types")
+                or ""
+            )
+            if types_answer:
+                types_status, _types_stored = normalize_payment_types(types_answer)
+                if types_status != "ok":
+                    flags.append(
+                        "allowedPaymentTypes is not ready. Use a listed payment type such as PANENTRY. "
+                        "An unknown type such as VISA does not pass this check."
+                    )
+            types_in_blob = re.search(
+                r"allowedpaymenttypes[\"']?\s*[:=]\s*(\[[^\]]*\]|[\"'][^\"']+[\"']|[A-Za-z0-9_,\s]+)",
+                blob,
+                re.I,
+            )
+            if types_in_blob:
+                raw_types = types_in_blob.group(1).strip("[]\"' ")
+                if raw_types and not raw_types.startswith("<"):
+                    blob_status, _blob_stored = normalize_payment_types(raw_types.replace('"', "").replace("'", ""))
+                    if blob_status == "invalid":
+                        flags.append(
+                            "Replacement allowedPaymentTypes uses an unknown payment type. "
+                            "Use a listed type such as PANENTRY."
+                        )
             if _inventory_sale_type(source_facts, answer_map) and not _replacement_keeps_sale(lowered):
                 flags.append("Sale type dropped. AUTH_CAPTURE is not in the replacement excerpts.")
         else:
@@ -1159,6 +1220,30 @@ class InventoryToolHandler:
             ):
                 flags.append("Follow-on void or reversal path missing after that follow-on was answered.")
 
+        receipt_any = str(answer_map.get("receipt_url") or "")
+        cancel_any = str(answer_map.get("cancel_url") or "")
+        if receipt_any and normalize_page_url(receipt_any)[0] != "ok" and kind != "uc":
+            flags.append(
+                "Receipt URL is not ready. Use an https URL with a hostname. "
+                "An http URL does not pass this check."
+            )
+        if cancel_any and normalize_page_url(cancel_any)[0] != "ok" and kind != "uc":
+            flags.append(
+                "Cancel URL is not ready. Use an https URL with a hostname. "
+                "An http URL does not pass this check."
+            )
+        types_any = (
+            answer_map.get("allowedPaymentTypes")
+            or answer_map.get("allowed_payment_types")
+            or answer_map.get("payment_types")
+            or ""
+        )
+        if types_any and normalize_payment_types(types_any)[0] != "ok" and kind != "uc":
+            flags.append(
+                "allowedPaymentTypes is not ready. Use a listed payment type such as PANENTRY. "
+                "An unknown type such as VISA does not pass this check."
+            )
+
         amount = str(answer_map.get("amount") or source_facts.get("amount") or "")
         amount_dynamic = _amount_answer(answer_map)[0] == "dynamic" or source_facts.get("amount_mode") == "dynamic"
         if amount and not amount_dynamic and amount not in blob:
@@ -1166,13 +1251,18 @@ class InventoryToolHandler:
         flags.extend(_workstream_replacement_flags(source_facts, inventoried, companions, answer_map, blob))
         flags.extend(_assumed_merchant_flags(blob, lowered, answer_map, source_facts, source_blob))
         flags.extend(_copied_anet_solution_flags(blob, source_facts, answer_map))
-        if partner_decision(source_facts, answer_map) == "no" and (
-            "solutionid" in lowered or "solution_id" in lowered
-        ):
-            flags.append(
-                "Replacement adds `solutionId` after partner_integration was answered no. "
-                "Do not add `clientReferenceInformation.partner.solutionId` on a merchant path."
-            )
+        partner_now = partner_decision(source_facts, answer_map)
+        if partner_now != "yes" and ("solutionid" in lowered or "solution_id" in lowered):
+            if partner_now == "no":
+                flags.append(
+                    "Replacement adds `solutionId` after partner_integration was answered no. "
+                    "Do not add `clientReferenceInformation.partner.solutionId` on a merchant path."
+                )
+            else:
+                flags.append(
+                    "Replacement adds `solutionId` while partner_integration is unanswered. "
+                    "Ask and wait. Do not add `clientReferenceInformation.partner.solutionId` from silence."
+                )
 
         blocked = bool(manual_move) and not ack_ok
         if blocked:
@@ -2207,7 +2297,7 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
         add("environment", "The source does not show Sandbox or Production. Which environment should the replacement draft first?", True)
     if not facts.get("language") and "language" not in answered:
         add("language", "The source does not show the implementation language. Which language should the coding start use?", True)
-    if not facts.get("jwt_form") and "jwt_form" not in answered:
+    if (not facts.get("jwt_form") and "jwt_form" not in answered) or "jwt_form" in state["invalid"]:
         add(
             "jwt_form",
             "Which JWT form should the replacement use: P12 certificate, shared secret key pair, or REST Client SDK? "
@@ -2257,7 +2347,12 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
                 continue
             if qid == "send_receipt_email" and facts.get("receipt_email_shown"):
                 continue
-            add(qid, _shape_question(product, qid, text, facts), required)
+            question_text = _shape_question(product, qid, text, facts)
+            if flex_start:
+                from anet_vas_smb_mcp.utils.destination import rewrite_flex_text
+
+                question_text = rewrite_flex_text(question_text)
+            add(qid, question_text, required)
         if not facts.get("currency"):
             add("currency", "Neither the form nor the page shows a currency. What currency should the session use?", True)
         if not facts.get("amount"):
@@ -2446,6 +2541,10 @@ def _plan_destination(
     dest = destination_id(product, facts, answers=answers)
     if dest:
         return locked_destination_text(product, facts, answers=answers)
+    # A caller-supplied destination is not evidence. Without a code signal or a
+    # user claim that names the product, the destination stays unidentified.
+    if not product or product in {"unidentified", "Accept Customer"}:
+        return "Unidentified. Do not invent a destination."
     confirmed = _confirmed_destination(value, locked)
     if confirmed:
         return confirmed
@@ -2923,9 +3022,13 @@ def _constraint_lines(facts: dict[str, Any], answers: dict[str, Any]) -> list[st
     lines.extend(ready_lines(answers, facts))
     product = ""
     if facts:
-        product, _evidence, _missing = _detect_product(facts, "")
+        code_product, _evidence, _missing = _detect_product(facts, "")
         facts = dict(facts)
         facts["companions"] = facts.get("companions") or _detect_companions(facts, "")
+        facts["code_product"] = code_product
+        from anet_vas_smb_mcp.utils.questionnaire import walk_product
+
+        product = walk_product(code_product, answers)
     questions = _open_questions(product or "unidentified", facts, answers) if facts else []
     ready = ready_bit(product or "unidentified", facts, answers, questions) if facts else False
     lines.append(f"- Ready for coding start: `{'yes' if ready else 'no'}`")

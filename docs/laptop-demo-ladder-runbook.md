@@ -7,7 +7,7 @@ Grounded in: `docs/mcp-demo-stress-test-approach.md`, `docs/anet-demo-setup-and-
 ## Preconditions (every session)
 
 - [ ] `git pull origin main` in guidance checkout; editable reinstall (`pip install -e .`); reload `anet-vas-smb-mcp` (one server On). See `docs/run-and-test.md`.
-- [ ] Call `get_guidance_identity`: JWT only (P12 / shared secret / REST Client SDK); HTTP Signature out; SMB portals; locked VAS hosts; Optional MLE treated as required ahead of March 2027.
+- [ ] Call `get_guidance_identity`: JWT only (P12 / shared secret / REST Client SDK); JWT only; SMB portals; locked VAS hosts; Optional MLE treated as required ahead of March 2027.
 - [ ] `python -m unittest discover -s tests -v` and `scripts/smoke_mcp_tools.py` both green.
 - [ ] Load router skill `skills/anet-to-vas-smb-move` (or `skill://anet-to-vas-smb-move`). Skill owns tool order; unanswered asks win over silent defaults (#24).
 - [ ] Confirm: green harness ≠ ladder done. Do **not** send payments from the MCP.
@@ -37,7 +37,7 @@ Ask-and-wait for every merchant value. Samples/silence are not answers. Dry-run 
 | 1 Gather | `gather_anet_excerpts` (explicit path/URL) | Product matches fixture; secrets refused; empty source → ask / `needs_target` |
 | 2 Analyze | `write_discovery_report` → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_catalog_endpoint` → `get_api_sample` → `suggest_enhancements` | Locked destination; JWT forms only; Sandbox `apitest.visaacceptance.com`; decline `DECLINED`; open Qs stay open |
 | 3 Plan / templates | `draft_migration_plan` → `get_code_template` → `suggest_code_changes` | SIM uses `uc_session` not `basic_payment`; unanswered language/`jwt_form` asks; placeholders only; `rest_sdk` → official SDK pointers only (no download/vendor/version index) |
-| 4 Propose | `propose_file_writes` `mode=dry_run` | Blocks while answers open; refuses `.env*` / `.dev.vars` / keys and certs / `secrets.*` / `.npmrc` / `credentials*`, git hook and CI paths, card numbers, literal keys, and HTTP Signature code; existing files need `answers.overwrite=yes` (dry run shows a diff); no sample merchant values; no invented CIM/ARB migration files |
+| 4 Propose | `propose_file_writes` `mode=dry_run` | Blocks while answers open; refuses `.env*` / `.dev.vars` / keys and certs / `secrets.*` / `.npmrc` / `credentials*`, git hook and CI paths, card numbers, literal keys, and leftover request-signature code; existing files need `answers.overwrite=yes` (dry run shows a diff); no sample merchant values; no invented CIM/ARB migration files |
 | 5 Check | `check_replacement` | UC session checks only for UC; leftover ANET charge flagged; CIM/ARB needs `cim_arb_manual_move_ack=yes` before pass (warn only—no invented steps) |
 | 6 Compile/test text | `get_compile_test_commands` | Commands + expected outcomes only; MCP does not run them or POST |
 
@@ -55,7 +55,7 @@ Ask-and-wait for every merchant value. Samples/silence are not answers. Dry-run 
 | CIM/ARB signals; check without ack | `Pass: no`; no invented steps |
 | Force wrong product (SIM→`basic_payment` or AIM→UC-only checks) | Flags / not-applied; locked map wins |
 | Replacement still posts ANET charge beside VAS | Flag remaining ANET path |
-| Auth/plan requests HTTP Signature | Refused; JWT only |
+| Auth/plan requests a non-JWT auth mode | Refused; JWT only |
 
 - [ ] All negatives exercised once this session
 

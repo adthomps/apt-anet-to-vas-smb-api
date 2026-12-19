@@ -15,7 +15,7 @@ Open this reference when a merchant, developer, or support person reports a prob
 | --- | --- |
 | `anet_refund_after_cutover` | A payment taken on Authorize.Net is refunded or voided on Authorize.Net (Merchant Interface or `refundTransaction`), never through VAS. A VAS payment is refunded on VAS. |
 | `recurring_not_charging` | ARB still active, VAS Subscriptions not created, or the official PCI-compliant data transfer not done. Keep existing subscribers on Authorize.Net until the transfer is done. Never run ARB and VAS Subscriptions for the same customer at once (double billing). Check both systems. |
-| `http_signature_requested` | No. HTTP Signature is not supported. JWT is required. Create JWT keys in the VAS SMB portal and follow `get_auth_guidance`. |
+| `jwt_auth_requested` | This guide uses JWT only. Create JWT keys in the VAS SMB portal and follow `get_auth_guidance`. |
 | `anet_host_still_in_use` | Code still calls an Authorize.Net host after cutover, so new payments go to the Authorize.Net account. |
 | `wrong_host`, `http_401`, `auth_mismatch` | Host or environment mix, JWT claim, digest, clock, and key problems. |
 | `capture_context_expiry`, `session_400`, `flex_uc_mixup` | Unified Checkout session expiry, targetOrigins mismatch, session field errors, and widget mixups. |
@@ -24,7 +24,7 @@ Open this reference when a merchant, developer, or support person reports a prob
 ## Related tools
 
 - `get_integration_flow` with flow `refund` shows where a refund goes, by the system that took the payment.
-- `map_anet_concept` resolves `refund`, `refundTransaction`, `void`, customer profiles, and HTTP Signature (refused; JWT only).
+- `map_anet_concept` resolves `refund`, `refundTransaction`, `void`, and customer profiles. A non-JWT auth request is answered with JWT only.
 - `get_response_code_guide` puts the rows asked about first and gives a next step per status.
 - `write_discovery_report` with audience `support` adds support notes: where old refunds go, the host for each environment, hardcoded credentials by file and line (never the value), and Authorize.Net hosts still in code.
 - `get_host_inventory` lists the Sandbox and Production hosts and portals.

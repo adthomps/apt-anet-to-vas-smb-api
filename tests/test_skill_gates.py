@@ -61,11 +61,11 @@ class SkillGateTests(unittest.TestCase):
     def test_identity_allows_current_server_and_names_gates(self) -> None:
         identity = self.inventory.get_guidance_identity()
         self.assertIn("JWT only", identity)
-        self.assertIn("HTTP Signature is out", identity)
+        self.assertIn("JWT only", identity)
         self.assertIn("Migration start: `allowed`", identity)
         self.assertIn("Connect one current `anet-vas-smb-mcp` server before gather", identity)
         self.assertIn("owns destination, JWT claims, MLE, hosts, and open questions", identity)
-        self.assertIn("Web search and other-demo HTTP Signature are not fallbacks", identity)
+        self.assertIn("another demo's auth method are not fallbacks", identity)
         self.assertIn("Do not continue to catalog, sample, or plan until inventory is internally consistent", identity)
         for name in GATHER_TO_CHECK_TOOLS:
             if name == "get_guidance_identity":
@@ -133,7 +133,7 @@ class SkillGateTests(unittest.TestCase):
         self.assertIn("Connect one current `anet-vas-smb-mcp` server before gather", skill)
         self.assertIn("Refuse to start the migration when gather-to-check tools are missing", skill)
         self.assertIn("owns destination, JWT claims, MLE, hosts, and open questions", skill)
-        self.assertIn("Web search and other-demo HTTP Signature are not fallbacks", skill)
+        self.assertIn("another demo's auth method are not fallbacks", skill)
         self.assertIn("Do not continue to catalog, sample, or plan until inventory is internally consistent", skill)
         names = set(mcp._tool_manager._tools)  # noqa: SLF001
         self.assertFalse([name for name in GATHER_TO_CHECK_TOOLS if name not in names])

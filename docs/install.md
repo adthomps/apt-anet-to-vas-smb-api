@@ -57,7 +57,31 @@ With uvx instead of an install: `"command": "uvx", "args": ["anet-vas-smb-mcp", 
 claude mcp add anet-vas-smb-mcp -- anet-vas-smb-mcp start
 ```
 
-Claude Code also picks up the subagents in `.claude/agents/` when you work inside this repository. To use them in a merchant's repository, copy `.claude/agents/*.md` into that repository's `.claude/agents/` (or `~/.claude/agents/` for all projects). To load the skill as a Claude Code skill, copy `skills/anet-to-vas-smb-move/` into `~/.claude/skills/`.
+Claude Code also picks up the subagents in `.claude/agents/` when you work inside this repository. To use them in a merchant's repository, copy `.claude/agents/*.md` into that repository's `.claude/agents/` (or `~/.claude/agents/` for all projects). This repo also publishes the move skill at `.claude/skills/anet-to-vas-smb-move/`. To load it in another repository, copy that folder into `~/.claude/skills/`.
+
+### OpenAI Codex (`~/.codex/config.toml` or `.codex/config.toml`)
+
+```toml
+[mcp_servers.anet-vas-smb-mcp]
+command = "anet-vas-smb-mcp"
+args = ["start"]
+```
+
+Codex loads the move skill from `.agents/skills/anet-to-vas-smb-move/`. `AGENTS.md` tells Codex to connect this server and load that skill.
+
+### Grok (`~/.grok/config.toml` or `.grok/config.toml`)
+
+```toml
+[mcp_servers.anet-vas-smb-mcp]
+command = "anet-vas-smb-mcp"
+args = ["start"]
+```
+
+Or: `grok mcp add anet-vas-smb-mcp -- anet-vas-smb-mcp start`. Grok loads the move skill from `.agents/skills/anet-to-vas-smb-move/`.
+
+### GitHub Copilot in Visual Studio Code
+
+Current VS Code Copilot reads `%USERPROFILE%\.copilot\mcp-config.json` or a workspace-root `.mcp.json`. Both use a top-level `mcpServers` object. Point `command` at the installed `anet-vas-smb-mcp` command, or at the checkout venv Python with `-m anet_vas_smb_mcp.server start`. Copilot also loads the move skill from `.github/skills/anet-to-vas-smb-move/` and `.agents/skills/anet-to-vas-smb-move/`. Do not commit a config that holds secrets.
 
 ## Options
 

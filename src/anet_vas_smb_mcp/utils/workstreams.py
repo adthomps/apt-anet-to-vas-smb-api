@@ -371,10 +371,13 @@ def workstream_ids(
 # --------------------------------------------------------------------------- rendering
 
 
-def _endpoint_lines(ws_id: str) -> list[str]:
+def _endpoint_lines(ws_id: str, dest: str = "") -> list[str]:
     catalog = {row.get("id"): row for row in load_catalog_endpoints().get("endpoints") or []}
     lines: list[str] = []
-    for endpoint_id in ENDPOINT_IDS.get(ws_id, ()):
+    endpoint_ids = ENDPOINT_IDS.get(ws_id, ())
+    if dest == "flex" and ws_id == "checkout":
+        endpoint_ids = ("microform_session", "payment_token")
+    for endpoint_id in endpoint_ids:
         row = catalog.get(endpoint_id)
         if not row:
             continue
@@ -507,6 +510,7 @@ def workstream_sections(
     workstreams: list[dict[str, Any]],
     questions: list[dict[str, Any]],
     facts: dict[str, Any] | None = None,
+    dest: str = "",
 ) -> list[str]:
     """Markdown for the plan's workstream sections."""
     facts = facts or {}
@@ -520,11 +524,21 @@ def workstream_sections(
     )
     for index, row in enumerate(workstreams, start=1):
         ws_id = row["id"]
-        lines.extend(["", f"### {index}. {row['title']} (`{ws_id}`)", ""])
+        title = row["title"]
+        if dest == "flex" and ws_id == "checkout":
+            title = "Checkout to Flex"
+        lines.extend(["", f"### {index}. {title} (`{ws_id}`)", ""])
         for note in row.get("notes") or []:
             lines.append(f"- Note: {note}")
         lines.append("- What changes:")
-        for change in CHANGES.get(ws_id, []):
+        changes = CHANGES.get(ws_id, [])
+        if dest == "flex" and ws_id == "checkout":
+            changes = [
+                "Add a server route that creates the Flex session (`POST /microform/v2/sessions`).",
+                "Change the page so it stops the Authorize.Net form post or Accept.js tokenizing and mounts Flex Microform fields.",
+                "Add return, receipt, and cancel routes. Confirm the payment on the server by its VAS id, not by the browser return.",
+            ]
+        for change in changes:
             lines.append(f"  - {change}")
         if ws_id == "plugin_swap" and plugin_reads_gateway_name(row):
             lines.append(
@@ -535,10 +549,12 @@ def workstream_sections(
             lines.append("  - No code questions and no `check_replacement` gate: the swap is configuration.")
         found_at = format_locations(row.get("locations") or [])
         lines.append(f"- Found in: {found_at}" if found_at else "- Found in: (no line-level signal in the excerpts)")
-        endpoints = _endpoint_lines(ws_id)
+        endpoints = _endpoint_lines(ws_id, dest=dest)
         if endpoints:
             lines.append("- VAS endpoints: " + ", ".join(endpoints))
         flow = FLOWS.get(ws_id)
+        if dest == "flex" and ws_id == "checkout":
+            flow = "flex_token_payment"
         if flow and _flow_title(flow):
             lines.append(f"- Flow: `get_integration_flow` with `{flow}` ({_flow_title(flow)})")
             for step in _flow_steps(flow):

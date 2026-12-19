@@ -65,6 +65,77 @@ def uc_cannot_reason(facts: dict[str, Any] | None = None, blob: str = "") -> str
     return ""
 
 
+def rewrite_flex_text(text: str) -> str:
+    """Keep Flex as the capture path. Leave Unified Checkout cannot-reason wording."""
+    value = str(text or "")
+    value = value.replace("Unified Checkout cannot", "\x00UC_CANNOT\x00")
+    value = value.replace("unified checkout cannot", "\x00uc_cannot\x00")
+    value = value.replace("Unified Checkout", "Flex")
+    value = value.replace("unified_checkout", "flex")
+    value = value.replace("/uc/v1/sessions", "/microform/v2/sessions")
+    value = value.replace("VAS.UnifiedCheckout", "Flex Microform")
+    value = value.replace("clientLibraryIntegrity", "Flex field integrity")
+    value = value.replace("clientLibrary", "Flex Microform")
+    value = value.replace("\x00UC_CANNOT\x00", "Unified Checkout cannot")
+    value = value.replace("\x00uc_cannot\x00", "unified checkout cannot")
+    return value
+
+
+def files_lock(files: str = "", answers: str = "") -> dict[str, Any] | str:
+    """Walk product and locked destination from excerpts and answers.
+
+    Claims stay user claims. Empty files return unidentified with no destination.
+    """
+    result: dict[str, Any] = {
+        "product": "unidentified",
+        "code_product": "unidentified",
+        "dest": "",
+        "facts": {},
+        "answers": {},
+        "flex": False,
+    }
+    from anet_vas_smb_mcp.tools.inventory_tools import (
+        _collect_facts,
+        _detect_product,
+        _parse_answers,
+        _parse_files,
+    )
+    from anet_vas_smb_mcp.utils.questionnaire import walk_product
+
+    answer_map = _parse_answers(answers) if str(answers or "").strip() else {}
+    if isinstance(answer_map, str):
+        return answer_map
+    result["answers"] = answer_map
+    if not str(files or "").strip():
+        walk = walk_product("unidentified", answer_map)
+        result["product"] = walk
+        result["dest"] = destination_id(walk, {}, answers=answer_map)
+        result["flex"] = result["dest"] == FLEX_ID
+        return result
+    parsed = _parse_files(files)
+    if isinstance(parsed, str):
+        return parsed
+    usable = [item for item in parsed if not item.get("refused")]
+    if not usable:
+        return result
+    facts = _collect_facts(usable)
+    code_product, _evidence, _missing = _detect_product(facts, "")
+    facts["code_product"] = code_product
+    walk = walk_product(code_product, answer_map)
+    dest_product = walk if walk != "unidentified" else code_product
+    dest = destination_id(dest_product, facts, answers=answer_map)
+    result.update(
+        {
+            "product": dest_product,
+            "code_product": code_product,
+            "dest": dest,
+            "facts": facts,
+            "flex": dest == FLEX_ID,
+        }
+    )
+    return result
+
+
 def destination_id(
     product: str,
     facts: dict[str, Any] | None = None,

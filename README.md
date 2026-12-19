@@ -16,7 +16,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `write_discovery_report` | Discovery report for one audience: `merchant_developer`, `isv_developer`, `sales_engineer`, `merchant_owner`, or `support` (everyday names such as "Sales Engineer", "owner", "dev", "ISV", "support agent" also work). Developers get `ANET_DISCOVERY.md` content with file evidence and open questions; `merchant_owner` gets a plain-language summary with a to-do list and rough timeline; `sales_engineer` gets a scoping sheet (effort per workstream, phases, risk register, business questions, entitlement checks). Pass `hint` ("Virtual Terminal", "Invoicing") for a merchant with little or no code |
 | `suggest_enhancements` | Optional VAS SMB features the merchant does not use on Authorize.Net today, with rough effort and what each improves |
 | `draft_move_plan` (old name `draft_migration_plan`, kept for one release) | Full move plan from inventory findings and user answers: one section per workstream found in the code (checkout, server charge, CIM to TMS, ARB to Subscriptions, webhooks, reporting, Authorize.Net refund-only path, plugin swap), each with files and lines, catalog endpoints, its own open questions, and Sandbox checks; questions grouped "needed to start" and "needed before go-live" |
-| `propose_file_writes` | Opt-in / dry-run file proposals after required answers. Default dry-run. Never auto-writes the merchant tree. Refuses secret, git hook, and CI paths, card numbers, literal keys, and HTTP Signature code. Replacing an existing file needs `answers.overwrite=yes`; the dry run shows a diff |
+| `propose_file_writes` | Opt-in / dry-run file proposals after required answers. Default dry-run. Never auto-writes the merchant tree. Refuses secret, git hook, and CI paths, card numbers, literal keys, and leftover request-signature code. Replacing an existing file needs `answers.overwrite=yes`; the dry run shows a diff |
 | `check_replacement` | Compare replacement excerpts with the inventoried destination, inventory findings, and the answers. CIM/ARB acknowledgment required before pass when those companions were detected |
 | `get_compile_test_commands` | Language-aware compile/test commands and expected outcomes only. Does not run them or send a payment |
 | `get_integration_overview` | Platform briefing + workflow |
@@ -41,9 +41,9 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `check_credential_status` | Optional env presence helper (no network) |
 | `verify_sandbox_credentials` | Opt-in Sandbox credential check. With `confirm="yes"` only, sends one signed, read-only `GET /reporting/v3/report-definitions` to `https://apitest.visaacceptance.com` using shared-secret JWT keys from env vars, and reports pass/fail with the reason (wrong kid/iss/secret, clock skew, product not enabled, network). Production and host overrides are refused. Never sends a payment, never prints secrets. `ping_environment` is an alias |
 
-Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `write_discovery_report` → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_catalog_endpoint` → `get_api_sample` → ask open questions and offer `suggest_enhancements` → `draft_move_plan` (or `draft_migration_plan`) → `get_code_template` → `suggest_code_changes` → optional dry-run `propose_file_writes` → `check_replacement` → `get_compile_test_commands`. `get_move_checklist` (or `get_migration_checklist`) is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
+Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `write_discovery_report` → ask open questions → `draft_move_plan` (or `draft_migration_plan`) → lookup tools the destination needs (`map_anet_concept`, `get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, `get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`) → `get_code_template` → `suggest_code_changes` → optional dry-run `propose_file_writes` → `check_replacement` → `get_compile_test_commands`. `get_move_checklist` (or `get_migration_checklist`) is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
 
-Load the router skill at `skills/anet-to-vas-smb-move/SKILL.md`. After inventory names the product, open the matching file under `skills/anet-to-vas-smb-move/references/`. A client that only has the MCP connection can read the same text from resources `skill://anet-to-vas-smb-move` and one resource per destination reference. Catalog facts stay in the tools. An installed package (pipx, uvx, pip) serves the same skill text from a copy bundled into the wheel.
+Load the router skill at `skills/anet-to-vas-smb-move/SKILL.md`, or from `.agents/skills/anet-to-vas-smb-move/`, `.claude/skills/anet-to-vas-smb-move/`, or `.github/skills/anet-to-vas-smb-move/`. After inventory names the product, open the matching reference. A client that only has the MCP connection can read the same text from resources `skill://anet-to-vas-smb-move` and one resource per destination reference. Catalog facts stay in the tools. An installed package (pipx, uvx, pip) serves the same skill text from a copy bundled into the wheel.
 
 ### The move: VAS SMB package, plugins, and cutover notices
 
@@ -53,7 +53,7 @@ This guide treats the work as a **move** from Authorize.Net to VAS SMB, which ru
 - **Platform plugins.** When the scan shows Adobe Commerce, OpenCart, PrestaShop, Shopify, WooCommerce, or NetSuite with an Authorize.Net module, the move is a plugin swap to the listed VAS SMB replacement. QuickBooks and Sage replacements are coming soon.
 - **Stored cards.** Code and system changes for TMS and Subscriptions are in scope. Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer.
 - **Refunds after cutover.** Payments taken on Authorize.Net are still refunded or voided there. `check_replacement` accepts a refund/void-only Authorize.Net path when `anet_legacy_refund_path` is answered yes, and still flags any new Authorize.Net charge.
-- **Enhancements.** Every inventory and discovery report ends with optional VAS SMB features to adopt now or later.
+- **Enhancements.** Optional VAS SMB features wait until the core move is mapped and a destination is locked.
 
 ### Subagents
 
@@ -155,7 +155,7 @@ JWT only. Three forms stay available. No one form is the default. Ask when the c
 
 Create Sandbox keys on `https://cte.acceptance.visa.com/`. Create Production keys on `https://acceptance.visa.com/`. Call `get_auth_guidance` with the answered form. REST Client SDK install and config help is returned only after `rest_sdk` is answered.
 
-HTTP Signature is out of this guide. Finish the JWT and MLE update by March 2027. Treat Optional request and response MLE as required.
+This guide uses JWT only. Finish the JWT and MLE update by March 2027. Treat Optional request and response MLE as required.
 
 ## Layout
 

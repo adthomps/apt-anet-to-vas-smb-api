@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 AUTH_PARAGRAPH = (
-    "This guide uses JWT only. HTTP Signature is out of this guide. "
+    "This guide uses JWT only. "
     "shared_secret is accepted as a JWT form. "
     "The three JWT forms stay available: P12 certificate, shared secret key pair, and REST Client SDK."
 )
@@ -50,7 +50,9 @@ def auth_paragraph_stale(text: str) -> bool:
     blob = " ".join(str(text or "").split()).lower()
     if not blob:
         return True
-    if "jwt only" not in blob or "http signature is out" not in blob:
+    if "jwt only" not in blob:
+        return True
+    if "http signature is fine" in blob or "use http signature" in blob:
         return True
     if "shared_secret" not in blob:
         return True
@@ -99,7 +101,7 @@ def start_refusal(
             [
                 "- Auth paragraph is stale.",
                 f"- Quoted auth paragraph: {auth or '(missing)'}",
-                "- The current paragraph says JWT only, HTTP Signature is out, "
+                "- The current paragraph says JWT only, "
                 "`shared_secret` is a JWT form, and the three forms stay available.",
                 "- Stop and reload `anet-vas-smb-mcp`. Do not continue into a replacement.",
                 "",
@@ -109,7 +111,7 @@ def start_refusal(
         lines.append("- Missing gather-to-check tools: " + ", ".join(f"`{name}`" for name in missing))
         lines.append("- A missing tool is not filled from memory, web search, or another demo.")
         lines.append("")
-    lines.append("Official pages may be cited. Web search and other-demo HTTP Signature are not fallbacks.")
+    lines.append("Official pages may be cited. Web search and another demo's auth method are not fallbacks.")
     return "\n".join(lines)
 
 
@@ -120,7 +122,7 @@ def identity_gate_lines(auth: str = AUTH_PARAGRAPH) -> list[str]:
     lines = [
         "- Connect one current `anet-vas-smb-mcp` server before gather.",
         "- This connected MCP owns destination, JWT claims, MLE, hosts, and open questions.",
-        "- Official pages may be cited. Web search and other-demo HTTP Signature are not fallbacks.",
+        "- Official pages may be cited. Web search and another demo's auth method are not fallbacks.",
         "- Do not use an older demo's auth method as a template.",
         "- If two tool results disagree, stop and show both. Do not ask the user to resolve a lock.",
         "- Do not continue to catalog, sample, or plan until inventory is internally consistent.",

@@ -1,6 +1,6 @@
 # AIM → custom REST Sandbox spot-check
 
-Guidance walkthrough for a Sandbox check of the locked AIM path. The example directory name still includes `cas` because the script path is unchanged. Call the environment Sandbox.
+Guidance walkthrough for a Sandbox check of the locked AIM path. This folder is a test fixture for AIM → Direct custom API REST. The example directory name still includes `cas` because the script path is unchanged. Call the environment Sandbox. Inventory of this folder names product `AIM` and destination `rest_api`.
 
 - Locked mapping: **AIM, ANET API (XML/JSON/SOAP) → Direct custom API REST**
 - Environment: **VAS Sandbox only**
@@ -55,7 +55,7 @@ JWT request headers:
 - `host`: `apitest.visaacceptance.com`
 - `authorization`: `Bearer <JWS_FROM_P12>`
 
-Do not send `signature`, `digest`, `v-c-date`, or `v-c-merchant-id` as HTTP headers.
+JWT requests send `Authorization: Bearer`. Do not send `signature`, `digest`, `v-c-date`, or `v-c-merchant-id` as HTTP headers.
 
 JWT claims include:
 
