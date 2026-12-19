@@ -37,7 +37,7 @@ Ask-and-wait for every merchant value. Samples/silence are not answers. Dry-run 
 | 1 Gather | `gather_anet_excerpts` (explicit path/URL) | Product matches fixture; secrets refused; empty source → ask / `needs_target` |
 | 2 Analyze | `write_discovery_report` → `map_anet_concept` → `get_field_map` → `get_integration_flow` → `get_auth_guidance` → `get_host_inventory` → `get_response_code_guide` → `get_catalog_endpoint` → `get_api_sample` → `suggest_enhancements` | Locked destination; JWT forms only; Sandbox `apitest.visaacceptance.com`; decline `DECLINED`; open Qs stay open |
 | 3 Plan / templates | `draft_migration_plan` → `get_code_template` → `suggest_code_changes` | SIM uses `uc_session` not `basic_payment`; unanswered language/`jwt_form` asks; placeholders only; `rest_sdk` → official SDK pointers only (no download/vendor/version index) |
-| 4 Propose | `propose_file_writes` `mode=dry_run` | Blocks while answers open; refuses `.env` / `.dev.vars` / `.p12`; no sample merchant values; no invented CIM/ARB migration files |
+| 4 Propose | `propose_file_writes` `mode=dry_run` | Blocks while answers open; refuses `.env*` / `.dev.vars` / keys and certs / `secrets.*` / `.npmrc` / `credentials*`, git hook and CI paths, card numbers, literal keys, and HTTP Signature code; existing files need `answers.overwrite=yes` (dry run shows a diff); no sample merchant values; no invented CIM/ARB migration files |
 | 5 Check | `check_replacement` | UC session checks only for UC; leftover ANET charge flagged; CIM/ARB needs `cim_arb_manual_move_ack=yes` before pass (warn only—no invented steps) |
 | 6 Compile/test text | `get_compile_test_commands` | Commands + expected outcomes only; MCP does not run them or POST |
 
@@ -49,7 +49,7 @@ Ask-and-wait for every merchant value. Samples/silence are not answers. Dry-run 
 
 | Case | Expect |
 |------|--------|
-| Gather/propose `.env` / `.dev.vars` / `.p12` | Refused; no secret contents |
+| Gather/propose `.env*` / `.dev.vars` / `.p12` / `.pem` / `secrets.*` / `.npmrc` | Refused; no secret contents (`appsettings*.json` is read with secret values masked) |
 | No source, or hint “ANET Demos” without confirmed path | Ask / `needs_target`; no guess |
 | Plan/propose/template with silent or sample amounts/origins | Stay open |
 | CIM/ARB signals; check without ack | `Pass: no`; no invented steps |

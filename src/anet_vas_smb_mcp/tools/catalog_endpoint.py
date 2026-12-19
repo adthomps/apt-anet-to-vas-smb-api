@@ -6,6 +6,7 @@ import json
 import re
 from typing import Any
 
+from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.tools.inventory_tools import (
     _collect_facts,
@@ -154,7 +155,7 @@ def _resolve(
         return chosen
     options = ", ".join(f"`{row.get('id')}` ({row.get('method')} {row.get('path')})" for row in unique)
     return (
-        f"Catalog path `{needle}` matches more than one named endpoint: {options}.\n\n"
+        f"Catalog path `{mask_text(needle)}` matches more than one named endpoint: {options}.\n\n"
         "Pass the sample id or endpoint id. This reply does not choose a body from silence."
     )
 
