@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Smoke-test blueprint/guidance tools on this checkout (no network / no secrets)."""
+"""Smoke-test blueprint/guidance tools on this checkout (no network / no secrets).
+
+The opt-in Sandbox check is exercised on its refusal paths only, with the network seam
+patched to fail, so the smoke never opens a connection.
+"""
 
 from __future__ import annotations
 
@@ -1180,6 +1184,35 @@ def main() -> int:
         and "March 1, 2027" in auth
         and "encryptedRequest" in auth,
         enhancements[:160],
+    )
+
+    # Opt-in Sandbox check: refusal paths only. The network seam raises if touched,
+    # so this smoke stays offline. The real network call needs confirm="yes".
+    from anet_vas_smb_mcp.services import sandbox_check
+    from anet_vas_smb_mcp.tools.live_api_tools import LiveApiToolHandler
+
+    def _no_network(*_a, **_k):
+        raise AssertionError("smoke must not call the network")
+
+    original_open = sandbox_check.urlopen
+    sandbox_check.urlopen = _no_network
+    try:
+        live = LiveApiToolHandler()
+        unconfirmed = live.verify_sandbox_credentials()
+        prod = live.verify_sandbox_credentials(confirm="yes", environment="production")
+        alias = live.ping_environment()
+    finally:
+        sandbox_check.urlopen = original_open
+    check(
+        "verify_sandbox_credentials_opt_in",
+        "verify_sandbox_credentials" in tool_names
+        and "ping_environment" in tool_names
+        and "REFUSED (no network call made)" in unconfirmed
+        and "REFUSED (no network call made)" in prod
+        and "REFUSED (no network call made)" in alias
+        and "/reporting/v3/report-definitions" in unconfirmed
+        and "not implemented in 0.1.0" not in alias,
+        unconfirmed.splitlines()[0] if unconfirmed else "",
     )
 
     failed = [r for r in results if not r["ok"]]

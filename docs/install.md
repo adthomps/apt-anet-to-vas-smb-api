@@ -64,6 +64,10 @@ Claude Code also picks up the subagents in `.claude/agents/` when you work insid
 - `--data-dir PATH`: where logs go (default `~/.anet_vas_smb_mcp/`).
 - `--enable-logging`: write a log file. Logs never go to stdout.
 
+## Network use
+
+Every tool works offline except one. `verify_sandbox_credentials` (alias `ping_environment`) makes a network call only when you ask and pass `confirm="yes"`. It sends one signed, read-only `GET /reporting/v3/report-definitions` to the Sandbox host `https://apitest.visaacceptance.com`, signed with the shared-secret JWT keys in `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, and `VAS_SMB_SECRET_KEY`. It refuses Production and any other host (including a non-Sandbox `VAS_SMB_RUN_ENVIRONMENT`), never sends a payment, and never prints secret values. The P12 and REST Client SDK forms are not supported in this check yet. A 403 usually means the Reporting product is not enabled on the Sandbox account; the keys likely work.
+
 ## Scanning a folder or repo
 
 Ask the assistant to scan a folder or GitHub repository for the Authorize.Net integration. If you don't name one, the server asks: it offers the folder open in your editor, shows a short form, or has the assistant ask you. It never guesses.
