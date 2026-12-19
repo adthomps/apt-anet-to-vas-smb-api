@@ -1026,10 +1026,25 @@ def _parse_answers(answers: str) -> dict[str, Any] | str:
     return {str(key): data[key] for key in data}
 
 
+_NOTE_SUFFIXES = (".md", ".markdown", ".txt")
+
+
+def _jwt_form_blob(items: list[dict[str, Any]]) -> str:
+    """JWT form comes from payment or config code. Notes and runbooks are not a merchant answer."""
+    parts: list[str] = []
+    for item in items:
+        path = str(item.get("path") or "").replace("\\", "/").lower()
+        if path.endswith(_NOTE_SUFFIXES):
+            continue
+        parts.append(str(item.get("excerpt") or ""))
+    return "\n".join(parts)
+
+
 def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     blob = "\n".join(str(item.get("excerpt") or "") for item in items)
     paths = [str(item.get("path") or "") for item in items]
-    fields_present = [name for name, pattern in FIELD_PATTERNS.items() if re.search(pattern, blob)]
+    signal_blob = _detection_blob(blob)
+    fields_present = [name for name, pattern in FIELD_PATTERNS.items() if re.search(pattern, signal_blob)]
     watched_absent = [
         "x_currency_code",
         "x_description",
@@ -1177,8 +1192,8 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "hosts": hosts,
         "language": language,
         "environment": environment,
-        "jwt_form": detect_jwt_form(blob),
-        "card_inputs": bool(re.search(r"\bx_card_num\b|name=[\"']card", blob, re.I)),
+        "jwt_form": detect_jwt_form(_jwt_form_blob(items)),
+        "card_inputs": bool(re.search(r"\bx_card_num\b|name=[\"']card", signal_blob, re.I)),
         "scan_complete": bool(page and server and payment and not notes_only),
         "truncated": any(item.get("truncated") for item in items),
         "redacted": any(item.get("redacted") for item in items),
@@ -1289,8 +1304,18 @@ def _companion_next_calls(companions: list[dict[str, Any]]) -> list[str]:
     return calls
 
 
+_ABSENCE_ASSERTION = re.compile(
+    r"""(?i)(?:includes|contains)\(\s*['"][^'"]+['"]\s*\)\s*,\s*false"""
+)
+
+
+def _detection_blob(blob: str) -> str:
+    """Remove a test assertion that a payment field is absent. Keep the rest of the line."""
+    return _ABSENCE_ASSERTION.sub(" ", str(blob or ""))
+
+
 def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], list[str]]:
-    blob = str(facts.get("blob") or "")
+    blob = _detection_blob(str(facts.get("blob") or ""))
     fields = set(facts.get("fields_present") or [])
     evidence: list[str] = []
     missing: list[str] = []
@@ -1310,6 +1335,7 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     sim = all(sim_bits.values())
     dpm = bool(facts.get("card_inputs"))
     accept_js = bool(re.search(r"Accept\.js|opaqueData", blob))
+    browser_dpm = bool(re.search(r"""name\s*=\s*['"]x_card_num['"]""", blob, re.I))
     if dpm:
         evidence.append("DPM signal present: card fields on the merchant page")
     accept_hosted = bool(re.search(r"accept\.authorize\.net/payment/payment|test\.authorize\.net/payment/payment|Accept Hosted", blob, re.I))
@@ -1322,28 +1348,32 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
         )
     )
     simple = bool(re.search(r"buy now|simple checkout|payment button|\bQR\b", blob, re.I))
-    invoicing = bool(re.search(r"\binvoice", blob, re.I))
-    silent = bool(re.search(r"silent post|x_silent_post", blob, re.I))
+    invoicing = bool(
+        re.search(r"createInvoice|sendInvoice|invoiceNumber|/invoicing/", blob, re.I)
+    )
+    silent = _has_silent_post(blob.lower())
     relay = "x_relay_url" in fields
-    if sim and dpm:
-        evidence.append("SIM and DPM signals are both present. Card-field evidence decides DPM.")
-        return "DPM", evidence, missing
     if dpm and accept_js and not sim and "x_fp_hash" not in fields:
         evidence.append("Accept.js signal present: card fields feed Accept.dispatchData, not a DPM post")
         return "Accept.js", evidence, []
-    if dpm and not sim:
-        return "DPM", evidence, []
-    if sim:
-        return "SIM", evidence, []
     if accept_hosted:
         evidence.append("Accept Hosted signal present")
         return "Accept Hosted", evidence, []
     if accept_js:
         evidence.append("Accept.js signal present")
         return "Accept.js", evidence, []
-    if aim:
+    # A merchant page can collect a card and still post the charge from the server.
+    # Browser name=x_card_num is the DPM post. Server x_tran_key or createTransactionRequest is AIM.
+    if aim and not browser_dpm:
         evidence.append("AIM signal present: createTransactionRequest, x_tran_key, SOAP endpoint, or an Authorize.Net SDK import")
         return "AIM", evidence, []
+    if sim and dpm:
+        evidence.append("SIM and DPM signals are both present. Card-field evidence decides DPM.")
+        return "DPM", evidence, missing
+    if dpm and not sim:
+        return "DPM", evidence, []
+    if sim:
+        return "SIM", evidence, []
     if simple:
         evidence.append("Simple Checkout signal present")
         return "Simple Checkout", evidence, []

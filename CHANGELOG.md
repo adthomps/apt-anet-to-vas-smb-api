@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Inventory no longer treats a test assertion that a field is absent as DPM or AIM evidence. A merchant page that collects a card and a server that posts `x_tran_key` or `createTransactionRequest` classifies as AIM, not DPM. Browser `name=x_card_num` stays DPM. The word invoice, or the product name Invoicing in an expectations file, is not enough to classify Invoicing. Silent Post detection uses `x_silent_post` or `silent_post_url`, not the product name in an expectations file. A JWT form named only in a runbook or notes file is not treated as shown. Present fields ignore that same absence assertion, and stripping removes only the assertion so a real signal on the same line still counts. Green harness is not laptop or human Sandbox proof.
 - 0.7.0 packaging: the wheel now bundles the skill (`anet_vas_smb_mcp/bundled_skills/`) next to the catalogs, so `pipx`, `uvx`, and `pip` installs serve the same skill resources without a checkout. A checkout still wins when present. The repo-level `skills/` folder stays the single source; `setup.py` copies it at build time.
 - Dropped the unused `requests` dependency. `mcp` minimum is now 1.10 (needed for elicitation). SPDX license metadata and project URLs.
 - `docs/install.md`: pipx/uvx installs from GitHub or PyPI, Cursor, Claude Desktop, and Claude Code configs, subagent and skill install, and the release steps.

@@ -1,23 +1,24 @@
 {
   "id": "aim-cas-spot-check",
-  "description": "In-repo AIM Sandbox spot-check folder. Full-folder gather mixes retired AIM name-value fields with VAS REST placeholders; card fields on the retired AIM shape currently classify as DPM.",
+  "description": "In-repo AIM Sandbox spot-check folder. Retired AIM name-value fields classify as AIM and move to direct REST.",
   "source": {
     "kind": "local_path",
     "path": "examples/aim-cas-spot-check"
   },
   "stages": ["gather", "inventory"],
   "expect": {
-    "product": "DPM",
+    "product": "AIM",
     "companions_exclude": ["CIM", "ARB"],
-    "destination_substrings": ["Unified Checkout"],
+    "destination_substrings": ["REST API"],
     "must_contain": [
-      "Detected product: `DPM`",
+      "Detected product: `AIM`",
+      "`AIM` moves to REST API",
       "No folder named ANET Demos is assumed",
       "Demo material stays outside the catalog"
     ],
-    "must_not_contain": ["<VAS_SMB_SECRET_KEY>", "BEGIN PRIVATE"],
+    "must_not_contain": ["<VAS_SMB_SECRET_KEY>", "BEGIN PRIVATE", "Detected product: `DPM`"],
     "secret_refuse": false,
     "cim_arb_ack_required": false,
-    "wrong_routing_notes": "README labels the walkthrough AIM→custom REST, but inventory follows code signals. For pure AIM SDK detection use aim-python-sdk.json / tests/fixtures/aim_python_sdk. Do not invent merchant values from 10.00 sample amounts."
+    "wrong_routing_notes": "Server-side AIM card fields are not a DPM browser post. Do not invent merchant values from sample amounts."
   }
 }
