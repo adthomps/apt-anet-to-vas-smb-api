@@ -45,7 +45,9 @@ from anet_vas_smb_mcp.utils.ready_answers import (
     ready_lines,
 )
 from anet_vas_smb_mcp.utils.scan import (
+    base_name,
     code_blob as scan_code_blob,
+    code_items,
     detect_environment,
     detect_languages,
     detect_secret_stores,
@@ -195,6 +197,29 @@ PARTNER_SIGNALS = (
     r"solution\.id\b",
     r"\bsetSolution\b",
     r"<solution>\s*<id>",
+)
+# Scoring and expectation files name products that must be absent. They are not merchant code.
+_EXPECTATION_FILE_NAMES = {
+    "expected-findings.json",
+    "expect.json",
+    "expected.json",
+    "expectations.json",
+}
+_NOT_PRESENT_KEY = re.compile(r"""['"]not_present['"]\s*:""", re.I)
+_NEGATION_BEFORE = re.compile(
+    r"(?:"
+    r"\bno\b|\bnot\b|\bwithout\b|\bnever\b|\babsent\b|"
+    r"not[_ ]present|not[_ ]shown|"
+    r"does\s+not\s+(?:show|have|include|use)|"
+    r"do\s+not\s+(?:add|treat|count)"
+    r")"
+    r"(?:\s+(?:an?|the))?"
+    r"[\s\"':=\-]*$",
+    re.I,
+)
+_NEGATION_AFTER = re.compile(
+    r"^(?:\s+\w+){0,4}[\s\"']*(?:is\s+|are\s+)?(?:not\s+present|not\s+shown|absent|missing)\b",
+    re.I,
 )
 
 SECRET_STORE_SIGNALS = (
@@ -1497,7 +1522,7 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "truncated": any(item.get("truncated") for item in items),
         "redacted": any(item.get("redacted") for item in items),
         "values": values,
-        "partner_shown": _detect_partner(code_text),
+        "partner_shown": _detect_partner(items),
         "secret_stores": detect_secret_stores(facts_text, paths),
         "multi_tenant": tenancy["multi_tenant"],
         "multi_tenant_locations": tenancy["locations"],
@@ -2437,8 +2462,54 @@ def _origin_error(origin: str) -> str:
 
 
 
-def _detect_partner(blob: str) -> bool:
-    return any(re.search(pattern, blob, re.I) for pattern in PARTNER_SIGNALS)
+def _is_expectation_path(path: str) -> bool:
+    """True for scoring or expectation files, which are not merchant partner evidence."""
+    name = base_name(path).lower()
+    if name in _EXPECTATION_FILE_NAMES:
+        return True
+    return name.endswith(".expect.json") or name.endswith("-expect.json")
+
+
+def _inside_not_present_list(text: str, start: int) -> bool:
+    """True when ``start`` sits inside a JSON ``not_present`` array."""
+    before = text[:start]
+    key = None
+    for match in _NOT_PRESENT_KEY.finditer(before):
+        key = match
+    if key is None:
+        return False
+    between = before[key.end() :]
+    return between.rfind("[") > between.rfind("]")
+
+
+def _partner_match_negated(text: str, start: int, end: int) -> bool:
+    """True when the match is a negated mention, not a partner integration."""
+    if _inside_not_present_list(text, start):
+        return True
+    prefix = text[max(0, start - 48) : start]
+    if _NEGATION_BEFORE.search(prefix):
+        return True
+    suffix = text[end : min(len(text), end + 32)]
+    return bool(_NEGATION_AFTER.search(suffix))
+
+
+def _excerpt_shows_partner(text: str) -> bool:
+    for pattern in PARTNER_SIGNALS:
+        for match in re.finditer(pattern, text, re.I):
+            if not _partner_match_negated(text, match.start(), match.end()):
+                return True
+    return False
+
+
+def _detect_partner(items: list[dict[str, Any]]) -> bool:
+    """Partner signals come from merchant code and config. Docs, scoring files, and negated mentions do not count."""
+    for item in code_items(items):
+        path = str(item.get("path") or "")
+        if _is_expectation_path(path):
+            continue
+        if _excerpt_shows_partner(str(item.get("excerpt") or "")):
+            return True
+    return False
 
 
 def _detect_secret_stores(blob: str) -> list[str]:
