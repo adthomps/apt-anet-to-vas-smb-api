@@ -1,6 +1,6 @@
 # Wire `anet-vas-smb-mcp` in Cursor (Windows / Surface)
 
-Full run-and-test steps: [`docs/run-and-test.md`](run-and-test.md).
+Full run-and-test steps: [`docs/run-and-test.md`](run-and-test.md). Claude and GitHub Copilot steps: [`docs/client-test-windows.md`](client-test-windows.md).
 
 Search for **MCP**, not `mpc`.
 

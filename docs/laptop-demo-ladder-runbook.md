@@ -6,7 +6,7 @@ Grounded in: `docs/mcp-demo-stress-test-approach.md`, `docs/anet-demo-setup-and-
 
 ## Preconditions (every session)
 
-- [ ] `git pull origin main` in guidance checkout; editable reinstall (`pip install -e .`); reload `anet-vas-smb-mcp` (one server On). See `docs/run-and-test.md`.
+- [ ] `git pull origin main` in guidance checkout; editable reinstall (`pip install -e .`); reload `anet-vas-smb-mcp` (one server On). Cursor: `docs/run-and-test.md`. Claude Desktop, Claude Code, or GitHub Copilot in VS Code: `docs/client-test-windows.md`.
 - [ ] Call `get_guidance_identity`: JWT only (P12 / shared secret / REST Client SDK); HTTP Signature out; SMB portals; locked VAS hosts; Optional MLE treated as required ahead of March 2027.
 - [ ] `python -m unittest discover -s tests -v` and `scripts/smoke_mcp_tools.py` both green.
 - [ ] Load router skill `skills/anet-to-vas-smb-move` (or `skill://anet-to-vas-smb-move`). Skill owns tool order; unanswered asks win over silent defaults (#24).

@@ -59,6 +59,12 @@ claude mcp add anet-vas-smb-mcp -- anet-vas-smb-mcp start
 
 Claude Code also picks up the subagents in `.claude/agents/` when you work inside this repository. To use them in a merchant's repository, copy `.claude/agents/*.md` into that repository's `.claude/agents/` (or `~/.claude/agents/` for all projects). To load the skill as a Claude Code skill, copy `skills/anet-to-vas-smb-move/` into `~/.claude/skills/`.
 
+On this Windows laptop, Claude Desktop and Claude Code should start the checkout venv, not a bare `anet-vas-smb-mcp` command, until that command is on `PATH`. The quoted path and the smoke checks are in [`docs/client-test-windows.md`](client-test-windows.md).
+
+### GitHub Copilot in Visual Studio Code
+
+Current VS Code Copilot reads `%USERPROFILE%\.copilot\mcp-config.json` or a workspace-root `.mcp.json`. Both use a top-level `mcpServers` object. Point `command` at the checkout venv Python and pass `-m anet_vas_smb_mcp.server start`. Laptop steps, including the older `.vscode/mcp.json` shape if that is what the editor still shows, are in [`docs/client-test-windows.md`](client-test-windows.md). Do not commit a config that holds secrets.
+
 ## Options
 
 - `--data-dir PATH`: where logs go (default `~/.anet_vas_smb_mcp/`).
