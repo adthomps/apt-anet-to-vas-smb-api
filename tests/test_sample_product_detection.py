@@ -1,7 +1,7 @@
 """Product detection for published-sample shapes.
 
-Stdlib unittest. No network, no secrets. A green run is not laptop demo proof
-and not human Sandbox proof.
+Stdlib unittest. No network, no secrets. A green run is not sample-demo proof
+and not Sandbox proof.
 """
 
 from __future__ import annotations

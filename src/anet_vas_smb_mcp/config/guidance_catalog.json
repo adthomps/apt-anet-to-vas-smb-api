@@ -30,7 +30,7 @@
   ],
   "demo_material": {
     "in_catalog": false,
-    "rule": "The catalog holds Authorize.Net products and VAS methods. Demo setup, laptop paths, .dev.vars, demo secrets, and demo sample values stay in the separate demo material. The MCP may point at a demo folder the user supplies and may read excerpts from that folder. It does not embed the folder, its setup, or its sample values. No folder named ANET Demos is assumed."
+    "rule": "The catalog holds Authorize.Net products and VAS methods. Demo setup, sample-demo locations, .dev.vars, demo secrets, and demo sample values stay in the separate demo material. Sample demos live at https://github.com/adthomps/anet-demo-samples. In-repo examples/ folders are not that demo set. The MCP may point at a demo folder the user supplies and may read excerpts from that folder. It does not embed the folder, its setup, or its sample values. No folder named ANET Demos is assumed."
   },
   "companion_detection": {
     "source_url": "https://developer.authorize.net/api/reference/index.html",

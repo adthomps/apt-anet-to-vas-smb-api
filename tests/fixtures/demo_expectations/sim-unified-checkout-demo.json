@@ -1,6 +1,6 @@
 {
   "id": "sim-unified-checkout-demo",
-  "description": "In-repo SIM Worker demo → Unified Checkout (Flex only if UC impossible).",
+  "description": "In-repo SIM Worker CI fixture → Unified Checkout (Flex only if UC impossible). Not the sample-demo set.",
   "source": {
     "kind": "local_path",
     "path": "examples/sim-unified-checkout-demo",
