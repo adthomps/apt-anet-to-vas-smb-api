@@ -54,7 +54,7 @@ Before `get_code_template`, `suggest_code_changes`, `propose_file_writes`, or a 
 
 Use only what the code shows and what the user answered. A sample, a usual option, and silence are not answers. An unanswered choice stays open.
 
-When VAS needs a value or a capability the Authorize.Net app does not show, ask and wait. Carry what the current integration already has.
+When VAS needs a value or a capability the Authorize.Net app does not show, ask and wait. Carry what the current integration already has. Question copy matches the detected product. Do not re-ask a locked destination or a carried amount, currency, country, AVS, billing, email, CVV, or secret store. AVS and CVV stay on the locked checkout path.
 
 When the code and the answers do not show a partner or technology-partner integration, ask. Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists. OAuth stays out.
 
