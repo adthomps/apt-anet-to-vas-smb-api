@@ -55,8 +55,12 @@ from anet_vas_smb_mcp.utils.scan import (
     detect_secret_stores,
     doc_items,
     fact_blob as scan_fact_blob,
+    inside_not_present_list,
     is_doc_path,
+    is_expectation_path,
+    live_fact_blob,
     locate,
+    strip_absence_assertions,
 )
 from anet_vas_smb_mcp.utils.structured import maybe_append, summary_fields
 from anet_vas_smb_mcp.utils.triage import http_signature_answer_lines
@@ -209,14 +213,6 @@ PARTNER_SIGNALS = (
     r"\bsetSolution\b",
     r"<solution>\s*<id>",
 )
-# Scoring and expectation files name products that must be absent. They are not merchant code.
-_EXPECTATION_FILE_NAMES = {
-    "expected-findings.json",
-    "expect.json",
-    "expected.json",
-    "expectations.json",
-}
-_NOT_PRESENT_KEY = re.compile(r"""['"]not_present['"]\s*:""", re.I)
 _NEGATION_BEFORE = re.compile(
     r"(?:"
     r"\bno\b|\bnot\b|\bwithout\b|\bnever\b|\babsent\b|"
@@ -1549,7 +1545,7 @@ def _jwt_form_blob(items: list[dict[str, Any]]) -> str:
     parts: list[str] = []
     for item in items:
         path = str(item.get("path") or "").replace("\\", "/").lower()
-        if path.endswith(_NOTE_SUFFIXES):
+        if path.endswith(_NOTE_SUFFIXES) or is_expectation_path(path):
             continue
         parts.append(str(item.get("excerpt") or ""))
     return "\n".join(parts)
@@ -1643,8 +1639,9 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     )
     if locale_match:
         locale = locale_match.group(1).replace("-", "_")
+    url_facts = live_fact_blob(items)
     origin = ""
-    for host in re.findall(r"https://[A-Za-z0-9._:-]+", facts_text):
+    for host in re.findall(r"https://[A-Za-z0-9._:-]+", url_facts):
         host = host.rstrip(".-:")
         lowered_host = host.lower()
         if any(token in lowered_host for token in ("authorize.net", "visaacceptance.com", "cybersource.com")):
@@ -1656,16 +1653,20 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if status == "ok":
             origin = stored
             break
-    receipt_url = values.get("x_receipt_link_url", "")
-    cancel_url = values.get("x_cancel_url", "")
+    live_url_signal = _detection_blob(url_facts)
+    receipt_match = re.search(VALUE_PATTERNS["x_receipt_link_url"], live_url_signal)
+    cancel_match = re.search(VALUE_PATTERNS["x_cancel_url"], live_url_signal)
+    receipt_url = _carried_page_url(receipt_match.group(1) if receipt_match else "")
+    cancel_url = _carried_page_url(cancel_match.group(1) if cancel_match else "")
     if not receipt_url:
-        match = re.search(RETURN_URL_CONFIG, facts_text)
+        match = re.search(RETURN_URL_CONFIG, url_facts)
         if match:
-            receipt_url = match.group(1)
+            receipt_url = _carried_page_url(match.group(1))
     if not cancel_url:
-        match = re.search(CANCEL_URL_CONFIG, facts_text)
+        match = re.search(CANCEL_URL_CONFIG, url_facts)
         if match:
-            cancel_url = match.group(1)
+            cancel_url = _carried_page_url(match.group(1))
+    link_shape = _detect_link_shape(url_facts)
     payer_auth_shown = bool(
         re.search(
             r"\b(?:cardholderAuthentication|payerAuthentication|3-D Secure|3DS|payer_authentication|AuthorizenetCardinal)\b",
@@ -1774,6 +1775,7 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "origin": origin,
         "receipt_url": receipt_url,
         "cancel_url": cancel_url,
+        "link_shape": link_shape,
         "payer_auth_shown": payer_auth_shown,
         "saved_cards_shown": saved_cards_shown,
         "receipt_email_shown": receipt_email_shown,
@@ -1859,6 +1861,41 @@ _SALE_TYPE_SDK = (
     (re.compile(r"(?<![A-Za-z])auth_?capture_?transaction", re.I), "AUTH_CAPTURE"),
     (re.compile(r"(?<![A-Za-z])auth_?only_?transaction", re.I), "AUTH_ONLY"),
 )
+
+
+def _carried_page_url(value: str) -> str:
+    """Keep an https receipt or cancel URL only when it is a real page URL."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    status, stored = normalize_page_url(text)
+    return stored if status == "ok" else ""
+
+
+def _detect_link_shape(text: str) -> str:
+    """Button, link, or QR when live Simple Checkout code shows exactly one shape."""
+    blob = str(text or "")
+    qr = bool(re.search(r"\bqr(?:[\s-]?code)?\b|\bscan to pay\b|\bscan with a phone\b", blob, re.I))
+    button = bool(
+        re.search(
+            r"buy now|payment button|website button|name\s*=\s*[\"']PrePage[\"']",
+            blob,
+            re.I,
+        )
+    )
+    link = bool(
+        re.search(
+            r"payment link|<a\b[^>]{0,200}(?:CatalogPayment\.aspx|LinkId)",
+            blob,
+            re.I,
+        )
+    )
+    if qr and not button:
+        return "qr"
+    shown = [name for name, flag in (("button", button), ("link", link), ("qr", qr)) if flag]
+    if len(shown) == 1:
+        return shown[0]
+    return ""
 
 
 def _sdk_sale_type(blob: str) -> str:
@@ -1969,14 +2006,9 @@ def _companion_next_calls(companions: list[dict[str, Any]]) -> list[str]:
     return calls
 
 
-_ABSENCE_ASSERTION = re.compile(
-    r"""(?i)(?:includes|contains)\(\s*['"][^'"]+['"]\s*\)\s*,\s*false"""
-)
-
-
 def _detection_blob(blob: str) -> str:
     """Remove a test assertion that a payment field is absent. Keep the rest of the line."""
-    return _ABSENCE_ASSERTION.sub(" ", str(blob or ""))
+    return strip_absence_assertions(blob)
 
 
 _DISABLED_MODULE_LINE = re.compile(r"""(?im)^.*['"][A-Za-z0-9_\\/-]*authorize[A-Za-z0-9_\\/-]*['"]\s*(?:=>|:)\s*(?:0|false)\b.*$""")
@@ -2448,7 +2480,8 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
         if not facts.get("currency"):
             add("currency", "The source does not show a currency. What currency should the payment use?", True)
     elif product == "Simple Checkout":
-        add("link_shape", "The source does not show button, link, or QR. Which one should Pay by Link use?", True)
+        if not facts.get("link_shape"):
+            add("link_shape", "The source does not show button, link, or QR. Which one should Pay by Link use?", True)
         add("amount_mode", "Should Pay by Link keep a fixed amount, or let the payer set the amount?", True)
     elif product == "Invoicing":
         add("invoices", "Which open invoices and templates should be recreated?", True)
@@ -2901,34 +2934,12 @@ def _origin_error(origin: str) -> str:
 
 def _is_expectation_path(path: str) -> bool:
     """True for scoring or expectation files, which are not merchant partner evidence."""
-    name = base_name(path).lower()
-    if name in _EXPECTATION_FILE_NAMES:
-        return True
-    return name.endswith(".expect.json") or name.endswith("-expect.json")
+    return is_expectation_path(path)
 
 
 def _inside_not_present_list(text: str, start: int) -> bool:
     """True when ``start`` sits inside a JSON ``not_present`` array."""
-    before = text[:start]
-    key = None
-    for match in _NOT_PRESENT_KEY.finditer(before):
-        key = match
-    if key is None:
-        return False
-    rest = text[key.end() :]
-    stripped = rest.lstrip()
-    if not stripped.startswith("["):
-        return False
-    offset = key.end() + (len(rest) - len(stripped))
-    depth = 0
-    for index, char in enumerate(stripped):
-        if char == "[":
-            depth += 1
-        elif char == "]":
-            depth -= 1
-            if depth == 0:
-                return start <= offset + index
-    return False
+    return inside_not_present_list(text, start)
 
 
 def _partner_match_negated(text: str, start: int, end: int) -> bool:

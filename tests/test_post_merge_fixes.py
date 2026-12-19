@@ -99,7 +99,7 @@ class PostMergeFixTests(unittest.TestCase):
         self.assertNotIn("User claim: `SIM`", out)
         self.assertIn("Claimed card-entry shape: `hosted`", out)
         self.assertIn("unified_checkout", out)
-        self.assertIn("`q_intent`", out)
+        self.assertNotIn("`q_intent`", out)
         self.assertIn("Which Authorize.Net payment integration", out)
 
     def test_accept_customer_claim_keeps_label(self) -> None:

@@ -243,8 +243,10 @@ def needs_questionnaire(
     if code_product in IDENTIFIED_PRODUCTS:
         return False
     assessment = wants_assessment or wants_move_assessment(answers)
+    # Accept Customer is named from code. Ask the payment product and CIM
+    # acknowledgment separately. Do not treat that as failed identification.
     if code_product == "Accept Customer":
-        return True
+        return False
     if code_product in {"unidentified", ""}:
         if has_signal or companions or facts.get("plugin_method_unnamed"):
             return True

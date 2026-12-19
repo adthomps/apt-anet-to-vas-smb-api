@@ -145,6 +145,9 @@ def normalize_origin(value: Any) -> tuple[str, str]:
     host = parsed.hostname or ""
     if not host or _hostname_is_ip(host) or origin_host_is_registry(host):
         return "invalid", text
+    # A one-label host such as https://local is a test fixture, not a page origin.
+    if host.lower() != "localhost" and "." not in host:
+        return "invalid", text
     if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
         return "invalid", text
     return "ok", f"https://{parsed.netloc}"

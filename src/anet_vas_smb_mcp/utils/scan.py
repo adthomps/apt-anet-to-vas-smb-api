@@ -20,6 +20,22 @@ from typing import Any, Iterable
 
 DOC_SUFFIXES = (".md", ".markdown", ".txt", ".rst", ".adoc")
 DOC_NAMES = {"readme", "license", "licence", "changelog", "notice", "authors", "contributing"}
+# Scoring and expectation files name products that must be absent. They are not merchant code.
+EXPECTATION_FILE_NAMES = {
+    "expected-findings.json",
+    "expect.json",
+    "expected.json",
+    "expectations.json",
+}
+_TEST_DIR = re.compile(r"(?:^|/)(?:tests?|__tests__|specs?)/", re.I)
+_TEST_FILE = re.compile(
+    r"^(?:test[-_].+|.*[-_.](?:test|spec))\.(?:[cm]?js|tsx?|jsx|py|php|rb|java|cs|go)$",
+    re.I,
+)
+_ABSENCE_ASSERTION = re.compile(
+    r"""(?i)(?:includes|contains)\(\s*['"][^'"]+['"]\s*\)\s*,\s*false"""
+)
+_NOT_PRESENT_KEY = re.compile(r"""['"]not_present['"]\s*:""", re.I)
 
 # Server-side languages by file suffix. Browser-only files are handled apart.
 SERVER_SUFFIX_LANGUAGE = {
@@ -90,12 +106,75 @@ def is_doc_path(path: str) -> bool:
     return stem in DOC_NAMES and "." not in name
 
 
+def is_expectation_path(path: str) -> bool:
+    """True for scoring or expectation files, which are not merchant code."""
+    name = base_name(path).lower()
+    if name in EXPECTATION_FILE_NAMES:
+        return True
+    return name.endswith(".expect.json") or name.endswith("-expect.json")
+
+
+def is_test_path(path: str) -> bool:
+    """True for test and spec files. Their fixture hosts are not merchant URLs."""
+    lowered = "/" + norm_path(path).lower().lstrip("/")
+    if _TEST_DIR.search(lowered):
+        return True
+    return bool(_TEST_FILE.match(base_name(path)))
+
+
+def is_code_signal_path(path: str) -> bool:
+    """Docs and scorecard files are not code signals."""
+    return not is_doc_path(path) and not is_expectation_path(path)
+
+
 def code_items(items: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    return [item for item in items if not is_doc_path(str(item.get("path") or ""))]
+    return [item for item in items if is_code_signal_path(str(item.get("path") or ""))]
 
 
 def doc_items(items: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return [item for item in items if is_doc_path(str(item.get("path") or ""))]
+
+
+def live_items(items: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Merchant code and config. Docs, scorecards, and test files are left out."""
+    return [item for item in code_items(items) if not is_test_path(str(item.get("path") or ""))]
+
+
+def live_fact_blob(items: Iterable[dict[str, Any]]) -> str:
+    """Comments stripped from live merchant code. Used for origin and return URLs."""
+    return "\n".join(
+        strip_comments(str(item.get("excerpt") or ""), str(item.get("path") or ""))
+        for item in live_items(items)
+    )
+
+
+def strip_absence_assertions(text: str) -> str:
+    """Remove a test assertion that a field is absent. Keep the rest of the line."""
+    return _ABSENCE_ASSERTION.sub(" ", str(text or ""))
+
+
+def inside_not_present_list(text: str, start: int) -> bool:
+    """True when ``start`` sits inside a JSON ``not_present`` array."""
+    before = text[:start]
+    key = None
+    for match in _NOT_PRESENT_KEY.finditer(before):
+        key = match
+    if key is None:
+        return False
+    rest = text[key.end() :]
+    stripped = rest.lstrip()
+    if not stripped.startswith("["):
+        return False
+    offset = key.end() + (len(rest) - len(stripped))
+    depth = 0
+    for index, char in enumerate(stripped):
+        if char == "[":
+            depth += 1
+        elif char == "]":
+            depth -= 1
+            if depth == 0:
+                return start <= offset + index
+    return False
 
 
 # --------------------------------------------------------------------------- comments
@@ -171,15 +250,25 @@ def locate(
     found: list[dict[str, Any]] = []
     for item in items:
         path = norm_path(str(item.get("path") or ""))
+        if is_expectation_path(path):
+            continue
         if not include_docs and is_doc_path(path):
             continue
         text = str(item.get("excerpt") or "")
         if code_only:
-            text = strip_comments(text, path)
+            text = strip_absence_assertions(strip_comments(text, path))
+        else:
+            text = strip_absence_assertions(text)
+        offset = 0
         for number, line in enumerate(text.splitlines(), start=1):
             match = regex.search(line)
             if not match:
+                offset += len(line) + 1
                 continue
+            if inside_not_present_list(text, offset + match.start()):
+                offset += len(line) + 1
+                continue
+            offset += len(line) + 1
             tail = re.match(r"[\w.$>\-\[\]]*", line[match.end():])
             signal = (match.group(0) + (tail.group(0) if tail else "")).strip().strip("([{").strip()
             found.append({"path": path, "line": number, "signal": signal[:60]})
@@ -277,14 +366,14 @@ _SANDBOX_SIGNALS = re.compile(
     r"ANetEnvironment::SANDBOX|SDKConstants\.endpoint\.sandbox|Constants\.endpoint\.sandbox"
     r"|endpoint\.sandbox\b|AuthorizeNet\.Environment\.SANDBOX|Environment\.SANDBOX\b"
     r"|constants\.SANDBOX\b|gateway:\s*:sandbox|:gateway\s*=>\s*:sandbox|\bapitest\.authorize\.net"
-    r"|\btest\.authorize\.net|\bjstest\.authorize\.net",
+    r"|\btest\.authorize\.net|\bjstest\.authorize\.net|\bscotest\.authorize\.net",
 )
 _PRODUCTION_SIGNALS = re.compile(
     r"ANetEnvironment::PRODUCTION|SDKConstants\.endpoint\.production|Constants\.endpoint\.production"
     r"|endpoint\.production\b|AuthorizeNet\.Environment\.PRODUCTION|Environment\.PRODUCTION\b"
     r"|constants\.PRODUCTION\b|gateway:\s*:production|:gateway\s*=>\s*:production"
     r"|(?<![.\w])api\.authorize\.net|\bsecure\.authorize\.net|(?<![.\w])js\.authorize\.net"
-    r"|(?<![.\w])accept\.authorize\.net",
+    r"|(?<![.\w])accept\.authorize\.net|\bsimplecheckout\.authorize\.net",
 )
 
 
