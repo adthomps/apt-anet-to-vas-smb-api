@@ -817,7 +817,10 @@
         "direct post",
         "accept hosted",
         "accept.js",
-        "accept ui"
+        "accept ui",
+        "unified_checkout",
+        "checkout",
+        "unified checkout session"
       ],
       "title": "Unified Checkout capture context \u2192 complete",
       "style": "hosted",
@@ -880,7 +883,10 @@
         "custom rest",
         "payments rest",
         "refund",
-        "void"
+        "void",
+        "refunds",
+        "refund_void",
+        "voids"
       ],
       "title": "Custom REST auth \u2192 payment / refund / void",
       "style": "custom",
@@ -930,7 +936,11 @@
         "automatic recurring billing",
         "recurring billing",
         "subscription billing",
-        "arb subscriptions"
+        "arb subscriptions",
+        "subscriptions",
+        "subscription",
+        "recurring",
+        "recurring_billing"
       ],
       "title": "ARB subscriptions \u2192 Recurring Billing (RBS)",
       "style": "custom",
@@ -952,7 +962,9 @@
         "webhook",
         "webhooks",
         "silent post",
-        "relay webhook"
+        "relay webhook",
+        "webhook_verify",
+        "webhook signature"
       ],
       "title": "Webhook subscribe + verify",
       "style": "custom",
@@ -1566,9 +1578,28 @@
         "Sandbox keys cannot sign production requests. Production secrets cannot sign sandbox requests.",
         "UC targetOrigins must contain https and match the page origin.",
         "Ask for the exact https origin the browser opened. Stop the session plan when the answer is http, an IP origin, or an origin that does not match the page.",
-        "A session create failure from a bad origin is a session error. It is not a payment decline."
+        "A session create failure from a bad origin is a session error. It is not a payment decline.",
+        "Check whether new payments are still being booked to the Authorize.Net account. If they are, the code still calls an Authorize.Net host (see topic `anet_host_still_in_use`)."
       ],
-      "fix": "Pin one environment per process. This guide moves the integration to VAS. It does not keep Authorize.Net running beside it."
+      "fix": "Pin one environment per process. This guide moves the integration to VAS. It does not keep Authorize.Net running beside it.",
+      "description": "Requests go to the wrong host or the Sandbox and Production settings are mixed.",
+      "keywords": [
+        "wrong host",
+        "host mismatch",
+        "wrong environment",
+        "environment mix",
+        "apitest.visaacceptance.com",
+        "api.visaacceptance.com",
+        "sandbox keys",
+        "production keys",
+        "ssl",
+        "404",
+        "cas host"
+      ],
+      "docs": [
+        "https://docs.visaacceptance.com/smb/experience/",
+        "https://developer.visaacceptance.com/hello-world/testing-guide.html"
+      ]
     },
     {
       "id": "auth_mismatch",
@@ -1592,7 +1623,26 @@
         "Ask which JWT form is in use. Do not invent a signing algorithm or HMAC recipe.",
         "Merchant id in the JWT must be the transacting merchant."
       ],
-      "fix": "Call get_auth_guidance for JWT and get_api_sample for jwt_headers."
+      "fix": "Call get_auth_guidance for JWT and get_api_sample for jwt_headers.",
+      "description": "The request uses the wrong JWT form or key, or mixes JWT with signature headers.",
+      "keywords": [
+        "auth mismatch",
+        "wrong auth",
+        "p12 vs secret",
+        "jwt vs signature",
+        "signature header",
+        "missing authorization",
+        "bearer",
+        "wrong key",
+        "p12",
+        "shared secret",
+        "key mismatch"
+      ],
+      "docs": [
+        "https://developer.visaacceptance.com/products/authentication.html",
+        "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-message-intro.html",
+        "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-shared-secret-intro.html"
+      ]
     },
     {
       "id": "http_401",
@@ -1619,7 +1669,29 @@
         "Expired or rotated P12, wrong P12 password, or kid that is not the certificate key id.",
         "GET and DELETE omit the digest claim."
       ],
-      "fix": "Rebuild auth with get_auth_guidance. Compare claims to get_api_sample(jwt_headers). No secret values in logs."
+      "fix": "Rebuild auth with get_auth_guidance. Compare claims to get_api_sample(jwt_headers). No secret values in logs.",
+      "description": "HTTP 401 / Authentication Failed on a VAS REST call (JWT claims, digest, clock, keys).",
+      "keywords": [
+        "401",
+        "unauthorized",
+        "authentication failed",
+        "auth failed",
+        "clock skew",
+        "clock",
+        "digest",
+        "iat",
+        "exp",
+        "kid",
+        "iss",
+        "invalid signature",
+        "jwt",
+        "token claims",
+        "request-host"
+      ],
+      "docs": [
+        "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-message-intro.html",
+        "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-shared-secret-intro.html"
+      ]
     },
     {
       "id": "webhook_signature",
@@ -1627,7 +1699,9 @@
         "webhook signature",
         "v-c-signature",
         "silent post verify",
-        "bad webhook"
+        "bad webhook",
+        "webhook_signature_failing",
+        "x-anet-signature"
       ],
       "title": "Webhook signature failures",
       "symptoms": [
@@ -1640,9 +1714,30 @@
         "Look up the digital signature secret for that keyId in the same environment.",
         "Verify with the raw body bytes the platform signed. JSON re-serialization changes the signature. Do not copy an HMAC construction recipe here.",
         "Reject timestamps outside your tolerance (replay).",
-        "Do not reuse ANET MD5/hash or Silent Post field checks."
+        "Do not reuse ANET MD5/hash or Silent Post field checks.",
+        "VAS signs deliveries with v-c-signature and a digital signature key created for webhooks. Authorize.Net signed with X-ANET-Signature and its own Signature Key. They are separate secrets and separate schemes; neither verifies the other.",
+        "The webhook digital signature key is separate from the REST key used to call the API. A Sandbox webhook secret does not verify Production deliveries."
       ],
-      "fix": "Follow get_integration_flow(webhook_subscribe_verify). Return 401 on bad signatures; still return 200 only after durable idempotent accept when valid."
+      "fix": "Follow get_integration_flow(webhook_subscribe_verify). Return 401 on bad signatures; still return 200 only after durable idempotent accept when valid.",
+      "description": "Webhook deliveries fail signature checks (v-c-signature vs X-ANET-Signature, separate secrets).",
+      "keywords": [
+        "webhook",
+        "webhooks",
+        "v-c-signature",
+        "x-anet-signature",
+        "notification",
+        "notification endpoint",
+        "signature validation",
+        "signature failing",
+        "silent post",
+        "delivery",
+        "deliveries",
+        "signature key",
+        "keyid"
+      ],
+      "docs": [
+        "https://developer.visaacceptance.com/docs/vas/en-us/webhooks/implementation/all/rest/webhooks/wh-fg-subscribe-intro/wh-fg-subscription-mutual-api-intro.md"
+      ]
     },
     {
       "id": "capture_context_expiry",
@@ -1650,7 +1745,10 @@
         "capture context expiry",
         "session expired",
         "jwt expired",
-        "stale session"
+        "stale session",
+        "capture_context_expired",
+        "targetorigins mismatch",
+        "target origins mismatch"
       ],
       "title": "Capture context or transient token expiry",
       "symptoms": [
@@ -1663,9 +1761,33 @@
         "The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV.",
         "Transient tokens expire about 15 minutes after issuance (exp claim).",
         "Clock skew can make a fresh token look expired.",
-        "A session minted on sandbox cannot complete on production hosts."
+        "A session minted on sandbox cannot complete on production hosts.",
+        "targetOrigins mismatch: every targetOrigins entry must be the exact https origin the browser shows (scheme, host, and port), with no path. A page on a different origin than the session was minted for fails to load the widget.",
+        "A targetOrigins mismatch is a session setup error. It is not a payment decline and not the shopper's fault."
       ],
-      "fix": "Mint session at checkout start, refresh if the shopper stalls, complete payment immediately after token return."
+      "fix": "Mint session at checkout start, refresh if the shopper stalls, complete payment immediately after token return.",
+      "description": "Unified Checkout or Flex capture context expired, or targetOrigins does not match the page.",
+      "keywords": [
+        "capture context",
+        "capture-context",
+        "expired",
+        "expiry",
+        "expire",
+        "session expired",
+        "transient token",
+        "targetorigins",
+        "target origins",
+        "origin mismatch",
+        "unified checkout",
+        "uc",
+        "browser console",
+        "stale session",
+        "idle checkout"
+      ],
+      "docs": [
+        "https://docs.visaacceptance.com/experience/merchant/checkout/unified-checkout/integration-guide/session/session/",
+        "https://developer.visaacceptance.com/docs/vas/en-us/unified-checkout/developer/all/rest/unified-checkout.md"
+      ]
     },
     {
       "id": "flex_uc_mixup",
@@ -1689,7 +1811,22 @@
         "The UC session request follows the required-field list and uses https origins.",
         "Do not feed a Flex session to the Unified Checkout widget."
       ],
-      "fix": "Pick one product with map_anet_concept, then follow get_integration_flow for that product only."
+      "fix": "Pick one product with map_anet_concept, then follow get_integration_flow for that product only.",
+      "description": "A Flex Microform session is fed to Unified Checkout or the reverse.",
+      "keywords": [
+        "flex",
+        "microform",
+        "flex vs uc",
+        "uc vs flex",
+        "wrong widget",
+        "fields do not mount",
+        "captureContext rejected",
+        "sdk error"
+      ],
+      "docs": [
+        "https://developer.visaacceptance.com/docs/vas/en-us/unified-checkout/developer/all/rest/unified-checkout.md",
+        "https://developer.visaacceptance.com/docs/vas/en-us/digital-accept-flex/developer/all/rest/digital-accept-flex/microform-integ-v2/micro-v2-reference/flex-capture-context-api-intro.html"
+      ]
     },
     {
       "id": "session_400",
@@ -1711,7 +1848,211 @@
         "Ask for any required merchant value the inventory did not show. Do not copy a sample value.",
         "The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV."
       ],
-      "fix": "Correct the missing or invalid session field, mint a new session, and keep status and error text only."
+      "fix": "Correct the missing or invalid session field, mint a new session, and keep status and error text only.",
+      "description": "POST /uc/v1/sessions returns 400: a required session field is missing or invalid.",
+      "keywords": [
+        "session 400",
+        "400",
+        "bad request",
+        "uc/v1/sessions",
+        "session create",
+        "session not created",
+        "invalid_request",
+        "missing field",
+        "allowedpaymenttypes",
+        "clientversion"
+      ],
+      "docs": [
+        "https://docs.visaacceptance.com/experience/merchant/checkout/unified-checkout/integration-guide/session/session/"
+      ]
+    },
+    {
+      "id": "anet_refund_after_cutover",
+      "aliases": [
+        "anet refund",
+        "refund after cutover",
+        "refund old order",
+        "void old order",
+        "legacy refund"
+      ],
+      "title": "Refund or void a payment taken on Authorize.Net",
+      "description": "Refund or void an order that was paid on Authorize.Net before cutover: do it on Authorize.Net.",
+      "keywords": [
+        "refund",
+        "refunds",
+        "void",
+        "voided",
+        "credit back",
+        "money back",
+        "chargeback",
+        "refundtransaction",
+        "voidtransaction",
+        "paid on authorize.net",
+        "authorize.net",
+        "before cutover",
+        "before we moved",
+        "before the move",
+        "last week",
+        "old order",
+        "old payment",
+        "previous order"
+      ],
+      "symptoms": [
+        "customer asks for a refund of an order paid before cutover",
+        "refund fails on VAS because the transaction id is unknown",
+        "void of an Authorize.Net transaction"
+      ],
+      "checks": [
+        "Find where the payment was taken. The transaction id and the date tell you: Authorize.Net transaction ids come from the Authorize.Net account; VAS ids come from the VAS response or the VAS SMB portal.",
+        "Payment taken on Authorize.Net: refund or void it on Authorize.Net, in the Merchant Interface or with the Authorize.Net API transaction type refundTransaction (voidTransaction for an unsettled payment). Never send it to VAS /pts/v2/payments/{id}/refunds; VAS does not know that transaction.",
+        "Payment taken on VAS: refund with POST /pts/v2/payments/{id}/refunds using the VAS transaction id, or void before settlement.",
+        "Keep the Authorize.Net refund and void path, and its credentials in the secret store, until the refund window for the last Authorize.Net payment closes. New charges still never go to Authorize.Net.",
+        "This MCP does not send the refund. The merchant or developer runs it."
+      ],
+      "fix": "Refund on the system that took the payment: Authorize.Net payments on Authorize.Net, VAS payments on VAS. See get_integration_flow(refund).",
+      "docs": [
+        "https://developer.authorize.net/api/reference/features/payment-transactions.html",
+        "https://docs.visaacceptance.com/experience/merchant/payments/payments-enterprise/api/refunds/refund-payments/"
+      ]
+    },
+    {
+      "id": "recurring_not_charging",
+      "aliases": [
+        "recurring not charging",
+        "subscriptions not charging",
+        "arb still active",
+        "recurring billing failed"
+      ],
+      "title": "Recurring customers not charged after cutover",
+      "description": "Subscribers are not charged (or are charged twice): ARB still active, VAS Subscriptions not created, or the data transfer is not done.",
+      "keywords": [
+        "recurring",
+        "subscription",
+        "subscriptions",
+        "subscriber",
+        "subscribers",
+        "arb",
+        "rbs",
+        "recurring billing",
+        "not charged",
+        "not being charged",
+        "not charging",
+        "missed charge",
+        "double billing",
+        "double billed",
+        "charged twice",
+        "cim",
+        "customer profile",
+        "profiles",
+        "transfer",
+        "transferred",
+        "data transfer",
+        "installment"
+      ],
+      "symptoms": [
+        "subscribers not charged after cutover",
+        "customers charged twice",
+        "VAS subscriptions missing",
+        "ARB subscriptions still active on Authorize.Net"
+      ],
+      "checks": [
+        "Check both systems for the same customer: is the ARB subscription still active on Authorize.Net, and does a VAS Subscription exist?",
+        "Existing CIM profiles and ARB subscriptions hold card data that code cannot move. They need the official PCI-compliant data transfer. Until that transfer is done, keep existing subscribers on Authorize.Net ARB; do not create VAS Subscriptions for them yet.",
+        "Never run ARB and VAS Subscriptions for the same customer at the same time. That is double billing. Cancel the ARB subscription only after the VAS Subscription schedule for that customer is live.",
+        "If ARB was cancelled before the transfer was done and no VAS Subscription exists, the customer is not being billed anywhere. Confirm with the merchant before re-creating anything.",
+        "New subscribers after cutover go to VAS Subscriptions (Recurring Billing)."
+      ],
+      "fix": "Confirm the data-transfer status, then make sure each customer is billed by exactly one system. See get_integration_flow(arb_to_rbs).",
+      "docs": [
+        "https://developer.visaacceptance.com/docs/vas/en-us/recurring-billing/developer/all/rest/recurring-billing-dev.md",
+        "https://developer.authorize.net/api/reference/features/recurring-billing.html",
+        "https://developer.authorize.net/api/reference/features/customer-profiles.html"
+      ]
+    },
+    {
+      "id": "http_signature_requested",
+      "aliases": [
+        "http signature",
+        "http_signature",
+        "keep http signature",
+        "signature auth"
+      ],
+      "title": "HTTP Signature requested: no, JWT only",
+      "description": "Asked to keep or use HTTP Signature: no, this guide is JWT only; create JWT keys instead.",
+      "keywords": [
+        "http signature",
+        "http-signature",
+        "http_signature",
+        "signature authentication",
+        "signature auth",
+        "instead of jwt",
+        "keep using signature",
+        "v-c-date",
+        "hmac signature"
+      ],
+      "symptoms": [
+        "request to keep HTTP Signature, which is not supported",
+        "old demo code signs with HTTP Signature (refused; JWT only)",
+        "signature header code"
+      ],
+      "checks": [
+        "No. HTTP Signature is not supported by this guide. JWT is required.",
+        "Create JWT keys in the VAS SMB portal for the same environment: Sandbox https://cte.acceptance.visa.com/ or Production https://acceptance.visa.com/. Choose one JWT form: P12 certificate, shared secret key pair, or REST Client SDK.",
+        "Follow the JWT key creation steps in get_auth_guidance (mode p12, shared_secret, or rest_sdk) after the form is chosen.",
+        "JWT requests send Authorization Bearer. Remove signature, digest, v-c-date, and v-c-merchant-id HTTP headers."
+      ],
+      "fix": "Do not keep HTTP Signature. Call get_auth_guidance and move the integration to JWT.",
+      "docs": [
+        "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-message-intro.html",
+        "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-shared-secret-intro.html",
+        "https://developer.visaacceptance.com/products/authentication.html"
+      ]
+    },
+    {
+      "id": "anet_host_still_in_use",
+      "aliases": [
+        "anet host still in use",
+        "still posting to authorize.net",
+        "authorize.net after cutover"
+      ],
+      "title": "Authorize.Net host still called after cutover",
+      "description": "Code still posts to apitest/api.authorize.net after cutover, so new payments go to Authorize.Net.",
+      "keywords": [
+        "apitest.authorize.net",
+        "api.authorize.net",
+        "secure.authorize.net",
+        "test.authorize.net",
+        "authorize.net/xml",
+        "request.api",
+        "transact.dll",
+        "still posts",
+        "still posting",
+        "still sends",
+        "still calls",
+        "after cutover",
+        "transactions don't show",
+        "transactions do not show",
+        "not showing",
+        "missing transactions",
+        "business center",
+        "createtransactionrequest"
+      ],
+      "symptoms": [
+        "transactions missing in the VAS SMB portal",
+        "new payments appear on the Authorize.Net account",
+        "code still calls apitest.authorize.net or api.authorize.net"
+      ],
+      "checks": [
+        "If the code calls https://apitest.authorize.net or https://api.authorize.net after cutover, new payments are going to Authorize.Net, not VAS. Check the Authorize.Net account for new transactions.",
+        "apitest.authorize.net is the Authorize.Net sandbox, so those payments are test-only and were not charged at all.",
+        "VAS uses https://apitest.visaacceptance.com (Sandbox) and https://api.visaacceptance.com (Production). Look for VAS transactions in the VAS SMB portal: Sandbox https://cte.acceptance.visa.com/ or Production https://acceptance.visa.com/.",
+        "Find every remaining Authorize.Net call in the code (write_discovery_report audience support lists file:line). Only a refund/void-only path for old Authorize.Net payments may stay."
+      ],
+      "fix": "Point the charge path at the VAS host for the environment and redeploy. Reconcile any payments that went to Authorize.Net after cutover.",
+      "docs": [
+        "https://docs.visaacceptance.com/smb/experience/",
+        "https://developer.authorize.net/api/reference/index.html"
+      ]
     }
   ],
   "auth_implementation": {

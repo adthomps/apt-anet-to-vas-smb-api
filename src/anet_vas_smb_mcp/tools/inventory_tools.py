@@ -55,6 +55,7 @@ from anet_vas_smb_mcp.utils.scan import (
     locate,
 )
 from anet_vas_smb_mcp.utils.structured import maybe_append, summary_fields
+from anet_vas_smb_mcp.utils.triage import http_signature_answer_lines
 from anet_vas_smb_mcp.utils.workstreams import (
     DATA_TRANSFER,
     detect_workstreams,
@@ -386,7 +387,8 @@ def http_signature_refusal() -> str:
         "This guide uses JWT only. HTTP Signature is out of this guide. "
         "Do not draft HTTP Signature headers, and do not teach `v-c-date`.\n\n"
         "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. "
-        "No one form is assumed. `shared_secret` is a JWT form."
+        "No one form is assumed. `shared_secret` is a JWT form.\n\n"
+        + "\n".join(http_signature_answer_lines())
     )
 
 

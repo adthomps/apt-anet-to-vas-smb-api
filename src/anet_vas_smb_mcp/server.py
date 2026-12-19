@@ -37,6 +37,8 @@ from anet_vas_smb_mcp.utils.target import (
     target_line,
 )
 from anet_vas_smb_mcp.utils.skill_files import SKILL_RESOURCE_URIS, resource_text
+from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
+from anet_vas_smb_mcp.utils.triage import best_topic_id
 
 logger = logging.getLogger(__name__)
 
@@ -667,7 +669,8 @@ def get_integration_flow(flow: str, environment: str = "sandbox") -> str:
     Pay by Link and Invoicing flows are pointers — do not duplicate @visaacceptance/mcp.
 
     Args:
-        flow: Flow id or alias (uc, flex, aim, webhook, pay by link, invoicing).
+        flow: Flow id or alias (uc, unified_checkout, checkout, flex, aim, refund, webhook,
+            subscriptions, pay by link, invoicing). `refund` branches on where the payment was taken.
         environment: sandbox | production | live
     """
     return coverage_handler.get_integration_flow(flow=flow, environment=environment)
@@ -712,11 +715,18 @@ def troubleshoot_integration(
     environment: str = "sandbox",
     auth_mode: str = "jwt",
 ) -> str:
-    """Troubleshoot wrong host, auth mismatch, 401s, webhook signature, capture-context expiry, Flex vs UC mixups.
+    """Route a symptom (free text or topic id) to the best troubleshooting topic.
+
+    Returns the best topic, up to three candidate topics, and official doc links. The user's
+    text is never repeated. Topics cover wrong host, auth mismatch, 401s, webhook signature,
+    capture-context expiry and targetOrigins, Flex vs UC mixups, session 400, refunds of
+    Authorize.Net payments, recurring billing not charging, HTTP Signature (refused; JWT only),
+    and Authorize.Net hosts still in use after cutover.
 
     Args:
-        symptom: Symptom or topic id (wrong_host, auth_mismatch, http_401, webhook_signature,
-            capture_context_expiry, flex_uc_mixup, or overview).
+        symptom: Free text or topic id (wrong_host, auth_mismatch, http_401, webhook_signature,
+            capture_context_expiry, flex_uc_mixup, session_400, anet_refund_after_cutover,
+            recurring_not_charging, http_signature_requested, anet_host_still_in_use, or overview).
         environment: sandbox | production | live
         auth_mode: jwt | p12 | shared_secret | rest_sdk
     """
@@ -781,6 +791,10 @@ def _register_skill_resources() -> None:
         "skill://anet-to-vas-smb-move/references/cutover": (
             "Stored-card transfer, Authorize.Net refund path, and retirement notices. Same text as the matching skill reference."
         ),
+        "skill://anet-to-vas-smb-move/references/support": (
+            "Support triage: symptom routing, refunds of Authorize.Net payments, recurring billing, "
+            "and HTTP Signature refusal. Same text as the matching skill reference."
+        ),
     }
     for uri in SKILL_RESOURCE_URIS:
         name = uri.rsplit("/", 1)[-1]
@@ -812,17 +826,42 @@ def anet_to_vas_workflow(focus: str = "SIM", path_mode: str = "modify_existing")
     )
 
 
+TRIAGE_FOLLOW_UPS = {
+    "http_401": ("get_auth_guidance for JWT", "get_api_sample for jwt_headers"),
+    "auth_mismatch": ("get_auth_guidance for JWT", "get_api_sample for jwt_headers"),
+    "http_signature_requested": (
+        "get_auth_guidance with the chosen JWT form (p12, shared_secret, or rest_sdk); HTTP Signature is not supported",
+    ),
+    "wrong_host": ("get_host_inventory", "get_environment_guide"),
+    "anet_host_still_in_use": ("get_host_inventory", "write_discovery_report with audience support"),
+    "anet_refund_after_cutover": ("get_integration_flow with flow `refund`",),
+    "recurring_not_charging": ("get_integration_flow with flow `arb_to_rbs`", "get_field_map for ARB"),
+    "webhook_signature": ("get_integration_flow with flow `webhook_subscribe_verify`",),
+    "capture_context_expiry": ("get_integration_flow with flow `uc_capture_complete`", "get_api_sample for uc_session"),
+    "session_400": ("get_catalog_endpoint for POST /uc/v1/sessions", "get_api_sample for uc_session"),
+    "flex_uc_mixup": ("map_anet_concept for the current product", "get_integration_flow for that product"),
+}
+
+
 @_prompt()
 def troubleshoot_vas_smb(symptom: str = "http_401") -> str:
-    """Guide the assistant to call troubleshoot_integration and related auth/sample tools."""
-    return (
-        "Diagnose a VAS SMB integration issue using MCP tools only.\n"
-        f"1. Call troubleshoot_integration with symptom=`{mask_text(symptom)}`.\n"
-        "2. Call get_auth_guidance for JWT.\n"
-        "3. Call get_api_sample for jwt_headers.\n"
-        "4. Call get_host_inventory or get_environment_guide if the host may be wrong.\n"
-        "Do not invent secrets or execute live charges."
-    )
+    """Route a symptom to the best troubleshooting topic, then the matching follow-up tools."""
+    rows = load_guidance_catalog().get("troubleshooting") or []
+    topic = best_topic_id(symptom, rows)
+    lines = ["Diagnose a VAS SMB integration issue using MCP tools only."]
+    if topic:
+        lines.append(f"1. Call troubleshoot_integration with symptom=`{topic}`.")
+        follow = TRIAGE_FOLLOW_UPS.get(topic, ("get_auth_guidance for JWT",))
+    else:
+        lines.append(
+            "1. The symptom did not match a topic. Call troubleshoot_integration with symptom=`overview` "
+            "and ask the user which topic fits."
+        )
+        follow = ("get_host_inventory or get_environment_guide if the host may be wrong",)
+    for index, step in enumerate(follow, start=2):
+        lines.append(f"{index}. Call {step}.")
+    lines.append("Do not repeat secret values from the user's message. Do not invent secrets or execute live charges.")
+    return "\n".join(lines)
 
 
 @_tool()

@@ -149,7 +149,8 @@ class MaskingThroughToolsTests(unittest.TestCase):
             mcp.call_tool("troubleshoot_integration", {"symptom": f"webhook sharedSecret={FAKE_B64} failing"})
         )
         text = tool_text(result)
-        self.assertIn("Unknown topic", text)
+        # Free-text triage routes this to the webhook topic; the secret is still never echoed.
+        self.assertIn("webhook_signature", text)
         self.assertNotIn(FAKE_B64, text)
         self.assertEqual(text.count(ROTATE_KEY_ADVICE), 1)
 

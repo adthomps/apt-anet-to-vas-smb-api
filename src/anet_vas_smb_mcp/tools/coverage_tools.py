@@ -8,6 +8,7 @@ from typing import Any
 from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
+from anet_vas_smb_mcp.tools.inventory_tools import is_http_signature
 from anet_vas_smb_mcp.tools.catalog_endpoint import get_catalog_endpoint as render_catalog_endpoint
 from anet_vas_smb_mcp.utils.catalog import (
     known_catalog_endpoints,
@@ -15,6 +16,14 @@ from anet_vas_smb_mcp.utils.catalog import (
     looks_like_catalog_endpoint,
 )
 from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.triage import (
+    OVERVIEW_KEYS,
+    closest_names,
+    http_signature_answer_lines,
+    rank_topics,
+    refund_branch_lines,
+    topic_line,
+)
 from anet_vas_smb_mcp.utils.skill_gates import (
     conflict_stop_for_product,
     hosted_catalog_conflict,
@@ -85,13 +94,32 @@ class CoverageToolHandler:
         env = _normalize_env(environment)
         if env is None:
             return errors.unknown_topic(environment, ["sandbox", "production", "live"])
-        needle = flow.strip().lower()
+        needle = " ".join(flow.strip().lower().split())
+        spaced = needle.replace("_", " ").replace("-", " ")
+        refund_branch = spaced in REFUND_FLOW_KEYS
+        if refund_branch:
+            needle = spaced = "refund"
         flows: list[dict[str, Any]] = catalog.get("flows") or []
         exact = [row for row in flows if needle == str(row.get("id") or "").lower()]
-        hits = exact or [row for row in flows if _map_hit(row, needle)]
+        alias_exact = [
+            row
+            for row in flows
+            if {needle, spaced} & {str(a).lower() for a in (row.get("aliases") or [])}
+        ]
+        hits = (
+            exact
+            or alias_exact
+            or [row for row in flows if _map_hit(row, needle)]
+            or [row for row in flows if spaced != needle and _map_hit(row, spaced)]
+        )
         if not hits:
             known = [str(row.get("id")) for row in flows]
-            return errors.unknown_topic(flow, known)
+            names = known + [str(a) for row in flows for a in (row.get("aliases") or [])]
+            closest = closest_names(needle, names, limit=5)
+            reply = errors.unknown_topic(flow, known)
+            if closest:
+                reply += "\n\nClosest flow ids or aliases: " + ", ".join(f"`{n}`" for n in closest) + "."
+            return reply
         host = _vas_host(catalog, env)
         hostname = str(host).replace("https://", "")
         env_label = "Production" if env == "production" else "Sandbox"
@@ -103,6 +131,8 @@ class CoverageToolHandler:
             "- Guidance only. This MCP does not execute live charges.",
             "",
         ]
+        if refund_branch:
+            lines.extend(refund_branch_lines(env_label, str(host)))
         for row in hits:
             lines.append(f"## {row.get('title')} (`{row.get('id')}`)")
             lines.append(f"- Style: `{row.get('style')}`")
@@ -233,45 +263,61 @@ class CoverageToolHandler:
             "shared_secret",
             "rest_sdk",
             "both",
-            "http_signature",
             "overview",
             "",
         }
-        if auth_key not in jwt_aliases:
+        http_signature_asked = is_http_signature(auth_key)
+        if not http_signature_asked and auth_key not in jwt_aliases:
             return errors.unknown_topic(
                 auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
             )
         auth_key = "jwt"
-        needle = symptom.strip().lower()
         rows: list[dict[str, Any]] = catalog.get("troubleshooting") or []
-        if needle in {"", "overview", "all"}:
+        plain = " ".join(symptom.strip().lower().split())
+        if plain in OVERVIEW_KEYS:
             hits = rows
+            candidates: list[dict[str, Any]] = []
         else:
-            hits = [row for row in rows if _map_hit(row, needle) or needle in str(row.get("id"))]
-            if not hits:
-                # keyword scan of titles/symptoms
-                hits = [
-                    row
-                    for row in rows
-                    if needle in str(row.get("title") or "").lower()
-                    or any(needle in str(s).lower() for s in (row.get("symptoms") or []))
-                    or any(needle in str(s).lower() for s in (row.get("checks") or []))
-                ]
-        if not hits:
-            known = [str(row.get("id")) for row in rows] + ["overview"]
-            return errors.unknown_topic(symptom, known)
+            ranked = rank_topics(symptom, rows)
+            hits = [ranked[0][1]] if ranked else []
+            candidates = [row for _score, row in ranked[1:4]]
+        if not hits and http_signature_asked:
+            hits = [row for row in rows if row.get("id") == "http_signature_requested"]
         host = _vas_host(catalog, env)
         env_label = "Production" if env == "production" else "Sandbox"
         lines = [
             "# Integration troubleshooting",
             "",
-            f"- Environment: {env_label} (`{env}`) — VAS host `{host}`",
+            f"- Environment: {env_label} (`{env}`) \u2014 VAS host `{host}`",
             f"- Auth mode in scope: `{auth_key}`",
             "- Guidance only. No live API calls and no secret values.",
             "",
         ]
+        if http_signature_asked:
+            lines.extend(http_signature_answer_lines())
+            lines.append("")
+        if not hits:
+            lines.extend(
+                [
+                    "## No matching topic",
+                    "",
+                    "The symptom text did not match a troubleshooting topic. It is not repeated here.",
+                    "Pick a topic id and call `troubleshoot_integration` again with that id:",
+                    "",
+                ]
+            )
+            lines.extend(topic_line(row) for row in rows)
+            lines.append("- `overview`: every topic at once.")
+            lines.append("")
+            lines.append(LOGGING_RULE)
+            return "\n".join(lines).strip()
+        if len(hits) == 1 and plain not in OVERVIEW_KEYS:
+            lines.append(f"Best match: `{hits[0].get('id')}`. Other candidate topics, if any, are listed below; they are not the best match.")
+            lines.append("")
         for row in hits:
             lines.append(f"## {row.get('title')} (`{row.get('id')}`)")
+            if row.get("description"):
+                lines.append(f"- {row.get('description')}")
             symptoms = row.get("symptoms") or []
             if symptoms:
                 lines.append("- Symptoms: " + "; ".join(symptoms))
@@ -279,6 +325,14 @@ class CoverageToolHandler:
             for check in row.get("checks") or []:
                 lines.append(f"- {check}")
             lines.append(f"- Fix: {row.get('fix')}")
+            docs = row.get("docs") or []
+            if docs:
+                lines.append("- Official docs: " + ", ".join(str(url) for url in docs))
+            lines.append("")
+        if candidates:
+            lines.append("## Other candidate topics")
+            lines.append("")
+            lines.extend(topic_line(row) for row in candidates)
             lines.append("")
         lines.append(LOGGING_RULE)
         lines.append("")
@@ -314,6 +368,19 @@ class CoverageToolHandler:
             blocks.extend(_render_jwt_impl(impl.get("jwt") or {}))
             return "\n".join(blocks).strip()
         return ""
+
+
+REFUND_FLOW_KEYS = {
+    "refund",
+    "refunds",
+    "void",
+    "voids",
+    "refund void",
+    "refund or void",
+    "refund and void",
+    "refundtransaction",
+    "voidtransaction",
+}
 
 
 def _render_http_signature_impl(item: dict[str, Any]) -> list[str]:

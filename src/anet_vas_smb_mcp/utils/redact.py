@@ -294,13 +294,19 @@ def redact_echo(output: Any, inputs: Iterable[str]) -> Any:
     if not isinstance(output, str):
         return output
     values: list[tuple[str, str]] = []
+    pasted_kinds: set[str] = set()
     for text in inputs:
-        values.extend(_input_secret_values(text))
+        found = _input_secret_values(text)
+        values.extend(found)
+        if found and text.strip()[:1] not in {"[", "{"}:
+            # A secret pasted as free text is exposed even when the reply does not repeat it.
+            pasted_kinds |= {kind for _value, kind in found}
     if not values:
         return output
     masked, kinds = _replace_values(output, values)
     if REDACTED in masked or "<redacted card ending" in masked:
         kinds |= {kind for _value, kind in values}
+    kinds |= pasted_kinds
     lines = [line for line in advice_lines(kinds) if line not in masked]
     if lines:
         masked = masked.rstrip("\n") + "\n\n" + "\n".join(lines)
