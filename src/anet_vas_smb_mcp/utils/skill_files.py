@@ -45,9 +45,15 @@ def skill_dir() -> Path:
             if parent in seen:
                 continue
             seen.add(parent)
-            candidate = parent / "skills" / SKILL_NAME
-            if (candidate / ROUTER_RELATIVE).is_file():
-                return candidate
+            for relative in (
+                Path("skills") / SKILL_NAME,
+                Path(".agents") / "skills" / SKILL_NAME,
+                Path(".claude") / "skills" / SKILL_NAME,
+                Path(".github") / "skills" / SKILL_NAME,
+            ):
+                candidate = parent / relative
+                if (candidate / ROUTER_RELATIVE).is_file():
+                    return candidate
     bundled = Path(__file__).resolve().parents[1] / "bundled_skills" / SKILL_NAME
     if (bundled / ROUTER_RELATIVE).is_file():
         return bundled

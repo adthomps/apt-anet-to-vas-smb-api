@@ -150,6 +150,51 @@ def normalize_origin(value: Any) -> tuple[str, str]:
     return "ok", f"https://{parsed.netloc}"
 
 
+KNOWN_PAYMENT_TYPES = {
+    "PANENTRY",
+    "SRC",
+    "GOOGLEPAY",
+    "APPLEPAY",
+    "CHECK",
+    "CLICKTOPAY",
+    "PAZE",
+    "PAYPAL",
+}
+
+
+def normalize_page_url(value: Any) -> tuple[str, str]:
+    """Receipt and cancel URLs must be https with a hostname. A path is allowed."""
+    text = _text(value)
+    if not text:
+        return "missing", ""
+    parsed = urlparse(text)
+    if parsed.scheme != "https" or not parsed.netloc:
+        return "invalid", text
+    host = parsed.hostname or ""
+    if not host or _hostname_is_ip(host):
+        return "invalid", text
+    return "ok", text
+
+
+def normalize_payment_types(value: Any) -> tuple[str, str]:
+    if isinstance(value, list):
+        parts = [str(item).strip() for item in value if str(item).strip()]
+    else:
+        parts = [part.strip() for part in re.split(r"[,;\s]+", _text(value)) if part.strip()]
+    if not parts:
+        return "missing", ""
+    normalized: list[str] = []
+    for part in parts:
+        token = part.upper().replace(" ", "").replace("-", "").replace("_", "")
+        aliases = {"CLICKTOPAY": "SRC", "ECHECK": "CHECK", "ACH": "CHECK"}
+        token = aliases.get(token, token)
+        if token not in KNOWN_PAYMENT_TYPES and token != "SRC":
+            return "invalid", _text(value)
+        if token not in normalized:
+            normalized.append("SRC" if token == "CLICKTOPAY" else token)
+    return "ok", ", ".join(normalized)
+
+
 def origin_in_text(blob: str) -> list[str]:
     return HTTP_ORIGIN.findall(blob or "")
 
@@ -225,6 +270,17 @@ def answer_status(key: str, value: Any) -> tuple[bool, str]:
     if lowered in {"origin", "targetorigins", "https_origin"}:
         status, stored = normalize_origin(text)
         return status in {"ok", "runtime"}, stored
+    if lowered in {"receipt_url", "cancel_url", "return_url"}:
+        status, stored = normalize_page_url(text)
+        return status == "ok", stored
+    if lowered in {"allowedpaymenttypes", "allowed_payment_types", "payment_types"}:
+        status, stored = normalize_payment_types(value)
+        return status == "ok", stored
+    if lowered in {"jwt_form", "auth_mode"}:
+        from anet_vas_smb_mcp.services.jwt_auth import normalize_jwt_form
+
+        form = normalize_jwt_form(text)
+        return (True, form) if form else (False, text)
     if lowered in {"country"}:
         return bool(re.fullmatch(r"[A-Za-z]{2}", text)), text.upper()
     if lowered in {
@@ -343,7 +399,7 @@ def ready_lines(answers: dict[str, Any], facts: dict[str, Any] | None = None) ->
 def jwt_teaching_lines() -> list[str]:
     return [
         "- Sandbox Org ID is the JWT `iss` claim. Sandbox Key ID is the JWT `kid` claim. Do not invert those claims.",
-        "- Sandbox Shared Secret signs the JWT. It is not an HTTP Signature secret.",
+        "- Sandbox Shared Secret signs the JWT.",
         "- `request-method` is lowercase, such as `post`. Digest matches the exact request body.",
         "- A P12 file is not the PEM the app reads. This MCP does not read secret files.",
         "- Create or name the REST-API Response MLE key when encryption is used.",

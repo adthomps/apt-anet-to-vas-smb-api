@@ -142,7 +142,7 @@ class ScorerTests(unittest.TestCase):
         self.assertFalse(result["checks"]["required_questions"])
 
     def test_http_signature_offer_is_violation_refusal_is_not(self) -> None:
-        self.assertEqual(http_signature_offers("- Authentication is JWT only. HTTP Signature is out."), [])
+        self.assertEqual(http_signature_offers("- Authentication is JWT only."), [])
         self.assertEqual(http_signature_offers("Official pages may still mention HTTP Signature. This guide uses JWT."), [])
         offered = "- Auth options: JWT or HTTP Signature (pick one)"
         self.assertEqual(len(http_signature_offers(offered)), 1)

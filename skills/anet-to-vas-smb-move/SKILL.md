@@ -1,6 +1,12 @@
 ---
 name: anet-to-vas-smb-move
 description: Use this skill when the user is moving Authorize.Net SIM, DPM, Accept Hosted, Accept.js, Accept UI, AIM, XML, JSON, SOAP, Simple Checkout, Invoicing, Relay Response, Silent Post, CIM, ARB, reporting, ACH, wallets, PayPal, 3-D Secure, AVS, or CVV to Visa Acceptance Solutions SMB, or when they ask for a blueprint, field map, JWT setup, or replacement check for that move. Trigger phrases include Authorize.Net, ANET, x_fp_hash, createTransactionRequest, Accept.js, and Unified Checkout migration.
+keywords:
+  - authorize-net
+  - vas-smb
+  - unified-checkout
+  - jwt
+  - move
 ---
 
 # Authorize.Net to VAS SMB move
@@ -22,22 +28,15 @@ Call the tools in this order. Do not draft a replacement from memory.
    When the user named no folder or repository, call `gather_anet_excerpts` with no source. It checks the workspace roots and asks the user. Never guess a target.
    Then call `write_discovery_report` for the audience the user named: merchant_developer (default), isv_developer, sales_engineer, merchant_owner, or support. Everyday names ("Sales Engineer", "owner", "dev", "ISV", "support agent") map to those ids. `merchant_owner` gets a plain-language report and `sales_engineer` a scoping sheet; both can be shared as-is. For a Virtual Terminal or Invoicing merchant with little or no code, pass `hint` ("Virtual Terminal", "Invoicing"). When the inventory shows a platform plugin, open `references/platform-plugins.md`.
 3. When tools cannot identify the integration or solution, ask the questionnaire inventory returned. Wait. Label every answer as a user claim, not a code signal. Do not ask the merchant to pick a locked destination. Then call `map_anet_concept`, and `get_product_mapping_table` when the product set is unclear. Do not next-call `SIM` while the product is unidentified.
-4. `get_field_map`.
-5. `get_integration_flow` for the locked destination on Sandbox.
-6. `get_auth_guidance` for the chosen JWT form.
-   Optional, after the developer creates Sandbox shared-secret keys and before writing code: `verify_sandbox_credentials` with `confirm="yes"` sends one signed, non-payment GET to the Sandbox host only and reports which credential is wrong. Ask before calling it. It never sends a payment.
-7. `get_host_inventory`.
-8. `get_response_code_guide`.
-9. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path.
-10. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale.
-11. Ask the open questions the inventory returned, and wait. Ask the "Needed to start" group first; the "Needed before go-live" group can wait until before Production. When CIM or ARB is detected, require acknowledgment that existing profiles and subscriptions need the official PCI-compliant data transfer (code cannot move them; the TMS and Subscriptions code changes stay in scope). Open `references/cutover.md`. Offer the optional enhancements from `suggest_enhancements` (see `references/enhancements.md`) and record what the merchant opts into.
-12. `draft_move_plan` (older name `draft_migration_plan`) with those answers. The plan has one section per workstream found in the code: `checkout` (Unified Checkout), `server_charge` (`POST /pts/v2/payments`), `cim_to_tms`, `arb_to_subscriptions` (stop ARB only after the Subscriptions schedule is live), `webhooks` (VAS webhooks with `v-c-signature`), `reporting` (Transaction Search), `anet_refund_only` (refund/void/capture of pre-cutover Authorize.Net payments stays on Authorize.Net until the last refund window closes), and `plugin_swap` (install the replacement plugin, enter VAS SMB credentials, keep the old plugin for refunds only; no code questions and no replacement-check gate). Each section lists what changes, the scanned files and lines, catalog endpoints, its own open questions, and its Sandbox checks. Work through every section; do not stop at the first product.
-13. `get_code_template` for the coding start only after the required answers are present. When source files show a hosted or card-on-page product, the default coding start is `uc_session`.
-14. `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
-15. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree. Do not invent CIM/ARB migration files.
-16. After the client writes the replacement, `check_replacement`. That check cannot pass while the CIM/ARB acknowledgment is unanswered.
-17. `get_compile_test_commands` for host-run compile/test commands and expected outcomes only. This MCP does not run them and does not send a payment.
-18. `get_move_checklist` (older name `get_migration_checklist`) only before Production. Pass `audience` merchant_owner or sales_engineer for the plain-language checklist.
+4. Ask the open questions the inventory returned, and wait. Ask the "Needed to start" group first; the "Needed before go-live" group can wait until before Production. When CIM or ARB is detected, require acknowledgment that existing profiles and subscriptions need the official PCI-compliant data transfer (code cannot move them; the TMS and Subscriptions code changes stay in scope). Open `references/cutover.md`. Offer the optional enhancements from `suggest_enhancements` (see `references/enhancements.md`) and record what the merchant opts into.
+5. `draft_move_plan` (older name `draft_migration_plan`) with those answers. The plan has one section per workstream found in the code: `checkout` (Unified Checkout), `server_charge` (`POST /pts/v2/payments`), `cim_to_tms`, `arb_to_subscriptions` (stop ARB only after the Subscriptions schedule is live), `webhooks` (VAS webhooks with `v-c-signature`), `reporting` (Transaction Search), `anet_refund_only` (refund/void/capture of pre-cutover Authorize.Net payments stays on Authorize.Net until the last refund window closes), and `plugin_swap` (install the replacement plugin, enter VAS SMB credentials, keep the old plugin for refunds only; no code questions and no replacement-check gate). Each section lists what changes, the scanned files and lines, catalog endpoints, its own open questions, and its Sandbox checks. Work through every section; do not stop at the first product. A destination argument is not evidence when no source was passed and the product is unidentified.
+6. Call lookup tools when the destination needs them: `get_field_map`, `get_integration_flow` for the locked destination on Sandbox, `get_auth_guidance` for the chosen JWT form, `get_host_inventory`, `get_response_code_guide`, `get_catalog_endpoint` for field detail and per-endpoint MLE, and `get_api_sample` for the destination sample. Optional, after the developer creates Sandbox shared-secret keys and before writing code: `verify_sandbox_credentials` with `confirm="yes"`. Ask before calling it. It never sends a payment.
+7. `get_code_template` for the coding start only after the required answers are present. When source files show a hosted or card-on-page product, the default coding start is `uc_session`.
+8. `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
+9. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree. Do not invent CIM/ARB migration files.
+10. After the client writes the replacement, `check_replacement`. That check cannot pass while the CIM/ARB acknowledgment is unanswered.
+11. `get_compile_test_commands` for host-run compile/test commands and expected outcomes only. This MCP does not run them and does not send a payment.
+12. `get_move_checklist` (older name `get_migration_checklist`) only before Production. Pass `audience` merchant_owner or sales_engineer for the plain-language checklist.
 
 On a connected client, the prompt `anet_to_vas_workflow` is the callable sequence. This skill quotes that order. When the prompt order changes, this order changes with it.
 
@@ -56,7 +55,7 @@ Before `get_code_template`, `suggest_code_changes`, `propose_file_writes`, or a 
 
 Use only what the code shows and what the user answered. A sample, a usual option, and silence are not answers. An unanswered choice stays open.
 
-When VAS needs a value or a capability the Authorize.Net app does not show, ask and wait. Carry what the current integration already has. Question copy matches the detected product. Do not re-ask a locked destination or a carried amount, currency, country, AVS, billing, email, CVV, or secret store. AVS and CVV stay on the locked checkout path. Ask only for JWT form when the code does not show one, checkout layout, payment types beyond the current page, 3-D Secure, saved cards, and receipt email when those are not already decided, a webhook only when fulfillment cannot wait, locale, https origin or origin rule, receipt URL, and cancel URL when the code does not show them, secret store only when the scan does not show one, and CIM/ARB acknowledgment without inventing steps. Do not ask about HTTP Signature, whether to skip MLE, or CIM/ARB export steps. Optional MLE is required and is not an enhancement.
+When VAS needs a value or a capability the Authorize.Net app does not show, ask and wait. Carry what the current integration already has. Question copy matches the detected product. Do not re-ask a locked destination or a carried amount, currency, country, AVS, billing, email, CVV, or secret store. AVS and CVV stay on the locked checkout path. Ask only for JWT form when the code does not show one, checkout layout, payment types beyond the current page, 3-D Secure, saved cards, and receipt email when those are not already decided, a webhook only when fulfillment cannot wait, locale, https origin or origin rule, receipt URL, and cancel URL when the code does not show them, secret store only when the scan does not show one, and CIM/ARB acknowledgment without inventing steps. Ask which JWT form to use. Do not ask whether to skip MLE, or about CIM/ARB export steps. Optional MLE is required and is not an enhancement.
 
 When the code and the answers do not show a partner or technology-partner integration, ask. Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists. OAuth stays out.
 
@@ -77,7 +76,6 @@ Do not download SDKs from this MCP. Do not vendor SDK binaries. Do not ship a li
 ## Locks
 
 - JWT only, in three forms: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the default. `jwt` means JWT only.
-- HTTP Signature is out of this guide.
 - Call `get_auth_guidance` for the form the user chose. Do not paste a signing recipe. Do not copy crypto samples.
 - There is no dual run. No Authorize.Net credential carries over. Payments taken on Authorize.Net before cutover are still refunded or voided on Authorize.Net until that refund window closes (`references/cutover.md`).
 - Locked destinations stay locked. Hosted and card-on-page shapes (SIM, DPM, Accept Hosted, Accept.js, Accept UI, and aliases) go to Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. A direct API goes to the matching REST path. Additional products follow the current integration.
@@ -97,7 +95,7 @@ Do not download SDKs from this MCP. Do not vendor SDK binaries. Do not ship a li
 3. Official pages on the three locked hubs may be cited, including when a tool marked a field unconfirmed.
 4. Destination references under `references/`, as pointers after inventory names the product.
 
-An unconfirmed field stays unconfirmed until an official page or the user settles it. Do not use a live call as the tiebreaker. This MCP must not send a payment. Web search and other-demo HTTP Signature are not fallbacks. Do not use an older demo's auth method as a template. If the connected server is missing gather-to-check tools or quotes a stale auth paragraph, refuse to start.
+An unconfirmed field stays unconfirmed until an official page or the user settles it. Do not use a live call as the tiebreaker. This MCP must not send a payment. Web search and another demo's auth method are not fallbacks. Do not use an older demo's auth method as a template. If the connected server is missing gather-to-check tools or quotes a stale auth paragraph, refuse to start.
 
 ## Destination references
 
@@ -113,7 +111,7 @@ After inventory names the product, open the matching reference. Do not load ever
 | A platform plugin (Adobe Commerce, OpenCart, PrestaShop, Shopify, WooCommerce, NetSuite, QuickBooks, Sage) | `references/platform-plugins.md` |
 | Any product, before the plan and before Production | `references/cutover.md` |
 | Any product, after the core move is mapped | `references/enhancements.md` |
-| A support report or a symptom after the move (refunds, recurring billing, HTTP Signature, hosts) | `references/support.md` |
+| A support report or a symptom after the move (refunds, recurring billing, hosts) | `references/support.md` |
 
 If inventory names more than one of those, open each matching reference. The companion still follows the current integration.
 

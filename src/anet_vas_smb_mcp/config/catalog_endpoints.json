@@ -37,7 +37,7 @@
         "This guide requires allowedPaymentTypes, country, locale, amount, currency, and https targetOrigins. Omit clientVersion by default.",
         "Official pages disagree on allowedPaymentTypes. This guide keeps allowedPaymentTypes required. clientVersion is omit by default; an optional pin is MAJOR or MAJOR.MINOR only. Free-text such as exclude is not a pin.",
         "Do not copy the minimum example that omits allowedPaymentTypes or that uses http://localhost:8080. Origins must use https, a hostname not an IP. https://localhost is accepted. A changing public https origin is a runtime rule.",
-        "Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT."
+        "Sign the session request with JWT."
       ],
       "nested_models": [
         "data.orderInformation.amountDetails",

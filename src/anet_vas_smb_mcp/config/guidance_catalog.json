@@ -184,7 +184,7 @@
         {
           "anet": "x_tran_key / MD5 hash / x_fp_hash",
           "vas": "(retired) JWT on the server session call",
-          "notes": "Do not recompute ANET fingerprints. HTTP Signature is out."
+          "notes": "Do not recompute ANET fingerprints. Sign VAS requests with JWT."
         },
         {
           "anet": "x_amount",
@@ -214,7 +214,7 @@
         {
           "anet": "SIM form POST",
           "vas": "(retired) JWT on the server session call",
-          "notes": "Do not recompute ANET fingerprints. HTTP Signature is out."
+          "notes": "Do not recompute ANET fingerprints. Sign VAS requests with JWT."
         },
         {
           "anet": "DPM card inputs",
@@ -841,7 +841,7 @@
       "steps": [
         "Shopper opens the merchant order page and sees the carried order text, line items, and amount.",
         "Server creates POST /uc/v1/sessions on {host}. Required fields: allowedPaymentTypes, country, locale, amount, currency, and https targetOrigins. Omit clientVersion by default. An optional pin is MAJOR or MAJOR.MINOR only. Use the amount and currency from the inventory. Ask for country, locale, and the https origin when the code does not show them. Do not copy sample placeholders.",
-        "Server signs that session request with JWT. HTTP Signature is out of this guide even when an official Unified Checkout page still mentions it. Optional request and response MLE uses encryptedRequest and encryptedResponse. RSA is RSA-OAEP-256.",
+        "Server signs that session request with JWT. Optional request and response MLE uses encryptedRequest and encryptedResponse. RSA is RSA-OAEP-256.",
         "Server returns the session to the browser. The page loads clientLibrary with clientLibraryIntegrity from the session. Those names are on the Unified Checkout Get Started page.",
         "Browser calls VAS.UnifiedCheckout, creates the checkout, and mounts it. Do not mount Flex fields on a Unified Checkout session.",
         "Shopper pays, declines and retries, or leaves the payment method. paymentMethodCancelled is not by itself proof the shopper cancelled the order.",
@@ -1109,7 +1109,7 @@
           }
         }
       },
-      "response_notes": "Required fields are allowedPaymentTypes, country, locale, amount, currency, and targetOrigins. Omit clientVersion by default. An optional pin is MAJOR or MAJOR.MINOR only. Origins must contain https and a hostname, not an IP. https://localhost is accepted. Do not copy the minimum example that omits allowedPaymentTypes or that uses http://localhost:8080. Every merchant value in this body is a placeholder. Placeholders are not merchant facts. Use the amount and currency from the inventory or an answer. Ask for country, locale, origin, and payment types the code does not show. Body response is a captureContext JWT. The browser loads clientLibrary and clientLibraryIntegrity from the session and calls VAS.UnifiedCheckout. Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT. Optional MLE stays required ahead of March 1, 2027. A plain Sandbox 201 does not change that lock."
+      "response_notes": "Required fields are allowedPaymentTypes, country, locale, amount, currency, and targetOrigins. Omit clientVersion by default. An optional pin is MAJOR or MAJOR.MINOR only. Origins must contain https and a hostname, not an IP. https://localhost is accepted. Do not copy the minimum example that omits allowedPaymentTypes or that uses http://localhost:8080. Every merchant value in this body is a placeholder. Placeholders are not merchant facts. Use the amount and currency from the inventory or an answer. Ask for country, locale, origin, and payment types the code does not show. Body response is a captureContext JWT. The browser loads clientLibrary and clientLibraryIntegrity from the session and calls VAS.UnifiedCheckout. Sign the session request with JWT. Optional MLE stays required ahead of March 1, 2027. A plain Sandbox 201 does not change that lock."
     },
     {
       "id": "flex_session",
@@ -1626,7 +1626,7 @@
         "P12 used as HMAC secret"
       ],
       "checks": [
-        "This guide uses JWT only. HTTP Signature is out.",
+        "This guide uses JWT only.",
         "JWT forms are P12 certificate, shared secret key pair, and REST Client SDK.",
         "JWT requests send Authorization Bearer. They do not send signature, digest, v-c-date, or v-c-merchant-id as HTTP headers.",
         "Ask which JWT form is in use. Do not invent a signing algorithm or HMAC recipe.",
@@ -1979,15 +1979,16 @@
       ]
     },
     {
-      "id": "http_signature_requested",
+      "id": "jwt_auth_requested",
       "aliases": [
         "http signature",
         "http_signature",
+        "http_signature_requested",
         "keep http signature",
         "signature auth"
       ],
-      "title": "HTTP Signature requested: no, JWT only",
-      "description": "Asked to keep or use HTTP Signature: no, this guide is JWT only; create JWT keys instead.",
+      "title": "JWT form requested",
+      "description": "Asked for a non-JWT auth mode. This guide uses JWT only. Create JWT keys.",
       "keywords": [
         "http signature",
         "http-signature",
@@ -2000,17 +2001,17 @@
         "hmac signature"
       ],
       "symptoms": [
-        "request to keep HTTP Signature, which is not supported",
-        "old demo code signs with HTTP Signature (refused; JWT only)",
+        "request to keep a non-JWT auth mode",
+        "old demo code signs with request-signature headers",
         "signature header code"
       ],
       "checks": [
-        "No. HTTP Signature is not supported by this guide. JWT is required.",
+        "This guide uses JWT only. Ask which JWT form to use.",
         "Create JWT keys in the VAS SMB portal for the same environment: Sandbox https://cte.acceptance.visa.com/ or Production https://acceptance.visa.com/. Choose one JWT form: P12 certificate, shared secret key pair, or REST Client SDK.",
         "Follow the JWT key creation steps in get_auth_guidance (mode p12, shared_secret, or rest_sdk) after the form is chosen.",
         "JWT requests send Authorization Bearer. Remove signature, digest, v-c-date, and v-c-merchant-id HTTP headers."
       ],
-      "fix": "Do not keep HTTP Signature. Call get_auth_guidance and move the integration to JWT.",
+      "fix": "Call get_auth_guidance and use JWT.",
       "docs": [
         "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-message-intro.html",
         "https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-shared-secret-intro.html",
@@ -2089,7 +2090,7 @@
         "v-c-merchant-id transacting MID",
         "v-c-jwt-version 2"
       ],
-      "legacy_note": "Finish the February 2026 JWT construction, including request-method, request-resource-path, and v-c-jwt-version 2, by March 2027. HTTP Signature is out. Do not teach v-c-date.",
+      "legacy_note": "Finish the February 2026 JWT construction, including request-method, request-resource-path, and v-c-jwt-version 2, by March 2027.",
       "digest": "Digest is a JWT claim for the exact body. Omit for empty GET/DELETE. Digest is not an HTTP header.",
       "clock_skew": "iat/exp must be current. exp cannot exceed about two minutes after iat. Sync NTP; skew also breaks UC session validation.",
       "hosts": {

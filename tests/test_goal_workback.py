@@ -356,7 +356,7 @@ class GoalWorkbackTests(unittest.TestCase):
         self.assertEqual(destination_conflict("Simple Checkout"), [])
         self.assertEqual(destination_conflict("Accept.js"), [])
         refused = self.inventory.draft_migration_plan(jwt_form="http_signature")
-        self.assertIn("HTTP Signature", refused)
+        self.assertIn("JWT only", refused)
 
     def test_identified_sim_still_maps_sim(self) -> None:
         out = self.inventory.inventory_anet_integration(SIM_HTML_AMOUNT)

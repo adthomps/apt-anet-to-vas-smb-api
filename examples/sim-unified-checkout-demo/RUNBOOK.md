@@ -51,15 +51,19 @@ Open the guidance repo and this folder in Codex, Claude, Grok, or Cursor. Ask th
 
 Tool order:
 
-1. `map_anet_concept` with `SIM`
-2. `get_field_map` with `SIM`
-3. `get_integration_flow` with flow `uc` and environment `sandbox`
-4. `get_auth_guidance` with `shared_secret`
-5. `get_host_inventory`
-6. `get_response_code_guide`
-7. `get_api_sample` with `uc_session` and environment `sandbox`
-8. `draft_integration_blueprint` with style `hosted`, environment `sandbox`, auth mode `shared_secret`, focus `payments`, path mode `modify_existing`
-9. `suggest_code_changes` with style `hosted`, auth mode `shared_secret`, language `node`, current stack `sim`, path mode `modify_existing`
+1. `get_guidance_identity`
+2. `inventory_anet_integration` or `gather_anet_excerpts` on this folder. Confirm Detected product `SIM` and destination Unified Checkout.
+3. Ask the open questions the inventory returned. Wait. Do not assume language or JWT form.
+4. `map_anet_concept` with `SIM` and the same excerpts
+5. `draft_move_plan` with those answers
+6. `get_field_map` with `SIM`
+7. `get_integration_flow` with flow `uc` and the answered environment
+8. `get_auth_guidance` with the answered JWT form
+9. `get_host_inventory`
+10. `get_response_code_guide`
+11. `get_api_sample` with `uc_session` and the answered environment
+12. `get_code_template` with `uc_session` after the required start answers
+13. `draft_integration_blueprint` and `suggest_code_changes` with the same answers
 
 Save the output as `mcp-replacement-notes.md`. Then have the same client write the Unified Checkout replacement from those notes. The MCP does not rewrite this folder by itself. Do not paste secrets into the notes.
 
@@ -68,7 +72,7 @@ Prompt:
 ```text
 Read this SIM folder. It is a sandbox Authorize.Net SIM Worker.
 Call the anet-vas-smb-mcp tools in the required order and map this SIM checkout to Unified Checkout on VAS SMB Sandbox.
-Use JWT shared secret. Keep hosts separated. Do not invent endpoints.
+Ask which JWT form to use: P12 certificate, shared secret key pair, or REST Client SDK. Keep hosts separated. Do not invent endpoints.
 Write the replacement notes to mcp-replacement-notes.md.
 Then build the Unified Checkout replacement in this folder from those notes.
 Do not send a payment.
@@ -79,7 +83,7 @@ Pass checks:
 - SIM maps to Unified Checkout.
 - The field map retires the SIM login, Signature Key fingerprint, `x_fp_hash`, `x_fp_sequence`, `x_fp_timestamp`, and the SIM form post.
 - The sandbox session call is `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
-- JWT is required. HTTP Signature is out.
+- JWT is required.
 - Optional request and response MLE is treated as required.
 
 ## 4. Give Unified Checkout an `https` origin

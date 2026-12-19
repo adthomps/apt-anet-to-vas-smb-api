@@ -616,7 +616,7 @@ def main() -> int:
         and "401" in auth
         and "jwt" in auth.lower()
         and "request-method" in auth.lower()
-        and "http signature is out" in auth.lower()
+        and "jwt only" in auth.lower()
         and "encryptedrequest" in auth.lower()
         and "which jwt form" in auth.lower()
         and "pip install" not in auth.lower()
@@ -751,7 +751,7 @@ def main() -> int:
         and "September 2026" not in identity
         and "September 2026" not in overview
         and "JWT only" in overview
-        and "HTTP Signature is out" in overview
+        and "JWT only" in overview
         and "Source stamp" in identity
         and "Sandbox" in identity
         and "Production" in identity
@@ -892,7 +892,7 @@ def main() -> int:
         "draft_migration_plan:shared_secret_unready",
         "shared secret key pair" in plan
         and "Replacement ready: `no`" in plan
-        and "HTTP Signature is out" in plan,
+        and "JWT only" in plan,
         plan[:200],
     )
     unanswered_template = m.get_code_template("basic_payment")
@@ -1208,7 +1208,7 @@ def main() -> int:
     refused = b.draft_integration_blueprint(auth_mode="http_signature")
     check(
         "draft_integration_blueprint:http_signature_refused",
-        "HTTP Signature is out" in refused and "Blueprint:" not in refused,
+        "JWT only" in refused and "Blueprint:" not in refused,
         refused[:200],
     )
 

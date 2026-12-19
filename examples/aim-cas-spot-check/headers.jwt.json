@@ -30,7 +30,7 @@
   },
   "shared_secret_jwt": {
     "secret": "<VAS_SMB_SECRET_KEY>",
-    "notes": "Shared secret key pair JWT form. This secret signs the JWT. It is not an HTTP Signature secret."
+    "notes": "Shared secret key pair JWT form. This secret signs the JWT."
   },
   "notes": "JWT request headers are content-type, host, and Authorization Bearer. Do not send signature, digest, v-c-date, or v-c-merchant-id as HTTP headers. Sign locally. Never commit P12 bytes or the password. exp is Unix seconds and cannot exceed two minutes after iat. Forms: P12, shared secret key pair, or REST Client SDK."
 }

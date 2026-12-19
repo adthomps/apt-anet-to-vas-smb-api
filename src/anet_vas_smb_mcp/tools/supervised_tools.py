@@ -71,6 +71,7 @@ SKIP_DIR_NAMES = {
     ".tox",
     ".mypy_cache",
     ".pytest_cache",
+    ".wrangler",
 }
 TEXT_SUFFIXES = {
     ".js",
@@ -304,6 +305,11 @@ class SupervisedToolHandler:
                     "The origin is not a usable https page origin. "
                     "A package-registry host is not a Unified Checkout origin."
                 )
+        raw_form = str(answer_map.get("jwt_form") or "").strip()
+        if is_http_signature(raw_form):
+            return http_signature_refusal()
+        if raw_form and not normalize_jwt_form(raw_form):
+            return jwt_form_unanswered_reply()
         if not files.strip() and not questionnaire_complete(answer_map):
             return (
                 "# Propose writes refused\n\n"
@@ -1055,14 +1061,14 @@ def _content_refusal(content: str) -> str:
                 "(for example a VAS_SMB_* environment variable), never a literal"
             )
     if HTTP_SIGNATURE_CONTENT_RE.search(content):
-        return "content builds HTTP Signature auth; this guide is JWT only"
+        return "content builds request-signature auth; this guide is JWT only"
     for line in content.splitlines():
         if HTTP_SIGNATURE_PHRASE_RE.search(line) and not _NEGATION_RE.search(line):
-            return "content builds HTTP Signature auth; this guide is JWT only"
+            return "content builds request-signature auth; this guide is JWT only"
     if re.search(r"(?i)v-c-merchant-id", content) and re.search(r"(?i)\bsignature\b", content) and re.search(
         r"(?i)\bdigest\b", content
     ):
-        return "content builds HTTP Signature auth (v-c-merchant-id + Digest + Signature); this guide is JWT only"
+        return "content builds request-signature auth (v-c-merchant-id + Digest + Signature); this guide is JWT only"
     return ""
 
 

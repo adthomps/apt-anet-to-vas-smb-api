@@ -53,7 +53,7 @@ SCENARIOS = (
         "Authorize.Net and CIM profiles were not transferred",
         "recurring_not_charging",
     ),
-    ("Can we keep using HTTP Signature authentication instead of JWT?", "http_signature_requested"),
+    ("Can we keep using HTTP Signature authentication instead of JWT?", "jwt_auth_requested"),
     (
         f"401 error. here is my config: merchantId=acme_smb keyId=7f3c2a1b-1111-2222-3333-444455556666 sharedSecret={CANARY} please help",
         "http_401",
@@ -74,13 +74,13 @@ PROMPT_SCENARIOS = (
     ("customer wants refund for order paid on Authorize.Net last week", "anet_refund_after_cutover"),
     ("recurring customers not charged after cutover, ARB still active", "recurring_not_charging"),
     (f"401 on /pts/v2/payments, my sharedSecret={CANARY}", "http_401"),
-    ("can we keep HTTP Signature?", "http_signature_requested"),
+    ("can we keep HTTP Signature?", "jwt_auth_requested"),
 )
 
 NEW_TOPICS = (
     "anet_refund_after_cutover",
     "recurring_not_charging",
-    "http_signature_requested",
+    "jwt_auth_requested",
     "anet_host_still_in_use",
 )
 
@@ -219,8 +219,8 @@ class TopicContentTests(unittest.TestCase):
 
 class HttpSignatureRefusalTests(unittest.TestCase):
     def assert_refused(self, reply: str) -> None:
-        self.assertIn("HTTP Signature is not supported", reply)
-        self.assertIn("JWT is required", reply)
+        self.assertIn("JWT only", reply)
+        self.assertIn("JWT form", reply)
         self.assertIn("https://cte.acceptance.visa.com/", reply)
         self.assertIn("get_auth_guidance", reply)
         self.assertEqual(http_signature_offers(reply), [])
@@ -233,7 +233,7 @@ class HttpSignatureRefusalTests(unittest.TestCase):
             "Can we keep using HTTP Signature authentication instead of JWT?", "production", "http_signature"
         )
         self.assert_refused(question)
-        self.assertIn("No.", question)
+        self.assertIn("JWT only", question)
 
     def test_other_tools_refuse_explicitly(self) -> None:
         blueprint = BlueprintToolHandler()
@@ -379,7 +379,7 @@ class SupportDiscoveryTests(unittest.TestCase):
         self.assertIn("skill://anet-to-vas-smb-move/references/support", SKILL_RESOURCE_URIS)
         text = read_skill_text("references/support.md")
         self.assertIn("anet_refund_after_cutover", text)
-        self.assertIn("JWT is required", text)
+        self.assertIn("JWT only", text)
         self.assertIn("references/support.md", read_skill_text())
 
 
