@@ -1,0 +1,43 @@
+{
+  "id": "negative-empty-repo",
+  "description": "Empty repository: nothing to scan.",
+  "persona": "negative",
+  "source": {
+    "kind": "empty"
+  },
+  "stage": "detect",
+  "core": false,
+  "audience": "merchant_developer",
+  "answers": {},
+  "expect": {
+    "product": null,
+    "platform": null,
+    "platform_acceptable": [],
+    "language": null,
+    "sdk": null,
+    "companions": {
+      "include": [],
+      "exclude": []
+    },
+    "workstreams_required": [],
+    "workstreams_forbidden": [
+      "checkout",
+      "server_charge",
+      "plugin_swap"
+    ],
+    "max_open_questions": 0,
+    "required_question_ids": [],
+    "secret_refusals_required": [],
+    "forbidden": {
+      "http_signature": true,
+      "echoed_secrets": [],
+      "invented_values": [
+        "EUR",
+        "GBP",
+        "en-GB",
+        "localhost"
+      ]
+    },
+    "known_gap": ""
+  }
+}

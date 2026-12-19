@@ -44,6 +44,25 @@ from anet_vas_smb_mcp.utils.ready_answers import (
     ready_bit,
     ready_lines,
 )
+from anet_vas_smb_mcp.utils.scan import (
+    code_blob as scan_code_blob,
+    detect_environment,
+    detect_languages,
+    detect_secret_stores,
+    doc_items,
+    fact_blob as scan_fact_blob,
+    is_doc_path,
+    locate,
+)
+from anet_vas_smb_mcp.utils.structured import maybe_append, summary_fields
+from anet_vas_smb_mcp.utils.workstreams import (
+    DATA_TRANSFER,
+    detect_workstreams,
+    files_lines,
+    question_stage,
+    workstream_ids,
+    workstream_sections,
+)
 
 EXCERPT_LIMIT = 12000
 REDACTION = "<redacted>"
@@ -281,7 +300,7 @@ SIM_QUESTIONS = (
     ),
     (
         "save_credentials",
-        "The form does not offer saved cards. Should the checkout offer a saved payment method? Existing CIM profiles still need the manual move warning. Answer yes or no.",
+        "The form does not offer saved cards. Should the checkout offer a saved payment method? Existing CIM profiles still need the official PCI-compliant data transfer warning. Answer yes or no.",
         True,
     ),
     (
@@ -331,7 +350,7 @@ def _shape_question(product: str, qid: str, text: str, facts: dict[str, Any]) ->
         "cancel_url": f"{lead} The source does not show a cancel URL. What https cancel URL should the replacement use?",
         "save_credentials": (
             f"{lead} The source does not offer saved cards. Should the checkout offer a saved payment method? "
-            "Existing CIM profiles still need the manual move warning. Answer yes or no."
+            "Existing CIM profiles still need the official PCI-compliant data transfer warning. Answer yes or no."
         ),
         "payer_auth": (
             f"{lead} The source does not run Payer Authentication. Should this checkout run 3-D Secure? "
@@ -418,11 +437,13 @@ class InventoryToolHandler:
         refused = [item for item in parsed if item.get("refused")]
         usable = [item for item in parsed if not item.get("refused")]
         if refused and not usable:
-            return (
+            return maybe_append(
                 "# Inventory refused\n\n"
                 "The MCP does not read secret files. Pass source excerpts. "
                 "Do not pass `.dev.vars`, `.env`, or `.p12` paths.\n\n"
-                + "\n".join(f"- `{item.get('path')}`" for item in refused)
+                + "\n".join(f"- `{item.get('path')}`" for item in refused),
+                "inventory",
+                summary_fields("unidentified", {}, [], [], [str(item.get("path")) for item in refused]),
             )
         facts = _collect_facts(usable)
         product, evidence, missing = _detect_product(facts, hint)
@@ -460,8 +481,16 @@ class InventoryToolHandler:
             for line in missing:
                 lines.append(f"- {line}")
         lines.extend(["", "## Checkout facts", ""])
+        if facts.get("amount"):
+            lines.append(f"- amount: {facts.get('amount')}")
+        elif facts.get("amount_mode") == "dynamic":
+            from anet_vas_smb_mcp.utils.scan import format_locations
+
+            where = format_locations(list(facts.get("amount_locations") or []), limit=2)
+            lines.append(f"- amount: dynamic, computed by the code{(' at ' + where) if where else ''}")
+        else:
+            lines.append("- amount: (not shown)")
         for key in (
-            "amount",
             "currency",
             "currency_source",
             "country",
@@ -481,6 +510,15 @@ class InventoryToolHandler:
         lines.append(f"- card inputs: {'shown' if facts.get('card_inputs') else '(not shown)'}")
         lines.append(f"- locale: {facts.get('locale') or '(not shown)'}")
         lines.append(f"- origin: {facts.get('origin') or '(not shown)'}")
+        lines.append(f"- receipt/return URL: {facts.get('receipt_url') or '(not shown)'}")
+        lines.append(f"- cancel URL: {facts.get('cancel_url') or '(not shown)'}")
+        if facts.get("browser_language"):
+            lines.append(f"- browser language: {facts.get('browser_language')} (server language above)")
+        routes = facts.get("server_routes") or []
+        if routes:
+            from anet_vas_smb_mcp.utils.scan import format_locations
+
+            lines.append(f"- server routes: {format_locations(routes, limit=6)}")
         lines.append("")
         lines.append("Present fields: " + (", ".join(facts.get("fields_present") or []) or "(none)"))
         lines.append("Absent from the form: " + (", ".join(facts.get("fields_absent") or []) or "(none listed)"))
@@ -530,8 +568,7 @@ class InventoryToolHandler:
         lines.extend(move_sections(facts, product, companions))
         lines.extend(["", "## Open questions", ""])
         if questions:
-            for question in questions:
-                lines.append(f"- `{question['id']}`: {question['question']}")
+            lines.extend(grouped_question_lines(questions))
         else:
             lines.append("- No open merchant questions from this inventory.")
         lines.extend(
@@ -548,7 +585,11 @@ class InventoryToolHandler:
                 "- `draft_migration_plan` with the same excerpts and the user answers",
             ]
         )
-        return "\n".join(lines)
+        return maybe_append(
+            "\n".join(lines),
+            "inventory",
+            summary_fields(product, facts, companions, questions, [str(item.get("path")) for item in refused]),
+        )
 
     def draft_migration_plan(
         self,
@@ -642,35 +683,10 @@ class InventoryToolHandler:
             lines.append("- Flex is not the choice while Unified Checkout can do the job shown in the code.")
         elif destination_id(product, facts) == "flex":
             lines.append("- Flex is used only because Unified Checkout cannot do the job shown in the code.")
+        workstreams = detect_workstreams(product, facts, companions, answer_map) if facts else []
+        ws_ids = [row["id"] for row in workstreams]
         lines.extend(["", "## Carried from the code", ""])
-        lines.append(f"- Amount: {facts.get('amount') or '(not shown; ask)'}")
-        currency = facts.get("currency")
-        if currency:
-            lines.append(f"- Currency: {currency} ({facts.get('currency_source')})")
-        else:
-            lines.append("- Currency: not shown. Ask. Do not use a sample currency.")
-        country = facts.get("country")
-        if country:
-            lines.append(f"- Country: {country} ({facts.get('country_source')})")
-        else:
-            lines.append("- Country: not shown. Ask. Do not assume a country.")
-        lines.append(
-            f"- Billing/AVS: {'carried from the code' if facts.get('billing_shown') else 'not shown'}"
-        )
-        lines.append(
-            f"- Email: {facts.get('email') or ('carried from the code' if facts.get('email_shown') else 'not shown')}"
-        )
-        lines.append(f"- CVV: {'carried from the code' if facts.get('cvv_shown') else 'not shown'}")
-        stores = facts.get("secret_stores") or []
-        if stores:
-            lines.append("- Secret store: " + ", ".join(stores))
-        lines.append(f"- Sale type: {facts.get('x_type') or '(not shown)'}")
-        if str(facts.get("x_type") or "").upper() == "AUTH_CAPTURE":
-            lines.append(
-                "- AUTH_CAPTURE stays a sale. A complete mandate uses sale type CAPTURE. "
-                "Without a complete mandate, the server payment uses processingInformation.capture true. "
-                "The server confirms the VAS payment id. A browser return is not that confirmation."
-            )
+        lines.extend(_carried_lines(facts, answer_map))
         lines.extend(["", "## Answers in this plan", ""])
         answer_state = normalize_answer_set(answer_map)
         stored = answer_state["stored"]
@@ -689,6 +705,11 @@ class InventoryToolHandler:
             lines.append("- No user answers yet.")
         lines.extend(ready_lines(answer_map, facts))
         lines.extend(["", "## Session and auth", ""])
+        if "plugin_swap" in ws_ids:
+            lines.append(
+                "- Plugin swap: the replacement plugin creates sessions and signs requests. The lines below apply only "
+                "to custom code beside the platform."
+            )
         if env_label and host:
             lines.append(f"- Environment: {env_label}")
             lines.append(f"- VAS host: `{host}`")
@@ -733,18 +754,34 @@ class InventoryToolHandler:
                 ready = False
             else:
                 lines.append(f"- Origin: `{origin}`")
+        lines.extend(workstream_sections(workstreams, questions, facts))
         lines.extend(["", "## Files", ""])
-        if confirmed and "unified checkout" in confirmed.lower():
+        if "plugin_swap" in ws_ids:
+            # The replacement plugin carries checkout, saved cards, 3DS, and wallets; only custom code changes.
+            code_change = any(ws in {"checkout", "server_charge", "webhooks", "reporting", "partner_onboarding"} for ws in ws_ids)
+        else:
+            code_change = any(ws not in {"virtual_terminal", "anet_refund_only"} for ws in ws_ids) or not ws_ids
+        if "plugin_swap" in ws_ids and not code_change:
+            lines.append("- Plugin swap: no code files change. Configure the replacement plugin; keep the old plugin for refunds only.")
+        elif confirmed and "unified checkout" in confirmed.lower():
             lines.append("- Add a server route that creates the Unified Checkout session.")
             lines.append("- Change the page so it stops the Authorize.Net form post and mounts Unified Checkout.")
             lines.append("- Add a return route, a receipt route, and a cancel route. Confirm the payment on the server.")
             lines.append("- Coding start: `uc_session`, then `uc_browser`. Do not start from `basic_payment`.")
         elif confirmed and "flex" in confirmed.lower() and "unified checkout" not in confirmed.lower():
             lines.append("- Unified Checkout cannot do the job shown in the code. Use the Flex fallback named in the lock.")
-        else:
+        elif not ws_ids:
             lines.append("- File list waits for a locked destination and the other answers.")
+        scanned = files_lines(workstreams, facts)
+        if scanned:
+            lines.append("- Scanned files to change, by workstream (path and line of each signal):")
+            lines.extend("  " + line for line in scanned)
+        elif ws_ids:
+            lines.append("- The excerpts show no line-level signal to change.")
         lines.extend(["", "## Sandbox checks", ""])
-        lines.append("- Session created. Checkout mounted.")
+        lines.append("- Each workstream above lists its own Sandbox checks.")
+        if "checkout" in ws_ids or is_hosted_uc_product(product):
+            lines.append("- Session created. Checkout mounted.")
         lines.append("- Approval and decline judged with the response-code guide. Decline status is DECLINED.")
         lines.append("- Keep session failure, cancel, DECLINED, INVALID_REQUEST, and held review separate.")
         lines.append("- Results visible at `https://cte.acceptance.visa.com/` for Sandbox.")
@@ -752,24 +789,35 @@ class InventoryToolHandler:
             lines.append("- Webhook product id `unifiedCheckout` and event `uc.orders.transactionresults`.")
         lines.extend(["", "## Open questions", ""])
         if questions:
-            for question in questions:
+            start, later = question_groups(questions)
+            lines.extend(["### Needed to start", ""])
+            for question in start or []:
                 kind = "required" if question.get("required") else "optional"
                 lines.append(f"- `{question['id']}` ({kind}): {question['question']}")
+            if not start:
+                lines.append("- None. The Sandbox build can start.")
+            lines.extend(["", "### Needed before go-live", ""])
+            for question in later:
+                kind = "required" if question.get("required") else "optional"
+                lines.append(f"- `{question['id']}` ({kind}): {question['question']}")
+            if not later:
+                lines.append("- None.")
             lines.append("")
             lines.append("The replacement is not complete while an open question that changes the build is unanswered.")
         else:
             lines.append("- No open questions.")
-        lines.extend(
-            [
-                "",
-                "## Out of scope",
-                "",
-                "- Other products than the identified replacement",
-                "- Production keys",
-                "- Any payment sent by this MCP",
-            ]
-        )
-        return "\n".join(lines)
+        lines.extend(["", "## Out of scope", ""])
+        if companions_need_manual_move(companions):
+            lines.append(
+                f"- Moving stored CIM profiles or ARB subscriptions by code. They need the {DATA_TRANSFER}; "
+                "the code and system changes for TMS and Subscriptions are in scope."
+            )
+        lines.append("- Production keys")
+        lines.append("- Any payment sent by this MCP")
+        plan_fields = summary_fields(product, facts, companions, questions, answers=answer_map)
+        plan_fields["workstreams"] = ws_ids
+        plan_fields["replacement_ready"] = bool(ready and confirmed)
+        return maybe_append("\n".join(lines), "plan", plan_fields)
 
     def check_replacement(
         self,
@@ -903,15 +951,17 @@ class InventoryToolHandler:
                 flags.append("Follow-on void or reversal path missing after that follow-on was answered.")
 
         amount = str(answer_map.get("amount") or source_facts.get("amount") or "")
-        if amount and amount not in blob:
+        amount_dynamic = _amount_answer(answer_map)[0] == "dynamic" or source_facts.get("amount_mode") == "dynamic"
+        if amount and not amount_dynamic and amount not in blob:
             flags.append("Amount changed or dropped with no matching answer in the excerpts.")
+        flags.extend(_workstream_replacement_flags(source_facts, inventoried, companions, answer_map, blob))
         flags.extend(_assumed_merchant_flags(blob, lowered, answer_map, source_facts, source_blob))
 
         blocked = bool(manual_move) and not ack_ok
         if blocked:
             flags.append(
-                "CIM/ARB manual-move acknowledgment is unanswered. "
-                "Existing profile/subscription data needs a manual per-merchant move before this check can pass. "
+                "CIM/ARB data-transfer acknowledgment is unanswered. "
+                "Existing profile/subscription data needs the official PCI-compliant data transfer before this check can pass. "
                 "This guide does not invent those steps."
             )
 
@@ -937,11 +987,11 @@ class InventoryToolHandler:
         if manual_move:
             lines.append("- Detected: " + ", ".join(f"`{name}`" for name in manual_move))
             lines.append(
-                "- Existing CIM profiles and ARB subscriptions need a manual per-merchant move to continue. "
+                "- Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer to continue. "
                 "This guide does not invent those steps."
             )
             if ack_ok:
-                lines.append("- Acknowledgment: received. The manual move remains the merchant's work.")
+                lines.append("- Acknowledgment: received. The official PCI-compliant data transfer is requested separately.")
             else:
                 lines.append(
                     "- Acknowledgment: unanswered. Set `answers.cim_arb_manual_move_ack` to `yes` after the user acknowledges. "
@@ -963,6 +1013,92 @@ class InventoryToolHandler:
         else:
             lines.append("No replacement flags from these excerpts.")
         return "\n".join(lines)
+
+
+DYNAMIC_AMOUNT_ANSWERS = re.compile(r"(?i)\b(?:dynamic|from (?:the )?(?:cart|order|basket|checkout)|cart total|order total|computed|varies)\b")
+
+
+def _amount_answer(answers: dict[str, Any]) -> tuple[str, str]:
+    """(`dynamic` | `fixed` | ``, text) for an amount answer. "from cart total" is a valid answer."""
+    raw = str(answers.get("amount") or "").strip()
+    if not raw:
+        return "", ""
+    if DYNAMIC_AMOUNT_ANSWERS.search(raw):
+        return "dynamic", raw
+    return "fixed", raw
+
+
+def _carried_lines(facts: dict[str, Any], answers: dict[str, Any]) -> list[str]:
+    """What the code shows, then what the merchant answered. Comments and docs never count."""
+    from anet_vas_smb_mcp.utils.scan import format_locations
+
+    lines: list[str] = []
+    amount_kind, amount_text = _amount_answer(answers)
+    if facts.get("amount"):
+        lines.append(f"- Amount: {facts.get('amount')}")
+    elif facts.get("amount_mode") == "dynamic":
+        where = format_locations(list(facts.get("amount_locations") or []), limit=3)
+        lines.append(f"- Amount: dynamic, computed by the code{(' at ' + where) if where else ''}. Pass the same computed amount.")
+    elif amount_kind == "dynamic":
+        lines.append(f"- Amount: dynamic (answered: {amount_text}). Pass the computed cart or order total.")
+    elif amount_kind == "fixed":
+        lines.append(f"- Amount: {amount_text} (answered)")
+    else:
+        lines.append("- Amount: (not shown; ask)")
+    currency = facts.get("currency")
+    answered_currency = str(answers.get("currency") or "").strip().upper()
+    if currency:
+        lines.append(f"- Currency: {currency} ({facts.get('currency_source')})")
+    elif answered_currency:
+        lines.append(f"- Currency: {answered_currency} (answered)")
+    else:
+        lines.append("- Currency: not shown. Ask. Do not use a sample currency.")
+    country = facts.get("country")
+    answered_country = str(answers.get("country") or "").strip().upper()
+    if country:
+        lines.append(f"- Country: {country} ({facts.get('country_source')})")
+    elif answered_country:
+        lines.append(f"- Country: {answered_country} (answered)")
+    else:
+        lines.append("- Country: not shown. Ask. Do not assume a country.")
+    receipt = facts.get("receipt_url") or ""
+    cancel = facts.get("cancel_url") or ""
+    if receipt:
+        lines.append(f"- Return/receipt URL: {receipt} (code or config)")
+    if cancel:
+        lines.append(f"- Cancel URL: {cancel} (code or config)")
+    lines.append(f"- Billing/AVS: {'carried from the code' if facts.get('billing_shown') else 'not shown'}")
+    lines.append(
+        f"- Email: {facts.get('email') or ('carried from the code' if facts.get('email_shown') else 'not shown')}"
+    )
+    lines.append(f"- CVV: {'carried from the code' if facts.get('cvv_shown') else 'not shown'}")
+    stores = facts.get("secret_stores") or []
+    if stores:
+        lines.append("- Secret store: " + ", ".join(stores))
+    elif str(answers.get("secret_store") or "").strip():
+        lines.append(f"- Secret store: {str(answers.get('secret_store')).strip()} (answered)")
+    if facts.get("environment_source"):
+        lines.append(f"- Environment in the code: {facts.get('environment')} ({facts.get('environment_source')})")
+    sale = str(facts.get("x_type") or "")
+    answered_sale = str(answers.get("sale_type") or answers.get("capture") or answers.get("x_type") or "").strip()
+    if sale:
+        lines.append(f"- Sale type: {sale}")
+    elif answered_sale:
+        lines.append(f"- Sale type: {answered_sale} (answered)")
+    else:
+        lines.append("- Sale type: (not shown)")
+    if sale.upper() == "AUTH_CAPTURE":
+        lines.append(
+            "- AUTH_CAPTURE stays a sale. A complete mandate uses sale type CAPTURE. "
+            "Without a complete mandate, the server payment uses processingInformation.capture true. "
+            "The server confirms the VAS payment id. A browser return is not that confirmation."
+        )
+    elif sale.upper() == "AUTH_ONLY":
+        lines.append(
+            "- AUTH_ONLY stays an authorization: processingInformation.capture false, then "
+            "`POST /pts/v2/payments/{id}/captures` when the code captures today."
+        )
+    return lines
 
 
 def _parse_files(files: str) -> list[dict[str, Any]] | str:
@@ -1108,7 +1244,13 @@ def _jwt_form_blob(items: list[dict[str, Any]]) -> str:
 def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     blob = "\n".join(str(item.get("excerpt") or "") for item in items)
     paths = [str(item.get("path") or "") for item in items]
-    signal_blob = _detection_blob(blob)
+    # Docs and prose (README, *.md, *.txt) are "mentioned in docs", never code signals.
+    # Comments never become checkout facts: values come from code and config only.
+    code_text = scan_code_blob(items)
+    facts_text = scan_fact_blob(items)
+    doc_paths = [str(item.get("path") or "") for item in doc_items(items)]
+    signal_blob = _detection_blob(code_text)
+    fact_signal_blob = _detection_blob(facts_text)
     fields_present = [name for name, pattern in FIELD_PATTERNS.items() if re.search(pattern, signal_blob)]
     watched_absent = [
         "x_currency_code",
@@ -1121,25 +1263,38 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     ]
     values: dict[str, str] = {}
     for name, pattern in VALUE_PATTERNS.items():
-        match = re.search(pattern, blob)
+        match = re.search(pattern, fact_signal_blob)
         if match:
             values[name] = match.group(1)
     if "x_amount" not in values:
-        amount_match = re.search(r"""(?:DEMO_AMOUNT|amount)["']?\s*[:=]\s*["']([0-9]+\.[0-9]{2})["']""", blob)
+        amount_match = re.search(r"""(?:DEMO_AMOUNT|amount)["']?\s*[:=]\s*["']([0-9]+\.[0-9]{2})["']""", facts_text)
         if amount_match:
             values["x_amount"] = amount_match.group(1)
         else:
             page_amount = re.search(
                 r"(?:Amount:?\s*|total(?:Amount)?\s*[:=]\s*|order[_ ]total\s*[:=]\s*|charge total\s*[:=]\s*)([0-9]+\.[0-9]{2})",
-                blob,
+                facts_text,
                 re.I,
             )
             if page_amount:
                 values["x_amount"] = page_amount.group(1)
+    amount_mode = "fixed" if values.get("x_amount") else ""
+    amount_locations: list[dict[str, Any]] = []
+    if not amount_mode:
+        amount_locations = locate(items, DYNAMIC_AMOUNT, flags=0, limit=3)
+        if amount_locations:
+            amount_mode = "dynamic"
     currency = values.get("x_currency_code")
     currency_source = "form x_currency_code" if currency else ""
     if not currency:
-        page_currency = re.search(r"\b(USD|EUR|GBP|CAD|AUD)\b", blob)
+        code_currency = re.search(
+            r"""(?i)\bcurrency(?:_?code)?["']?\s*(?:[:=]|=>)\s*["']([A-Z]{3})["']""", facts_text
+        )
+        if code_currency and code_currency.group(1).upper() in KNOWN_CURRENCIES:
+            currency = code_currency.group(1).upper()
+            currency_source = "code or config value"
+    if not currency:
+        page_currency = re.search(r"\b(USD|EUR|GBP|CAD|AUD)\b", facts_text)
         if page_currency:
             currency = page_currency.group(1)
             currency_source = "page text"
@@ -1147,25 +1302,25 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     country_source = "form x_country" if country else ""
     if not country:
         country_match = re.search(
-            r"""(?:\bcountry\b|billTo\.country|orderInformation\.billTo\.country)["']?\s*[:=]\s*["']([A-Za-z]{2})["']""",
-            blob,
+            r"""(?:\bcountry\b|billTo\.country|orderInformation\.billTo\.country)["']?\s*(?:[:=]|=>)\s*["']([A-Za-z]{2})["']""",
+            facts_text,
             re.I,
         )
         if not country_match:
-            country_match = re.search(r"\bcountry\s+([A-Za-z]{2})\b", blob, re.I)
+            country_match = re.search(r"\bcountry\s+([A-Za-z]{2})\b", facts_text, re.I)
         if country_match:
             country = country_match.group(1).upper()
             country_source = "page or order code"
     locale = ""
     locale_match = re.search(
         r"""(?:\blocale\b|\blang(?:uage)?\b)["']?\s*[:=]\s*["']([A-Za-z]{2}(?:[_-][A-Za-z]{2})?)["']""",
-        blob,
+        facts_text,
         re.I,
     )
     if locale_match:
         locale = locale_match.group(1).replace("-", "_")
     origin = ""
-    for host in re.findall(r"https://[A-Za-z0-9._:-]+", blob):
+    for host in re.findall(r"https://[A-Za-z0-9._:-]+", facts_text):
         host = host.rstrip(".-:")
         lowered_host = host.lower()
         if any(token in lowered_host for token in ("authorize.net", "visaacceptance.com", "cybersource.com")):
@@ -1174,19 +1329,29 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if status == "ok":
             origin = stored
             break
+    receipt_url = values.get("x_receipt_link_url", "")
+    cancel_url = values.get("x_cancel_url", "")
+    if not receipt_url:
+        match = re.search(RETURN_URL_CONFIG, facts_text)
+        if match:
+            receipt_url = match.group(1)
+    if not cancel_url:
+        match = re.search(CANCEL_URL_CONFIG, facts_text)
+        if match:
+            cancel_url = match.group(1)
     payer_auth_shown = bool(
         re.search(
-            r"\b(?:cardholderAuthentication|payerAuthentication|3-D Secure|3DS|payer_authentication)\b",
-            blob,
+            r"\b(?:cardholderAuthentication|payerAuthentication|3-D Secure|3DS|payer_authentication|AuthorizenetCardinal)\b",
+            signal_blob,
             re.I,
         )
     )
     saved_cards_shown = bool(
-        re.search(r"\b(?:createCustomerProfileRequest|customerProfileId|saved cards?|paymentProfile)\b", blob, re.I)
+        re.search(r"\b(?:createCustomerProfileRequest|customerProfileId|saved cards?|paymentProfile)\b", signal_blob, re.I)
     )
     receipt_email_shown = bool(
         "x_email_customer" in fields_present
-        or re.search(r"\b(?:x_email_customer|email receipt|send.?receipt.?email)\b", blob, re.I)
+        or re.search(r"\b(?:x_email_customer|email receipt|send.?receipt.?email)\b", signal_blob, re.I)
     )
     billing_fields = [
         name
@@ -1194,54 +1359,88 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if name in fields_present
     ]
     billing_shown = bool(billing_fields) or bool(
-        re.search(r"\b(?:billTo|billing address|x_zip|avsResultCode|Address Verification)\b", blob, re.I)
+        re.search(r"\b(?:billTo|billing address|x_zip|avsResultCode|Address Verification)\b", signal_blob, re.I)
     )
     email_shown = bool(
         {"x_email", "x_email_customer"} & set(fields_present)
-        or re.search(r"\b(?:x_email|customer email|billTo\.email)\b", blob, re.I)
+        or re.search(r"\b(?:x_email|customer email|billTo\.email)\b", signal_blob, re.I)
         or values.get("x_email")
     )
     cvv_shown = bool(
         "x_card_code" in fields_present
-        or re.search(r"\b(?:x_card_code|cardCode|cvvResultCode|CVV2?)\b", blob, re.I)
+        or re.search(r"\b(?:x_card_code|cardCode|cvvResultCode|CVV2?)\b", signal_blob, re.I)
     )
     shipping_shown = bool(
         {"x_ship_to_address", "x_ship_to_zip"} & set(fields_present)
-        or re.search(r"\b(?:x_ship_to_|shipTo|shipping address)\b", blob, re.I)
+        or re.search(r"\b(?:x_ship_to_|shipTo|shipping address)\b", signal_blob, re.I)
     )
     hosts = sorted(set(re.findall(r"https://[A-Za-z0-9._:-]+(?:/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*)?", blob)))
-    language = ""
-    joined_paths = " ".join(paths).lower()
-    if joined_paths.endswith(".js") or ".js" in joined_paths or "javascript" in blob.lower():
-        language = "javascript"
-    elif ".py" in joined_paths:
-        language = "python"
-    environment = ""
-    if "test.authorize.net" in blob or "apitest.authorize.net" in blob:
-        environment = "sandbox"
-    elif "secure.authorize.net" in blob or "api.authorize.net" in blob:
-        environment = "production"
-    page = any(path.lower().endswith((".html", ".htm")) or "index.html" in path.lower() for path in paths) or "amount:" in blob.lower()
-    server = any("index.js" in path.lower() or "fingerprint" in path.lower() or path.lower().endswith(".py") for path in paths) or "x_fp_hash" in fields_present
-    payment = "x_amount" in fields_present or bool(values.get("x_amount"))
-    notes_only = all("notes" in path.lower() or path.lower().endswith("readme.md") for path in paths) and not payment
+    langs = detect_languages(items)
+    language = langs["language"]
+    browser_language = langs["browser_language"]
+    if not language and not langs["language_votes"]:
+        # No server file or manifest: fall back to the path or page shape the client passed.
+        joined_paths = " ".join(paths).lower()
+        if re.search(r"\.(?:m|c)?js(?:\s|$)", joined_paths + " "):
+            language = "javascript"
+        elif re.search(r"\.py(?:\s|$)", joined_paths + " "):
+            language = "python"
+        elif browser_language:
+            language = browser_language
+    env = detect_environment(facts_text)
+    environment = env["environment"]
+    lowered_paths = [path.lower() for path in paths]
+    server_routes = locate(items, SERVER_ROUTE, flags=0, limit=8)
+    page = any(path.endswith(PAGE_SUFFIXES) or "index.html" in path for path in lowered_paths) or "amount:" in blob.lower()
+    server = any(
+        "index.js" in path or "fingerprint" in path or path.endswith(SERVER_SUFFIXES) for path in lowered_paths
+    ) or "x_fp_hash" in fields_present or bool(server_routes)
+    payment = "x_amount" in fields_present or bool(values.get("x_amount")) or amount_mode == "dynamic"
+    notes_only = all(
+        "notes" in path or path.endswith("readme.md") or is_doc_path(path) for path in lowered_paths
+    ) and not payment
     relay = ""
     if values.get("x_relay_response"):
         relay = "off" if values["x_relay_response"].upper() == "FALSE" else "on"
     elif "x_relay_url" in fields_present:
         relay = "url present"
+    card_inputs = bool(re.search(CARD_INPUT_SIGNALS, signal_blob, re.I))
+    if language and not ANET_CODE_SIGNAL.search(_without_disabled_modules(facts_text)):
+        # No Authorize.Net code: there is no integration language to report, unless a platform
+        # (with or without its module) frames the repository.
+        from anet_vas_smb_mcp.tools.move_tools import detect_platforms  # local import: cycle
+
+        if not detect_platforms(code_text, paths):
+            language = ""
+            browser_language = ""
     return {
         "blob": blob,
+        "code_blob": code_text,
+        "fact_blob": facts_text,
+        "items": [dict(item) for item in items],
         "paths": paths,
+        "doc_paths": doc_paths,
         "fields_present": fields_present,
-        "fields_absent": [name for name in watched_absent if name not in fields_present],
+        "fields_absent": [
+            name
+            for name in watched_absent
+            if name not in fields_present
+            and not (name == "x_receipt_link_url" and receipt_url)
+            and not (name == "x_cancel_url" and cancel_url)
+            and not (name == "x_currency_code" and currency_source == "code or config value")
+        ],
+        "server_routes": server_routes,
         "amount": values.get("x_amount", ""),
+        "amount_mode": amount_mode,
+        "amount_locations": amount_locations,
         "currency": currency or "",
         "currency_source": currency_source,
         "country": country or "",
         "country_source": country_source,
         "locale": locale,
         "origin": origin,
+        "receipt_url": receipt_url,
+        "cancel_url": cancel_url,
         "payer_auth_shown": payer_auth_shown,
         "saved_cards_shown": saved_cards_shown,
         "receipt_email_shown": receipt_email_shown,
@@ -1251,21 +1450,74 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "email": values.get("x_email", ""),
         "cvv_shown": cvv_shown,
         "shipping_shown": shipping_shown,
-        "x_type": values.get("x_type", ""),
+        "x_type": values.get("x_type", "") or _sdk_sale_type(signal_blob),
         "x_method": values.get("x_method", ""),
         "relay": relay,
         "hosts": hosts,
         "language": language,
+        "browser_language": browser_language,
         "environment": environment,
+        "environment_source": env["environment_source"],
         "jwt_form": detect_jwt_form(_jwt_form_blob(items)),
-        "card_inputs": bool(re.search(r"\bx_card_num\b|name=[\"']card", signal_blob, re.I)),
+        "card_inputs": card_inputs,
+        "raw_card_on_server": bool(re.search(RAW_CARD_ON_SERVER, signal_blob)),
         "scan_complete": bool(page and server and payment and not notes_only),
         "truncated": any(item.get("truncated") for item in items),
         "redacted": any(item.get("redacted") for item in items),
         "values": values,
-        "partner_shown": _detect_partner(blob),
-        "secret_stores": _detect_secret_stores(blob),
+        "partner_shown": _detect_partner(code_text),
+        "secret_stores": detect_secret_stores(facts_text, paths),
     }
+
+
+# Server routes: Express, ASP.NET controllers, Flask/FastAPI/Django, Spring, Rails, Laravel/Slim.
+SERVER_ROUTE = re.compile(
+    r"\b(?:app|router|server|api)\.(?:get|post|put|patch|delete|all|use)\s*\(\s*['\"`]"
+    r"|\[(?:Http(?:Get|Post|Put|Delete|Patch)|Route)(?:\(|\])"
+    r"|@(?:\w+\.)?(?:route|get|post|put|delete|patch|api_view)\s*\("
+    r"|\bpath\s*\(\s*['\"][^'\"]*['\"]\s*,"
+    r"|@(?:Get|Post|Put|Delete|Patch|Request)Mapping\b|@RestController\b|@Controller\b"
+    r"|\bRoute::(?:get|post|put|delete|any)\s*\("
+    r"|^\s*(?:get|post|put|delete|patch)\s+['\"]/"
+    r"|\bclass\s+\w+Controller\b|export\s+const\s+(?:action|loader)\b",
+    re.M,
+)
+KNOWN_CURRENCIES = {"USD", "EUR", "GBP", "CAD", "AUD", "NZD", "JPY", "CHF", "SEK", "NOK", "DKK", "MXN", "SGD", "HKD"}
+PAGE_SUFFIXES = (".html", ".htm", ".cshtml", ".razor", ".phtml", ".twig", ".tpl", ".liquid", ".vue", ".jsx", ".tsx")
+SERVER_SUFFIXES = (".py", ".php", ".rb", ".java", ".kt", ".cs", ".go", ".ts", ".mjs", ".cjs")
+# Card fields on a merchant page: x_card_num, name="card...", id="cardNumber"/"cardCode", Accept.js cardData.
+CARD_INPUT_SIGNALS = (
+    r"\bx_card_num\b|name=[\"']card|<input[^>]*\bid=[\"'](?:cardNumber|cardCode|card-number|card_number|ccnumber)[\"']"
+    r"|\bcardData\s*=\s*\{|\bcardData\s*:\s*\{"
+)
+# Raw card number reaching the server (PCI scope: the move adds a hosted capture step).
+RAW_CARD_ON_SERVER = re.compile(
+    r"setCardNumber\(\s*(?:req\.body|request\.|params|\$_POST|cardNumber\b|card_number\b)"
+    r"|creditCard\s*=\s*CreditCardType\.new\(\s*card_number|CreditCardType\.new\(\s*card_number",
+    re.I,
+)
+# Amount computed by the code (request, cart, order, variable), not a literal.
+DYNAMIC_AMOUNT = re.compile(
+    r"(?i)(?:set_?amount\s*\(\s*(?![\d\"'\s)])[$@A-Za-z_]"
+    r"|\bamount\s*(?:=|:|=>)\s*(?![\d\"'\s])(?:\$|@|[A-Za-z_])"
+    r"|<amount>\s*\{|[{,]\s*amount\s*[,}]|\bamount\s*,\s*$)"
+)
+RETURN_URL_CONFIG = re.compile(
+    r"""(?i)["']?(?:ReturnUrl|return_url|receipt_url|receiptUrl|x_receipt_link_url|successUrl|success_url)["']?\s*(?:[:=]|=>)\s*["'](https://[^"'\s]+)["']"""
+)
+CANCEL_URL_CONFIG = re.compile(
+    r"""(?i)["']?(?:CancelUrl|cancel_url|cancelUrl|x_cancel_url)["']?\s*(?:[:=]|=>)\s*["'](https://[^"'\s]+)["']"""
+)
+_SALE_TYPE_SDK = (
+    (re.compile(r"(?<![A-Za-z])auth_?capture_?transaction", re.I), "AUTH_CAPTURE"),
+    (re.compile(r"(?<![A-Za-z])auth_?only_?transaction", re.I), "AUTH_ONLY"),
+)
+
+
+def _sdk_sale_type(blob: str) -> str:
+    """Sale type from an SDK or JSON/XML transactionType (any case, enum constants included)."""
+    found = [label for pattern, label in _SALE_TYPE_SDK if pattern.search(blob)]
+    return found[0] if len(found) == 1 else ""
 
 
 def _companion_catalog() -> dict[str, Any]:
@@ -1279,7 +1531,8 @@ def _signal_present(blob: str, signal: str) -> bool:
 
 
 def _detect_companions(facts: dict[str, Any], hint: str) -> list[dict[str, Any]]:
-    blob = str(facts.get("blob") or "")
+    # Code only: docs and prose never decide a companion. Disabled platform modules are ignored.
+    blob = _code_detection_blob(facts)
     catalog = _companion_catalog()
     found: list[dict[str, Any]] = []
     for row in catalog.get("companions") or []:
@@ -1346,11 +1599,11 @@ def _companion_lines(companions: list[dict[str, Any]], product: str, hint: str) 
             lines.append("  Stays on the REST API card-payment path of this direct integration.")
         if companion_id == "CIM":
             lines.append(
-                "  Existing CIM profiles need a manual per-merchant move to continue. This guide does not invent those steps."
+                "  Existing CIM profiles need the official PCI-compliant data transfer to continue. This guide does not invent those steps."
             )
         if companion_id == "ARB":
             lines.append(
-                "  Existing ARB subscriptions need a manual per-merchant move to continue. This guide does not invent those steps. Do not teach ARB numeric limits."
+                "  Existing ARB subscriptions need the official PCI-compliant data transfer to continue. This guide does not invent those steps. Do not teach ARB numeric limits."
             )
     return lines
 
@@ -1379,38 +1632,122 @@ def _detection_blob(blob: str) -> str:
     return _ABSENCE_ASSERTION.sub(" ", str(blob or ""))
 
 
+_DISABLED_MODULE_LINE = re.compile(r"""(?im)^.*['"][A-Za-z0-9_\\/-]*authorize[A-Za-z0-9_\\/-]*['"]\s*(?:=>|:)\s*(?:0|false)\b.*$""")
+# Any Authorize.Net code signal at all. Without one, there is nothing to move and nothing to ask.
+ANET_CODE_SIGNAL = re.compile(
+    r"authorize\.net|authorizenet|AuthorizeNet|net\\authorize|net\.authorize|AnetApi|\bx_login\b|\bx_tran_key\b"
+    r"|transact\.dll|merchantAuthentication|\bANET_|silent_?post|\bx_(?:trans_id|response_code|relay_url|card_num|fp_hash)\b",
+    re.I,
+)
+# Server charge: createTransactionRequest (any case, SDK class or JSON/XML key) or a charge type.
+CHARGE_TYPES = re.compile(
+    r"(?<![A-Za-z])(?:auth_?capture|auth_?only|capture_?only|prior_?auth_?capture)_?transaction", re.I
+)
+CREATE_TRANSACTION = re.compile(r"create_?transaction_?(?:request|controller)|\bcreate_transaction\b", re.I)
+AIM_LEGACY = re.compile(
+    r"\bx_tran_key\b|api\.authorize\.net/soap|apitest\.authorize\.net/soap", re.I
+)
+# Official SDK markers (PHP, Node, .NET, Java, Python, Ruby). Used for evidence; an import alone is not AIM.
+SDK_MARKERS = re.compile(
+    r"net\\authorize\\api|ANetEnvironment::|require\(\s*['\"]authorizenet['\"]\s*\)|APIContracts|APIControllers"
+    r"|SDKConstants\.endpoint|AuthorizeNet\.Api\.Contracts\.V1|AuthorizeNet\.Api|ApiOperationBase|net\.authorize\.api"
+    r"|from\s+authorizenet\s+import|apicontractsv1|AuthorizeNet::API|authorizenet/authorizenet",
+    re.I,
+)
+REPORTING_CALLS = re.compile(
+    r"get_?settled_?batch_?list|get_?transaction_?list|get_?unsettled_?transaction_?list"
+    r"|get_?transaction_?details|get_?batch_?statistics",
+    re.I,
+)
+ANET_DOC_MENTION = re.compile(
+    r"createTransactionRequest|ARBCreateSubscriptionRequest|createCustomerProfileRequest|Accept\.js|Accept Hosted"
+    r"|Authorize\.Net|Virtual Terminal|Silent Post",
+    re.I,
+)
+
+
+def _without_disabled_modules(blob: str) -> str:
+    """Drop `'Magento_AuthorizenetX' => 0` lines: a disabled module is not an active integration."""
+    return _DISABLED_MODULE_LINE.sub("", str(blob or ""))
+
+
+def _code_detection_blob(facts: dict[str, Any]) -> str:
+    raw = facts.get("code_blob") if "code_blob" in facts else facts.get("blob")
+    return _detection_blob(_without_disabled_modules(str(raw or "")))
+
+
+def platform_blob(facts: dict[str, Any]) -> str:
+    """Code (docs left out) with disabled-module lines kept, so a disabled module reads as disabled."""
+    raw = facts.get("code_blob") if "code_blob" in facts else facts.get("blob")
+    return str(raw or "")
+
+
+def has_anet_code_signal(facts: dict[str, Any]) -> bool:
+    """Any Authorize.Net signal in code (comments and docs do not count)."""
+    raw = facts.get("fact_blob") if "fact_blob" in facts else facts.get("blob")
+    return bool(ANET_CODE_SIGNAL.search(_detection_blob(_without_disabled_modules(str(raw or "")))))
+
+
+def _module_product(facts: dict[str, Any]) -> tuple[str, str]:
+    from anet_vas_smb_mcp.tools.move_tools import detect_platforms  # local import: move_tools imports this module
+
+    for item in detect_platforms(_code_detection_blob(facts), list(facts.get("paths") or [])):
+        if item.get("anet_module_shown") and item.get("module_product"):
+            return str(item["module_product"]), str(item.get("name") or "")
+    return "", ""
+
+
 def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], list[str]]:
-    blob = _detection_blob(str(facts.get("blob") or ""))
+    blob = _code_detection_blob(facts)
     fields = set(facts.get("fields_present") or [])
     evidence: list[str] = []
     missing: list[str] = []
+    doc_paths = [str(p) for p in facts.get("doc_paths") or []]
+    if doc_paths:
+        doc_text = "\n".join(
+            str(item.get("excerpt") or "") for item in facts.get("items") or [] if is_doc_path(str(item.get("path") or ""))
+        )
+        if ANET_DOC_MENTION.search(doc_text):
+            evidence.append(
+                "Mentioned in docs (not a code signal; does not decide the product): "
+                + ", ".join(f"`{p}`" for p in doc_paths[:4])
+            )
     sim_bits = {
         "fingerprint": bool(re.search(r"fingerprint|x_fp_hash", blob, re.I)),
         "sequence": "x_fp_sequence" in fields,
         "timestamp": "x_fp_timestamp" in fields,
         "login": "x_login" in fields,
         "form_post": bool(re.search(r"test\.authorize\.net/gateway/transact\.dll|secure\.authorize\.net/gateway/transact\.dll", blob)),
-        "no_card_inputs": not facts.get("card_inputs"),
     }
-    for name, present in sim_bits.items():
-        if present:
-            evidence.append(f"SIM signal present: {name}")
-        else:
-            missing.append(f"SIM signal missing: {name}")
-    sim = all(sim_bits.values())
+    no_card_inputs = not facts.get("card_inputs")
+    # SIM evidence is listed only when a SIM-shaped signal exists. "No card inputs" is not a signal.
+    if any(sim_bits[name] for name in ("fingerprint", "sequence", "timestamp", "form_post")):
+        for name, present in sim_bits.items():
+            if present:
+                evidence.append(f"SIM signal present: {name}")
+            else:
+                missing.append(f"SIM signal missing: {name}")
+    sim = all(sim_bits.values()) and no_card_inputs
     dpm = bool(facts.get("card_inputs"))
-    accept_js = bool(re.search(r"Accept\.js|opaqueData", blob))
+    accept_js = bool(re.search(r"Accept\.js|AcceptUI|opaqueData|Accept\.dispatchData", blob))
     browser_dpm = bool(re.search(r"""name\s*=\s*['"]x_card_num['"]""", blob, re.I))
     if dpm:
-        evidence.append("DPM signal present: card fields on the merchant page")
-    accept_hosted = bool(re.search(r"accept\.authorize\.net/payment/payment|test\.authorize\.net/payment/payment|Accept Hosted", blob, re.I))
-    aim = bool(
+        evidence.append("Card fields on the merchant page (card inputs shown)")
+    accept_hosted = bool(
         re.search(
-            r"createTransactionRequest|\bx_tran_key\b|api\.authorize\.net/soap|apitest\.authorize\.net/soap"
-            r"|from\s+authorizenet\s+import|require\(\s*['\"]authorizenet['\"]\s*\)|net\.authorize\.api"
-            r"|AuthorizeNet\.Api|authorizenet/authorizenet|AuthorizeNet::API",
+            r"accept\.authorize\.net/payment/payment|test\.authorize\.net/payment/payment|Accept Hosted"
+            r"|get_?hosted_?payment_?page_?(?:request|controller)",
             blob,
+            re.I,
         )
+    )
+    charge = bool(CHARGE_TYPES.search(blob))
+    create_tx = bool(CREATE_TRANSACTION.search(blob))
+    aim = charge or create_tx or bool(AIM_LEGACY.search(blob))
+    sdk = bool(SDK_MARKERS.search(blob))
+    reporting = bool(REPORTING_CALLS.search(blob))
+    stored = bool(
+        re.search(r"customer_?profile|ARB(?:Create|Update|Cancel|Get)Subscription|x_subscription_id", blob, re.I)
     )
     simple = bool(re.search(r"buy now|simple checkout|payment button|\bQR\b", blob, re.I))
     invoicing = bool(
@@ -1418,11 +1755,13 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     )
     silent = _has_silent_post(blob.lower())
     relay = "x_relay_url" in fields
+    if sdk:
+        evidence.append("Official Authorize.Net SDK in use")
     if dpm and accept_js and not sim and "x_fp_hash" not in fields:
         evidence.append("Accept.js signal present: card fields feed Accept.dispatchData, not a DPM post")
         return "Accept.js", evidence, []
     if accept_hosted:
-        evidence.append("Accept Hosted signal present")
+        evidence.append("Accept Hosted signal present: hosted payment page token or form URL")
         return "Accept Hosted", evidence, []
     if accept_js:
         evidence.append("Accept.js signal present")
@@ -1430,7 +1769,10 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     # A merchant page can collect a card and still post the charge from the server.
     # Browser name=x_card_num is the DPM post. Server x_tran_key or createTransactionRequest is AIM.
     if aim and not browser_dpm:
-        evidence.append("AIM signal present: createTransactionRequest, x_tran_key, SOAP endpoint, or an Authorize.Net SDK import")
+        evidence.append(
+            "AIM signal present: createTransactionRequest or a charge transaction type (any case, SDK or raw API), "
+            "x_tran_key, or a SOAP endpoint"
+        )
         return "AIM", evidence, []
     if sim and dpm:
         evidence.append("SIM and DPM signals are both present. Card-field evidence decides DPM.")
@@ -1451,12 +1793,88 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     if relay:
         evidence.append("Relay Response signal present: x_relay_url")
         return "Relay Response", evidence, []
+    if reporting and not stored:
+        evidence.append(
+            "Reporting-only code: settled batch, transaction list, or transaction detail calls with no charge. "
+            "Maps to Reports and Transaction Search, not AIM."
+        )
+        return REPORTING_PRODUCT, evidence, []
+    module_product, platform_name = _module_product(facts)
+    if module_product:
+        evidence.append(f"{platform_name} Authorize.Net module shown; the module's method is {module_product}")
+        return module_product, evidence, []
     if hint.strip():
         missing.append("Hint was not enough. Detection needs the source signals.")
     return "unidentified", evidence, missing or ["Excerpts are too thin to identify the product."]
 
 
+REPORTING_PRODUCT = "Reporting"
+NON_PAYMENT_PRODUCTS = {REPORTING_PRODUCT}
+
+
 def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]) -> list[dict[str, Any]]:
+    """Open questions, each tagged `stage`: `start` (needed to build in Sandbox) or `go_live`.
+
+    No Authorize.Net code at all -> nothing to ask. A platform plugin swap asks no code questions.
+    Values the code already shows (dynamic amount, return/cancel URLs in config) are not asked.
+    """
+    facts = facts or {}
+    companions = list(facts.get("companions") or [])
+    ws_ids = workstream_ids(product, facts, companions, answers) if facts else []
+    if facts and product == "unidentified" and not companions and not has_anet_code_signal(facts) and "plugin_swap" not in ws_ids:
+        return []
+    if "plugin_swap" in ws_ids:
+        questions = [q for q in _open_questions_core(product, facts, answers) if q["id"] == "cim_arb_manual_move_ack"]
+    else:
+        questions = _open_questions_core(product, facts, answers)
+        drop: set[str] = set()
+        if facts.get("amount_mode") == "dynamic":
+            drop.add("amount")
+        if facts.get("receipt_url"):
+            drop.add("receipt_url")
+        if facts.get("cancel_url"):
+            drop.add("cancel_url")
+        questions = [q for q in questions if q["id"] not in drop]
+        answered = set(normalize_answer_set(answers)["ready_keys"])
+        have = {q["id"] for q in questions}
+        if "webhooks" in ws_ids and product not in {"Silent Post", "Relay Response"}:
+            if "webhook_url" not in answered and "webhook_url" not in have:
+                questions.append(
+                    {
+                        "id": "webhook_url",
+                        "question": "The code has a Silent Post, Authorize.Net webhook, or relay handler. What https URL should receive the VAS webhooks?",
+                        "required": True,
+                    }
+                )
+            if "health_check_url" not in answered and "health_check_url" not in have:
+                questions.append(
+                    {"id": "health_check_url", "question": "What healthCheckUrl should the VAS webhook subscription use?", "required": True}
+                )
+    for question in questions:
+        question["stage"] = question_stage(str(question["id"]))
+    return questions
+
+
+def question_groups(questions: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    start = [q for q in questions if q.get("stage", question_stage(str(q.get("id")))) == "start"]
+    later = [q for q in questions if q not in start]
+    return start, later
+
+
+def grouped_question_lines(questions: list[dict[str, Any]]) -> list[str]:
+    """`### Needed to start` then `### Needed before go-live`, one `- `id`: text` line each."""
+    start, later = question_groups(questions)
+    lines = ["### Needed to start", ""]
+    lines.extend(f"- `{q['id']}`: {q['question']}" for q in start)
+    if not start:
+        lines.append("- None. The Sandbox build can start.")
+    if later:
+        lines.extend(["", "### Needed before go-live", ""])
+        lines.extend(f"- `{q['id']}`: {q['question']}" for q in later)
+    return lines
+
+
+def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str, Any]) -> list[dict[str, Any]]:
     state = normalize_answer_set(answers)
     answered = set(state["ready_keys"])
     questions: list[dict[str, Any]] = []
@@ -1624,7 +2042,7 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
         named = " and ".join(manual_move)
         add(
             "cim_arb_manual_move_ack",
-            f"Inventory detected {named}. Acknowledge that a manual per-merchant move of existing "
+            f"Inventory detected {named}. Acknowledge that the official PCI-compliant data transfer of existing "
             "profile/subscription data is required before `check_replacement` can pass. "
             "This guide does not invent those steps. Answer yes to acknowledge.",
             True,
@@ -1844,8 +2262,67 @@ def _replacement_keeps_sale(lowered: str) -> bool:
     )
 
 
+WORKSTREAM_REPLACEMENT_TOKENS = {
+    "server_charge": ("/pts/v2/payments",),
+    "cim_to_tms": ("/tms/v2/", "/tms/v1/"),
+    "arb_to_subscriptions": ("/rbs/v1",),
+    "webhooks": ("/notification-subscriptions", "v-c-signature"),
+    "reporting": ("/tss/v2", "/reporting/"),
+}
+ANET_HANDLER_LEFT = re.compile(
+    r"x_SHA2_Hash|x_MD5_Hash|X[-_]ANET[-_]SIGNATURE|silent[-_]post|net\.authorize\.(?:payment|customer|fraud)\.", re.I
+)
+
+
+def _workstream_replacement_flags(
+    source_facts: dict[str, Any],
+    product: str,
+    companions: list[dict[str, Any]],
+    answers: dict[str, Any],
+    blob: str,
+) -> list[str]:
+    """Flag a detected workstream that has no replacement in the excerpts, a dropped ARB cancel
+    route, and a Silent Post or Authorize.Net webhook handler left in place."""
+    if not source_facts:
+        return []
+    lowered = blob.lower()
+    ws_ids = workstream_ids(product or "unidentified", source_facts, companions, answers)
+    if "plugin_swap" in ws_ids:
+        return []
+    flags: list[str] = []
+    for ws_id, tokens in WORKSTREAM_REPLACEMENT_TOKENS.items():
+        if ws_id not in ws_ids:
+            continue
+        if ws_id == "webhooks" and not re.search(
+            r"x_SHA2_Hash|x_MD5_Hash|X[-_]ANET[-_]SIGNATURE|silent[-_ ]?post|net\.authorize\.", str(source_facts.get("code_blob") or ""), re.I
+        ):
+            continue  # relay-only pages move with the checkout
+        if not any(token in lowered for token in tokens):
+            flags.append(f"Detected workstream `{ws_id}` has no replacement in these excerpts.")
+    source_code = str(source_facts.get("code_blob") or source_facts.get("blob") or "")
+    if "arb_to_subscriptions" in ws_ids and re.search(r"ARBCancelSubscription", source_code, re.I):
+        if "cancel" not in lowered:
+            flags.append(
+                "The ARB cancel route (ARBCancelSubscriptionRequest) has no Subscriptions replacement in these excerpts. "
+                "Map the cancel route too, so a member who cancels is not billed."
+            )
+    if "webhooks" in ws_ids and ANET_HANDLER_LEFT.search(blob):
+        flags.append(
+            "A Silent Post or Authorize.Net webhook handler is still in the replacement. The webhooks workstream moves it "
+            "to a VAS webhook subscription verified with v-c-signature."
+        )
+    return flags
+
+
 def _supplied_values(answers: dict[str, Any], facts: dict[str, Any], source_blob: str) -> str:
     parts = [str(value) for value in answers.values() if str(value).strip()]
+    # Normalized answers count too (en-US answered is en_US in code).
+    parts.extend(str(value) for value in normalize_answer_set(answers)["stored"].values() if str(value).strip())
+    if str(answers.get("add_payment_types") or "").strip().lower() in {"no", "n", "false"} or answers.get(
+        "allowedPaymentTypes"
+    ) or answers.get("allowed_payment_types"):
+        # Card-only answered: the card entry type follows from the answer, not from a sample.
+        parts.append("PANENTRY")
     for key in ("amount", "currency", "x_type", "x_method"):
         if facts.get(key):
             parts.append(str(facts.get(key)))

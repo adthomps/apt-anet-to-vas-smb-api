@@ -1,0 +1,5 @@
+<!DOCTYPE html><html><head><script>
+function callParentFunction(str) { if (window.parent && window.parent.parent && window.parent.parent.AuthorizeNetIFrame) { window.parent.parent.AuthorizeNetIFrame.onReceiveCommunication(str); } }
+function receiveMessage(event) { if (event && event.data) { callParentFunction(event.data); } }
+window.addEventListener("message", receiveMessage, false);
+</script></head><body></body></html>

@@ -1,0 +1,5 @@
+<form id="send_token" action="@ViewBag.FormUrl" method="post" target="add_payment">
+  <input type="hidden" name="token" value="@ViewBag.Token" />
+</form>
+<iframe id="add_payment" name="add_payment" width="100%" height="650"></iframe>
+<script>document.getElementById('send_token').submit();</script>

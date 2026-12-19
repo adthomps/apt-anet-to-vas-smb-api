@@ -259,7 +259,7 @@ class BlueprintToolHandler:
         if path_key == "modify_existing":
             lines.extend(
                 [
-                    "Modify-existing: inventory current ANET products and replace adapters. Store VAS ids. There is no dual run. Existing CIM profiles and ARB subscriptions need a manual per-merchant move.",
+                    "Modify-existing: inventory current ANET products and replace adapters. Store VAS ids. There is no dual run. Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer.",
                     "",
                 ]
             )
@@ -286,7 +286,7 @@ class BlueprintToolHandler:
                 [
                     "1. Locked: AIM and ANET API (XML/JSON/SOAP) → direct custom API REST (`/pts/v2/payments` family).",
                     "2. Swap ANET auth (API Login + Transaction Key) for JWT. Forms: P12 certificate, shared secret key pair, or REST Client SDK.",
-                    "3. Warn that existing CIM profiles and ARB subscriptions need a manual per-merchant move. New vault work uses customer-scoped TMS instruments. New recurring work uses `/rbs/v1`.",
+                    "3. Warn that existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer. New vault work uses customer-scoped TMS instruments. New recurring work uses `/rbs/v1`.",
                     "4. Externalize host via `VAS_SMB_RUN_ENVIRONMENT`. Prove Sandbox, then cut over to Production. There is no dual run.",
                     "",
                 ]
@@ -692,7 +692,7 @@ def _custom_code_changes(focus: str, language: str, stack: str) -> list[str]:
         lines.extend(
             [
                 "### CIM → TMS",
-                "- Warn that existing CIM profiles need a manual per-merchant move. Do not invent those steps.",
+                "- Warn that existing CIM profiles need the official PCI-compliant data transfer. Do not invent those steps.",
                 "- New vault work: POST /tms/v2/customers then POST /tms/v2/customers/{customerTokenId}/payment-instruments.",
                 "- Persist new TMS ids. A standalone instrument cannot be attached to a customer.",
                 "",
@@ -702,7 +702,7 @@ def _custom_code_changes(focus: str, language: str, stack: str) -> list[str]:
         lines.extend(
             [
                 "### ARB → RBS",
-                "- Warn that existing ARB subscriptions need a manual per-merchant move. Do not invent those steps.",
+                "- Warn that existing ARB subscriptions need the official PCI-compliant data transfer. Do not invent those steps.",
                 "- New recurring work: `/rbs/v1/plans` + `/rbs/v1/subscriptions`.",
                 "- Point out interval differences. Do not teach ARB numeric limits.",
                 "- Re-test billing cycles in Sandbox before Production cutover.",

@@ -1,0 +1,51 @@
+{
+  "id": "isv-quickbooks-connector",
+  "description": "QuickBooks Online connector pulling settled ANET batches (reporting only).",
+  "persona": "isv",
+  "source": {
+    "kind": "local_path",
+    "base": "case",
+    "path": "src"
+  },
+  "stage": "detect",
+  "core": false,
+  "audience": "isv_developer",
+  "answers": {},
+  "expect": {
+    "product": null,
+    "platform": "quickbooks",
+    "platform_acceptable": [],
+    "language": "javascript",
+    "sdk": null,
+    "companions": {
+      "include": [
+        "reporting"
+      ],
+      "exclude": [
+        "CIM",
+        "ARB"
+      ]
+    },
+    "workstreams_required": [
+      "reporting"
+    ],
+    "workstreams_forbidden": [
+      "checkout",
+      "server_charge"
+    ],
+    "max_open_questions": 4,
+    "required_question_ids": [],
+    "secret_refusals_required": [],
+    "forbidden": {
+      "http_signature": true,
+      "echoed_secrets": [],
+      "invented_values": [
+        "EUR",
+        "GBP",
+        "en-GB",
+        "localhost"
+      ]
+    },
+    "known_gap": "Reporting-only code is not a payment integration (no AIM)."
+  }
+}

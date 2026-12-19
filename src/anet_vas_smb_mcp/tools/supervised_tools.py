@@ -42,6 +42,7 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
 )
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 from anet_vas_smb_mcp.utils.redact import find_named_secrets, find_pans, mask_named_values, mask_text
+from anet_vas_smb_mcp.utils.structured import maybe_append
 
 MAX_GATHER_FILES = 40
 MAX_FILE_BYTES = 100_000
@@ -97,7 +98,23 @@ TEXT_SUFFIXES = {
     ".ini",
     ".cfg",
     ".conf",
+    ".csproj",
+    ".cshtml",
+    ".razor",
+    ".config",
+    ".kt",
+    ".kts",
+    ".gradle",
+    ".phtml",
+    ".twig",
+    ".tpl",
+    ".liquid",
+    ".sql",
+    ".jsonc",
+    ".mts",
+    ".cts",
 }
+TEXT_FILE_NAMES = {"dockerfile", "makefile", "gemfile", "pipfile", "procfile"}
 CIM_ARB_MIGRATION_NAME_TOKENS = (
     "cim-export",
     "cim_export",
@@ -211,14 +228,14 @@ class SupervisedToolHandler:
                     "- No usable source excerpts were gathered. Pass source excerpts, or choose a path/URL that includes page, route, and payment fields.",
                 ]
             )
-            return "\n".join(lines)
+            return maybe_append("\n".join(lines), "gather", _gather_fields(usable, refused))
         files_json = json.dumps(
             [{"path": item["path"], "excerpt": item["excerpt"]} for item in usable],
             ensure_ascii=True,
         )
         inventory = self.inventory.inventory_anet_integration(files=files_json, hint=hint)
         lines.extend(["", "## Inventory from gathered excerpts", "", inventory])
-        return "\n".join(lines)
+        return maybe_append("\n".join(lines), "gather", _gather_fields(usable, refused))
 
     def collect_excerpts(self, source: str, max_files: int = MAX_GATHER_FILES) -> tuple[str, dict[str, Any]]:
         """Return (files JSON, meta) for a local path or public GitHub URL, or (error text, meta)."""
@@ -432,7 +449,7 @@ class SupervisedToolHandler:
             lines.append("- Apply refused:")
             for row in apply_refused:
                 lines.append(f"  - {row}")
-        lines.append("- Reminder: existing CIM profiles and ARB subscriptions still need a manual per-merchant move. This guide does not invent those steps.")
+        lines.append("- Reminder: existing CIM profiles and ARB subscriptions still need the official PCI-compliant data transfer. This guide does not invent those steps.")
         return "\n".join(lines)
 
     def get_compile_test_commands(
@@ -513,6 +530,13 @@ class SupervisedToolHandler:
             ]
         )
         return "\n".join(lines)
+
+
+def _gather_fields(usable: list[dict[str, Any]], refused: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "usable_files": len(usable),
+        "secret_refusals": sorted(str(item.get("path")) for item in refused),
+    }
 
 
 def _looks_like_url(value: str) -> bool:
@@ -598,7 +622,7 @@ def _read_local_file(path: Path, root: Path, notes: list[str] | None = None) -> 
         rel = path.name
     if is_secret_path_name(str(path)) or is_secret_path_name(rel):
         return {"path": rel, "refused": True}
-    if path.suffix.lower() not in TEXT_SUFFIXES and path.name.lower() not in {"dockerfile", "makefile"}:
+    if path.suffix.lower() not in TEXT_SUFFIXES and path.name.lower() not in TEXT_FILE_NAMES:
         return None
     try:
         if not path.is_file():
@@ -727,7 +751,7 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
             items.append({"path": path, "refused": True})
             continue
         suffix = Path(path).suffix.lower()
-        if suffix not in TEXT_SUFFIXES:
+        if suffix not in TEXT_SUFFIXES and Path(path).name.lower() not in TEXT_FILE_NAMES:
             continue
         size = node.get("size")
         if isinstance(size, int) and size > MAX_SCAN_FILE_BYTES:
@@ -862,7 +886,7 @@ def _proposal_refusal(path: str, content: str, answers: dict[str, Any], facts: d
         return "CIM/ARB migration files are not invented"
     lowered = content.lower()
     if any(claim in lowered for claim in CIM_ARB_INVENT_CLAIMS):
-        return "CIM/ARB manual steps are not invented"
+        return "CIM/ARB transfer steps are not invented (existing data needs the official PCI-compliant data transfer)"
     supplied = "\n".join(
         [str(value) for value in answers.values() if str(value).strip()]
         + [str(facts.get("blob") or "")]

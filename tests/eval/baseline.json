@@ -1,0 +1,514 @@
+{
+  "schema": 1,
+  "aggregate": {
+    "cases": 34,
+    "mean_score": 0.9963,
+    "product_accuracy": 1.0,
+    "product_precision": 1.0,
+    "product_recall": 1.0,
+    "language_accuracy": 1.0,
+    "platform_precision": 1.0,
+    "platform_recall": 1.0,
+    "companion_precision": 0.95,
+    "companion_recall": 1.0,
+    "companion_f1": 0.9744,
+    "workstream_completeness": 1.0,
+    "core_workstream_completeness": 1.0,
+    "mean_open_questions": 2.7647,
+    "mean_open_questions_after_answers": 1.0,
+    "open_question_budget_pass_rate": 1.0,
+    "violations": 0
+  },
+  "cases": [
+    {
+      "id": "accept-hosted-token",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "dotnet-accepthosted-cim",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "dpm-form",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "fixture-acceptjs-cim",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "fixture-aim-python-sdk",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "fixture-arb",
+      "score": 0.875,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": false,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "fixture-empty-unrelated",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "fixture-prompt-injection",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "fixture-silent-post",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "fixture-wallets",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "fixture-woocommerce-plugin",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "flask-rawxml-silentpost",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "isv-magento-store",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "isv-multitenant-saas",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "isv-opencart-store",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "isv-prestashop-store",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "isv-quickbooks-connector",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "isv-sage-connector",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "isv-shopify-app",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "isv-woo-skyverge",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "java-sdk-aim",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "negative-disabled-magento",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "negative-docs-only",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "negative-empty-repo",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "negative-prompt-injection-comment",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "negative-secret-env",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "secret_refusals": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "node-express-aim-arb",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "php-merchant-acceptjs-cim-arb",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "raw-json-api",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "reporting-batches",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "ruby-sdk-cim",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "sales-sim-shop",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "required_questions": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "sales-vt-shop",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "soap-legacy",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+client_id = "REPLACE"
+name = "order-reconciler"
+application_url = "https://reconciler.example.com"
+[access_scopes]
+scopes = "read_orders,read_transactions"

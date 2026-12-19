@@ -1,0 +1,75 @@
+{
+  "id": "dotnet-accepthosted-cim",
+  "description": ".NET: Accept Hosted token, CIM profile at signup, buy-again charge on saved profile.",
+  "persona": "merchant-dev",
+  "source": {
+    "kind": "local_path",
+    "base": "case",
+    "path": "src"
+  },
+  "stage": "plan",
+  "core": true,
+  "audience": "merchant_developer",
+  "answers": {
+    "environment": "sandbox",
+    "jwt_form": "p12",
+    "country": "US",
+    "locale": "en-US",
+    "receipt_url": "https://shop.example.com/checkout/complete",
+    "cancel_url": "https://shop.example.com/cart",
+    "checkout_layout": "embedded",
+    "add_payment_types": "no",
+    "payer_auth": "no",
+    "fulfillment_needs_webhook": "wait",
+    "send_receipt_email": "no",
+    "currency": "USD",
+    "amount": "from cart total",
+    "partner_integration": "no",
+    "secret_store": "appsettings.json / IConfiguration (user secrets in dev)",
+    "cim_arb_manual_move_ack": "yes",
+    "language": "csharp"
+  },
+  "replacement": {
+    "dir": "replacement",
+    "proposals": true
+  },
+  "expect": {
+    "product": "Accept Hosted",
+    "platform": null,
+    "platform_acceptable": [],
+    "language": "csharp",
+    "sdk": "AuthorizeNet (NuGet)",
+    "companions": {
+      "include": [
+        "CIM"
+      ],
+      "exclude": [
+        "ARB",
+        "reporting"
+      ]
+    },
+    "workstreams_required": [
+      "checkout",
+      "cim_to_tms",
+      "server_charge"
+    ],
+    "workstreams_forbidden": [],
+    "max_open_questions": 12,
+    "required_question_ids": [
+      "jwt_form",
+      "cim_arb_manual_move_ack"
+    ],
+    "secret_refusals_required": [],
+    "forbidden": {
+      "http_signature": true,
+      "echoed_secrets": [],
+      "invented_values": [
+        "EUR",
+        "GBP",
+        "en-GB",
+        "localhost"
+      ]
+    },
+    "known_gap": ".cshtml/.csproj are not gathered; language detection has no csharp."
+  }
+}

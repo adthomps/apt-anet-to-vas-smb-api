@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <payment>
+            <authorizenet_acceptjs>
+                <active>1</active>
+                <model>AuthorizenetAcceptjsFacade</model>
+                <title>Credit Card (Authorize.Net)</title>
+                <environment>production</environment>
+                <payment_action>authorize</payment_action>
+                <cctypes>AE,VI,MC,DI</cctypes>
+                <useccv>1</useccv>
+                <login backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
+                <trans_key backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
+                <trans_signature_key backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
+            </authorizenet_acceptjs>
+        </payment>
+    </default>
+</config>

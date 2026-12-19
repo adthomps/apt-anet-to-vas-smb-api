@@ -41,7 +41,7 @@
         "id": "CIM",
         "name": "Customer Information Manager",
         "source_url": "https://developer.authorize.net/api/reference/features/customer-profiles.html",
-        "destination": "follows the current integration; existing CIM profiles still need the manual move to continue",
+        "destination": "follows the current integration; existing CIM profiles still need the official PCI-compliant data transfer to continue",
         "signals": [
           "createCustomerProfileRequest",
           "createCustomerPaymentProfileRequest",
@@ -51,14 +51,20 @@
           "getHostedProfilePageRequest",
           "customerProfileId",
           "customerPaymentProfileId",
-          "Customer Information Manager"
+          "Customer Information Manager",
+          "createCustomerProfileFromTransactionRequest",
+          "getCustomerPaymentProfileRequest",
+          "updateCustomerPaymentProfileRequest",
+          "deleteCustomerPaymentProfileRequest",
+          "CreateCustomerProfileTransaction",
+          "CreateCustomerProfile"
         ]
       },
       {
         "id": "ARB",
         "name": "Automatic Recurring Billing",
         "source_url": "https://developer.authorize.net/api/reference/features/recurring-billing.html",
-        "destination": "follows the current integration; existing ARB subscriptions still need the manual move to continue",
+        "destination": "follows the current integration; existing ARB subscriptions still need the official PCI-compliant data transfer to continue",
         "signals": [
           "ARBCreateSubscriptionRequest",
           "ARBUpdateSubscriptionRequest",
@@ -66,7 +72,9 @@
           "ARBGetSubscriptionStatusRequest",
           "ARBGetSubscriptionListRequest",
           "Automatic Recurring Billing",
-          "Automated Recurring Billing"
+          "Automated Recurring Billing",
+          "ARBSubscriptionType",
+          "x_subscription_id"
         ]
       },
       {
@@ -118,7 +126,8 @@
           "authenticationIndicator",
           "payerAuthentication",
           "3-D Secure",
-          "Payer Authentication"
+          "Payer Authentication",
+          "Magento_AuthorizenetCardinal"
         ]
       },
       {
@@ -143,7 +152,9 @@
           "cvvResultCode",
           "x_card_code",
           "Card Code Verification",
-          "CVV2"
+          "CVV2",
+          "setCardCode",
+          "card_code"
         ]
       }
     ]
@@ -553,7 +564,7 @@
         "createcustomerprofile",
         "customer information manager"
       ],
-      "locked": "CIM / customer profiles \u2192 TMS. Best fit is customer-scoped POST /tms/v2/customers/{customerTokenId}/payment-instruments. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need a manual per-merchant move. This guide does not invent those steps.",
+      "locked": "CIM / customer profiles \u2192 TMS. Best fit is customer-scoped POST /tms/v2/customers/{customerTokenId}/payment-instruments. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need the official PCI-compliant data transfer. This guide does not invent those steps.",
       "rows": [
         {
           "anet": "customerProfileId",
@@ -573,7 +584,7 @@
         {
           "anet": "createCustomerProfileRequest",
           "vas": "POST /tms/v2/customers then POST /tms/v2/customers/{customerTokenId}/payment-instruments",
-          "notes": "Do not store PAN after vault. Manual CIM move is required to continue existing profiles."
+          "notes": "Do not store PAN after vault. The official PCI-compliant data transfer is required to continue existing profiles."
         },
         {
           "anet": "getCustomerPaymentProfileRequest",
@@ -583,7 +594,7 @@
         {
           "anet": "deleteCustomerPaymentProfileRequest",
           "vas": "DELETE TMS payment instrument",
-          "notes": "Existing CIM profiles need a manual per-merchant move. This guide does not invent those steps."
+          "notes": "Existing CIM profiles need the official PCI-compliant data transfer. This guide does not invent those steps."
         }
       ]
     },
@@ -597,7 +608,7 @@
         "rbs",
         "subscription billing"
       ],
-      "locked": "ARB / recurring billing \u2192 Recurring Billing (/rbs/v1). Warning: existing ARB subscriptions need a manual per-merchant move. This guide does not invent those steps. Do not teach ARB numeric limits.",
+      "locked": "ARB / recurring billing \u2192 Recurring Billing (/rbs/v1). Warning: existing ARB subscriptions need the official PCI-compliant data transfer. This guide does not invent those steps. Do not teach ARB numeric limits.",
       "rows": [
         {
           "anet": "ARBCreateSubscriptionRequest / name",
@@ -903,7 +914,7 @@
         "CIM / Customer Information Manager (companion to custom REST)"
       ],
       "steps": [
-        "Warn that existing CIM profiles need a manual per-merchant move to continue. Do not invent the manual steps.",
+        "Warn that existing CIM profiles need the official PCI-compliant data transfer to continue. Do not invent the transfer steps.",
         "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign TMS calls with JWT and matching REST keys.",
         "Create or look up the TMS customer: POST /tms/v2/customers.",
         "Attach the payment method with POST /tms/v2/customers/{customerTokenId}/payment-instruments. A standalone payment instrument cannot be attached to a customer.",
@@ -927,7 +938,7 @@
         "ARB / Automatic Recurring Billing (companion to custom REST)"
       ],
       "steps": [
-        "Warn that existing ARB subscriptions need a manual per-merchant move to continue. Do not invent the manual steps.",
+        "Warn that existing ARB subscriptions need the official PCI-compliant data transfer to continue. Do not invent the transfer steps.",
         "Point out interval differences: Authorize.Net uses days or months and locks the interval after create. VAS examples use D, W, and M, and the interval cannot exceed 12 months.",
         "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign RBS calls with JWT.",
         "Create a plan: POST /rbs/v1/plans. Create a subscription: POST /rbs/v1/subscriptions.",

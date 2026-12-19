@@ -1,0 +1,1 @@
+{"name":"qbo-anet-sync","dependencies":{"intuit-oauth":"^4.0.0","node-quickbooks":"^2.0.0","authorizenet":"^1.0.8"}}

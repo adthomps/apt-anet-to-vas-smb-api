@@ -431,7 +431,7 @@ def check_replacement(
     Unified Checkout session checks run only when that destination is Unified Checkout.
     Payment follow-on checks run only when the destination uses the payment path.
     When source excerpts show CIM or ARB, answers.cim_arb_manual_move_ack must be yes before
-    this check can pass. The reply warns only and does not invent the manual steps.
+    this check can pass. The reply names the official PCI-compliant data transfer and does not invent transfer steps.
     HTTP Signature stays refused. A sample, a usual option, or silence is not a merchant value.
     The words "no dual run" are not a flag. A remaining Authorize.Net payment path beside
     the VAS path is a flag. This tool does not rewrite the folder and does not send a payment.
