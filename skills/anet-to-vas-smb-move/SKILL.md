@@ -112,6 +112,7 @@ After inventory names the product, open the matching reference. Do not load ever
 | A platform plugin (Adobe Commerce, OpenCart, PrestaShop, Shopify, WooCommerce, NetSuite, QuickBooks, Sage) | `references/platform-plugins.md` |
 | Any product, before the plan and before Production | `references/cutover.md` |
 | Any product, after the core move is mapped | `references/enhancements.md` |
+| A support report or a symptom after the move (refunds, recurring billing, HTTP Signature, hosts) | `references/support.md` |
 
 If inventory names more than one of those, open each matching reference. The companion still follows the current integration.
 
@@ -119,7 +120,7 @@ If inventory names more than one of those, open each matching reference. The com
 
 After the client writes the replacement, call `check_replacement` with the replacement excerpts and the same answers. When CIM or ARB was detected, include `cim_arb_manual_move_ack`. Call `get_compile_test_commands` for host commands only. Produce a Sandbox checklist for the developer. Do not loop a live call.
 
-When a symptom appears, use the prompt `troubleshoot_vas_smb` and `troubleshoot_integration`. Call `get_migration_checklist` only before Production.
+When a symptom appears, use the prompt `troubleshoot_vas_smb` and `troubleshoot_integration` (support triage: `references/support.md`). Call `get_migration_checklist` only before Production.
 
 ## Demo material
 

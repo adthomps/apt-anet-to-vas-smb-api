@@ -24,6 +24,7 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     replacement_constraint_lines,
     resolve_coding_language,
 )
+from anet_vas_smb_mcp.utils.triage import closest_names, http_signature_answer_lines, refund_branch_lines
 from anet_vas_smb_mcp.utils.ready_answers import normalize_locale
 from anet_vas_smb_mcp.utils.skill_gates import conflict_stop_for_product, product_from_concept, start_refusal
 from anet_vas_smb_mcp.utils.catalog import (
@@ -133,7 +134,11 @@ class MigrationToolHandler:
             if conflict:
                 return conflict
         catalog = load_api_catalog()
-        needle = anet_concept.strip().lower()
+        needle = " ".join(anet_concept.strip().lower().split())
+        support = _support_concept_reply(needle)
+        if support:
+            return support
+        needle = CONCEPT_REDIRECTS.get(needle, needle)
         product_hits = _match_product_mappings(catalog.get("product_mappings", []), needle)
         mappings: list[dict[str, Any]] = catalog.get("anet_to_vas_mappings", [])
         hits = [
@@ -143,17 +148,20 @@ class MigrationToolHandler:
             or _term_matches(needle, str(m.get("vas") or "").lower())
         ]
         if not product_hits and not hits:
-            known = [m.get("anet", "") for m in mappings]
-            locked = []
+            token = next((t for t in re.split(r"[^a-z0-9.]+", needle) if t in _TOKEN_REDIRECTS), "")
+            if token and token != needle:
+                return self.map_anet_concept(_TOKEN_REDIRECTS[token])
+            known = [str(m.get("anet", "")) for m in mappings]
+            locked: list[str] = []
             for row in catalog.get("product_mappings", []):
-                locked.extend(row.get("anet") or [])
+                locked.extend(str(a) for a in (row.get("anet") or []))
+            closest = closest_names(needle, locked + known, limit=5)
             return (
                 f"No direct mapping for `{anet_concept}`.\n\n"
-                "Locked product mappings:\n"
-                + "\n".join(f"- {k}" for k in locked)
-                + "\n\nOther catalog concepts:\n"
-                + "\n".join(f"- {k}" for k in known)
-                + "\n\nTry `SIM`, `DPM`, `AIM`, `Simple Checkout`, `Invoicing`, `CIM`, `ARB`."
+                "Closest catalog names:\n"
+                + "\n".join(f"- {k}" for k in closest)
+                + "\n\nTry `SIM`, `DPM`, `AIM`, `Simple Checkout`, `Invoicing`, `CIM`, `ARB`, `refund`. "
+                "`get_product_mapping_table` lists every locked mapping."
             )
         lines = ["# ANET → VAS mapping results", ""]
         companion_hits, remaining_hits = _split_companion_hits(needle, hits)
@@ -218,6 +226,8 @@ class MigrationToolHandler:
                 "# Authentication guidance\n\n"
                 "This guide uses JWT only. HTTP Signature is out of this guide. "
                 "Do not offer it, and do not teach `v-c-date`.\n\n"
+                + "\n".join(http_signature_answer_lines())
+                + "\n\n"
                 "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. "
                 "No one form is the only default.\n\n"
                 + self.get_auth_guidance(
@@ -385,74 +395,73 @@ class MigrationToolHandler:
         catalog = load_api_catalog()
         codes = catalog.get("response_codes") or {}
         test_pages = codes.get("sandbox_test_data") or []
-        lines = [
-            "# Response-code testing guide",
-            "",
-            f"- Source: {codes.get('source')}",
-            f"- Payment decline status: `{codes.get('payment_decline_status')}`",
-            f"- Response codes: {codes.get('source')}",
-            "- Keep these outcomes separate: session was not created; shopper left the payment method or cancelled; payment status DECLINED; INVALID_REQUEST; HTTP 201 with a status that is not approval; held for review, which stays unpaired to a Visa Acceptance status.",
-            "- A session create failure is not a payment decline.",
-            f"- Authorize.Net success: {codes.get('anet_success')}",
-            "- This MCP does not send a payment. The developer runs the Sandbox check.",
-            "- Look up Sandbox test data on the official pages for that check. This reply does not copy those card tables.",
-            "- Do not fill a test card number from those pages into a coding start, a sample body, or a written replacement.",
-            "- A testing page may still print DECLINE. Follow the response-code page. The payment decline status stays `DECLINED`.",
-            "",
-            "## Official pages for the developer's own Sandbox check",
-            "",
-            f"- Response codes: {codes.get('source')}",
-        ]
-        for page in test_pages:
-            lines.append(f"- {page.get('name')}: {page.get('url')}")
-        if codes.get("confirmed_on"):
-            lines.append(f"- Official pages confirmed on {codes.get('confirmed_on')}.")
-        lines.extend(
-            [
-                "- The published Sandbox test-data lists are not identical. Do not merge them into one table.",
-                "",
-                "## Best supported Authorize.Net map",
-                "",
-            ]
-        )
-        for item in codes.get("best_supported_map") or []:
-            lines.append(f"- {item}")
-        lines.extend(["", "## Other success statuses", ""])
-        for name, value in (codes.get("other_success_statuses") or {}).items():
-            lines.append(f"- {name}: `{value}`")
+        source = codes.get("source")
         payment = list(codes.get("payment") or [])
         needle_status = status.strip().upper()
         needle_reason = reason.strip().upper()
-        if needle_status or needle_reason:
-            payment = [
+        filtered = bool(needle_status or needle_reason)
+        if filtered:
+            asked = [
                 row
                 for row in payment
-                if (not needle_status or str(row.get("status") or "").upper() == needle_status)
+                if (
+                    not needle_status
+                    or str(row.get("status") or "").upper() == needle_status
+                    or str(row.get("http") or "") == needle_status
+                )
                 and (not needle_reason or str(row.get("reason") or "").upper() == needle_reason)
             ]
-            lines.extend(
-                [
-                    "",
-                    f"## Filtered payment rows ({len(payment)})",
-                    "",
-                ]
-            )
         else:
-            lines.extend(["", f"## Payment rows ({len(payment)})", ""])
-        if not payment:
-            lines.append("No payment rows matched that status or reason.")
-        for row in payment:
-            lines.append(
-                f"- HTTP `{row.get('http')}` status `{row.get('status')}` "
-                f"reason `{row.get('reason')}` — {row.get('message')}"
-            )
+            asked = payment
+        lines = ["# Response-code guide", ""]
+        heading = f"Rows you asked about ({len(asked)})" if filtered else f"Payment rows ({len(asked)})"
+        lines.extend([f"## {heading}", ""])
+        if not asked:
+            lines.append("No payment rows matched that status or reason. Call without filters for every row.")
+        for label, group in _group_response_rows(asked):
+            lines.extend([f"### {label}", ""])
+            for row in group:
+                lines.append(
+                    f"- HTTP `{row.get('http')}` status `{row.get('status')}` "
+                    f"reason `{row.get('reason')}`: {_clean_response_message(str(row.get('message') or ''))}"
+                )
+            lines.append("")
+        shown = {str(row.get("status") or "").upper() for row in asked}
+        first = [(name, text) for name, text in RESPONSE_NEXT_STEPS if name in shown]
+        rest = [(name, text) for name, text in RESPONSE_NEXT_STEPS if name not in shown]
+        lines.extend(["## Next step by status", ""])
+        for name, text in first + rest:
+            lines.append(f"- `{name}`: {text}")
         lines.extend(
             [
                 "",
-                "Do not merge unpublished Authorize.Net testing-card tables into this page.",
-                "Authorize.Net responseCode 4 stays unpaired as an API crosswalk. Describe each published held-for-review label separately.",
+                "## Rules",
+                "",
+                "- This MCP does not send a payment. The developer runs the Sandbox check on the official pages below; this reply does not copy those card tables. Do not put a test card from those pages into a coding start, a sample body, or a written replacement.",
+                f"- Payment decline status is `{codes.get('payment_decline_status')}` (a testing page may print DECLINE). A session create failure, a shopper who cancelled, INVALID_REQUEST, and held for review are separate outcomes, not declines.",
+                f"- Authorize.Net success ({codes.get('anet_success')}) maps to `AUTHORIZED`. Authorize.Net responseCode 4 stays unpaired as an API crosswalk. Describe each published held-for-review label separately.",
+                "- Do not merge unpublished Authorize.Net testing-card tables, or the different Sandbox test-data lists, into one table.",
+                "",
+                "## Official pages",
+                "",
+                f"- Response codes: {source}",
             ]
         )
+        for page in test_pages:
+            lines.append(f"- {page.get('name')}: {page.get('url')}")
+        lines.append(
+            "- No VAS SMB-specific Sandbox test-data page is in this catalog yet; the pages above are the "
+            "general Visa Acceptance Sandbox pages."
+            + (f" Confirmed on {codes.get('confirmed_on')}." if codes.get("confirmed_on") else "")
+        )
+        if not filtered or needle_status == "AUTHORIZED_PENDING_REVIEW":
+            lines.extend(["", "## Best supported Authorize.Net map", ""])
+            for item in codes.get("best_supported_map") or []:
+                lines.append(f"- {item}")
+        if not filtered:
+            lines.extend(["", "## Other success statuses", ""])
+            for name, value in (codes.get("other_success_statuses") or {}).items():
+                lines.append(f"- {name}: `{value}`")
         return "\n".join(lines).strip()
 
     def get_migration_checklist(self, path_mode: str = "modify_existing") -> str:
@@ -490,6 +499,8 @@ class MigrationToolHandler:
         if key in {"http_signature_headers", "http_signature"}:
             return (
                 "HTTP Signature is out of this guide. Use JWT only.\n\n"
+                + "\n".join(http_signature_answer_lines())
+                + "\n\n"
                 + describe_jwt_plan()
                 + "\n\n"
                 + jwt_code_change_suggestions(language.strip().lower(), jwt_form)
@@ -937,6 +948,106 @@ def _match_product_mappings(
         if any(_term_matches(needle, t) for t in terms if t):
             hits.append(row)
     return hits
+
+
+RESPONSE_NEXT_STEPS = (
+    ("AUTHORIZED", "Approved. Fulfill the order; capture later if the request was auth-only."),
+    ("PARTIAL_AUTHORIZED", "Only part of the amount was approved. Ask the customer how to pay the rest, or reverse the partial authorization."),
+    ("DECLINED", "The customer tries another card or payment method, or contacts their bank. Do not keep retrying the same card."),
+    ("AUTHORIZED_PENDING_REVIEW", "Hold fulfillment. Review the order in the VAS SMB portal (Sandbox https://cte.acceptance.visa.com/, Production https://acceptance.visa.com/), then accept or reject it."),
+    ("AUTHORIZED_RISK_DECLINED", "Fraud rules rejected the order after authorization. Do not fulfill it; review the rule result in the portal."),
+    ("PENDING_AUTHENTICATION", "Run payer authentication (3-D Secure) for the cardholder, then continue the transaction."),
+    ("INVALID_REQUEST", "Fix the request: a field is missing or invalid. This is not the customer's fault; do not ask for another card."),
+    ("SERVER_ERROR", "System error or timeout. Check the payment status (transaction search or the payment id) before retrying, so the customer is not charged twice."),
+)
+_ECHECK_REASONS = {"DECLINED_CHECK", "BLACKLISTED_CUSTOMER", "SUSPENDED_ACCOUNT"}
+_REQUEST_STATUSES = {"INVALID_REQUEST", "SERVER_ERROR"}
+_MARKUP_NAMES = {"payerauthentication": "Payer Authentication", "decisionmanager": "Decision Manager"}
+
+
+def _clean_response_message(text: str) -> str:
+    """Strip [[markup]], keep the first paragraph, and undo hard line wraps."""
+
+    def name(match: re.Match[str]) -> str:
+        raw = match.group(1)
+        return _MARKUP_NAMES.get(raw.lower(), re.sub(r"(?<=[a-z])(?=[A-Z])", " ", raw))
+
+    first = re.split(r"\n\s*\n", text.strip(), maxsplit=1)[0]
+    cleaned = re.sub(r"\[\[([A-Za-z0-9_]+)\]\]", name, first)
+    return " ".join(cleaned.split())
+
+
+def _group_response_rows(rows: list[dict[str, Any]]) -> list[tuple[str, list[dict[str, Any]]]]:
+    card: list[dict[str, Any]] = []
+    echeck: list[dict[str, Any]] = []
+    request: list[dict[str, Any]] = []
+    for row in rows:
+        reason = str(row.get("reason") or "").upper()
+        status = str(row.get("status") or "").upper()
+        if reason in _ECHECK_REASONS or "echeck" in str(row.get("message") or "").lower():
+            echeck.append(row)
+        elif status in _REQUEST_STATUSES:
+            request.append(row)
+        else:
+            card.append(row)
+    groups = [("Card payments", card), ("eCheck payments", echeck), ("Request and system errors (any payment type)", request)]
+    return [(label, group) for label, group in groups if group]
+
+
+CONCEPT_REDIRECTS = {
+    "customer profile": "cim",
+    "customer profiles": "cim",
+    "cim customer profile": "cim",
+    "cim customer profiles": "cim",
+    "cim profile": "cim",
+    "cim profiles": "cim",
+    "customer payment profile": "cim",
+    "customerprofile": "cim",
+    "createcustomerprofilerequest": "cim",
+    "subscription": "arb",
+    "subscriptions": "arb",
+    "recurring": "arb",
+    "arbcreatesubscriptionrequest": "arb",
+}
+_TOKEN_REDIRECTS = {"cim": "CIM", "arb": "ARB", "sim": "SIM", "aim": "AIM", "dpm": "DPM"}
+_REFUND_CONCEPTS = {
+    "refund",
+    "refunds",
+    "refundtransaction",
+    "refund transaction",
+    "void",
+    "voids",
+    "voidtransaction",
+    "void transaction",
+    "refund or void",
+    "credit",
+}
+_HTTP_SIGNATURE_CONCEPTS = {"http signature", "http_signature", "http-signature", "httpsignature", "signature auth"}
+
+
+def _support_concept_reply(needle: str) -> str:
+    """Concepts support asks about that are not product mappings: refunds and HTTP Signature."""
+    if needle in _REFUND_CONCEPTS:
+        lines = ["# ANET \u2192 VAS mapping results: refund and void (`refundTransaction`, `voidTransaction`)", ""]
+        lines.extend(refund_branch_lines("Sandbox or Production", "{host}"))
+        lines.extend(
+            [
+                "- `{host}` is https://apitest.visaacceptance.com (Sandbox) or https://api.visaacceptance.com (Production).",
+                "",
+                "## Next MCP calls",
+                "",
+                "- `get_integration_flow` with flow `refund`",
+                "- `get_api_sample` for `payment_refund` or `payment_void`",
+                "- `troubleshoot_integration` with symptom `anet_refund_after_cutover`",
+            ]
+        )
+        return "\n".join(lines).strip()
+    if needle in _HTTP_SIGNATURE_CONCEPTS:
+        lines = ["# ANET \u2192 VAS mapping results", ""]
+        lines.extend(http_signature_answer_lines())
+        lines.extend(["", "No mapping is offered because HTTP Signature is refused. Map to JWT instead."])
+        return "\n".join(lines).strip()
+    return ""
 
 
 _EXACT_ONLY_NEEDLES = {"api", "mle"}

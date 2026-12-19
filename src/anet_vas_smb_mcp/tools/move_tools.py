@@ -305,6 +305,83 @@ def move_sections(facts: dict[str, Any], product: str, companions: list[dict[str
     return lines
 
 
+CREDENTIAL_NAME = (
+    r"(?:transaction[_\s-]?key|trans[_-]?key|tran[_-]?key|api[_-]?login[_-]?id|login[_-]?id|"
+    r"shared[_-]?secret|secret[_-]?key|signature[_-]?key|api[_-]?key|p12[_-]?password|"
+    r"merchant[_-]?key|private[_-]?key|password|secret)"
+)
+CREDENTIAL_LITERAL = re.compile(
+    rf"(?i){CREDENTIAL_NAME}[a-z0-9_]*[\"']?\s*(?:=>|[:=,])\s*(?:([\"'])([^\"'\s]{{4,}})\1|(<redacted>))"
+)
+PLACEHOLDER_VALUE = re.compile(r"(?i)^(?:<(?!redacted>).*|\$\{.*|%.*%|x{3,}|\*{3,}|your[_-].*|.*placeholder.*|changeme|replace.*|todo|example.*|none|null|true|false)$")
+ANET_HOST = re.compile(r"(?i)(?<![a-z0-9.-])((?:apitest|api|secure|secure2|test|accept|jstest|js)\.authorize\.net)(?![a-z0-9-])")
+DOC_SUFFIXES = (".md", ".txt", ".rst")
+
+
+def scan_support_signals(files: str) -> dict[str, list[str]]:
+    """Find hardcoded credential literals and Authorize.Net hosts by file:line. Values are never kept."""
+    parsed = _parse_files(files)
+    found: dict[str, list[str]] = {"credentials": [], "anet_hosts": []}
+    if isinstance(parsed, str):
+        return found
+    for item in parsed:
+        if item.get("refused"):
+            continue
+        path = str(item.get("path") or "")
+        if path.lower().endswith(DOC_SUFFIXES):
+            continue
+        for number, line in enumerate(str(item.get("excerpt") or "").splitlines(), start=1):
+            match = CREDENTIAL_LITERAL.search(line)
+            if match:
+                value = match.group(2) or match.group(3) or ""
+                if value == "<redacted>" or not PLACEHOLDER_VALUE.match(value):
+                    found["credentials"].append(f"`{path}:{number}`")
+            for host in sorted({h.lower() for h in ANET_HOST.findall(line)}):
+                found["anet_hosts"].append(f"`{path}:{number}` ({host})")
+    return found
+
+
+def support_note_lines(files: str, facts: dict[str, Any], companions: list[dict[str, Any]]) -> list[str]:
+    signals = scan_support_signals(files)
+    companion_ids = {str(item.get("id") or "") for item in companions or []}
+    lines = [
+        "- Refunds of old payments: a payment taken on Authorize.Net before cutover is refunded or voided on "
+        "Authorize.Net (Merchant Interface or the Authorize.Net API `refundTransaction`), never through VAS "
+        "`/refunds`. A payment taken on VAS is refunded with `POST /pts/v2/payments/{id}/refunds`.",
+        "- Hosts by environment: VAS Sandbox `https://apitest.visaacceptance.com` (portal https://cte.acceptance.visa.com/); "
+        "VAS Production `https://api.visaacceptance.com` (portal https://acceptance.visa.com/). "
+        "Authorize.Net used `apitest.authorize.net` (sandbox) and `api.authorize.net` (production).",
+    ]
+    env = str(facts.get("environment") or "").strip()
+    if env:
+        lines.append(f"- Environment the code shows today: {env}.")
+    if signals["credentials"]:
+        lines.append(
+            "- Hardcoded credentials: the scan saw credential values written in code at "
+            + ", ".join(signals["credentials"][:20])
+            + ". Values are not shown. Move them to the secret store and rotate them; "
+            "Authorize.Net credentials do not carry over to VAS."
+        )
+    else:
+        lines.append("- Hardcoded credentials: none seen in the scanned excerpts.")
+    if signals["anet_hosts"]:
+        lines.append(
+            "- Authorize.Net hosts still in code: "
+            + ", ".join(signals["anet_hosts"][:20])
+            + ". After cutover, new payments sent there go to the Authorize.Net account, not VAS. "
+            "Only a refund/void-only path for old Authorize.Net payments may stay."
+        )
+    else:
+        lines.append("- Authorize.Net hosts still in code: none seen in the scanned excerpts.")
+    if companion_ids.intersection({"CIM", "ARB"}):
+        lines.append(
+            "- Recurring and stored cards: keep existing subscribers on Authorize.Net until the official "
+            "PCI-compliant data transfer is done. Never run ARB and VAS Subscriptions for the same customer at "
+            "once (double billing). When a subscriber is not charged, check both systems."
+        )
+    return lines
+
+
 def _size(product: str, companions: list[dict[str, Any]], platforms: list[dict[str, Any]]) -> str:
     if any(item["anet_module_shown"] for item in platforms):
         return "small (plugin swap)"
@@ -487,6 +564,8 @@ class MoveToolHandler:
             lines.append("- Webhook subscription active and its healthCheckUrl answering, when webhooks are in scope.")
             lines.append("- Authorize.Net refund and void path still reachable for payments taken before cutover.")
             lines.append("- Use `troubleshoot_integration` and `get_response_code_guide` when a symptom appears.")
+            lines.extend(["", "## Support notes", ""])
+            lines.extend(support_note_lines(files, facts, companions))
 
         if key in {"merchant_developer", "isv_developer", "support"}:
             lines.extend(["", "## Open questions", ""])

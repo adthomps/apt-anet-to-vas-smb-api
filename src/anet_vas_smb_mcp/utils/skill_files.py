@@ -15,6 +15,7 @@ REFERENCE_FILES = (
     "references/platform-plugins.md",
     "references/enhancements.md",
     "references/cutover.md",
+    "references/support.md",
 )
 SKILL_RESOURCE_URIS = {
     "skill://anet-to-vas-smb-move": ROUTER_RELATIVE,
@@ -26,6 +27,7 @@ SKILL_RESOURCE_URIS = {
     "skill://anet-to-vas-smb-move/references/platform-plugins": REFERENCE_FILES[5],
     "skill://anet-to-vas-smb-move/references/enhancements": REFERENCE_FILES[6],
     "skill://anet-to-vas-smb-move/references/cutover": REFERENCE_FILES[7],
+    "skill://anet-to-vas-smb-move/references/support": REFERENCE_FILES[8],
 }
 
 
