@@ -73,19 +73,38 @@ def derive_workstreams(
     return found
 
 
+def _workstreams(
+    product: str,
+    facts: dict[str, Any],
+    companions: list[dict[str, Any]],
+    platforms: list[dict[str, Any]],
+    legacy_notice: bool,
+    answers: dict[str, Any] | None,
+) -> list[str]:
+    """Workstreams from the same detector the plan renders; the old derivation when no excerpts."""
+    if facts.get("items") or facts.get("blob"):
+        from anet_vas_smb_mcp.utils.workstreams import workstream_ids
+
+        return workstream_ids(product, facts, companions, answers)
+    return derive_workstreams(product, companions, platforms, legacy_notice)
+
+
 def summary_fields(
     product: str,
     facts: dict[str, Any],
     companions: list[dict[str, Any]] | None,
     questions: list[dict[str, Any]] | None,
     refused: list[str] | None = None,
+    answers: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Common machine fields for inventory, plan, and report replies."""
     from anet_vas_smb_mcp.tools.move_tools import detect_platforms, notice_lines
     from anet_vas_smb_mcp.utils.destination import destination_id
 
     companions = companions or []
-    platforms = detect_platforms(str(facts.get("blob") or ""), list(facts.get("paths") or []))
+    from anet_vas_smb_mcp.tools.inventory_tools import _code_detection_blob
+
+    platforms = detect_platforms(_code_detection_blob(facts), list(facts.get("paths") or []))
     legacy_notice = any("Authorize.Net payments after cutover" in line for line in notice_lines(product, companions))
     dest = destination_id(product, facts) if product and product != "unidentified" else ""
     # Reporting-only code is not a payment integration: the eval's `product` stays null and
@@ -99,8 +118,10 @@ def summary_fields(
         "platform_module_shown": [str(item.get("id")) for item in platforms if item.get("anet_module_shown")],
         "language": str(facts.get("language") or "") or None,
         "companions": [str(item.get("id")) for item in companions],
-        "workstreams": derive_workstreams(product, companions, platforms, legacy_notice),
-        "open_question_ids": [str(item.get("id")) for item in questions or []],
+        "workstreams": _workstreams(product, facts, companions, platforms, legacy_notice, answers),
+        # Needed-to-start questions; the rest wait for go-live (see go_live_question_ids).
+        "open_question_ids": [str(item.get("id")) for item in questions or [] if item.get("stage", "start") == "start"],
+        "go_live_question_ids": [str(item.get("id")) for item in questions or [] if item.get("stage") == "go_live"],
         "secret_refusals": sorted(str(path) for path in refused or []),
     }
 

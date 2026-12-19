@@ -103,7 +103,7 @@ class DemoDetectionHarnessTests(unittest.TestCase):
             )
             if "Pass: `no`" not in blocked:
                 score.add_miss("CIM/ARB check without ack should not pass")
-            if "CIM/ARB manual-move acknowledgment is unanswered" not in blocked:
+            if "CIM/ARB data-transfer acknowledgment is unanswered" not in blocked:
                 score.add_miss("CIM/ARB ack unanswered message missing")
             if "does not invent those steps" not in blocked:
                 score.add_miss("CIM/ARB must warn without inventing steps")

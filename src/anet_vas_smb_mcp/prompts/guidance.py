@@ -77,7 +77,7 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 8. Call `get_response_code_guide` for testing outcomes.
 9. Call `get_catalog_endpoint` for required and optional properties and per-endpoint MLE on a path this MCP already names.
 10. Call `get_api_sample` for placeholder request/response shapes.
-11. Ask every open question the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. A sample, a usual option, and silence are not answers. Do not assume Python. When CIM or ARB is detected, the user must acknowledge the manual profile/subscription move.
+11. Ask every open question the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. A sample, a usual option, and silence are not answers. Do not assume Python. When CIM or ARB is detected, the user must acknowledge that existing profiles/subscriptions need the official PCI-compliant data transfer.
 12. Call `draft_migration_plan` with those answers. Do not treat the replacement as ready while a build question is unanswered.
 13. Call `get_code_template` for the coding start only after language and JWT form are known. A SIM start uses `uc_session`, not `basic_payment`. When JWT form is `rest_sdk`, follow official REST Client SDK pointers from `get_auth_guidance`.
 14. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers. Those tools ask or refuse while language or JWT form stay open.
@@ -140,7 +140,7 @@ MIGRATION_CHECKLIST = """
 5. None of the ANET credentials carry over. Map API Login/Transaction Key to Merchant ID + Key ID + JWT.
 6. Draft blueprint via MCP (`draft_integration_blueprint`) and apply `suggest_code_changes`.
 7. Replace custom payment flows with `/pts/v2/payments` (or hosted Unified Checkout / Pay by Link / Invoicing as mapped). Direct eCheck debit uses that same path on the locked VAS hosts, with `paymentType.name` `check`.
-8. Warn that existing CIM profiles and ARB subscriptions need a manual per-merchant move. Do not invent those steps. New CIM work uses customer-scoped TMS payment instruments. New ARB work uses `/rbs/v1`.
+8. Warn that existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer. Do not invent those steps. New CIM work uses customer-scoped TMS payment instruments. New ARB work uses `/rbs/v1`.
 9. Move Silent Post, Relay Response, and existing ANET webhooks to VAS Webhooks. Use official event names only.
 10. Sandbox tests follow the Visa Acceptance response-code page. The payment decline status is `DECLINED`. Then create **Production** keys and cut over hosts and secrets.
 11. Finish the JWT and MLE update by March 2027. Treat Optional request and response MLE as required.
@@ -154,7 +154,7 @@ CHECKLIST_MODIFY_EXISTING = """
 3. This is a move from ANET to VAS. There is no dual run.
 4. Store VAS payment ids. Do not treat ANET `transId` as the VAS follow-up id.
 5. Replace browser form posts and Silent Post URLs after server REST JWT auth works on Sandbox.
-6. Existing CIM profiles and ARB subscriptions need a manual per-merchant move to continue. This guide does not invent those steps.
+6. Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer to continue. This guide does not invent those steps.
 """.strip()
 
 CHECKLIST_BUILD_NEW = """

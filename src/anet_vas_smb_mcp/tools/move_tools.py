@@ -11,10 +11,12 @@ import re
 from typing import Any
 
 from anet_vas_smb_mcp.tools.inventory_tools import (
+    _code_detection_blob,
     _collect_facts,
     _detect_companions,
     _detect_product,
     _open_questions,
+    grouped_question_lines,
     _parse_files,
 )
 from anet_vas_smb_mcp.utils.catalog import load_move_catalog
@@ -289,8 +291,7 @@ def notice_lines(product: str, companions: list[dict[str, Any]]) -> list[str]:
 
 def move_sections(facts: dict[str, Any], product: str, companions: list[dict[str, Any]]) -> list[str]:
     """Extra inventory sections: platform, package fit, move notices, enhancements."""
-    blob = str(facts.get("blob") or "")
-    platforms = detect_platforms(blob, list(facts.get("paths") or []))
+    platforms = detect_platforms(_code_detection_blob(facts), list(facts.get("paths") or []))
     lines = ["", "## Platform plugins", ""]
     lines.extend(platform_lines(platforms))
     lines.extend(["", "## VAS SMB package fit", ""])
@@ -326,7 +327,7 @@ class MoveToolHandler:
         product, evidence, missing = _detect_product(facts, hint)
         companions = _detect_companions(facts, hint)
         facts["companions"] = companions
-        platforms = detect_platforms(str(facts.get("blob") or ""), list(facts.get("paths") or []))
+        platforms = detect_platforms(_code_detection_blob(facts), list(facts.get("paths") or []))
         return {
             "facts": facts,
             "product": product,
@@ -490,7 +491,7 @@ class MoveToolHandler:
         if key in {"merchant_developer", "isv_developer", "support"}:
             lines.extend(["", "## Open questions", ""])
             if result["questions"]:
-                lines.extend(f"- `{q['id']}`: {q['question']}" for q in result["questions"])
+                lines.extend(grouped_question_lines(result["questions"]))
             else:
                 lines.append("- None from this inventory.")
 

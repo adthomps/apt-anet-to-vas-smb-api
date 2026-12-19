@@ -1371,12 +1371,12 @@
       "sample_ids": [
         "tms_customer"
       ],
-      "locked_destination": "CIM companion. Customer create is the first TMS step. Existing CIM profiles still need a manual per-merchant move. This guide does not invent those steps.",
+      "locked_destination": "CIM companion. Customer create is the first TMS step. Existing CIM profiles still need the official PCI-compliant data transfer. This guide does not invent those steps.",
       "source": {
         "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
         "confirmed_on": "2026-12-17"
       },
-      "response_notes": "Store the TMS customer id. Existing CIM profiles need a manual move to continue. Do not invent the manual steps.",
+      "response_notes": "Store the TMS customer id. Existing CIM profiles need the official PCI-compliant data transfer to continue. Do not invent the transfer steps.",
       "lock_notes": [
         "The official create-customer page lists fields that may be included. It does not mark a field as always required."
       ],
@@ -1452,7 +1452,7 @@
       "sample_ids": [
         "tms_payment_instrument"
       ],
-      "locked_destination": "CIM best fit is the customer-scoped payment-instrument path. A standalone instrument cannot be attached to a customer later. Existing CIM profiles still need a manual move.",
+      "locked_destination": "CIM best fit is the customer-scoped payment-instrument path. A standalone instrument cannot be attached to a customer later. Existing CIM profiles still need the official PCI-compliant data transfer.",
       "source": {
         "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/ctv/rest/tms/tms-cust-pi-tkn/tms-cust-pi-tkn-create-intro/tms-cust-pi-tkn-create-reqfields.md",
         "also": [
@@ -1460,7 +1460,7 @@
         ],
         "confirmed_on": "2026-12-17"
       },
-      "response_notes": "customerTokenId comes from the TMS customer create response. Existing CIM profiles need a manual per-merchant move. Do not invent those steps.",
+      "response_notes": "customerTokenId comes from the TMS customer create response. Existing CIM profiles need the official PCI-compliant data transfer. Do not invent those steps.",
       "path_params": [
         {
           "name": "{customerTokenId}",
@@ -1663,7 +1663,7 @@
       "sample_ids": [
         "rbs_plan"
       ],
-      "locked_destination": "ARB companion. Recurring Billing /rbs/v1. Existing ARB subscriptions need a manual per-merchant move. Do not invent those steps. Do not teach ARB numeric limits.",
+      "locked_destination": "ARB companion. Recurring Billing /rbs/v1. Existing ARB subscriptions need the official PCI-compliant data transfer. Do not invent those steps. Do not teach ARB numeric limits.",
       "source": {
         "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/recurring-billing/developer/all/rest/recurring-billing-dev.md",
         "confirmed_on": "2026-12-17"
@@ -1671,7 +1671,7 @@
       "response_notes": "Store the plan id for subscription create. Interval examples use D, W, and M. Interval cannot exceed 12 months. Point out Authorize.Net versus VAS interval differences.",
       "lock_notes": [
         "Do not teach ARB numeric limits.",
-        "Existing ARB subscriptions need a manual per-merchant move."
+        "Existing ARB subscriptions need the official PCI-compliant data transfer."
       ],
       "nested_models": [
         "planInformation",
@@ -1812,7 +1812,7 @@
       "sample_ids": [
         "rbs_subscription"
       ],
-      "locked_destination": "ARB companion. Create a subscription against a plan and a TMS customer token. Existing ARB subscriptions need a manual move.",
+      "locked_destination": "ARB companion. Create a subscription against a plan and a TMS customer token. Existing ARB subscriptions need the official PCI-compliant data transfer.",
       "source": {
         "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/recurring-billing/developer/all/rest/recurring-billing-dev/recur-bill-subscriptions/rb-cre-subs-w-exist-plan/rb-cre-subs-w-exist-plan-reqd-fields.html",
         "also": [
@@ -1820,7 +1820,7 @@
         ],
         "confirmed_on": "2026-12-17"
       },
-      "response_notes": "Store the RBS subscription id. Existing ARB subscriptionId is retired after cutover. Manual move warning stays.",
+      "response_notes": "Store the RBS subscription id. Existing ARB subscriptionId is retired after cutover. The official PCI-compliant data transfer warning stays.",
       "nested_models": [
         "subscriptionInformation",
         "paymentInformation.customer",

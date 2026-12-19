@@ -207,7 +207,7 @@
         "title": "Saved payment method",
         "capability": "unified_checkout",
         "effort": "code",
-        "gain": "Offer a saved payment method only when the merchant opts in. Existing CIM profiles still need the manual move warning."
+        "gain": "Offer a saved payment method only when the merchant opts in. Existing CIM profiles still need the official PCI-compliant data transfer warning."
       },
       {
         "id": "pay_by_link_invoicing",

@@ -645,7 +645,7 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("omit", (uc_sample.get("response_notes") or "").lower())
         cim = self.coverage.get_field_map("CIM")
         self.assertIn("/tms/v2/customers/{customerTokenId}/payment-instruments", cim)
-        self.assertIn("manual", cim.lower())
+        self.assertIn("official pci-compliant data transfer", cim.lower())
 
     def test_inventory_sim_dpm_aim_and_secrets(self) -> None:
         import json
@@ -1073,7 +1073,7 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("`CIM`", sim_with_cim)
         self.assertIn("createCustomerProfileRequest", sim_with_cim)
         self.assertIn("Current integration: `SIM`", sim_with_cim)
-        self.assertIn("manual per-merchant move", sim_with_cim)
+        self.assertIn("official PCI-compliant data transfer", sim_with_cim)
         self.assertIn("does not invent those steps", sim_with_cim)
         self.assertIn("get_integration_flow` with `cim_to_tms", sim_with_cim)
         self.assertIn("Unified Checkout", self.inventory.draft_migration_plan(
@@ -1096,7 +1096,7 @@ class GuidanceMcpTests(unittest.TestCase):
         ))
 
         cases = (
-            ("CIM", "createCustomerProfileRequest", "manual per-merchant move"),
+            ("CIM", "createCustomerProfileRequest", "official PCI-compliant data transfer"),
             ("ARB", "ARBCreateSubscriptionRequest", "Do not teach ARB numeric limits"),
             ("reporting", "getSettledBatchListRequest", "follows the current integration"),
             ("wallets", "COMMON.APPLE.INAPP.PAYMENT", "follows the current integration"),
@@ -1512,7 +1512,7 @@ class GuidanceMcpTests(unittest.TestCase):
 
         tms = self.coverage.get_catalog_endpoint("POST /tms/v2/customers")
         self.assertIn("buyerInformation.merchantCustomerID", tms)
-        self.assertIn("manual", tms.lower())
+        self.assertIn("official pci-compliant data transfer", tms.lower())
         instrument = self.coverage.get_catalog_endpoint("tms_payment_instrument")
         self.assertIn("card.type", instrument)
         self.assertIn("/tms/v2/customers/{customerTokenId}/payment-instruments", instrument)
@@ -1677,7 +1677,7 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("official names", webhooks)
         self.assertIn("Do not invent", webhooks)
         companions = read_skill_text("references/companions.md")
-        self.assertIn("manual per-merchant move", companions)
+        self.assertIn("official PCI-compliant data transfer", companions)
         self.assertIn("check_replacement", companions)
         self.assertIn("Do not teach ARB numeric limits", companions)
         pointers = read_skill_text("references/pointer-products.md")
@@ -1754,7 +1754,7 @@ class GuidanceMcpTests(unittest.TestCase):
         )
         inventory = self.inventory.inventory_anet_integration(files=aim_source)
         self.assertIn("`cim_arb_manual_move_ack`", inventory)
-        self.assertIn("manual per-merchant move", inventory)
+        self.assertIn("official PCI-compliant data transfer", inventory)
 
         blocked = self.inventory.check_replacement(
             files=json.dumps(
@@ -1773,7 +1773,7 @@ class GuidanceMcpTests(unittest.TestCase):
             answers=json.dumps({"amount": "4.50"}),
         )
         self.assertIn("Pass: `no`", blocked)
-        self.assertIn("CIM/ARB manual-move acknowledgment is unanswered", blocked)
+        self.assertIn("CIM/ARB data-transfer acknowledgment is unanswered", blocked)
         self.assertIn("does not invent those steps", blocked)
         self.assertNotIn("Pass: `yes`", blocked)
 

@@ -54,6 +54,14 @@ from anet_vas_smb_mcp.utils.scan import (
     locate,
 )
 from anet_vas_smb_mcp.utils.structured import maybe_append, summary_fields
+from anet_vas_smb_mcp.utils.workstreams import (
+    DATA_TRANSFER,
+    detect_workstreams,
+    files_lines,
+    question_stage,
+    workstream_ids,
+    workstream_sections,
+)
 
 EXCERPT_LIMIT = 12000
 REDACTION = "<redacted>"
@@ -232,7 +240,7 @@ SIM_QUESTIONS = (
     ),
     (
         "save_credentials",
-        "The form does not offer saved cards. Should the checkout offer a saved payment method? Existing CIM profiles still need the manual move warning. Answer yes or no.",
+        "The form does not offer saved cards. Should the checkout offer a saved payment method? Existing CIM profiles still need the official PCI-compliant data transfer warning. Answer yes or no.",
         True,
     ),
     (
@@ -282,7 +290,7 @@ def _shape_question(product: str, qid: str, text: str, facts: dict[str, Any]) ->
         "cancel_url": f"{lead} The source does not show a cancel URL. What https cancel URL should the replacement use?",
         "save_credentials": (
             f"{lead} The source does not offer saved cards. Should the checkout offer a saved payment method? "
-            "Existing CIM profiles still need the manual move warning. Answer yes or no."
+            "Existing CIM profiles still need the official PCI-compliant data transfer warning. Answer yes or no."
         ),
         "payer_auth": (
             f"{lead} The source does not run Payer Authentication. Should this checkout run 3-D Secure? "
@@ -481,8 +489,7 @@ class InventoryToolHandler:
         lines.extend(move_sections(facts, product, companions))
         lines.extend(["", "## Open questions", ""])
         if questions:
-            for question in questions:
-                lines.append(f"- `{question['id']}`: {question['question']}")
+            lines.extend(grouped_question_lines(questions))
         else:
             lines.append("- No open merchant questions from this inventory.")
         lines.extend(
@@ -597,35 +604,10 @@ class InventoryToolHandler:
             lines.append("- Flex is not the choice while Unified Checkout can do the job shown in the code.")
         elif destination_id(product, facts) == "flex":
             lines.append("- Flex is used only because Unified Checkout cannot do the job shown in the code.")
+        workstreams = detect_workstreams(product, facts, companions, answer_map) if facts else []
+        ws_ids = [row["id"] for row in workstreams]
         lines.extend(["", "## Carried from the code", ""])
-        lines.append(f"- Amount: {facts.get('amount') or '(not shown; ask)'}")
-        currency = facts.get("currency")
-        if currency:
-            lines.append(f"- Currency: {currency} ({facts.get('currency_source')})")
-        else:
-            lines.append("- Currency: not shown. Ask. Do not use a sample currency.")
-        country = facts.get("country")
-        if country:
-            lines.append(f"- Country: {country} ({facts.get('country_source')})")
-        else:
-            lines.append("- Country: not shown. Ask. Do not assume a country.")
-        lines.append(
-            f"- Billing/AVS: {'carried from the code' if facts.get('billing_shown') else 'not shown'}"
-        )
-        lines.append(
-            f"- Email: {facts.get('email') or ('carried from the code' if facts.get('email_shown') else 'not shown')}"
-        )
-        lines.append(f"- CVV: {'carried from the code' if facts.get('cvv_shown') else 'not shown'}")
-        stores = facts.get("secret_stores") or []
-        if stores:
-            lines.append("- Secret store: " + ", ".join(stores))
-        lines.append(f"- Sale type: {facts.get('x_type') or '(not shown)'}")
-        if str(facts.get("x_type") or "").upper() == "AUTH_CAPTURE":
-            lines.append(
-                "- AUTH_CAPTURE stays a sale. A complete mandate uses sale type CAPTURE. "
-                "Without a complete mandate, the server payment uses processingInformation.capture true. "
-                "The server confirms the VAS payment id. A browser return is not that confirmation."
-            )
+        lines.extend(_carried_lines(facts, answer_map))
         lines.extend(["", "## Answers in this plan", ""])
         answer_state = normalize_answer_set(answer_map)
         stored = answer_state["stored"]
@@ -688,18 +670,30 @@ class InventoryToolHandler:
                 ready = False
             else:
                 lines.append(f"- Origin: `{origin}`")
+        lines.extend(workstream_sections(workstreams, questions, facts))
         lines.extend(["", "## Files", ""])
-        if confirmed and "unified checkout" in confirmed.lower():
+        code_change = any(ws not in {"plugin_swap", "virtual_terminal", "anet_refund_only"} for ws in ws_ids) or not ws_ids
+        if "plugin_swap" in ws_ids and not code_change:
+            lines.append("- Plugin swap: no code files change. Configure the replacement plugin; keep the old plugin for refunds only.")
+        elif confirmed and "unified checkout" in confirmed.lower():
             lines.append("- Add a server route that creates the Unified Checkout session.")
             lines.append("- Change the page so it stops the Authorize.Net form post and mounts Unified Checkout.")
             lines.append("- Add a return route, a receipt route, and a cancel route. Confirm the payment on the server.")
             lines.append("- Coding start: `uc_session`, then `uc_browser`. Do not start from `basic_payment`.")
         elif confirmed and "flex" in confirmed.lower() and "unified checkout" not in confirmed.lower():
             lines.append("- Unified Checkout cannot do the job shown in the code. Use the Flex fallback named in the lock.")
-        else:
+        elif not ws_ids:
             lines.append("- File list waits for a locked destination and the other answers.")
+        scanned = files_lines(workstreams, facts)
+        if scanned:
+            lines.append("- Scanned files to change, by workstream (path and line of each signal):")
+            lines.extend("  " + line for line in scanned)
+        elif ws_ids:
+            lines.append("- The excerpts show no line-level signal to change.")
         lines.extend(["", "## Sandbox checks", ""])
-        lines.append("- Session created. Checkout mounted.")
+        lines.append("- Each workstream above lists its own Sandbox checks.")
+        if "checkout" in ws_ids or is_hosted_uc_product(product):
+            lines.append("- Session created. Checkout mounted.")
         lines.append("- Approval and decline judged with the response-code guide. Decline status is DECLINED.")
         lines.append("- Keep session failure, cancel, DECLINED, INVALID_REQUEST, and held review separate.")
         lines.append("- Results visible at `https://cte.acceptance.visa.com/` for Sandbox.")
@@ -707,24 +701,33 @@ class InventoryToolHandler:
             lines.append("- Webhook product id `unifiedCheckout` and event `uc.orders.transactionresults`.")
         lines.extend(["", "## Open questions", ""])
         if questions:
-            for question in questions:
+            start, later = question_groups(questions)
+            lines.extend(["### Needed to start", ""])
+            for question in start or []:
                 kind = "required" if question.get("required") else "optional"
                 lines.append(f"- `{question['id']}` ({kind}): {question['question']}")
+            if not start:
+                lines.append("- None. The Sandbox build can start.")
+            lines.extend(["", "### Needed before go-live", ""])
+            for question in later:
+                kind = "required" if question.get("required") else "optional"
+                lines.append(f"- `{question['id']}` ({kind}): {question['question']}")
+            if not later:
+                lines.append("- None.")
             lines.append("")
             lines.append("The replacement is not complete while an open question that changes the build is unanswered.")
         else:
             lines.append("- No open questions.")
-        lines.extend(
-            [
-                "",
-                "## Out of scope",
-                "",
-                "- Other products than the identified replacement",
-                "- Production keys",
-                "- Any payment sent by this MCP",
-            ]
-        )
-        plan_fields = summary_fields(product, facts, companions, questions)
+        lines.extend(["", "## Out of scope", ""])
+        if companions_need_manual_move(companions):
+            lines.append(
+                f"- Moving stored CIM profiles or ARB subscriptions by code. They need the {DATA_TRANSFER}; "
+                "the code and system changes for TMS and Subscriptions are in scope."
+            )
+        lines.append("- Production keys")
+        lines.append("- Any payment sent by this MCP")
+        plan_fields = summary_fields(product, facts, companions, questions, answers=answer_map)
+        plan_fields["workstreams"] = ws_ids
         plan_fields["replacement_ready"] = bool(ready and confirmed)
         return maybe_append("\n".join(lines), "plan", plan_fields)
 
@@ -867,8 +870,8 @@ class InventoryToolHandler:
         blocked = bool(manual_move) and not ack_ok
         if blocked:
             flags.append(
-                "CIM/ARB manual-move acknowledgment is unanswered. "
-                "Existing profile/subscription data needs a manual per-merchant move before this check can pass. "
+                "CIM/ARB data-transfer acknowledgment is unanswered. "
+                "Existing profile/subscription data needs the official PCI-compliant data transfer before this check can pass. "
                 "This guide does not invent those steps."
             )
 
@@ -894,11 +897,11 @@ class InventoryToolHandler:
         if manual_move:
             lines.append("- Detected: " + ", ".join(f"`{name}`" for name in manual_move))
             lines.append(
-                "- Existing CIM profiles and ARB subscriptions need a manual per-merchant move to continue. "
+                "- Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer to continue. "
                 "This guide does not invent those steps."
             )
             if ack_ok:
-                lines.append("- Acknowledgment: received. The manual move remains the merchant's work.")
+                lines.append("- Acknowledgment: received. The official PCI-compliant data transfer is requested separately.")
             else:
                 lines.append(
                     "- Acknowledgment: unanswered. Set `answers.cim_arb_manual_move_ack` to `yes` after the user acknowledges. "
@@ -920,6 +923,92 @@ class InventoryToolHandler:
         else:
             lines.append("No replacement flags from these excerpts.")
         return "\n".join(lines)
+
+
+DYNAMIC_AMOUNT_ANSWERS = re.compile(r"(?i)\b(?:dynamic|from (?:the )?(?:cart|order|basket|checkout)|cart total|order total|computed|varies)\b")
+
+
+def _amount_answer(answers: dict[str, Any]) -> tuple[str, str]:
+    """(`dynamic` | `fixed` | ``, text) for an amount answer. "from cart total" is a valid answer."""
+    raw = str(answers.get("amount") or "").strip()
+    if not raw:
+        return "", ""
+    if DYNAMIC_AMOUNT_ANSWERS.search(raw):
+        return "dynamic", raw
+    return "fixed", raw
+
+
+def _carried_lines(facts: dict[str, Any], answers: dict[str, Any]) -> list[str]:
+    """What the code shows, then what the merchant answered. Comments and docs never count."""
+    from anet_vas_smb_mcp.utils.scan import format_locations
+
+    lines: list[str] = []
+    amount_kind, amount_text = _amount_answer(answers)
+    if facts.get("amount"):
+        lines.append(f"- Amount: {facts.get('amount')}")
+    elif facts.get("amount_mode") == "dynamic":
+        where = format_locations(list(facts.get("amount_locations") or []), limit=3)
+        lines.append(f"- Amount: dynamic, computed by the code{(' at ' + where) if where else ''}. Pass the same computed amount.")
+    elif amount_kind == "dynamic":
+        lines.append(f"- Amount: dynamic (answered: {amount_text}). Pass the computed cart or order total.")
+    elif amount_kind == "fixed":
+        lines.append(f"- Amount: {amount_text} (answered)")
+    else:
+        lines.append("- Amount: (not shown; ask)")
+    currency = facts.get("currency")
+    answered_currency = str(answers.get("currency") or "").strip().upper()
+    if currency:
+        lines.append(f"- Currency: {currency} ({facts.get('currency_source')})")
+    elif answered_currency:
+        lines.append(f"- Currency: {answered_currency} (answered)")
+    else:
+        lines.append("- Currency: not shown. Ask. Do not use a sample currency.")
+    country = facts.get("country")
+    answered_country = str(answers.get("country") or "").strip().upper()
+    if country:
+        lines.append(f"- Country: {country} ({facts.get('country_source')})")
+    elif answered_country:
+        lines.append(f"- Country: {answered_country} (answered)")
+    else:
+        lines.append("- Country: not shown. Ask. Do not assume a country.")
+    receipt = facts.get("receipt_url") or ""
+    cancel = facts.get("cancel_url") or ""
+    if receipt:
+        lines.append(f"- Return/receipt URL: {receipt} (code or config)")
+    if cancel:
+        lines.append(f"- Cancel URL: {cancel} (code or config)")
+    lines.append(f"- Billing/AVS: {'carried from the code' if facts.get('billing_shown') else 'not shown'}")
+    lines.append(
+        f"- Email: {facts.get('email') or ('carried from the code' if facts.get('email_shown') else 'not shown')}"
+    )
+    lines.append(f"- CVV: {'carried from the code' if facts.get('cvv_shown') else 'not shown'}")
+    stores = facts.get("secret_stores") or []
+    if stores:
+        lines.append("- Secret store: " + ", ".join(stores))
+    elif str(answers.get("secret_store") or "").strip():
+        lines.append(f"- Secret store: {str(answers.get('secret_store')).strip()} (answered)")
+    if facts.get("environment_source"):
+        lines.append(f"- Environment in the code: {facts.get('environment')} ({facts.get('environment_source')})")
+    sale = str(facts.get("x_type") or "")
+    answered_sale = str(answers.get("sale_type") or answers.get("capture") or answers.get("x_type") or "").strip()
+    if sale:
+        lines.append(f"- Sale type: {sale}")
+    elif answered_sale:
+        lines.append(f"- Sale type: {answered_sale} (answered)")
+    else:
+        lines.append("- Sale type: (not shown)")
+    if sale.upper() == "AUTH_CAPTURE":
+        lines.append(
+            "- AUTH_CAPTURE stays a sale. A complete mandate uses sale type CAPTURE. "
+            "Without a complete mandate, the server payment uses processingInformation.capture true. "
+            "The server confirms the VAS payment id. A browser return is not that confirmation."
+        )
+    elif sale.upper() == "AUTH_ONLY":
+        lines.append(
+            "- AUTH_ONLY stays an authorization: processingInformation.capture false, then "
+            "`POST /pts/v2/payments/{id}/captures` when the code captures today."
+        )
+    return lines
 
 
 def _parse_files(files: str) -> list[dict[str, Any]] | str:
@@ -1222,7 +1311,7 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     elif "x_relay_url" in fields_present:
         relay = "url present"
     card_inputs = bool(re.search(CARD_INPUT_SIGNALS, signal_blob, re.I))
-    if language and not ANET_CODE_SIGNAL.search(_without_disabled_modules(code_text)):
+    if language and not ANET_CODE_SIGNAL.search(_without_disabled_modules(facts_text)):
         # No Authorize.Net code: there is no integration language to report, unless a platform
         # (with or without its module) frames the repository.
         from anet_vas_smb_mcp.tools.move_tools import detect_platforms  # local import: cycle
@@ -1396,11 +1485,11 @@ def _companion_lines(companions: list[dict[str, Any]], product: str, hint: str) 
             lines.append("  Stays on the REST API card-payment path of this direct integration.")
         if companion_id == "CIM":
             lines.append(
-                "  Existing CIM profiles need a manual per-merchant move to continue. This guide does not invent those steps."
+                "  Existing CIM profiles need the official PCI-compliant data transfer to continue. This guide does not invent those steps."
             )
         if companion_id == "ARB":
             lines.append(
-                "  Existing ARB subscriptions need a manual per-merchant move to continue. This guide does not invent those steps. Do not teach ARB numeric limits."
+                "  Existing ARB subscriptions need the official PCI-compliant data transfer to continue. This guide does not invent those steps. Do not teach ARB numeric limits."
             )
     return lines
 
@@ -1433,7 +1522,7 @@ _DISABLED_MODULE_LINE = re.compile(r"""(?im)^.*['"][A-Za-z0-9_\\/-]*authorize[A-
 # Any Authorize.Net code signal at all. Without one, there is nothing to move and nothing to ask.
 ANET_CODE_SIGNAL = re.compile(
     r"authorize\.net|authorizenet|AuthorizeNet|net\\authorize|net\.authorize|AnetApi|\bx_login\b|\bx_tran_key\b"
-    r"|transact\.dll|merchantAuthentication|\bANET_",
+    r"|transact\.dll|merchantAuthentication|\bANET_|silent_?post|\bx_(?:trans_id|response_code|relay_url|card_num|fp_hash)\b",
     re.I,
 )
 # Server charge: createTransactionRequest (any case, SDK class or JSON/XML key) or a charge type.
@@ -1474,7 +1563,9 @@ def _code_detection_blob(facts: dict[str, Any]) -> str:
 
 
 def has_anet_code_signal(facts: dict[str, Any]) -> bool:
-    return bool(ANET_CODE_SIGNAL.search(_code_detection_blob(facts)))
+    """Any Authorize.Net signal in code (comments and docs do not count)."""
+    raw = facts.get("fact_blob") if "fact_blob" in facts else facts.get("blob")
+    return bool(ANET_CODE_SIGNAL.search(_detection_blob(_without_disabled_modules(str(raw or "")))))
 
 
 def _module_product(facts: dict[str, Any]) -> tuple[str, str]:
@@ -1602,6 +1693,68 @@ NON_PAYMENT_PRODUCTS = {REPORTING_PRODUCT}
 
 
 def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]) -> list[dict[str, Any]]:
+    """Open questions, each tagged `stage`: `start` (needed to build in Sandbox) or `go_live`.
+
+    No Authorize.Net code at all -> nothing to ask. A platform plugin swap asks no code questions.
+    Values the code already shows (dynamic amount, return/cancel URLs in config) are not asked.
+    """
+    facts = facts or {}
+    companions = list(facts.get("companions") or [])
+    ws_ids = workstream_ids(product, facts, companions, answers) if facts else []
+    if facts and product == "unidentified" and not companions and not has_anet_code_signal(facts) and "plugin_swap" not in ws_ids:
+        return []
+    if "plugin_swap" in ws_ids:
+        questions = [q for q in _open_questions_core(product, facts, answers) if q["id"] == "cim_arb_manual_move_ack"]
+    else:
+        questions = _open_questions_core(product, facts, answers)
+        drop: set[str] = set()
+        if facts.get("amount_mode") == "dynamic":
+            drop.add("amount")
+        if facts.get("receipt_url"):
+            drop.add("receipt_url")
+        if facts.get("cancel_url"):
+            drop.add("cancel_url")
+        questions = [q for q in questions if q["id"] not in drop]
+        answered = set(normalize_answer_set(answers)["ready_keys"])
+        have = {q["id"] for q in questions}
+        if "webhooks" in ws_ids and product not in {"Silent Post", "Relay Response"}:
+            if "webhook_url" not in answered and "webhook_url" not in have:
+                questions.append(
+                    {
+                        "id": "webhook_url",
+                        "question": "The code has a Silent Post, Authorize.Net webhook, or relay handler. What https URL should receive the VAS webhooks?",
+                        "required": True,
+                    }
+                )
+            if "health_check_url" not in answered and "health_check_url" not in have:
+                questions.append(
+                    {"id": "health_check_url", "question": "What healthCheckUrl should the VAS webhook subscription use?", "required": True}
+                )
+    for question in questions:
+        question["stage"] = question_stage(str(question["id"]))
+    return questions
+
+
+def question_groups(questions: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    start = [q for q in questions if q.get("stage", question_stage(str(q.get("id")))) == "start"]
+    later = [q for q in questions if q not in start]
+    return start, later
+
+
+def grouped_question_lines(questions: list[dict[str, Any]]) -> list[str]:
+    """`### Needed to start` then `### Needed before go-live`, one `- `id`: text` line each."""
+    start, later = question_groups(questions)
+    lines = ["### Needed to start", ""]
+    lines.extend(f"- `{q['id']}`: {q['question']}" for q in start)
+    if not start:
+        lines.append("- None. The Sandbox build can start.")
+    if later:
+        lines.extend(["", "### Needed before go-live", ""])
+        lines.extend(f"- `{q['id']}`: {q['question']}" for q in later)
+    return lines
+
+
+def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str, Any]) -> list[dict[str, Any]]:
     state = normalize_answer_set(answers)
     answered = set(state["ready_keys"])
     questions: list[dict[str, Any]] = []
@@ -1769,7 +1922,7 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
         named = " and ".join(manual_move)
         add(
             "cim_arb_manual_move_ack",
-            f"Inventory detected {named}. Acknowledge that a manual per-merchant move of existing "
+            f"Inventory detected {named}. Acknowledge that the official PCI-compliant data transfer of existing "
             "profile/subscription data is required before `check_replacement` can pass. "
             "This guide does not invent those steps. Answer yes to acknowledge.",
             True,
