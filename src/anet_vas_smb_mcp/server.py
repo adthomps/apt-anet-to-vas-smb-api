@@ -200,7 +200,8 @@ def get_guidance_identity() -> str:
 
     Returns the package version, the JWT-only auth paragraph, the required tools,
     the identity source stamp, and the official Authorize.Net, VAS, and VAS SMB hubs.
-    Quote this reply. If it is stale, stop and reload the MCP.
+    Quote this reply. Refuse to start a migration when gather-to-check tools are missing
+    or the auth paragraph is stale. Connect one current anet-vas-smb-mcp server before gather.
     """
     return inventory_handler.get_guidance_identity()
 

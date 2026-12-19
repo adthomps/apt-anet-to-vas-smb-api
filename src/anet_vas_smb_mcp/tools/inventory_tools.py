@@ -26,6 +26,12 @@ from anet_vas_smb_mcp.utils.destination import (
     is_hosted_uc_product,
     locked_destination as locked_destination_text,
 )
+from anet_vas_smb_mcp.utils.skill_gates import (
+    AUTH_PARAGRAPH,
+    GATHER_TO_CHECK_TOOLS,
+    identity_gate_lines,
+    start_refusal,
+)
 from anet_vas_smb_mcp.utils.ready_answers import (
     jwt_claim_flags,
     jwt_teaching_lines,
@@ -312,11 +318,11 @@ class InventoryToolHandler:
         vas = str(stamp.get("vas") or docs.get("vas") or "https://docs.visaacceptance.com/vas/experience/")
         vas_smb = str(stamp.get("vas_smb") or docs.get("vas_smb") or "https://docs.visaacceptance.com/smb/experience/")
         confirmed_on = str(stamp.get("confirmed_on") or "")
-        auth = (
-            "This guide uses JWT only. HTTP Signature is out of this guide. "
-            "shared_secret is accepted as a JWT form. "
-            "The three JWT forms stay available: P12 certificate, shared secret key pair, and REST Client SDK."
-        )
+        auth = AUTH_PARAGRAPH
+        refusal = start_refusal(auth)
+        if refusal:
+            return refusal
+        required = ", ".join(f"`{name}`" for name in GATHER_TO_CHECK_TOOLS if name != "get_guidance_identity")
         lines = [
             "# Guidance identity",
             "",
@@ -324,13 +330,8 @@ class InventoryToolHandler:
             "- Version alone is not enough. Quote the auth paragraph below.",
             f"- Auth paragraph: {auth}",
             "- Call the environments Production and Sandbox. Do not lead with CAS.",
-            "- Required tools: `inventory_anet_integration`, `map_anet_concept`, `get_field_map`, "
-            "`get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, "
-            "`get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`, "
-            "`draft_migration_plan`, `get_code_template`, `draft_integration_blueprint`, "
-            "`suggest_code_changes`, `propose_file_writes`, `check_replacement`, "
-            "`get_compile_test_commands`. "
-            "Optional gather: `gather_anet_excerpts` may accept a local path or public GitHub URL "
+            f"- Required tools: {required}. "
+            "`gather_anet_excerpts` may accept a local path or public GitHub URL "
             "and then feeds the same excerpt inventory path.",
             f"- Source stamp: official hubs confirmed on `{confirmed_on}`.",
             f"- Authorize.Net hub: {authorize_net}",
@@ -340,10 +341,15 @@ class InventoryToolHandler:
             "- If the quoted auth paragraph allows HTTP Signature for a sandbox proof of concept, "
             "or it uses the retired sandbox deadline wording, stop and reload `anet-vas-smb-mcp`. Do not continue into a replacement.",
             "- Leave one `anet-vas-smb-mcp` server connected. A stale user-level server can answer while this checkout is current.",
+            "- Refuse to start a migration when gather-to-check tools are missing or the auth paragraph is stale.",
         ]
+        lines.extend(identity_gate_lines(auth))
         return "\n".join(lines)
 
     def inventory_anet_integration(self, files: str, hint: str = "") -> str:
+        refusal = start_refusal()
+        if refusal:
+            return refusal
         parsed = _parse_files(files)
         if isinstance(parsed, str):
             return parsed
@@ -492,6 +498,9 @@ class InventoryToolHandler:
         answers: str = "",
         destination: str = "",
     ) -> str:
+        refusal = start_refusal()
+        if refusal:
+            return refusal
         if is_http_signature(jwt_form) or is_http_signature(destination):
             return http_signature_refusal()
         answer_map = _parse_answers(answers)

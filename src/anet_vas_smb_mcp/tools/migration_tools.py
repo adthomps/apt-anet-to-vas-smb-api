@@ -23,6 +23,7 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     replacement_constraint_lines,
     resolve_coding_language,
 )
+from anet_vas_smb_mcp.utils.skill_gates import conflict_stop_for_product, product_from_concept, start_refusal
 from anet_vas_smb_mcp.utils.catalog import (
     known_catalog_endpoints,
     load_api_catalog,
@@ -121,6 +122,14 @@ class MigrationToolHandler:
         return "\n".join(lines).strip()
 
     def map_anet_concept(self, anet_concept: str) -> str:
+        refusal = start_refusal()
+        if refusal:
+            return refusal
+        product = product_from_concept(anet_concept)
+        if product:
+            conflict = conflict_stop_for_product(product)
+            if conflict:
+                return conflict
         catalog = load_api_catalog()
         needle = anet_concept.strip().lower()
         product_hits = _match_product_mappings(catalog.get("product_mappings", []), needle)

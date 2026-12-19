@@ -7,8 +7,14 @@ import re
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors
-from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _parse_answers, _parse_files
+from anet_vas_smb_mcp.tools.inventory_tools import (
+    _collect_facts,
+    _detect_product,
+    _parse_answers,
+    _parse_files,
+)
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_catalog_endpoints
+from anet_vas_smb_mcp.utils.skill_gates import conflict_stop_for_product, hosted_catalog_conflict, start_refusal
 from anet_vas_smb_mcp.utils.mle import applicability_for_row, mle_catalog, resolve_endpoint
 from anet_vas_smb_mcp.utils.ready_answers import (
     answer_status,
@@ -24,6 +30,9 @@ BOARDING = re.compile(r"boarding|/boarding/", re.I)
 
 
 def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> str:
+    refusal = start_refusal()
+    if refusal:
+        return refusal
     catalog = load_catalog_endpoints()
     api_catalog = load_api_catalog()
     hubs = catalog.get("official_hubs") or (api_catalog.get("docs") or {})
@@ -53,6 +62,15 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
                 "The MCP does not read secret files. Pass source excerpts.\n"
             )
         facts = _collect_facts(usable)
+        product, _evidence, _missing = _detect_product(facts, "")
+        conflict = conflict_stop_for_product(product)
+        if conflict:
+            return conflict
+    lowered_needle = needle.lower()
+    if "uc" in lowered_needle or "unified checkout" in lowered_needle or "/uc/" in lowered_needle:
+        hosted_conflict = hosted_catalog_conflict()
+        if hosted_conflict:
+            return hosted_conflict
     resolved = _resolve(needle, rows, answer_map, facts)
     if isinstance(resolved, str):
         return resolved
