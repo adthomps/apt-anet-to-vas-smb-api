@@ -123,7 +123,7 @@ When a symptom appears, use the prompt `troubleshoot_vas_smb` and `troubleshoot_
 
 ## Demo material
 
-Demo setup stays outside this skill and outside the catalog. If the user supplies a demo folder, pass source excerpts to inventory. Do not copy demo secrets, demo sample values, laptop paths, or demo run steps into the replacement.
+Demo setup stays outside this skill and outside the catalog. Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo examples/ folders are not that demo set. If the user supplies a demo folder or that GitHub URL, pass source excerpts to inventory. Do not copy demo secrets, demo sample values, sample-demo checkout locations, or demo run steps into the replacement.
 
 ## Related MCP surfaces
 

@@ -1,6 +1,8 @@
 # Run and test `anet-vas-smb-mcp`
 
-Practical Windows steps for Adam. This MCP is guidance only: it drafts maps, flows, samples, and code-change notes. It does not send charges.
+Practical Windows steps. This MCP is guidance only: it drafts maps, flows, samples, and code-change notes. It does not send charges.
+
+Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are CI fixtures. They are not that demo set.
 
 PRs #1–#3 are merged on `main`. Install packaging and a public release stay last. Do not publish a package or create a GitHub release from this guide.
 
@@ -10,13 +12,9 @@ You need:
 
 - Windows with PowerShell
 - Python **3.10 or newer** (`python --version`)
-- This checkout at the repo root:
+- This checkout at the repository root.
 
-```text
-C:\Users\sanch\Documents\Github-New\APT ANET to VAS SMB MCP API
-```
-
-Open **that folder** in Cursor (`File → Open Folder…`). Do not open a parent folder. The project MCP config is `.cursor\mcp.json` in the repo root.
+Open **the repository root** in Cursor (`File → Open Folder…`). Do not open a parent folder. The project MCP config is `.cursor\mcp.json` in the repo root.
 
 The same checkout can be tested in Claude Desktop, Claude Code, or GitHub Copilot in Visual Studio Code. Those client steps are in [`docs/client-test-windows.md`](client-test-windows.md). Use one client for a session.
 
@@ -24,10 +22,9 @@ Guidance tools need no credentials. Copy `.env.example` only when you later want
 
 ## 2. Install the editable venv
 
-From the repo root:
+From the repository root:
 
 ```powershell
-cd "C:\Users\sanch\Documents\Github-New\APT ANET to VAS SMB MCP API"
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e .
@@ -53,7 +50,7 @@ If `.venv` already exists, skip `python -m venv .venv` and reinstall with:
 
 More click-path detail: `docs/cursor-mcp-windows.md`.
 
-User-level config on this Surface may also live at `%USERPROFILE%\.cursor\mcp.json`. Project config is enough when this folder is the workspace.
+User-level config may also live at `%USERPROFILE%\.cursor\mcp.json`. Project config is enough when this folder is the workspace.
 
 ## 4. Smoke in Cursor
 
@@ -130,17 +127,16 @@ Optional extra Cursor checks:
 - `get_catalog_endpoint` `uc_session` (must list this guide's required session fields, mark `allowedPaymentTypes` as required by this guide, omit `clientVersion` by default, include the official hubs, and keep unanswered merchant values as questions)
 - `get_api_sample` `uc_session` (must include `allowedPaymentTypes` and an `https` origin, and must say `clientVersion` is omitted by default)
 
-## 5. Local tests
+## 5. Offline tests
 
-These commands do not use the network and do not need secrets.
+These commands do not use the network and do not need secrets. Run them from the repository root.
 
 ```powershell
-cd "C:\Users\sanch\Documents\Github-New\APT ANET to VAS SMB MCP API"
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py
 ```
 
-`tests/test_demo_detection_harness.py` scores gather/inventory (and related gates) against `tests/fixtures/demo_expectations/`. It uses in-repo examples and committed synthetics so CI does not need a laptop-only path. Optional local override: set `ANET_DEMO_SIM_HOST_PATH` to a host path Adam supplies. No folder named `ANET Demos` is assumed. Green harness is a CI scorecard only — it does not finish the laptop demo × ladder. Follow `docs/laptop-demo-ladder-runbook.md` for the per-fixture stages 0–6 checklist. After green MCP ladder + tests, optional human Sandbox payment spot-checks are listed in `docs/sandbox-payment-spot-check.md` (not automated).
+`tests/test_demo_detection_harness.py` scores gather/inventory (and related gates) against `tests/fixtures/demo_expectations/`. It uses in-repo examples and committed synthetics so CI does not fetch the sample-demo repository. Optional override: set `ANET_DEMO_SIM_HOST_PATH` to a checkout of https://github.com/adthomps/anet-demo-samples/tree/main/sim-sandbox-demo when scoring that sample. No folder named `ANET Demos` is assumed. In-repo `examples/` folders are not the sample-demo set. Green harness is a CI scorecard only — it does not finish the sample-demo ladder. Follow `docs/sample-demo-ladder-runbook.md` for the per-fixture stages 0–6 checklist. After the MCP ladder and tests look green, optional Sandbox payment spot-checks are listed in `docs/sandbox-payment-spot-check.md` (not automated).
 
 Expected on this prototype branch:
 
@@ -151,14 +147,14 @@ Expected on this prototype branch:
 
 ## 6. AIM Sandbox example
 
-Walkthrough: `examples/aim-cas-spot-check/README.md`. That folder is separate demo and spot-check material. The catalog does not absorb it. The SIM Worker runbook stays in `examples/sim-unified-checkout-demo/RUNBOOK.md`. No folder named ANET Demos is assumed.  
+Walkthrough: `examples/aim-cas-spot-check/README.md`. That folder is an in-repo CI fixture. The catalog does not absorb it. The in-repo SIM Worker runbook stays in `examples/sim-unified-checkout-demo/RUNBOOK.md`. Those folders are not the sample-demo set at https://github.com/adthomps/anet-demo-samples. No folder named ANET Demos is assumed.
 Host for this VAS example: `https://apitest.visaacceptance.com` only. Authorize.Net Sandbox XML stays on `https://apitest.authorize.net/xml/v1/request.api` and is not the VAS Sandbox host.
 
 This is a Sandbox sale sketch for AIM → `POST /pts/v2/payments`. Do **not** send a live request unless you later say to.
 
-### Placeholders you must replace (local copy only)
+### Placeholders you must replace (uncommitted copy only)
 
-Replace these in a **local** copy. Do not commit the replacements.
+Replace these in an uncommitted copy. Do not commit the replacements.
 
 - `<VAS_SMB_MERCHANT_ID>` — Sandbox merchant id
 - `<VAS_SMB_API_KEY_ID>` — Sandbox REST Key ID
@@ -202,7 +198,7 @@ Committed example (placeholders still present):
 
 Expected now: exit **1**, output lists each leftover placeholder, and **No live request was sent.**
 
-After you replace placeholders in a local copy:
+After you replace placeholders in an uncommitted copy:
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\spot_check_aim_cas.py --dir path\to\local-copy
@@ -227,7 +223,7 @@ Pass: exit 0, `PASS:`, and still **No live request was sent.**
 | unittest | 26/26 OK | any failing test |
 | smoke | 95/95 PASS | any FAIL |
 | Sandbox gate on committed example | exit 1, placeholders listed, no POST | exit 0 while placeholders remain, or any network send |
-| Sandbox gate on filled local copy | exit 0, no POST | leftover placeholders, or Production host in the copy |
+| Sandbox gate on filled uncommitted copy | exit 0, no POST | leftover placeholders, or Production host in the copy |
 | Live Sandbox payment | not part of this guide | any POST unless you later authorize it |
 
 ## 8. What is not published yet
@@ -240,4 +236,4 @@ Still unpublished / not done:
 - Live Sandbox POST from `scripts/spot_check_aim_cas.py`
 - Review items 6–8 (deadline wording, workflow-order unification, credential-helper defaults)
 
-Local editable install is the supported run path until packaging is explicitly requested. Cursor uses `.cursor/mcp.json`. Claude and GitHub Copilot steps are in `docs/client-test-windows.md`.
+Editable checkout install is the supported run path until packaging is explicitly requested. Cursor uses `.cursor/mcp.json`. Claude and GitHub Copilot steps are in `docs/client-test-windows.md`.

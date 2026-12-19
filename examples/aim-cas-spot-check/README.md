@@ -84,7 +84,7 @@ Both are placeholders. A later happy-path spot-check passes only on a sale that 
 
 ## 5. Placeholders to replace
 
-Replace these in a **local** copy. Do not commit the replacements.
+Replace these in an **uncommitted** copy. Do not commit the replacements.
 
 | Placeholder | Replace with |
 |-------------|--------------|

@@ -5,10 +5,12 @@ gathers or inventories each grounded source, and fails CI on product/companion
 misses or false hits. Does not automate VAS Sandbox payments. Does not invent
 merchant values. Demo material stays outside the catalog. No folder named
 ANET Demos is assumed. A green harness run is a CI scorecard only. It is not
-laptop demo proof and it is not human Sandbox proof.
+sample-demo proof and it is not Sandbox proof.
 
-Optional laptop override: set ``ANET_DEMO_SIM_HOST_PATH`` (or another env named
-in a fixture) to point gather at a host path Adam supplies later.
+Optional override: set ``ANET_DEMO_SIM_HOST_PATH`` (or another env named
+in a fixture) to point gather at a checkout of the SIM folder in
+https://github.com/adthomps/anet-demo-samples. In-repo examples/ folders
+are not that demo set.
 """
 
 from __future__ import annotations

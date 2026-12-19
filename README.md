@@ -97,7 +97,7 @@ Offline end-to-end eval: `python -m tests.eval.run --report eval.json --baseline
 
 ## Install
 
-Install the command once and point any MCP client at it. Full steps, client configs (Cursor, Claude Desktop, Claude Code, GitHub Copilot in VS Code), and the release process: **[`docs/install.md`](docs/install.md)**. Laptop test steps for those clients: **[`docs/client-test-windows.md`](docs/client-test-windows.md)**.
+Install the command once and point any MCP client at it. Full steps, client configs (Cursor, Claude Desktop, Claude Code, GitHub Copilot in VS Code), and the release process: **[`docs/install.md`](docs/install.md)**. Windows client test steps: **[`docs/client-test-windows.md`](docs/client-test-windows.md)**. Sample demos: https://github.com/adthomps/anet-demo-samples. Sample-demo ladder: **[`docs/sample-demo-ladder-runbook.md`](docs/sample-demo-ladder-runbook.md)**.
 
 ```bash
 pipx install git+https://github.com/adthomps/apt-anet-to-vas-smb-api
@@ -108,8 +108,9 @@ After the first PyPI release: `pipx install anet-vas-smb-mcp` or `uvx anet-vas-s
 
 ## Quick start from a checkout
 
+From the repository root:
+
 ```powershell
-cd "C:\Users\sanch\Documents\Github-New\APT ANET to VAS SMB MCP API"
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e .
@@ -138,7 +139,7 @@ That gate fails while placeholders remain and never sends a Sandbox payment.
 
 See **`docs/run-and-test.md`**, `.cursor/mcp.json` / `.cursor/mcp.json.example`, and **`docs/cursor-mcp-windows.md`**.
 
-Open this repo root in Cursor → **Customize → MCPs** → enable **`anet-vas-smb-mcp`** (search **MCP**, not `mpc`). User-level copy also lives at `%USERPROFILE%\.cursor\mcp.json` on this Surface.
+Open this repo root in Cursor → **Customize → MCPs** → enable **`anet-vas-smb-mcp`** (search **MCP**, not `mpc`). User-level copy also lives at `%USERPROFILE%\.cursor\mcp.json`.
 
 ## Environments & styles
 
@@ -170,8 +171,8 @@ src/anet_vas_smb_mcp/
   prompts/
   tools/                    # migration + blueprint (+ credential helper)
   services/                 # JWT guidance helpers
-examples/sim-unified-checkout-demo/   # separate sandbox SIM demo material; RUNBOOK.md stays in that folder. The MCP may read excerpts the user supplies. The catalog does not absorb this demo.
-examples/aim-cas-spot-check/          # separate Sandbox spot-check material
+examples/sim-unified-checkout-demo/   # in-repo SIM CI fixture; not the sample-demo set. Sample demos: https://github.com/adthomps/anet-demo-samples
+examples/aim-cas-spot-check/          # in-repo Sandbox spot-check fixture; not the sample-demo set
 skills/anet-to-vas-smb-move/         # loadable router skill and destination references
 .claude/agents/               # scanner, planner, implementer, reviewer, test-planner subagents
 tests/                        # stdlib unittest, no network / no secrets; tests/fixtures holds small ANET sample trees

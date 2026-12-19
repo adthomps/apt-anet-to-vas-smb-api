@@ -59,7 +59,7 @@ claude mcp add anet-vas-smb-mcp -- anet-vas-smb-mcp start
 
 Claude Code also picks up the subagents in `.claude/agents/` when you work inside this repository. To use them in a merchant's repository, copy `.claude/agents/*.md` into that repository's `.claude/agents/` (or `~/.claude/agents/` for all projects). This repo also publishes the move skill at `.claude/skills/anet-to-vas-smb-move/`. To load it in another repository, copy that folder into `~/.claude/skills/`.
 
-On this Windows laptop, Claude Desktop and Claude Code should start the checkout venv, not a bare `anet-vas-smb-mcp` command, until that command is on `PATH`. The quoted path and the smoke checks are in [`docs/client-test-windows.md`](client-test-windows.md).
+On a Windows checkout, Claude Desktop and Claude Code should start the checkout venv, not a bare `anet-vas-smb-mcp` command, until that command is on `PATH`. The checkout venv command and the smoke checks are in [`docs/client-test-windows.md`](client-test-windows.md).
 
 ### OpenAI Codex (`~/.codex/config.toml` or `.codex/config.toml`)
 
@@ -83,7 +83,7 @@ Or: `grok mcp add anet-vas-smb-mcp -- anet-vas-smb-mcp start`. Grok loads the mo
 
 ### GitHub Copilot in Visual Studio Code
 
-Current VS Code Copilot reads `%USERPROFILE%\.copilot\mcp-config.json` or a workspace-root `.mcp.json`. Both use a top-level `mcpServers` object. Point `command` at the installed `anet-vas-smb-mcp` command, or at the checkout venv Python with `-m anet_vas_smb_mcp.server start`. Copilot also loads the move skill from `.github/skills/anet-to-vas-smb-move/` and `.agents/skills/anet-to-vas-smb-move/`. Laptop steps, including the older `.vscode/mcp.json` shape if that is what the editor still shows, are in [`docs/client-test-windows.md`](client-test-windows.md). Do not commit a config that holds secrets.
+Current VS Code Copilot reads `%USERPROFILE%\.copilot\mcp-config.json` or a workspace-root `.mcp.json`. Both use a top-level `mcpServers` object. Point `command` at the installed `anet-vas-smb-mcp` command, or at the checkout venv Python with `-m anet_vas_smb_mcp.server start`. Copilot also loads the move skill from `.github/skills/anet-to-vas-smb-move/` and `.agents/skills/anet-to-vas-smb-move/`. Windows client steps, including the older `.vscode/mcp.json` shape if that is what the editor still shows, are in [`docs/client-test-windows.md`](client-test-windows.md). Do not commit a config that holds secrets.
 
 ## Options
 

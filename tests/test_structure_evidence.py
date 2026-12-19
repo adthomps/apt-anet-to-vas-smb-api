@@ -1,6 +1,6 @@
 """Slice 6 evidence: UC-first contract, inventory fixtures, and chat-failure negatives.
 
-Stdlib unittest. No network, no secrets. Green harness is not laptop or human Sandbox proof.
+Stdlib unittest. No network, no secrets. Green harness is not sample-demo or Sandbox proof.
 """
 
 from __future__ import annotations
@@ -239,21 +239,21 @@ class StructureEvidenceTests(unittest.TestCase):
                 self.assertIn("Pass: `no`", result, result)
                 self.assertIn(needle, result, result)
 
-    def test_green_harness_is_not_laptop_or_sandbox_proof(self) -> None:
+    def test_green_harness_is_not_sample_demo_or_sandbox_proof(self) -> None:
         harness = (ROOT / "tests" / "test_demo_detection_harness.py").read_text(encoding="utf-8")
         readme = (ROOT / "tests" / "fixtures" / "demo_expectations" / "README.md").read_text(
             encoding="utf-8"
         )
         runbook = (ROOT / "docs" / "run-and-test.md").read_text(encoding="utf-8")
         self.assertIn("CI scorecard", runbook)
-        self.assertIn("does not finish the laptop demo", runbook)
-        self.assertIn("human Sandbox", runbook)
+        self.assertIn("does not finish the sample-demo ladder", runbook)
+        self.assertIn("Sandbox payment", runbook)
         harness_flat = " ".join(harness.lower().split())
         readme_flat = " ".join(readme.lower().split())
-        self.assertIn("not laptop demo proof", harness_flat)
-        self.assertIn("not human sandbox proof", harness_flat)
-        self.assertIn("not laptop demo proof", readme_flat)
-        self.assertIn("not human sandbox proof", readme_flat)
+        self.assertIn("not sample-demo proof", harness_flat)
+        self.assertIn("not sandbox proof", harness_flat)
+        self.assertIn("not sample-demo proof", readme_flat)
+        self.assertIn("not sandbox proof", readme_flat)
 
 
 if __name__ == "__main__":

@@ -6,4 +6,4 @@ Grounded excerpts for slice 6 inventory checks.
 - `dpm_carried.json`: DPM that already shows amount, country, and AVS/billing. Those facts stay carried.
 - `sim_no_card_inputs.json`: SIM hosted form with no card inputs. That copy is SIM-only.
 
-These fixtures are unittest evidence. They are not laptop demo or human Sandbox proof.
+These fixtures are unittest evidence. They are not sample-demo or Sandbox proof.
