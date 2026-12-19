@@ -207,8 +207,9 @@ def conflict_reply(product: str, disagreements: list[tuple[str, str]]) -> str:
     lines = [
         "# Destination conflict",
         "",
-        "Two tools disagree on the destination. Stop. Do not ask the merchant to pick.",
-        "Do not continue to catalog, sample, or plan until the surfaces agree.",
+        "Two tool results disagree. Stop and show both. Do not ask the merchant to pick.",
+        "Do not ask the user to resolve a lock.",
+        "Do not continue to catalog, sample, or plan until inventory is internally consistent.",
         "",
         f"- Product: `{product}`",
         f"- Lock destination id: `{expected}`",
