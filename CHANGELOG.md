@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Laptop client test guide: `docs/client-test-windows.md` covers Claude Desktop, Claude Code, and GitHub Copilot in Visual Studio Code against the same checkout venv, identity check, and SIM smoke. Cursor steps stay in `docs/run-and-test.md`.
 - Move checks: a plan with no source and an unidentified product does not take a destination argument as proof. `check_replacement` fails leftover SIM fingerprint fields `x_fp_sequence` and `x_fp_timestamp`, and leftover request-signature headers including `HmacSHA256`. Gather skips `.wrangler`. Receipt and cancel URLs must be https. Answered `allowedPaymentTypes` must be known VAS values.
 - JWT-only guidance: user-facing VAS replies say JWT only and name the three JWT forms. They do not direct a developer to another VAS auth method. A leftover signature header still fails the replacement check. Webhook signature checks stay.
 - Client flow: the required order keeps identity, inventory, questions, plan, coding start, and replacement check. Lookup tools run when the destination needs them. The workflow prompt does not default to SIM. Identity and the plan name the next tool. The move skill is also published at `.agents/skills/`, `.claude/skills/`, and `.github/skills/`. `AGENTS.md` and `docs/install.md` cover Codex and Grok.

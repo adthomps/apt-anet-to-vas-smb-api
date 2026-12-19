@@ -18,6 +18,8 @@ C:\Users\sanch\Documents\Github-New\APT ANET to VAS SMB MCP API
 
 Open **that folder** in Cursor (`File → Open Folder…`). Do not open a parent folder. The project MCP config is `.cursor\mcp.json` in the repo root.
 
+The same checkout can be tested in Claude Desktop, Claude Code, or GitHub Copilot in Visual Studio Code. Those client steps are in [`docs/client-test-windows.md`](client-test-windows.md). Use one client for a session.
+
 Guidance tools need no credentials. Copy `.env.example` only when you later want env names documented. Do not commit real secrets. `get_code_template` and `suggest_code_changes` ask or refuse when language or JWT form is omitted — no silent Python default. When JWT form is `rest_sdk`, replies point at official Visa Acceptance / CyberSource REST Client SDK pages (language-aware when answered); this MCP does not download SDKs. Templates and samples use placeholders, not merchant values.
 
 ## 2. Install the editable venv
@@ -216,6 +218,7 @@ Pass: exit 0, `PASS:`, and still **No live request was sent.**
 |-------|------|------|
 | Venv help | `--help` prints the MCP usage banner | import error or missing `.venv` |
 | Cursor MCP | `anet-vas-smb-mcp` listed and On; tools callable | missing server, red status, or tools absent after reload |
+| Claude or Copilot MCP | same identity and SIM smoke in [`docs/client-test-windows.md`](client-test-windows.md) | server missing, stale identity paragraph, or no tool call |
 | Cursor SIM map | Unified Checkout locked path | wrong product or empty mapping |
 | Cursor SIM field map | `x_tran_key` present | no field map |
 | Cursor Sandbox AIM flow | VAS Sandbox host + `/pts/v2/payments` | VAS Production host or an Authorize.Net host in Sandbox flow text |
@@ -237,4 +240,4 @@ Still unpublished / not done:
 - Live Sandbox POST from `scripts/spot_check_aim_cas.py`
 - Review items 6–8 (deadline wording, workflow-order unification, credential-helper defaults)
 
-Local editable install + Cursor `mcp.json` is the supported run path until packaging is explicitly requested.
+Local editable install is the supported run path until packaging is explicitly requested. Cursor uses `.cursor/mcp.json`. Claude and GitHub Copilot steps are in `docs/client-test-windows.md`.
