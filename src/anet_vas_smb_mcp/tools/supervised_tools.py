@@ -7,7 +7,9 @@ values, and do not invent CIM/ARB migration steps. Default write mode is dry-run
 from __future__ import annotations
 
 import json
+import os
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -177,6 +179,10 @@ class SupervisedToolHandler:
             f"- Usable files: {len(usable)}",
             f"- Refused secret paths: {len(refused)}",
         ]
+        if meta.get("authenticated"):
+            lines.append(f"- authenticated: {meta['authenticated']}")
+        if meta.get("ref"):
+            lines.append(f"- Branch: `{meta['ref']}`")
         if meta.get("note"):
             lines.append(f"- Note: {meta['note']}")
         if refused:
@@ -550,7 +556,7 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
             )
         return (
             [{"path": name, "excerpt": text[:EXCERPT_LIMIT]}],
-            {"source": url, "mode": "github_raw"},
+            {"source": url, "mode": "github_raw", "authenticated": _auth_label()},
         )
 
     owner, repo, ref, subpath = _parse_github_url(parsed.path)
@@ -559,11 +565,9 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
             "# Gather refused\n\nCould not parse a GitHub owner/repo from the URL.",
             {"source": url, "mode": "github"},
         )
-    ref = ref or "main"
-    api_url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/{ref}?recursive=1"
-    body, err = _http_get_text(api_url, accept="application/vnd.github+json")
+    ref, body, err = _github_tree(owner, repo, ref)
     if err:
-        return (_github_access_message(url, err), {"source": url, "mode": "github_tree"})
+        return (_github_access_message(url, err), {"source": url, "mode": "github_tree", "authenticated": _auth_label()})
     try:
         payload = json.loads(body)
     except json.JSONDecodeError:
@@ -595,7 +599,11 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
         if file_err:
             continue
         items.append({"path": path, "excerpt": text[:EXCERPT_LIMIT]})
-    note = "Public raw fetch only. No stored credentials were used."
+    note = (
+        "GitHub fetch with the GITHUB_TOKEN from the environment (authenticated: yes)."
+        if _github_token()
+        else "Public raw fetch only. No stored credentials were used (authenticated: no)."
+    )
     if len([row for row in items if not row.get("refused")]) >= limit:
         note += f" Stopped after {limit} usable files."
     if not items:
@@ -604,9 +612,9 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
             "No usable public text files were found under that GitHub URL. "
             "If the repository is private, pass excerpts from a host that already has safe access. "
             "This MCP does not clone with stored credentials.",
-            {"source": url, "mode": "github_tree", "note": note},
+            {"source": url, "mode": "github_tree", "note": note, "authenticated": _auth_label()},
         )
-    return items, {"source": url, "mode": "github_tree", "note": note}
+    return items, {"source": url, "mode": "github_tree", "note": note, "authenticated": _auth_label(), "ref": ref}
 
 
 def _parse_github_url(path: str) -> tuple[str, str, str, str]:
@@ -630,6 +638,7 @@ def _http_get_text(url: str, accept: str = "text/plain") -> tuple[str, str]:
         headers={
             "Accept": accept,
             "User-Agent": "anet-vas-smb-mcp-gather",
+            **_github_auth_header(url),
         },
         method="GET",
     )
@@ -637,7 +646,7 @@ def _http_get_text(url: str, accept: str = "text/plain") -> tuple[str, str]:
         with urlopen(request, timeout=20) as response:  # noqa: S310 — public GitHub/raw only
             data = response.read(MAX_FILE_BYTES + 1)
     except HTTPError as exc:
-        return "", f"HTTP {exc.code}"
+        return "", _http_error_text(exc)
     except URLError as exc:
         return "", str(exc.reason or exc)
     except TimeoutError:
@@ -649,12 +658,103 @@ def _http_get_text(url: str, accept: str = "text/plain") -> tuple[str, str]:
     return data.decode("utf-8", errors="replace"), ""
 
 
+# --------------------------------------------------------------------------- GitHub default branch and token
+# The token is read from the environment only, sent only to api.github.com and
+# raw.githubusercontent.com over https, and never printed: replies say "authenticated: yes/no".
+GITHUB_TOKEN_HOSTS = {"api.github.com", "raw.githubusercontent.com"}
+
+
+def _github_token() -> str:
+    return (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+
+
+def _auth_label() -> str:
+    return "yes" if _github_token() else "no"
+
+
+def _github_auth_header(url: str) -> dict[str, str]:
+    token = _github_token()
+    parsed = urlparse(url)
+    if not token or parsed.scheme != "https" or (parsed.hostname or "").lower() not in GITHUB_TOKEN_HOSTS:
+        return {}
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _http_error_text(exc: HTTPError) -> str:
+    headers = exc.headers if exc.headers is not None else {}
+    remaining = str(headers.get("X-RateLimit-Remaining") or "").strip()
+    if exc.code in {403, 429} and remaining == "0":
+        reset = str(headers.get("X-RateLimit-Reset") or "").strip()
+        when = ""
+        if reset.isdigit():
+            when = datetime.fromtimestamp(int(reset), tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        return f"HTTP {exc.code} rate limit" + (f" (resets at {when})" if when else "")
+    return f"HTTP {exc.code}"
+
+
+def _github_default_branch(owner: str, repo: str) -> tuple[str, str]:
+    """Return (default_branch, error) from ``GET /repos/{owner}/{repo}``; empty branch when unknown."""
+    body, err = _http_get_text(f"https://api.github.com/repos/{owner}/{repo}", accept="application/vnd.github+json")
+    if err:
+        return "", err
+    try:
+        payload = json.loads(body)
+    except json.JSONDecodeError:
+        return "", ""
+    branch = payload.get("default_branch") if isinstance(payload, dict) else ""
+    return (str(branch), "") if isinstance(branch, str) and branch.strip() else ("", "")
+
+
+def _github_tree(owner: str, repo: str, ref: str) -> tuple[str, str, str]:
+    """Return (ref, tree JSON text, error). No ref in the URL: the repo's default branch, then main, then master."""
+    if ref:
+        candidates = [ref]
+    else:
+        branch, err = _github_default_branch(owner, repo)
+        if "rate limit" in err:
+            return "", "", err
+        candidates = [branch] if branch else ["main", "master"]
+    last_err = ""
+    for candidate in candidates:
+        api_url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/{candidate}?recursive=1"
+        body, err = _http_get_text(api_url, accept="application/vnd.github+json")
+        if not err:
+            return candidate, body, ""
+        last_err = err
+        if err != "HTTP 404":
+            break
+    return candidates[-1], "", last_err
+
+
 def _github_access_message(url: str, err: str) -> str:
+    authenticated = _auth_label()
+    if "rate limit" in err:
+        return (
+            "# Gather refused\n\n"
+            f"GitHub rate limit reached reading `{url}` ({err}). "
+            "Wait for the reset, set `GITHUB_TOKEN` in the MCP server environment for a higher limit, "
+            "or clone the repository locally and scan the folder. "
+            f"authenticated: {authenticated}. This MCP does not send a payment."
+        )
+    if err in {"HTTP 404", "HTTP 403", "HTTP 401"}:
+        hint = (
+            "The token in the environment cannot read this repository; check its scopes. "
+            if authenticated == "yes"
+            else "If the repository is private, set `GITHUB_TOKEN` (or `GH_TOKEN`) in the MCP server environment. "
+        )
+        return (
+            "# Gather refused\n\n"
+            f"Could not read `{url}` ({err}). The repository, branch, or path was not found, or it is private. "
+            + hint
+            + "Or clone the repository locally and pass the folder path to scan. "
+            f"authenticated: {authenticated}. This MCP does not send a payment."
+        )
     return (
         "# Gather refused\n\n"
         f"Could not read `{url}` ({err}). "
         "Pass public excerpts, or have the host supply text from a path it can already open safely. "
-        "This MCP does not clone private repos with stored credentials and does not send a payment."
+        "This MCP does not clone private repos with stored credentials and does not send a payment. "
+        f"authenticated: {authenticated}."
     )
 
 

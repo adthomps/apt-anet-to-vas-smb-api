@@ -20,6 +20,7 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     _parse_files,
 )
 from anet_vas_smb_mcp.utils.catalog import load_move_catalog
+from anet_vas_smb_mcp.utils.multitenant import multi_tenant_plan_lines
 from anet_vas_smb_mcp.utils.structured import maybe_append, structured_enabled, summary_fields
 
 AUDIENCE_ALIASES = {
@@ -427,7 +428,18 @@ class MoveToolHandler:
         if key == "merchant_owner":
             lines.extend(["## What changes", ""])
             plain = PLAIN_PRODUCT.get(product, "an Authorize.Net integration we still need to identify")
-            lines.append(f"- Today the business takes payments through {plain}.")
+            if facts.get("multi_tenant"):
+                # SaaS operator: the platform's merchants take the payments, each on its own account.
+                lines.append(
+                    f"- Today your platform's merchants take payments through {plain}, "
+                    "each with its own Authorize.Net account."
+                )
+                lines.append(
+                    "- Each of your platform's merchants gets its own VAS SMB account credentials and moves on its own "
+                    "schedule, starting with one pilot merchant."
+                )
+            else:
+                lines.append(f"- Today the business takes payments through {plain}.")
             if plugin:
                 lines.append("- The move is mostly a plugin swap on your store or accounting platform.")
             for row in result["fit"]:
@@ -436,7 +448,13 @@ class MoveToolHandler:
                 else:
                     lines.append(f"- `{row['item']}` needs a check that your VAS SMB account includes it.")
             lines.extend(["", "## Things to plan for", ""])
-            lines.extend(notice_lines(product, companions) or ["- Nothing special beyond the switch itself."])
+            plan_for = list(notice_lines(product, companions))
+            if facts.get("multi_tenant"):
+                plan_for.append(
+                    "- Your platform's merchants keep their Authorize.Net accounts for refunds of earlier payments "
+                    "until each merchant's last refund window closes."
+                )
+            lines.extend(plan_for or ["- Nothing special beyond the switch itself."])
             lines.extend(["", "## What you could gain (optional)", ""])
             for row in result["enhancements"]:
                 lines.append(f"- {row['title']}: {row['gain']}")
@@ -479,6 +497,7 @@ class MoveToolHandler:
             )
             lines.append("- How many merchant IDs does this integration serve, and how are their credentials stored?")
             lines.append("- Should each merchant move on its own schedule, or all at once?")
+            lines.extend(multi_tenant_plan_lines(facts))
 
         if key == "support":
             lines.extend(["", "## Go-live checks", ""])

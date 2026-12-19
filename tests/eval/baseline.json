@@ -14,8 +14,8 @@
     "companion_f1": 0.9744,
     "workstream_completeness": 1.0,
     "core_workstream_completeness": 1.0,
-    "mean_open_questions": 2.7647,
-    "mean_open_questions_after_answers": 1.0,
+    "mean_open_questions": 2.7059,
+    "mean_open_questions_after_answers": 0.8333,
     "open_question_budget_pass_rate": 1.0,
     "violations": 0
   },
