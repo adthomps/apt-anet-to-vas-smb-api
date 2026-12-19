@@ -51,7 +51,13 @@
           "getHostedProfilePageRequest",
           "customerProfileId",
           "customerPaymentProfileId",
-          "Customer Information Manager"
+          "Customer Information Manager",
+          "createCustomerProfileFromTransactionRequest",
+          "getCustomerPaymentProfileRequest",
+          "updateCustomerPaymentProfileRequest",
+          "deleteCustomerPaymentProfileRequest",
+          "CreateCustomerProfileTransaction",
+          "CreateCustomerProfile"
         ]
       },
       {
@@ -66,7 +72,9 @@
           "ARBGetSubscriptionStatusRequest",
           "ARBGetSubscriptionListRequest",
           "Automatic Recurring Billing",
-          "Automated Recurring Billing"
+          "Automated Recurring Billing",
+          "ARBSubscriptionType",
+          "x_subscription_id"
         ]
       },
       {
@@ -118,7 +126,8 @@
           "authenticationIndicator",
           "payerAuthentication",
           "3-D Secure",
-          "Payer Authentication"
+          "Payer Authentication",
+          "Magento_AuthorizenetCardinal"
         ]
       },
       {
@@ -143,7 +152,9 @@
           "cvvResultCode",
           "x_card_code",
           "Card Code Verification",
-          "CVV2"
+          "CVV2",
+          "setCardCode",
+          "card_code"
         ]
       }
     ]

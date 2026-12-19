@@ -50,8 +50,10 @@
       {
         "id": "adobe_commerce",
         "name": "Adobe Commerce (Magento)",
-        "platform_signals": ["Magento\\Framework", "Magento_Checkout", "magento/framework", "app/etc/env.php"],
-        "anet_module_signals": ["Magento_AuthorizenetAcceptjs", "Magento\\AuthorizenetAcceptjs", "Magento_Authorizenet", "authorizenet_acceptjs", "magento/module-authorizenet"],
+        "platform_signals": ["Magento\\Framework", "Magento_Checkout", "magento/framework", "magento/product-community-edition", "magento/product-enterprise-edition", "app/etc/env.php"],
+        "anet_module_signals": ["Magento_AuthorizenetAcceptjs", "Magento\\AuthorizenetAcceptjs", "Magento_Authorizenet", "authorizenet_acceptjs", "payment/authorizenet_acceptjs", "magento/module-authorizenet-acceptjs", "magento/module-authorizenet"],
+        "module_products": {"Magento_AuthorizenetAcceptjs": "Accept.js", "Magento\\AuthorizenetAcceptjs": "Accept.js", "authorizenet_acceptjs": "Accept.js", "payment/authorizenet_acceptjs": "Accept.js", "magento/module-authorizenet-acceptjs": "Accept.js", "Magento_Authorizenet": "AIM", "magento/module-authorizenet": "AIM"},
+        "module_note": "The core Magento Authorize.Net modules were removed in Magento 2.4. A store still running them is on 2.3 or a third-party copy; plan the platform upgrade with the plugin swap.",
         "replacement": "Cybersource module, Visa Acceptance SMB",
         "url": "https://commercemarketplace.adobe.com/cybersource-module-visa-acceptance-smb.html",
         "status": "available"
@@ -60,7 +62,8 @@
         "id": "opencart",
         "name": "OpenCart",
         "platform_signals": ["OpenCart", "extension/payment", "catalog/controller"],
-        "anet_module_signals": ["authorizenet_aim", "authorizenet_sim", "payment_authorizenet"],
+        "anet_module_signals": ["authorizenet_aim", "authorizenet_sim", "payment_authorizenet", "payment_authorizenet_aim"],
+        "module_products": {"authorizenet_aim": "AIM", "payment_authorizenet_aim": "AIM", "authorizenet_sim": "SIM"},
         "replacement": "Visa Acceptance extension",
         "url": "https://www.opencart.com/index.php?route=marketplace/extension/info&extension_id=49665&filter_member=Visa%20Acceptance",
         "status": "available"
@@ -70,6 +73,7 @@
         "name": "PrestaShop",
         "platform_signals": ["PrestaShop", "_PS_VERSION_", "PaymentModule"],
         "anet_module_signals": ["authorizeaim", "AuthorizeAIM"],
+        "module_products": {"authorizeaim": "AIM", "AuthorizeAIM": "AIM"},
         "replacement": "Visa Acceptance Solutions SMB",
         "url": "https://addons.prestashop.com/en/payment-card-wallet/98860-visa-acceptance-solutions-smb.html",
         "status": "available"
@@ -79,6 +83,7 @@
         "name": "Shopify",
         "platform_signals": ["myshopify.com", "shopify.app.toml", "Shopify.theme"],
         "anet_module_signals": ["authorize_net", "Authorize.Net gateway"],
+        "module_note": "The Authorize.Net gateway is configured in Shopify admin, not in app code. Swap it there. Custom app code that reads the gateway name must accept the replacement gateway's name; that part is code.",
         "replacement": "Visa Acceptance Solutions SMB",
         "url": "https://apps.shopify.com/visa-acceptance-solutions-smb",
         "status": "available"
@@ -87,7 +92,7 @@
         "id": "woocommerce",
         "name": "WooCommerce",
         "platform_signals": ["WooCommerce", "WC_Payment_Gateway", "woocommerce_payment_gateways"],
-        "anet_module_signals": ["WC_Gateway_Authorize_Net", "woocommerce-gateway-authorize-net", "authorize_net_cim", "authorize_net_aim"],
+        "anet_module_signals": ["WC_Gateway_Authorize_Net", "WC_Gateway_Authorize_Net_CIM", "woocommerce-gateway-authorize-net", "woocommerce-gateway-authorize-net-cim", "authorize_net_cim", "authorize_net_cim_credit_card", "authorize_net_aim"],
         "replacement": "Visa Acceptance Solutions SMB",
         "url": "https://wordpress.org/plugins/visa-acceptance-solutions-smb/",
         "status": "available"
@@ -96,7 +101,9 @@
         "id": "netsuite",
         "name": "NetSuite ERP",
         "platform_signals": ["@NApiVersion", "N/record", "SuiteScript"],
-        "anet_module_signals": ["authorize.net", "authorizenet"],
+        "anet_module_signals": [],
+        "custom_connector_signals": ["authorize.net", "authorizenet", "AuthorizeNet"],
+        "custom_connector_note": "Custom SuiteScript that calls Authorize.Net is code, not a plugin swap. Rewrite it against the VAS SMB REST APIs, or move to the Visa Acceptance NetSuite technology partner.",
         "replacement": "Visa Acceptance NetSuite technology partner",
         "url": "https://developer.cas.visaacceptance.com/technology-partners/NetSuite.html",
         "status": "available"
@@ -105,7 +112,9 @@
         "id": "quickbooks",
         "name": "QuickBooks Accounting",
         "platform_signals": ["QuickBooks", "intuit-oauth", "quickbooks.api.intuit.com"],
-        "anet_module_signals": ["authorize.net", "authorizenet"],
+        "anet_module_signals": [],
+        "custom_connector_signals": ["authorize.net", "authorizenet", "AuthorizeNet"],
+        "custom_connector_note": "A custom connector that calls Authorize.Net is code, not a plugin swap. Rewrite its Authorize.Net calls against the VAS SMB REST APIs. The Visa-built connector is coming soon; that status applies only to the Visa-built connector.",
         "replacement": "Coming soon",
         "url": "",
         "status": "coming_soon"
@@ -114,7 +123,9 @@
         "id": "sage",
         "name": "Sage Accounting",
         "platform_signals": ["Sage Accounting", "api.accounting.sage.com", "Sage Intacct"],
-        "anet_module_signals": ["authorize.net", "authorizenet"],
+        "anet_module_signals": [],
+        "custom_connector_signals": ["authorize.net", "authorizenet", "AuthorizeNet"],
+        "custom_connector_note": "A custom connector that calls Authorize.Net is code, not a plugin swap. Rewrite its Authorize.Net calls against the VAS SMB REST APIs. The Visa-built connector is coming soon; that status applies only to the Visa-built connector.",
         "replacement": "Coming soon",
         "url": "",
         "status": "coming_soon"

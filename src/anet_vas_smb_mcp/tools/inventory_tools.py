@@ -43,6 +43,16 @@ from anet_vas_smb_mcp.utils.ready_answers import (
     ready_bit,
     ready_lines,
 )
+from anet_vas_smb_mcp.utils.scan import (
+    code_blob as scan_code_blob,
+    detect_environment,
+    detect_languages,
+    detect_secret_stores,
+    doc_items,
+    fact_blob as scan_fact_blob,
+    is_doc_path,
+    locate,
+)
 from anet_vas_smb_mcp.utils.structured import maybe_append, summary_fields
 
 EXCERPT_LIMIT = 12000
@@ -1052,7 +1062,13 @@ def _jwt_form_blob(items: list[dict[str, Any]]) -> str:
 def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     blob = "\n".join(str(item.get("excerpt") or "") for item in items)
     paths = [str(item.get("path") or "") for item in items]
-    signal_blob = _detection_blob(blob)
+    # Docs and prose (README, *.md, *.txt) are "mentioned in docs", never code signals.
+    # Comments never become checkout facts: values come from code and config only.
+    code_text = scan_code_blob(items)
+    facts_text = scan_fact_blob(items)
+    doc_paths = [str(item.get("path") or "") for item in doc_items(items)]
+    signal_blob = _detection_blob(code_text)
+    fact_signal_blob = _detection_blob(facts_text)
     fields_present = [name for name, pattern in FIELD_PATTERNS.items() if re.search(pattern, signal_blob)]
     watched_absent = [
         "x_currency_code",
@@ -1065,25 +1081,38 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     ]
     values: dict[str, str] = {}
     for name, pattern in VALUE_PATTERNS.items():
-        match = re.search(pattern, blob)
+        match = re.search(pattern, fact_signal_blob)
         if match:
             values[name] = match.group(1)
     if "x_amount" not in values:
-        amount_match = re.search(r"""(?:DEMO_AMOUNT|amount)["']?\s*[:=]\s*["']([0-9]+\.[0-9]{2})["']""", blob)
+        amount_match = re.search(r"""(?:DEMO_AMOUNT|amount)["']?\s*[:=]\s*["']([0-9]+\.[0-9]{2})["']""", facts_text)
         if amount_match:
             values["x_amount"] = amount_match.group(1)
         else:
             page_amount = re.search(
                 r"(?:Amount:?\s*|total(?:Amount)?\s*[:=]\s*|order[_ ]total\s*[:=]\s*|charge total\s*[:=]\s*)([0-9]+\.[0-9]{2})",
-                blob,
+                facts_text,
                 re.I,
             )
             if page_amount:
                 values["x_amount"] = page_amount.group(1)
+    amount_mode = "fixed" if values.get("x_amount") else ""
+    amount_locations: list[dict[str, Any]] = []
+    if not amount_mode:
+        amount_locations = locate(items, DYNAMIC_AMOUNT, flags=0, limit=3)
+        if amount_locations:
+            amount_mode = "dynamic"
     currency = values.get("x_currency_code")
     currency_source = "form x_currency_code" if currency else ""
     if not currency:
-        page_currency = re.search(r"\b(USD|EUR|GBP|CAD|AUD)\b", blob)
+        code_currency = re.search(
+            r"""(?i)\bcurrency(?:_?code)?["']?\s*(?:[:=]|=>)\s*["']([A-Z]{3})["']""", facts_text
+        )
+        if code_currency and code_currency.group(1).upper() in KNOWN_CURRENCIES:
+            currency = code_currency.group(1).upper()
+            currency_source = "code or config value"
+    if not currency:
+        page_currency = re.search(r"\b(USD|EUR|GBP|CAD|AUD)\b", facts_text)
         if page_currency:
             currency = page_currency.group(1)
             currency_source = "page text"
@@ -1091,25 +1120,25 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     country_source = "form x_country" if country else ""
     if not country:
         country_match = re.search(
-            r"""(?:\bcountry\b|billTo\.country|orderInformation\.billTo\.country)["']?\s*[:=]\s*["']([A-Za-z]{2})["']""",
-            blob,
+            r"""(?:\bcountry\b|billTo\.country|orderInformation\.billTo\.country)["']?\s*(?:[:=]|=>)\s*["']([A-Za-z]{2})["']""",
+            facts_text,
             re.I,
         )
         if not country_match:
-            country_match = re.search(r"\bcountry\s+([A-Za-z]{2})\b", blob, re.I)
+            country_match = re.search(r"\bcountry\s+([A-Za-z]{2})\b", facts_text, re.I)
         if country_match:
             country = country_match.group(1).upper()
             country_source = "page or order code"
     locale = ""
     locale_match = re.search(
         r"""(?:\blocale\b|\blang(?:uage)?\b)["']?\s*[:=]\s*["']([A-Za-z]{2}(?:[_-][A-Za-z]{2})?)["']""",
-        blob,
+        facts_text,
         re.I,
     )
     if locale_match:
         locale = locale_match.group(1).replace("-", "_")
     origin = ""
-    for host in re.findall(r"https://[A-Za-z0-9._:-]+", blob):
+    for host in re.findall(r"https://[A-Za-z0-9._:-]+", facts_text):
         host = host.rstrip(".-:")
         lowered_host = host.lower()
         if any(token in lowered_host for token in ("authorize.net", "visaacceptance.com", "cybersource.com")):
@@ -1118,19 +1147,29 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if status == "ok":
             origin = stored
             break
+    receipt_url = values.get("x_receipt_link_url", "")
+    cancel_url = values.get("x_cancel_url", "")
+    if not receipt_url:
+        match = re.search(RETURN_URL_CONFIG, facts_text)
+        if match:
+            receipt_url = match.group(1)
+    if not cancel_url:
+        match = re.search(CANCEL_URL_CONFIG, facts_text)
+        if match:
+            cancel_url = match.group(1)
     payer_auth_shown = bool(
         re.search(
-            r"\b(?:cardholderAuthentication|payerAuthentication|3-D Secure|3DS|payer_authentication)\b",
-            blob,
+            r"\b(?:cardholderAuthentication|payerAuthentication|3-D Secure|3DS|payer_authentication|AuthorizenetCardinal)\b",
+            signal_blob,
             re.I,
         )
     )
     saved_cards_shown = bool(
-        re.search(r"\b(?:createCustomerProfileRequest|customerProfileId|saved cards?|paymentProfile)\b", blob, re.I)
+        re.search(r"\b(?:createCustomerProfileRequest|customerProfileId|saved cards?|paymentProfile)\b", signal_blob, re.I)
     )
     receipt_email_shown = bool(
         "x_email_customer" in fields_present
-        or re.search(r"\b(?:x_email_customer|email receipt|send.?receipt.?email)\b", blob, re.I)
+        or re.search(r"\b(?:x_email_customer|email receipt|send.?receipt.?email)\b", signal_blob, re.I)
     )
     billing_fields = [
         name
@@ -1138,54 +1177,79 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if name in fields_present
     ]
     billing_shown = bool(billing_fields) or bool(
-        re.search(r"\b(?:billTo|billing address|x_zip|avsResultCode|Address Verification)\b", blob, re.I)
+        re.search(r"\b(?:billTo|billing address|x_zip|avsResultCode|Address Verification)\b", signal_blob, re.I)
     )
     email_shown = bool(
         {"x_email", "x_email_customer"} & set(fields_present)
-        or re.search(r"\b(?:x_email|customer email|billTo\.email)\b", blob, re.I)
+        or re.search(r"\b(?:x_email|customer email|billTo\.email)\b", signal_blob, re.I)
         or values.get("x_email")
     )
     cvv_shown = bool(
         "x_card_code" in fields_present
-        or re.search(r"\b(?:x_card_code|cardCode|cvvResultCode|CVV2?)\b", blob, re.I)
+        or re.search(r"\b(?:x_card_code|cardCode|cvvResultCode|CVV2?)\b", signal_blob, re.I)
     )
     shipping_shown = bool(
         {"x_ship_to_address", "x_ship_to_zip"} & set(fields_present)
-        or re.search(r"\b(?:x_ship_to_|shipTo|shipping address)\b", blob, re.I)
+        or re.search(r"\b(?:x_ship_to_|shipTo|shipping address)\b", signal_blob, re.I)
     )
     hosts = sorted(set(re.findall(r"https://[A-Za-z0-9._:-]+(?:/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*)?", blob)))
-    language = ""
-    joined_paths = " ".join(paths).lower()
-    if joined_paths.endswith(".js") or ".js" in joined_paths or "javascript" in blob.lower():
-        language = "javascript"
-    elif ".py" in joined_paths:
-        language = "python"
-    environment = ""
-    if "test.authorize.net" in blob or "apitest.authorize.net" in blob:
-        environment = "sandbox"
-    elif "secure.authorize.net" in blob or "api.authorize.net" in blob:
-        environment = "production"
-    page = any(path.lower().endswith((".html", ".htm")) or "index.html" in path.lower() for path in paths) or "amount:" in blob.lower()
-    server = any("index.js" in path.lower() or "fingerprint" in path.lower() or path.lower().endswith(".py") for path in paths) or "x_fp_hash" in fields_present
-    payment = "x_amount" in fields_present or bool(values.get("x_amount"))
-    notes_only = all("notes" in path.lower() or path.lower().endswith("readme.md") for path in paths) and not payment
+    langs = detect_languages(items)
+    language = langs["language"]
+    browser_language = langs["browser_language"]
+    if not language and not langs["language_votes"]:
+        # No server file or manifest: fall back to the path or page shape the client passed.
+        joined_paths = " ".join(paths).lower()
+        if re.search(r"\.(?:m|c)?js(?:\s|$)", joined_paths + " "):
+            language = "javascript"
+        elif re.search(r"\.py(?:\s|$)", joined_paths + " "):
+            language = "python"
+        elif browser_language:
+            language = browser_language
+    env = detect_environment(facts_text)
+    environment = env["environment"]
+    lowered_paths = [path.lower() for path in paths]
+    page = any(path.endswith(PAGE_SUFFIXES) or "index.html" in path for path in lowered_paths) or "amount:" in blob.lower()
+    server = any(
+        "index.js" in path or "fingerprint" in path or path.endswith(SERVER_SUFFIXES) for path in lowered_paths
+    ) or "x_fp_hash" in fields_present
+    payment = "x_amount" in fields_present or bool(values.get("x_amount")) or amount_mode == "dynamic"
+    notes_only = all(
+        "notes" in path or path.endswith("readme.md") or is_doc_path(path) for path in lowered_paths
+    ) and not payment
     relay = ""
     if values.get("x_relay_response"):
         relay = "off" if values["x_relay_response"].upper() == "FALSE" else "on"
     elif "x_relay_url" in fields_present:
         relay = "url present"
+    card_inputs = bool(re.search(CARD_INPUT_SIGNALS, signal_blob, re.I))
+    if language and not ANET_CODE_SIGNAL.search(_without_disabled_modules(code_text)):
+        # No Authorize.Net code: there is no integration language to report, unless a platform
+        # (with or without its module) frames the repository.
+        from anet_vas_smb_mcp.tools.move_tools import detect_platforms  # local import: cycle
+
+        if not detect_platforms(code_text, paths):
+            language = ""
+            browser_language = ""
     return {
         "blob": blob,
+        "code_blob": code_text,
+        "fact_blob": facts_text,
+        "items": [dict(item) for item in items],
         "paths": paths,
+        "doc_paths": doc_paths,
         "fields_present": fields_present,
         "fields_absent": [name for name in watched_absent if name not in fields_present],
         "amount": values.get("x_amount", ""),
+        "amount_mode": amount_mode,
+        "amount_locations": amount_locations,
         "currency": currency or "",
         "currency_source": currency_source,
         "country": country or "",
         "country_source": country_source,
         "locale": locale,
         "origin": origin,
+        "receipt_url": receipt_url,
+        "cancel_url": cancel_url,
         "payer_auth_shown": payer_auth_shown,
         "saved_cards_shown": saved_cards_shown,
         "receipt_email_shown": receipt_email_shown,
@@ -1195,21 +1259,62 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "email": values.get("x_email", ""),
         "cvv_shown": cvv_shown,
         "shipping_shown": shipping_shown,
-        "x_type": values.get("x_type", ""),
+        "x_type": values.get("x_type", "") or _sdk_sale_type(signal_blob),
         "x_method": values.get("x_method", ""),
         "relay": relay,
         "hosts": hosts,
         "language": language,
+        "browser_language": browser_language,
         "environment": environment,
+        "environment_source": env["environment_source"],
         "jwt_form": detect_jwt_form(_jwt_form_blob(items)),
-        "card_inputs": bool(re.search(r"\bx_card_num\b|name=[\"']card", signal_blob, re.I)),
+        "card_inputs": card_inputs,
+        "raw_card_on_server": bool(re.search(RAW_CARD_ON_SERVER, signal_blob)),
         "scan_complete": bool(page and server and payment and not notes_only),
         "truncated": any(item.get("truncated") for item in items),
         "redacted": any(item.get("redacted") for item in items),
         "values": values,
-        "partner_shown": _detect_partner(blob),
-        "secret_stores": _detect_secret_stores(blob),
+        "partner_shown": _detect_partner(code_text),
+        "secret_stores": detect_secret_stores(facts_text, paths),
     }
+
+
+KNOWN_CURRENCIES = {"USD", "EUR", "GBP", "CAD", "AUD", "NZD", "JPY", "CHF", "SEK", "NOK", "DKK", "MXN", "SGD", "HKD"}
+PAGE_SUFFIXES = (".html", ".htm", ".cshtml", ".razor", ".phtml", ".twig", ".tpl", ".liquid", ".vue", ".jsx", ".tsx")
+SERVER_SUFFIXES = (".py", ".php", ".rb", ".java", ".kt", ".cs", ".go", ".ts", ".mjs", ".cjs")
+# Card fields on a merchant page: x_card_num, name="card...", id="cardNumber"/"cardCode", Accept.js cardData.
+CARD_INPUT_SIGNALS = (
+    r"\bx_card_num\b|name=[\"']card|<input[^>]*\bid=[\"'](?:cardNumber|cardCode|card-number|card_number|ccnumber)[\"']"
+    r"|\bcardData\s*=\s*\{|\bcardData\s*:\s*\{"
+)
+# Raw card number reaching the server (PCI scope: the move adds a hosted capture step).
+RAW_CARD_ON_SERVER = re.compile(
+    r"setCardNumber\(\s*(?:req\.body|request\.|params|\$_POST|cardNumber\b|card_number\b)"
+    r"|creditCard\s*=\s*CreditCardType\.new\(\s*card_number|CreditCardType\.new\(\s*card_number",
+    re.I,
+)
+# Amount computed by the code (request, cart, order, variable), not a literal.
+DYNAMIC_AMOUNT = re.compile(
+    r"(?i)(?:set_?amount\s*\(\s*(?![\d\"'\s)])[$@A-Za-z_]"
+    r"|\bamount\s*(?:=|:|=>)\s*(?![\d\"'\s])(?:\$|@|[A-Za-z_])"
+    r"|<amount>\s*\{|[{,]\s*amount\s*[,}]|\bamount\s*,\s*$)"
+)
+RETURN_URL_CONFIG = re.compile(
+    r"""(?i)["']?(?:ReturnUrl|return_url|receipt_url|receiptUrl|x_receipt_link_url|successUrl|success_url)["']?\s*(?:[:=]|=>)\s*["'](https://[^"'\s]+)["']"""
+)
+CANCEL_URL_CONFIG = re.compile(
+    r"""(?i)["']?(?:CancelUrl|cancel_url|cancelUrl|x_cancel_url)["']?\s*(?:[:=]|=>)\s*["'](https://[^"'\s]+)["']"""
+)
+_SALE_TYPE_SDK = (
+    (re.compile(r"(?<![A-Za-z])auth_?capture_?transaction", re.I), "AUTH_CAPTURE"),
+    (re.compile(r"(?<![A-Za-z])auth_?only_?transaction", re.I), "AUTH_ONLY"),
+)
+
+
+def _sdk_sale_type(blob: str) -> str:
+    """Sale type from an SDK or JSON/XML transactionType (any case, enum constants included)."""
+    found = [label for pattern, label in _SALE_TYPE_SDK if pattern.search(blob)]
+    return found[0] if len(found) == 1 else ""
 
 
 def _companion_catalog() -> dict[str, Any]:
@@ -1223,7 +1328,8 @@ def _signal_present(blob: str, signal: str) -> bool:
 
 
 def _detect_companions(facts: dict[str, Any], hint: str) -> list[dict[str, Any]]:
-    blob = str(facts.get("blob") or "")
+    # Code only: docs and prose never decide a companion. Disabled platform modules are ignored.
+    blob = _code_detection_blob(facts)
     catalog = _companion_catalog()
     found: list[dict[str, Any]] = []
     for row in catalog.get("companions") or []:
@@ -1323,38 +1429,114 @@ def _detection_blob(blob: str) -> str:
     return _ABSENCE_ASSERTION.sub(" ", str(blob or ""))
 
 
+_DISABLED_MODULE_LINE = re.compile(r"""(?im)^.*['"][A-Za-z0-9_\\/-]*authorize[A-Za-z0-9_\\/-]*['"]\s*(?:=>|:)\s*(?:0|false)\b.*$""")
+# Any Authorize.Net code signal at all. Without one, there is nothing to move and nothing to ask.
+ANET_CODE_SIGNAL = re.compile(
+    r"authorize\.net|authorizenet|AuthorizeNet|net\\authorize|net\.authorize|AnetApi|\bx_login\b|\bx_tran_key\b"
+    r"|transact\.dll|merchantAuthentication|\bANET_",
+    re.I,
+)
+# Server charge: createTransactionRequest (any case, SDK class or JSON/XML key) or a charge type.
+CHARGE_TYPES = re.compile(
+    r"(?<![A-Za-z])(?:auth_?capture|auth_?only|capture_?only|prior_?auth_?capture)_?transaction", re.I
+)
+CREATE_TRANSACTION = re.compile(r"create_?transaction_?(?:request|controller)|\bcreate_transaction\b", re.I)
+AIM_LEGACY = re.compile(
+    r"\bx_tran_key\b|api\.authorize\.net/soap|apitest\.authorize\.net/soap", re.I
+)
+# Official SDK markers (PHP, Node, .NET, Java, Python, Ruby). Used for evidence; an import alone is not AIM.
+SDK_MARKERS = re.compile(
+    r"net\\authorize\\api|ANetEnvironment::|require\(\s*['\"]authorizenet['\"]\s*\)|APIContracts|APIControllers"
+    r"|SDKConstants\.endpoint|AuthorizeNet\.Api\.Contracts\.V1|AuthorizeNet\.Api|ApiOperationBase|net\.authorize\.api"
+    r"|from\s+authorizenet\s+import|apicontractsv1|AuthorizeNet::API|authorizenet/authorizenet",
+    re.I,
+)
+REPORTING_CALLS = re.compile(
+    r"get_?settled_?batch_?list|get_?transaction_?list|get_?unsettled_?transaction_?list"
+    r"|get_?transaction_?details|get_?batch_?statistics",
+    re.I,
+)
+ANET_DOC_MENTION = re.compile(
+    r"createTransactionRequest|ARBCreateSubscriptionRequest|createCustomerProfileRequest|Accept\.js|Accept Hosted"
+    r"|Authorize\.Net|Virtual Terminal|Silent Post",
+    re.I,
+)
+
+
+def _without_disabled_modules(blob: str) -> str:
+    """Drop `'Magento_AuthorizenetX' => 0` lines: a disabled module is not an active integration."""
+    return _DISABLED_MODULE_LINE.sub("", str(blob or ""))
+
+
+def _code_detection_blob(facts: dict[str, Any]) -> str:
+    raw = facts.get("code_blob") if "code_blob" in facts else facts.get("blob")
+    return _detection_blob(_without_disabled_modules(str(raw or "")))
+
+
+def has_anet_code_signal(facts: dict[str, Any]) -> bool:
+    return bool(ANET_CODE_SIGNAL.search(_code_detection_blob(facts)))
+
+
+def _module_product(facts: dict[str, Any]) -> tuple[str, str]:
+    from anet_vas_smb_mcp.tools.move_tools import detect_platforms  # local import: move_tools imports this module
+
+    for item in detect_platforms(_code_detection_blob(facts), list(facts.get("paths") or [])):
+        if item.get("anet_module_shown") and item.get("module_product"):
+            return str(item["module_product"]), str(item.get("name") or "")
+    return "", ""
+
+
 def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], list[str]]:
-    blob = _detection_blob(str(facts.get("blob") or ""))
+    blob = _code_detection_blob(facts)
     fields = set(facts.get("fields_present") or [])
     evidence: list[str] = []
     missing: list[str] = []
+    doc_paths = [str(p) for p in facts.get("doc_paths") or []]
+    if doc_paths:
+        doc_text = "\n".join(
+            str(item.get("excerpt") or "") for item in facts.get("items") or [] if is_doc_path(str(item.get("path") or ""))
+        )
+        if ANET_DOC_MENTION.search(doc_text):
+            evidence.append(
+                "Mentioned in docs (not a code signal; does not decide the product): "
+                + ", ".join(f"`{p}`" for p in doc_paths[:4])
+            )
     sim_bits = {
         "fingerprint": bool(re.search(r"fingerprint|x_fp_hash", blob, re.I)),
         "sequence": "x_fp_sequence" in fields,
         "timestamp": "x_fp_timestamp" in fields,
         "login": "x_login" in fields,
         "form_post": bool(re.search(r"test\.authorize\.net/gateway/transact\.dll|secure\.authorize\.net/gateway/transact\.dll", blob)),
-        "no_card_inputs": not facts.get("card_inputs"),
     }
-    for name, present in sim_bits.items():
-        if present:
-            evidence.append(f"SIM signal present: {name}")
-        else:
-            missing.append(f"SIM signal missing: {name}")
-    sim = all(sim_bits.values())
+    no_card_inputs = not facts.get("card_inputs")
+    # SIM evidence is listed only when a SIM-shaped signal exists. "No card inputs" is not a signal.
+    if any(sim_bits[name] for name in ("fingerprint", "sequence", "timestamp", "form_post")):
+        for name, present in sim_bits.items():
+            if present:
+                evidence.append(f"SIM signal present: {name}")
+            else:
+                missing.append(f"SIM signal missing: {name}")
+    sim = all(sim_bits.values()) and no_card_inputs
     dpm = bool(facts.get("card_inputs"))
-    accept_js = bool(re.search(r"Accept\.js|opaqueData", blob))
+    accept_js = bool(re.search(r"Accept\.js|AcceptUI|opaqueData|Accept\.dispatchData", blob))
     browser_dpm = bool(re.search(r"""name\s*=\s*['"]x_card_num['"]""", blob, re.I))
     if dpm:
-        evidence.append("DPM signal present: card fields on the merchant page")
-    accept_hosted = bool(re.search(r"accept\.authorize\.net/payment/payment|test\.authorize\.net/payment/payment|Accept Hosted", blob, re.I))
-    aim = bool(
+        evidence.append("Card fields on the merchant page (card inputs shown)")
+    accept_hosted = bool(
         re.search(
-            r"createTransactionRequest|\bx_tran_key\b|api\.authorize\.net/soap|apitest\.authorize\.net/soap"
-            r"|from\s+authorizenet\s+import|require\(\s*['\"]authorizenet['\"]\s*\)|net\.authorize\.api"
-            r"|AuthorizeNet\.Api|authorizenet/authorizenet|AuthorizeNet::API",
+            r"accept\.authorize\.net/payment/payment|test\.authorize\.net/payment/payment|Accept Hosted"
+            r"|get_?hosted_?payment_?page_?(?:request|controller)",
             blob,
+            re.I,
         )
+    )
+    charge = bool(CHARGE_TYPES.search(blob))
+    create_tx = bool(CREATE_TRANSACTION.search(blob))
+    aim = charge or create_tx or bool(AIM_LEGACY.search(blob))
+    sdk = bool(SDK_MARKERS.search(blob))
+    reporting = bool(REPORTING_CALLS.search(blob))
+    stored = bool(
+        re.search(r"customer_?profile|ARB(?:Create|Update|Cancel|Get)Subscription|x_subscription_id", blob, re.I)
     )
     simple = bool(re.search(r"buy now|simple checkout|payment button|\bQR\b", blob, re.I))
     invoicing = bool(
@@ -1362,11 +1544,13 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     )
     silent = _has_silent_post(blob.lower())
     relay = "x_relay_url" in fields
+    if sdk:
+        evidence.append("Official Authorize.Net SDK in use")
     if dpm and accept_js and not sim and "x_fp_hash" not in fields:
         evidence.append("Accept.js signal present: card fields feed Accept.dispatchData, not a DPM post")
         return "Accept.js", evidence, []
     if accept_hosted:
-        evidence.append("Accept Hosted signal present")
+        evidence.append("Accept Hosted signal present: hosted payment page token or form URL")
         return "Accept Hosted", evidence, []
     if accept_js:
         evidence.append("Accept.js signal present")
@@ -1374,7 +1558,10 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     # A merchant page can collect a card and still post the charge from the server.
     # Browser name=x_card_num is the DPM post. Server x_tran_key or createTransactionRequest is AIM.
     if aim and not browser_dpm:
-        evidence.append("AIM signal present: createTransactionRequest, x_tran_key, SOAP endpoint, or an Authorize.Net SDK import")
+        evidence.append(
+            "AIM signal present: createTransactionRequest or a charge transaction type (any case, SDK or raw API), "
+            "x_tran_key, or a SOAP endpoint"
+        )
         return "AIM", evidence, []
     if sim and dpm:
         evidence.append("SIM and DPM signals are both present. Card-field evidence decides DPM.")
@@ -1395,9 +1582,23 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     if relay:
         evidence.append("Relay Response signal present: x_relay_url")
         return "Relay Response", evidence, []
+    if reporting and not stored:
+        evidence.append(
+            "Reporting-only code: settled batch, transaction list, or transaction detail calls with no charge. "
+            "Maps to Reports and Transaction Search, not AIM."
+        )
+        return REPORTING_PRODUCT, evidence, []
+    module_product, platform_name = _module_product(facts)
+    if module_product:
+        evidence.append(f"{platform_name} Authorize.Net module shown; the module's method is {module_product}")
+        return module_product, evidence, []
     if hint.strip():
         missing.append("Hint was not enough. Detection needs the source signals.")
     return "unidentified", evidence, missing or ["Excerpts are too thin to identify the product."]
+
+
+REPORTING_PRODUCT = "Reporting"
+NON_PAYMENT_PRODUCTS = {REPORTING_PRODUCT}
 
 
 def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]) -> list[dict[str, Any]]:

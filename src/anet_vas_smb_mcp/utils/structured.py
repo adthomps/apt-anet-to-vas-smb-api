@@ -88,8 +88,12 @@ def summary_fields(
     platforms = detect_platforms(str(facts.get("blob") or ""), list(facts.get("paths") or []))
     legacy_notice = any("Authorize.Net payments after cutover" in line for line in notice_lines(product, companions))
     dest = destination_id(product, facts) if product and product != "unidentified" else ""
+    # Reporting-only code is not a payment integration: the eval's `product` stays null and
+    # `detected_integration` names what was found.
+    payment_product = None if product in {"Reporting", "unidentified", ""} else product
     return {
-        "product": product,
+        "product": payment_product,
+        "detected_integration": product or None,
         "destination_id": dest or None,
         "platforms": [str(item.get("id")) for item in platforms],
         "platform_module_shown": [str(item.get("id")) for item in platforms if item.get("anet_module_shown")],
