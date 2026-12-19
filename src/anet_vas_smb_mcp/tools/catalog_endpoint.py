@@ -284,7 +284,7 @@ def _render(
             questions.append(str(row.get("ask_when_empty")))
     else:
         lines.append("- Unconfirmed. Wait.")
-    lines.extend(["", "## Optional properties this migration uses", ""])
+    lines.extend(["", "## Optional properties this move uses", ""])
     if optional:
         for item in optional:
             lines.append(_property_line(item, answers, facts, questions, required_block=False))

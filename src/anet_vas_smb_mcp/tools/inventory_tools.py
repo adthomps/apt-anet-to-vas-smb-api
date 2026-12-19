@@ -675,7 +675,7 @@ class InventoryToolHandler:
         form_key = str(answer_map.get("jwt_form") or "").strip().lower()
         form_label = JWT_FORMS.get(form_key, "")
         lines = [
-            "# Migration build plan",
+            "# Move build plan",
             "",
             f"- Identified product: `{product}`",
             f"- Path mode: `{path_mode or 'modify_existing'}`",

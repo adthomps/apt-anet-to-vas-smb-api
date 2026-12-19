@@ -314,7 +314,9 @@ class MultiTenantPlanTests(unittest.TestCase):
         plan = InventoryToolHandler().draft_migration_plan(files=json.dumps(SINGLE))
         self.assertNotIn("Multi-tenant move", plan)
         owner = MoveToolHandler().write_discovery_report(files=json.dumps(SINGLE), audience="merchant_owner")
-        self.assertIn("the business takes payments", owner)
+        # The plain-language owner report (PR 38) has no "the business takes payments" line any more;
+        # a single merchant simply gets no multi-tenant wording.
+        self.assertNotIn("your platform's merchants", owner)
 
 
 class ShopifyGatewayNameTests(unittest.TestCase):
