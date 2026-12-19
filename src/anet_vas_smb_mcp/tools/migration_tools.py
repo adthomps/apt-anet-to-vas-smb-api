@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.prompts import errors, guidance, security
 from anet_vas_smb_mcp.services.jwt_auth import (
     describe_jwt_plan,
@@ -146,7 +147,7 @@ class MigrationToolHandler:
             for row in catalog.get("product_mappings", []):
                 locked.extend(row.get("anet") or [])
             return (
-                f"No direct mapping for `{anet_concept}`.\n\n"
+                f"No direct mapping for `{mask_text(anet_concept)}`.\n\n"
                 "Locked product mappings:\n"
                 + "\n".join(f"- {k}" for k in locked)
                 + "\n\nOther catalog concepts:\n"
@@ -181,7 +182,7 @@ class MigrationToolHandler:
             [
                 "## Next MCP calls",
                 "",
-                f"- `get_field_map` with anet_concept=`{anet_concept}`",
+                f"- `get_field_map` with anet_concept=`{mask_text(anet_concept)}`",
                 "- `get_integration_flow` for the locked destination (UC, Flex, custom REST, CIM→TMS, ARB→RBS, webhooks, or pointers)",
                 "- `get_auth_guidance` for JWT",
                 "- `get_host_inventory`",
