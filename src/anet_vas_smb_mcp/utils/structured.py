@@ -109,7 +109,7 @@ def summary_fields(
     dest = destination_id(product, facts) if product and product != "unidentified" else ""
     # Reporting-only code is not a payment integration: the eval's `product` stays null and
     # `detected_integration` names what was found.
-    payment_product = None if product in {"Reporting", "unidentified", ""} else product
+    payment_product = None if product in {"Reporting", "unidentified", "Accept Customer", ""} else product
     return {
         "product": payment_product,
         "detected_integration": product or None,

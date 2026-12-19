@@ -909,6 +909,19 @@ def main() -> int:
         auth_mode="shared_secret",
         focus="SIM",
         files=sim_files,
+        answers=json.dumps(
+            {
+                "country": "US",
+                "locale": "en_US",
+                "origin": "https://checkout.example",
+                "receipt_url": "https://checkout.example/receipt",
+                "cancel_url": "https://checkout.example/cancel",
+                "checkout_layout": "embedded",
+                "secret_store": "env",
+                "environment": "sandbox",
+                "partner_integration": "no",
+            }
+        ),
     )
     check(
         "suggest_code_changes:SIM_scoped",
@@ -987,6 +1000,7 @@ def main() -> int:
             ]
         ),
         product="AIM",
+        source_files=aim_source,
         answers=json.dumps({"amount": "4.50"}),
     )
     check(

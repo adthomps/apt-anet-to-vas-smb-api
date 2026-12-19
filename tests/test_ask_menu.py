@@ -132,7 +132,7 @@ class AskMenuTests(unittest.TestCase):
         self.assertNotIn("HTTP Signature", inventory.split("## Open questions", 1)[-1])
         self.assertNotIn("skip MLE", inventory.lower().split("## open questions", 1)[-1])
         enhancements = self.move.suggest_enhancements(files=SIM_THIN)
-        self.assertIn("Checkout layout", enhancements)
+        self.assertNotIn("Checkout layout", enhancements)
         self.assertIn("Apple Pay, Google Pay, and Click to Pay", enhancements)
         self.assertIn("3DS / Payer Authentication", enhancements)
         self.assertIn("Saved payment method", enhancements)
@@ -178,7 +178,7 @@ class AskMenuTests(unittest.TestCase):
     def test_webhook_enhancement_only_when_fulfillment_cannot_wait(self) -> None:
         ids = {row["id"] for row in suggest_enhancement_rows("SIM", [])}
         self.assertNotIn("webhooks", ids)
-        self.assertIn("checkout_layout", ids)
+        self.assertNotIn("checkout_layout", ids)
         self.assertIn("wallets_in_uc", ids)
         self.assertNotIn("mle_day_one", ids)
         waiting = {

@@ -155,8 +155,8 @@ CODE_EXECUTION_FILES = {
 }
 # Secret names whose literal values must never appear in a proposed file.
 PROPOSAL_SECRET_NAME_RE = re.compile(
-    r"(?i)(transaction[_-]?key|trans[_-]?key|tran[_-]?key|shared[_-]?secret|secret|api[_-]?key"
-    r"|password|passwd|private[_-]?key|signature[_-]?key|p12[_-]?password|key[_-]?password)$"
+    r"(?i)(transaction[_-]?key|trans[_-]?key|tran[_-]?key|shared[_-]?secret|secret(?:[_-]?key)?|secretKey|api[_-]?key"
+    r"|password|passwd|private[_-]?key|signature[_-]?key|p12[_-]?password|key[_-]?password|VAS_SMB_SECRET_KEY)"
 )
 HTTP_SIGNATURE_CONTENT_RE = re.compile(
     r"(?i)(httpsignature|http[_-]signature|signature\s*:\s*keyid\s*=|keyid\s*=\s*\"|"
@@ -292,6 +292,15 @@ class SupervisedToolHandler:
 
         facts: dict[str, Any] = {}
         product = "unidentified"
+        from anet_vas_smb_mcp.utils.questionnaire import questionnaire_complete
+
+        if not files.strip() and not questionnaire_complete(answer_map):
+            return (
+                "# Propose writes refused\n\n"
+                "Propose does not open from answers alone. Pass inventory excerpts, "
+                "or complete the questionnaire so the claimed integration is named. "
+                "Answers stay user claims, not code signals."
+            )
         if files.strip():
             file_items = _parse_files(files)
             if isinstance(file_items, str):

@@ -448,6 +448,22 @@ class BlueprintToolHandler:
         constraints = replacement_constraint_lines(files, answers)
         if isinstance(constraints, str):
             return constraints
+        from anet_vas_smb_mcp.tools.migration_tools import _coding_start_gate
+
+        gate = _coding_start_gate(files, answers, jwt_form=form_key, language=lang)
+        if gate:
+            return gate
+        if files.strip() and style_key == "custom" and style.strip().lower() in {"", "custom"}:
+            from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_files
+            from anet_vas_smb_mcp.utils.destination import is_hosted_uc_product
+
+            parsed_files = _parse_files(files)
+            if not isinstance(parsed_files, str):
+                usable_files = [item for item in parsed_files if not item.get("refused")]
+                if usable_files:
+                    detected, _evidence, _missing = _detect_product(_collect_facts(usable_files), "")
+                    if is_hosted_uc_product(detected):
+                        style_key = "hosted"
 
         lines = [
             "# Concrete code-change suggestions",
@@ -683,7 +699,7 @@ def _custom_code_changes(focus: str, language: str, stack: str) -> list[str]:
         "1. Delete or isolate XML/SOAP request builders for charge/void/refund.",
         "2. Add REST models for payment, orderInformation, paymentInformation (match `/pts/v2/payments`).",
         "3. Map response fields: ANET `transId` / response codes → VAS `id` / status / error information.",
-        "4. Update idempotency / client reference: use `clientReferenceInformation.code` (and partner `solutionId` if ISV).",
+        "4. Update idempotency / client reference: use `clientReferenceInformation.code`. Add partner `solutionId` only when a partner signal or a yes answer shows it.",
         "5. Silent Post → Webhooks: remove Silent Post URL handlers; subscribe to notification webhooks and verify signatures.",
         "6. If Relay Response was used with custom pages, complete via UC/Flex and/or the same webhook path.",
         "",

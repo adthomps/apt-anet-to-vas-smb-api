@@ -260,7 +260,7 @@ def get_guidance_identity() -> str:
 
 
 @_tool()
-def inventory_anet_integration(files: str, hint: str = "") -> str:
+def inventory_anet_integration(files: str, hint: str = "", answers: str = "") -> str:
     """Identify an Authorize.Net integration from source excerpts.
 
     Pass files as a JSON list of path and excerpt. Do not pass .dev.vars, .env, or .p12 paths.
@@ -272,8 +272,9 @@ def inventory_anet_integration(files: str, hint: str = "") -> str:
     Args:
         files: JSON list of objects with path and excerpt.
         hint: Optional product name the client already suspects.
+        answers: Optional JSON object of user claims. Answers are not code signals.
     """
-    return inventory_handler.inventory_anet_integration(files=files, hint=hint)
+    return inventory_handler.inventory_anet_integration(files=files, hint=hint, answers=answers)
 
 
 @_tool()

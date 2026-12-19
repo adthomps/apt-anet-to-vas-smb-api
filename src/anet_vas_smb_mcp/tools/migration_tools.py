@@ -140,6 +140,8 @@ class MigrationToolHandler:
         if support:
             return support
         needle = CONCEPT_REDIRECTS.get(needle, needle)
+        if needle in {"payment", "payments"}:
+            needle = "aim"
         product_hits = _match_product_mappings(catalog.get("product_mappings", []), needle)
         mappings: list[dict[str, Any]] = catalog.get("anet_to_vas_mappings", [])
         hits = [
@@ -509,6 +511,20 @@ class MigrationToolHandler:
         catalog = load_api_catalog()
         templates = catalog.get("templates", {})
         key = template_type.strip().lower()
+        if files.strip() and key in {"", "basic_payment"} and template_type.strip().lower() in {"", "basic_payment"}:
+            from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_files
+            from anet_vas_smb_mcp.utils.destination import is_hosted_uc_product
+            from anet_vas_smb_mcp.utils.questionnaire import effective_product
+
+            parsed_files = _parse_files(files)
+            if not isinstance(parsed_files, str):
+                usable_files = [item for item in parsed_files if not item.get("refused")]
+                if usable_files:
+                    detected, _evidence, _missing = _detect_product(_collect_facts(usable_files), "")
+                    answer_preview = parse_auth_answers(answers)
+                    detected, _source = effective_product(detected, answer_preview)
+                    if is_hosted_uc_product(detected) and template_type.strip().lower() in {"basic_payment", ""}:
+                        key = "uc_session"
         if key in {"http_signature_headers", "http_signature"}:
             return (
                 "HTTP Signature is out of this guide. Use JWT only.\n\n"
@@ -527,6 +543,9 @@ class MigrationToolHandler:
         constraints = replacement_constraint_lines(files, answers)
         if isinstance(constraints, str):
             return constraints
+        gate = _coding_start_gate(files, answers, jwt_form=jwt_form, language=language)
+        if gate:
+            return gate
 
         answer_map = parse_auth_answers(answers)
         form = normalize_jwt_form(jwt_form) or normalize_jwt_form(
@@ -611,6 +630,63 @@ def _answered_session_lines(answered: dict[str, str]) -> str:
     if not parts:
         return ""
     return "\n\nAnswered session values (from the user, not a sample): " + ", ".join(parts) + "."
+
+
+def _coding_start_gate(
+    files: str,
+    answers: str,
+    jwt_form: str = "",
+    language: str = "",
+) -> str:
+    """When source excerpts are passed, wait for the same required start answers the skill names."""
+    if not str(files or "").strip():
+        return ""
+    from anet_vas_smb_mcp.tools.inventory_tools import (
+        _collect_facts,
+        _detect_companions,
+        _detect_product,
+        _open_questions,
+        _parse_answers,
+        _parse_files,
+    )
+    from anet_vas_smb_mcp.utils.questionnaire import effective_product
+
+    parsed = _parse_files(files)
+    if isinstance(parsed, str):
+        return parsed
+    usable = [item for item in parsed if not item.get("refused")]
+    if not usable:
+        return ""
+    answer_map = _parse_answers(answers) if str(answers or "").strip() else {}
+    if isinstance(answer_map, str):
+        return answer_map
+    if jwt_form.strip():
+        answer_map.setdefault("jwt_form", jwt_form.strip())
+    if language.strip():
+        answer_map.setdefault("language", language.strip())
+    facts = _collect_facts(usable)
+    product, _evidence, _missing = _detect_product(facts, "")
+    facts["companions"] = _detect_companions(facts, "")
+    product, _source = effective_product(product, answer_map)
+    questions = [
+        item
+        for item in _open_questions(product, facts, answer_map)
+        if item.get("required") and item.get("stage", "start") == "start"
+    ]
+    if not questions:
+        return ""
+    lines = [
+        "# Coding start refused",
+        "",
+        "Required answers are still open. Ask and wait. A sample, a usual option, and silence are not answers.",
+        "Questionnaire answers are user claims, not code signals. They do not skip this gate.",
+        "",
+        "## Open required questions",
+        "",
+    ]
+    for item in questions:
+        lines.append(f"- `{item['id']}`: {item['question']}")
+    return "\n".join(lines)
 
 
 def _hosted_redirect_lines(files: str) -> str:
@@ -1063,7 +1139,7 @@ def _support_concept_reply(needle: str) -> str:
     return ""
 
 
-_EXACT_ONLY_NEEDLES = {"api", "mle"}
+_EXACT_ONLY_NEEDLES = {"api", "mle", "payment", "payments"}
 _CIM_NEEDLES = {
     "cim",
     "tms",

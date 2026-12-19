@@ -112,6 +112,8 @@ class CoverageToolHandler:
             or [row for row in flows if _map_hit(row, needle)]
             or [row for row in flows if spaced != needle and _map_hit(row, spaced)]
         )
+        if needle in {"payment", "payments"} and not exact and not alias_exact:
+            hits = [row for row in flows if str(row.get("id") or "") == "custom_rest_payment_refund_void"]
         if not hits:
             known = [str(row.get("id")) for row in flows]
             names = known + [str(a) for row in flows for a in (row.get("aliases") or [])]
@@ -176,7 +178,17 @@ class CoverageToolHandler:
             None,
         )
         if hit is None:
-            hit = next((row for row in samples if _map_hit(row, needle)), None)
+            alias_exact = [
+                row
+                for row in samples
+                if needle in {str(a).lower() for a in (row.get("aliases") or [])}
+            ]
+            if needle in {"payment", "payments"}:
+                hit = next((row for row in samples if row.get("id") == "payment_sale"), None)
+            elif alias_exact:
+                hit = alias_exact[0]
+            else:
+                hit = next((row for row in samples if _map_hit(row, needle)), None)
         if hit is None:
             known = [str(row.get("id")) for row in samples]
             if looks_like_catalog_endpoint(sample_id):

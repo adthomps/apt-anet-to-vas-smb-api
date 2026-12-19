@@ -146,7 +146,9 @@ def destination_surfaces(product: str) -> dict[str, str]:
     mapping_text = ""
     for row in api.get("product_mappings") or []:
         names = [str(item) for item in (row.get("anet") or [])]
-        if key in names or (key == "SIM and DPM" and ("SIM" in names or "DPM" in names)):
+        token_names = {item.lower().replace(" ", "_").replace(".", "_") for item in names}
+        key_token = key.lower().replace(" ", "_").replace(".", "_")
+        if key in names or key_token in token_names or (key == "SIM and DPM" and ("SIM" in names or "DPM" in names)):
             mapping_id = str(row.get("destination_id") or "")
             vas = row.get("vas_heading") or " or ".join(row.get("vas") or [])
             mapping_text = str(vas)
@@ -160,7 +162,8 @@ def destination_surfaces(product: str) -> dict[str, str]:
     for row in guidance.get("field_maps") or []:
         aliases = [str(item).lower() for item in (row.get("aliases") or [])]
         ident = str(row.get("id") or "").lower()
-        if needle == ident or needle in aliases or (
+        alias_tokens = {item.replace(" ", "_").replace(".", "_") for item in aliases}
+        if needle == ident or needle in aliases or needle.replace(" ", "_") in alias_tokens or (
             key in HOSTED_UC_PRODUCTS and ident == "sim_dpm"
         ):
             field_id = str(row.get("destination_id") or "")
@@ -181,6 +184,43 @@ def destination_surfaces(product: str) -> dict[str, str]:
             and "flex only when unified checkout cannot" in skill_blob.lower()
             else destination_id_from_text(skill_blob)
         )
+    flow_id = {
+        "SIM": "uc_capture_complete",
+        "DPM": "uc_capture_complete",
+        "SIM and DPM": "uc_capture_complete",
+        "Accept Hosted": "uc_capture_complete",
+        "Accept.js": "uc_capture_complete",
+        "Relay Response": "uc_capture_complete",
+        "AIM": "custom_rest_payment_refund_void",
+        "Simple Checkout": "pay_by_link_pointer",
+        "Silent Post": "webhook_subscribe_verify",
+    }.get(key, "")
+    if flow_id:
+        for row in guidance.get("flows") or []:
+            if row.get("id") == flow_id:
+                surfaces["flow"] = str(row.get("destination_id") or "") or destination_id_from_text(
+                    str(row.get("title") or "") + " " + " ".join(row.get("locked_for") or [])
+                )
+                break
+        if "flow" not in surfaces:
+            surfaces["flow"] = "(missing)"
+    catalog_rows = {
+        "unified_checkout": "uc_session",
+        "rest_api": "payment_sale",
+        "pay_by_link": "pay_by_link_pointer",
+        "webhooks": "webhook_subscribe",
+        "flex": "flex_session",
+    }
+    from anet_vas_smb_mcp.utils.catalog import load_catalog_endpoints
+
+    wanted = catalog_rows.get(destination_id(key), "")
+    if wanted:
+        found_catalog = ""
+        for row in load_catalog_endpoints().get("endpoints") or []:
+            if row.get("id") == wanted:
+                found_catalog = str(row.get("destination_id") or destination_id(key))
+                break
+        surfaces["catalog_endpoint"] = found_catalog or "(missing)"
     return surfaces
 
 

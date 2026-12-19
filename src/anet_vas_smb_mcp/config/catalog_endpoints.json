@@ -9,6 +9,7 @@
   "endpoints": [
     {
       "id": "uc_session",
+      "destination_id": "unified_checkout",
       "aliases": [
         "uc session",
         "uc",
@@ -198,6 +199,7 @@
     },
     {
       "id": "payment_sale",
+      "destination_id": "rest_api",
       "aliases": [
         "payment_sale",
         "payment",
@@ -2043,6 +2045,7 @@
     },
     {
       "id": "webhook_subscribe",
+      "destination_id": "webhooks",
       "aliases": [
         "webhook_subscribe",
         "webhook subscribe",
@@ -2200,6 +2203,7 @@
     },
     {
       "id": "pay_by_link_pointer",
+      "destination_id": "pay_by_link",
       "aliases": [
         "pay_by_link_pointer",
         "pay by link sample",

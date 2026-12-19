@@ -170,7 +170,9 @@
         "accept.js",
         "acceptui",
         "accept ui",
-        "accept hosted"
+        "accept hosted",
+        "accept_js",
+        "accept_hosted"
       ],
       "locked": "SIM, DPM, Accept Hosted \u2192 Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code.",
       "rows": [
@@ -415,7 +417,8 @@
           "vas": "TMS customer token on POST /pts/v2/payments",
           "notes": "See CIM field map"
         }
-      ]
+      ],
+      "destination_id": "rest_api"
     },
     {
       "id": "relay_response",
@@ -531,6 +534,7 @@
         "authorize.net payment button"
       ],
       "locked": "Simple Checkout \u2192 Pay by Link",
+      "destination_id": "pay_by_link",
       "pointer_only": true,
       "rows": [
         {
@@ -903,7 +907,8 @@
         "CIM charges use TMS tokens on the same Payments REST call. See get_integration_flow(`cim_to_tms`) for the vault path.",
         "SOAP ARB becomes /rbs/v1; do not port SOAP. See get_integration_flow(`arb_to_rbs`).",
         "Keep this payment flow on {env_label} host {host}. Authenticate with JWT. Do not mix sandbox and production hosts in one process."
-      ]
+      ],
+      "destination_id": "rest_api"
     },
     {
       "id": "cim_to_tms",
@@ -984,7 +989,8 @@
         "healthCheckUrl is required to auto-activate a subscription.",
         "Verify v-c-signature. The Authorize.Net X-ANET-Signature scheme and the VAS v-c-signature scheme are different.",
         "Keep webhook work on {env_label} host {host}."
-      ]
+      ],
+      "destination_id": "webhooks"
     },
     {
       "id": "pay_by_link_pointer",
@@ -1006,7 +1012,8 @@
         "Do not rebuild live Pay by Link execution in this MCP. Official @visaacceptance/mcp already has paymentLinks.create/list/get/update.",
         "Use this MCP only to draft the Simple Checkout move, field map, and cutover checklist.",
         "Keep Pay by Link drafts on {env_label} host {host}. QRs and emails must not keep pointing at Authorize.net."
-      ]
+      ],
+      "destination_id": "pay_by_link"
     },
     {
       "id": "invoicing_pointer",

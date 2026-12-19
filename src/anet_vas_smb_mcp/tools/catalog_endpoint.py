@@ -64,9 +64,15 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
             )
         facts = _collect_facts(usable)
         product, _evidence, _missing = _detect_product(facts, "")
+        from anet_vas_smb_mcp.utils.questionnaire import effective_product
+
+        product, _source = effective_product(product, answer_map)
         conflict = conflict_stop_for_product(product)
         if conflict:
             return conflict
+        rewritten = _rewrite_path_for_product(needle, product, rows)
+        if rewritten:
+            needle = rewritten
     lowered_needle = needle.lower()
     if "uc" in lowered_needle or "unified checkout" in lowered_needle or "/uc/" in lowered_needle:
         hosted_conflict = hosted_catalog_conflict()
@@ -76,6 +82,25 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
     if isinstance(resolved, str):
         return resolved
     return _render(resolved, catalog, hubs, answer_map, facts)
+
+
+def _rewrite_path_for_product(needle: str, product: str, rows: list[dict[str, Any]]) -> str:
+    """Rewrite a path that disagrees with the identified product. Empty means keep the request."""
+    from anet_vas_smb_mcp.utils.destination import destination_id, is_hosted_uc_product
+
+    lowered = needle.strip().lower()
+    dest = destination_id(product)
+    uc_request = "/uc/" in lowered or "uc_session" in lowered or "unified checkout" in lowered
+    link_request = "/ipl/" in lowered or "pay_by_link" in lowered or "pay by link" in lowered
+    if dest == "rest_api" and (uc_request or link_request):
+        return "payment_sale"
+    if dest == "pay_by_link" and (uc_request or "/pts/v2/payments" in lowered or "payment_sale" in lowered):
+        return "pay_by_link_pointer"
+    if dest == "unified_checkout" and is_hosted_uc_product(product) and link_request and "/uc/" not in lowered:
+        return "uc_session"
+    if dest == "webhooks" and uc_request:
+        return "webhook_subscribe"
+    return ""
 
 
 def _known_names(rows: list[dict[str, Any]]) -> list[str]:
