@@ -12,6 +12,7 @@ import re
 from typing import Any
 from urllib.parse import urlparse
 
+from anet_vas_smb_mcp.utils.redact import mask_named_values
 from anet_vas_smb_mcp import __version__
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
@@ -64,8 +65,54 @@ HTTP_SIGNATURE_KEYS = {
     "http signature",
 }
 
-SECRET_PATH_NAMES = {".dev.vars", ".env", ".p12", ".pem", ".key", ".pfx", "id_rsa", "id_dsa"}
-SECRET_PATH_SUFFIXES = (".p12", ".pem", ".key", ".pfx", ".env")
+SECRET_PATH_NAMES = {
+    ".dev.vars",
+    ".env",
+    ".p12",
+    ".pem",
+    ".key",
+    ".pfx",
+    "id_rsa",
+    "id_dsa",
+    ".npmrc",
+    ".pypirc",
+    ".netrc",
+    "_netrc",
+    ".git-credentials",
+    ".htpasswd",
+    ".pgpass",
+}
+SECRET_PATH_SUFFIXES = (
+    ".p12",
+    ".pem",
+    ".key",
+    ".pfx",
+    ".env",
+    ".crt",
+    ".cer",
+    ".der",
+    ".p8",
+    ".keystore",
+    ".jks",
+)
+SECRET_PATH_PREFIXES = (".env", "id_rsa", "id_dsa", "id_ed25519", "id_ecdsa", "credentials", "secrets.")
+# Config-like suffixes where a name containing "secret" means a secrets file.
+SECRET_CONFIG_SUFFIXES = (
+    "",
+    ".yml",
+    ".yaml",
+    ".json",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".xml",
+    ".properties",
+    ".txt",
+    ".config",
+    ".vars",
+)
+_ENV_VARIANT_RE = re.compile(r"^env\.(?:local|prod|production|dev|development|staging|stage|test|sandbox|live)(?:\.|$)")
 CIM_ARB_ACK_KEYS = (
     "cim_arb_manual_move_ack",
     "cim_manual_move_ack",
@@ -75,13 +122,26 @@ CIM_ARB_ACK_KEYS = (
 
 
 def is_secret_path_name(path: str) -> bool:
-    name = path.replace("\\", "/").rsplit("/", 1)[-1].lower()
+    """True for files that hold secrets: env files, keys, certs, credential and secrets configs.
+
+    ``appsettings*.json`` is not refused here: it usually holds non-secret config the scan
+    needs, so gather reads it and masks secret-named values instead.
+    """
+    name = path.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].lower()
+    if not name:
+        return False
     if name in SECRET_PATH_NAMES:
         return True
     if name.endswith(SECRET_PATH_SUFFIXES):
         return True
-    if name.endswith(".p12") or name.endswith(".env"):
+    if name.startswith(SECRET_PATH_PREFIXES):
         return True
+    if _ENV_VARIANT_RE.match(name):
+        return True
+    if "secret" in name:
+        suffix = name[name.rfind("."):] if "." in name.lstrip(".") else ""
+        if suffix in SECRET_CONFIG_SUFFIXES:
+            return True
     return False
 
 
@@ -948,7 +1008,10 @@ def _redact(text: str) -> tuple[str, bool]:
         quote = match.group(3) or ""
         return f"{match.group(1)}{match.group(2)}{quote}{REDACTION}{quote}"
 
-    return SECRET_ASSIGN.sub(replace, text), redacted
+    text = SECRET_ASSIGN.sub(replace, text)
+    # Also mask camelCase, JSON, XML, and setter forms (transactionKey, "SharedSecret": "...").
+    text, named = mask_named_values(text)
+    return text, redacted or named
 
 
 LANGUAGE_QUESTION = (

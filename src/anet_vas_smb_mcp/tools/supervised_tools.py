@@ -6,14 +6,18 @@ values, and do not invent CIM/ARB migration steps. Default write mode is dry-run
 
 from __future__ import annotations
 
+import difflib
 import json
+import os
 import re
+import time
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.services.jwt_auth import (
     jwt_form_unanswered_reply,
     normalize_jwt_form,
@@ -37,11 +41,22 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     resolve_coding_language,
 )
 from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.redact import find_named_secrets, find_pans, mask_named_values, mask_text
 
 MAX_GATHER_FILES = 40
 MAX_FILE_BYTES = 100_000
+# Files larger than this are skipped with a note instead of being opened.
+MAX_SCAN_FILE_BYTES = 2_000_000
+# GitHub gather limits: stop after this many failed raw fetches or this many seconds.
+MAX_GITHUB_FAILED_FETCHES = 10
+MAX_GITHUB_SECONDS = 60.0
+GITHUB_HOSTS = {"github.com", "www.github.com", "raw.githubusercontent.com"}
+GITHUB_FETCH_HOSTS = GITHUB_HOSTS | {"api.github.com"}
+_GITHUB_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 SKIP_DIR_NAMES = {
     ".git",
+    "vendor",
+    "bower_components",
     ".hg",
     ".svn",
     ".venv",
@@ -109,6 +124,29 @@ CIM_ARB_INVENT_CLAIMS = (
     "invented cim migration",
     "invented arb migration",
 )
+# Proposed writes must not land where code runs on its own: git internals and hooks, CI.
+CODE_EXECUTION_DIRS = (".git", ".husky", ".circleci")
+CODE_EXECUTION_PREFIXES = (".github/workflows/", ".github/actions/", ".gitlab/")
+CODE_EXECUTION_FILES = {
+    ".gitlab-ci.yml",
+    "jenkinsfile",
+    ".travis.yml",
+    "azure-pipelines.yml",
+    "bitbucket-pipelines.yml",
+    ".pre-commit-config.yaml",
+}
+# Secret names whose literal values must never appear in a proposed file.
+PROPOSAL_SECRET_NAME_RE = re.compile(
+    r"(?i)(transaction[_-]?key|trans[_-]?key|tran[_-]?key|shared[_-]?secret|secret|api[_-]?key"
+    r"|password|passwd|private[_-]?key|signature[_-]?key|p12[_-]?password|key[_-]?password)$"
+)
+HTTP_SIGNATURE_CONTENT_RE = re.compile(
+    r"(?i)(httpsignature|http[_-]signature|signature\s*:\s*keyid\s*=|keyid\s*=\s*\"|"
+    r"[\"']signature[\"']\]?\s*[:,=]|\bsignature\s+header\b|\bdigest\s*:\s*sha-256=)"
+)
+HTTP_SIGNATURE_PHRASE_RE = re.compile(r"(?i)\bhttp\s+signature\b")
+_NEGATION_RE = re.compile(r"(?i)\b(no|not|never|don't|do not|out of|instead of|without|refuse[ds]?)\b")
+
 SAMPLE_VALUE_TOKENS = (
     ("4111111111111111", "card number"),
     ("10.00", "sample amount"),
@@ -289,17 +327,40 @@ class SupervisedToolHandler:
             lines.append("No accepted proposals.")
             return "\n".join(lines)
 
+        root_text = (root or "").strip()
+        root_path: Path | None = None
+        if root_text:
+            candidate = Path(root_text).expanduser().resolve()
+            if candidate.is_dir():
+                root_path = candidate
+
         lines.extend(["## Dry-run proposals", ""])
+        existing: dict[str, Path] = {}
         for item in accepted:
             lines.append(f"### `{item['path']}`")
             lines.append("")
-            lines.append("```")
-            lines.append(item["content"])
-            lines.append("```")
+            target = _target_in_root(root_path, item["path"]) if root_path else None
+            if target is not None and target.is_file():
+                existing[item["path"]] = target
+                lines.append("Existing file. Unified diff against the current content:")
+                lines.append("")
+                lines.append("```diff")
+                lines.append(_unified_diff(target, item["path"], item["content"]))
+                lines.append("```")
+            else:
+                lines.append("```")
+                lines.append(item["content"])
+                lines.append("```")
             lines.append("")
 
         if mode_key == "dry_run":
             lines.append("Nothing was written. Pass `mode=apply` with `answers.write_confirm=yes` and `root` only when the developer opts in.")
+            if existing:
+                lines.append(
+                    "Existing files are only replaced when `answers.overwrite=yes` is also set: "
+                    + ", ".join(f"`{path}`" for path in existing)
+                    + "."
+                )
             return "\n".join(lines)
 
         if not _yes(answer_map.get("write_confirm")):
@@ -312,7 +373,6 @@ class SupervisedToolHandler:
                 ]
             )
             return "\n".join(lines)
-        root_text = (root or "").strip()
         if not root_text:
             lines.extend(
                 [
@@ -323,28 +383,39 @@ class SupervisedToolHandler:
             )
             return "\n".join(lines)
 
-        root_path = Path(root_text).expanduser().resolve()
-        if not root_path.exists() or not root_path.is_dir():
+        if root_path is None:
             lines.extend(
                 [
                     "## Apply blocked",
                     "",
-                    f"- Root `{root_path}` must be an existing directory. Nothing was written.",
+                    f"- Root `{mask_text(str(Path(root_text).expanduser().resolve()))}` must be an existing directory. Nothing was written.",
                 ]
             )
             return "\n".join(lines)
 
+        overwrite_ok = _yes(answer_map.get("overwrite"))
         written: list[str] = []
         apply_refused: list[str] = []
         for item in accepted:
-            target = (root_path / item["path"]).resolve()
-            try:
-                target.relative_to(root_path)
-            except ValueError:
+            target = _target_in_root(root_path, item["path"])
+            if target is None:
                 apply_refused.append(f"`{item['path']}`: path escapes root.")
                 continue
+            rel = target.relative_to(root_path).as_posix()
             if is_secret_path_name(str(target)):
                 apply_refused.append(f"`{item['path']}`: secret path refused.")
+                continue
+            exec_reason = _code_execution_path_reason(rel)
+            if exec_reason:
+                apply_refused.append(f"`{item['path']}`: {exec_reason}.")
+                continue
+            if target.exists() and not target.is_file():
+                apply_refused.append(f"`{item['path']}`: target exists and is not a regular file.")
+                continue
+            if target.is_file() and not overwrite_ok:
+                apply_refused.append(
+                    f"`{item['path']}`: file exists; set `answers.overwrite=yes` after reviewing the diff."
+                )
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(item["content"], encoding="utf-8")
@@ -452,14 +523,16 @@ def _looks_like_url(value: str) -> bool:
 def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, dict[str, Any]]:
     if not root.exists():
         return (
-            f"# Gather refused\n\nLocal path `{root}` was not found.",
-            {"source": str(root), "mode": "local"},
+            f"# Gather refused\n\nLocal path `{mask_text(str(root))}` was not found.",
+            {"source": mask_text(str(root)), "mode": "local"},
         )
     if root.is_file():
-        item = _read_local_file(root, root.parent)
+        notes: list[str] = []
+        item = _read_local_file(root, root.parent, notes)
         if item is None:
             return (
-                f"# Gather refused\n\nLocal file `{root}` is not a usable text excerpt.",
+                f"# Gather refused\n\nLocal file `{root}` is not a usable text excerpt."
+                + (f" {' '.join(notes)}" if notes else ""),
                 {"source": str(root), "mode": "local_file"},
             )
         return [item], {"source": str(root), "mode": "local_file"}
@@ -468,64 +541,137 @@ def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, d
             f"# Gather refused\n\nLocal path `{root}` is not a file or directory.",
             {"source": str(root), "mode": "local"},
         )
+    real_root = root.resolve()
     items: list[dict[str, Any]] = []
-    for path in sorted(root.rglob("*")):
-        if len([row for row in items if not row.get("refused")]) >= limit:
+    notes: list[str] = []
+    usable = 0
+    escaped = 0
+    stopped = False
+    # os.walk with in-place pruning: vendored/build trees are never walked, and directory
+    # symlinks are never followed (followlinks=False).
+    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+        dirnames[:] = sorted(
+            name
+            for name in dirnames
+            if name not in SKIP_DIR_NAMES and not os.path.islink(os.path.join(dirpath, name))
+        )
+        for filename in sorted(filenames):
+            if usable >= limit:
+                stopped = True
+                break
+            path = Path(dirpath) / filename
+            if not _within_root(path, real_root):
+                escaped += 1
+                continue
+            item = _read_local_file(path, root, notes)
+            if item is None:
+                continue
+            items.append(item)
+            if not item.get("refused"):
+                usable += 1
+        if stopped:
             break
-        if not path.is_file():
-            continue
-        if any(part in SKIP_DIR_NAMES for part in path.parts):
-            continue
-        item = _read_local_file(path, root)
-        if item is None:
-            continue
-        items.append(item)
-    note = ""
-    if len([row for row in items if not row.get("refused")]) >= limit:
-        note = f"Stopped after {limit} usable files."
-    return items, {"source": str(root), "mode": "local_dir", "note": note}
+    if escaped:
+        notes.append(f"Skipped {escaped} link(s) that resolve outside the folder.")
+    if stopped or usable >= limit:
+        notes.append(f"Stopped after {limit} usable files.")
+    return items, {"source": str(root), "mode": "local_dir", "note": " ".join(notes)}
 
 
-def _read_local_file(path: Path, root: Path) -> dict[str, Any] | None:
-    rel = str(path.relative_to(root)) if path.is_relative_to(root) else path.name
+def _within_root(path: Path, real_root: Path) -> bool:
+    """True when ``path`` (following any links) stays inside ``real_root``."""
+    try:
+        resolved = path.resolve()
+    except (OSError, RuntimeError):
+        return False
+    try:
+        resolved.relative_to(real_root)
+    except ValueError:
+        return False
+    return True
+
+
+def _read_local_file(path: Path, root: Path, notes: list[str] | None = None) -> dict[str, Any] | None:
+    try:
+        rel = path.relative_to(root).as_posix()
+    except ValueError:
+        rel = path.name
     if is_secret_path_name(str(path)) or is_secret_path_name(rel):
         return {"path": rel, "refused": True}
     if path.suffix.lower() not in TEXT_SUFFIXES and path.name.lower() not in {"dockerfile", "makefile"}:
         return None
     try:
-        data = path.read_bytes()
+        if not path.is_file():
+            return None
+        size = path.stat().st_size
+        if size > MAX_SCAN_FILE_BYTES:
+            if notes is not None:
+                notes.append(f"Skipped large file `{rel}` ({size} bytes).")
+            return None
+        # Read at most the excerpt cap; never the whole file.
+        with path.open("rb") as handle:
+            data = handle.read(MAX_FILE_BYTES)
     except OSError:
         return None
     if b"\0" in data[:4096]:
         return None
-    text = data[:MAX_FILE_BYTES].decode("utf-8", errors="replace")
+    text = data.decode("utf-8", errors="replace")
     if len(text) > EXCERPT_LIMIT:
         text = text[:EXCERPT_LIMIT]
+    # Config such as appsettings*.json is read, but secret-named values are masked.
+    text, _changed = mask_named_values(text)
     return {"path": rel, "excerpt": text}
+
+
+class _AllowlistRedirectHandler(HTTPRedirectHandler):
+    """Follow a redirect only to an https GitHub host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401, ANN001
+        target = urlparse(newurl)
+        if target.scheme != "https" or (target.hostname or "").lower() not in GITHUB_FETCH_HOSTS:
+            raise HTTPError(newurl, code, "redirect to a host outside the GitHub allowlist refused", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = build_opener(_AllowlistRedirectHandler)
 
 
 def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, dict[str, Any]]:
     parsed = urlparse(url)
-    host = (parsed.netloc or "").lower()
-    if host not in {"github.com", "www.github.com", "raw.githubusercontent.com"}:
+    host = (parsed.hostname or "").lower()
+    if host not in GITHUB_HOSTS or parsed.port not in {None, 443} or parsed.username or parsed.password:
         return (
             "# Gather refused\n\n"
             "Only local paths and public `github.com` / `raw.githubusercontent.com` URLs are accepted. "
             "This tool does not clone private repos with stored credentials.",
             {"source": url, "mode": "github"},
         )
+    if parsed.scheme != "https":
+        return (
+            "# Gather refused\n\nOnly `https://` GitHub URLs are accepted.",
+            {"source": url, "mode": "github"},
+        )
     if host == "raw.githubusercontent.com":
-        text, err = _http_get_text(url)
-        if err:
-            return (_github_access_message(url, err), {"source": url, "mode": "github_raw"})
+        segments = [part for part in parsed.path.split("/") if part]
+        if len(segments) < 4 or not all(_valid_github_segment(part) for part in segments[:2]) or any(
+            part in {".", ".."} for part in segments
+        ):
+            return (
+                "# Gather refused\n\nCould not parse a GitHub owner/repo from the URL.",
+                {"source": url, "mode": "github_raw"},
+            )
         name = Path(parsed.path).name or "remote.txt"
         if is_secret_path_name(name):
             return (
                 "# Gather refused\n\nSecret paths stay refused.",
                 {"source": url, "mode": "github_raw"},
             )
+        text, err = _http_get_text(url)
+        if err:
+            return (_github_access_message(url, err), {"source": url, "mode": "github_raw"})
+        text, _changed = mask_named_values(text[:EXCERPT_LIMIT])
         return (
-            [{"path": name, "excerpt": text[:EXCERPT_LIMIT]}],
+            [{"path": name, "excerpt": text}],
             {"source": url, "mode": "github_raw"},
         )
 
@@ -547,18 +693,35 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
             "# Gather refused\n\nGitHub tree response was not JSON.",
             {"source": url, "mode": "github_tree"},
         )
+    if not isinstance(payload, dict):
+        return (
+            "# Gather refused\n\nGitHub tree response was not a tree object.",
+            {"source": url, "mode": "github_tree"},
+        )
     tree = payload.get("tree") or []
     items: list[dict[str, Any]] = []
     prefix = subpath.strip("/")
+    notes = ["Public raw fetch only. No stored credentials were used."]
+    if payload.get("truncated"):
+        notes.append(
+            "GitHub truncated the tree listing for this repository, so some files were not seen. "
+            "Pass a sub-folder URL or excerpts for the payment code."
+        )
+    failed = 0
+    started = time.monotonic()
+    usable = 0
     for node in tree:
-        if len([row for row in items if not row.get("refused")]) >= limit:
+        if usable >= limit:
             break
-        if node.get("type") != "blob":
+        if not isinstance(node, dict) or node.get("type") != "blob":
             continue
         path = str(node.get("path") or "")
+        parts = path.split("/")
+        if not path or any(part in {"", ".", ".."} for part in parts):
+            continue
         if prefix and path != prefix and not path.startswith(prefix + "/"):
             continue
-        if any(part in SKIP_DIR_NAMES for part in path.split("/")):
+        if any(part in SKIP_DIR_NAMES for part in parts):
             continue
         if is_secret_path_name(path):
             items.append({"path": path, "refused": True})
@@ -566,14 +729,27 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
         suffix = Path(path).suffix.lower()
         if suffix not in TEXT_SUFFIXES:
             continue
+        size = node.get("size")
+        if isinstance(size, int) and size > MAX_SCAN_FILE_BYTES:
+            notes.append(f"Skipped large file `{path}` ({size} bytes).")
+            continue
+        if failed >= MAX_GITHUB_FAILED_FETCHES:
+            notes.append(f"Stopped after {failed} failed raw fetches.")
+            break
+        if time.monotonic() - started > MAX_GITHUB_SECONDS:
+            notes.append(f"Stopped after {int(MAX_GITHUB_SECONDS)} seconds of fetching.")
+            break
         raw_url = f"https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{path}"
         text, file_err = _http_get_text(raw_url)
         if file_err:
+            failed += 1
             continue
-        items.append({"path": path, "excerpt": text[:EXCERPT_LIMIT]})
-    note = "Public raw fetch only. No stored credentials were used."
-    if len([row for row in items if not row.get("refused")]) >= limit:
-        note += f" Stopped after {limit} usable files."
+        text, _changed = mask_named_values(text[:EXCERPT_LIMIT])
+        items.append({"path": path, "excerpt": text})
+        usable += 1
+    if usable >= limit:
+        notes.append(f"Stopped after {limit} usable files.")
+    note = " ".join(notes)
     if not items:
         return (
             "# Gather refused\n\n"
@@ -585,11 +761,19 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
     return items, {"source": url, "mode": "github_tree", "note": note}
 
 
+def _valid_github_segment(value: str) -> bool:
+    return bool(value) and value not in {".", ".."} and bool(_GITHUB_SEGMENT_RE.match(value))
+
+
 def _parse_github_url(path: str) -> tuple[str, str, str, str]:
     parts = [part for part in path.strip("/").split("/") if part]
     if len(parts) < 2:
         return "", "", "", ""
     owner, repo = parts[0], parts[1].removesuffix(".git")
+    if not _valid_github_segment(owner) or not _valid_github_segment(repo):
+        return "", "", "", ""
+    if any(part in {".", ".."} for part in parts):
+        return "", "", "", ""
     ref = ""
     subpath = ""
     if len(parts) >= 4 and parts[2] in {"tree", "blob"}:
@@ -597,10 +781,15 @@ def _parse_github_url(path: str) -> tuple[str, str, str, str]:
         subpath = "/".join(parts[4:])
     elif len(parts) >= 3 and parts[2] not in {"tree", "blob", "releases", "issues", "pull"}:
         ref = parts[2]
+    if ref and not re.match(r"^[A-Za-z0-9_.\-/]+$", ref):
+        return "", "", "", ""
     return owner, repo, ref, subpath
 
 
 def _http_get_text(url: str, accept: str = "text/plain") -> tuple[str, str]:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in GITHUB_FETCH_HOSTS:
+        return "", "only https GitHub hosts are fetched"
     request = Request(
         url,
         headers={
@@ -610,14 +799,14 @@ def _http_get_text(url: str, accept: str = "text/plain") -> tuple[str, str]:
         method="GET",
     )
     try:
-        with urlopen(request, timeout=20) as response:  # noqa: S310 — public GitHub/raw only
+        with _OPENER.open(request, timeout=20) as response:  # noqa: S310 — https GitHub hosts only
             data = response.read(MAX_FILE_BYTES + 1)
     except HTTPError as exc:
         return "", f"HTTP {exc.code}"
     except URLError as exc:
         return "", str(exc.reason or exc)
-    except TimeoutError:
-        return "", "timeout"
+    except (TimeoutError, OSError) as exc:
+        return "", "timeout" if isinstance(exc, TimeoutError) else "network error"
     if len(data) > MAX_FILE_BYTES:
         data = data[:MAX_FILE_BYTES]
     if b"\0" in data[:4096]:
@@ -628,7 +817,7 @@ def _http_get_text(url: str, accept: str = "text/plain") -> tuple[str, str]:
 def _github_access_message(url: str, err: str) -> str:
     return (
         "# Gather refused\n\n"
-        f"Could not read `{url}` ({err}). "
+        f"Could not read `{mask_text(url)}` ({err}). "
         "Pass public excerpts, or have the host supply text from a path it can already open safely. "
         "This MCP does not clone private repos with stored credentials and does not send a payment."
     )
@@ -664,6 +853,11 @@ def _proposal_refusal(path: str, content: str, answers: dict[str, Any], facts: d
     if is_secret_path_name(path):
         return "secret path refused"
     lowered_path = path.replace("\\", "/").lower()
+    if lowered_path.startswith("/") or re.match(r"^[a-z]:", lowered_path) or ".." in lowered_path.split("/"):
+        return "path must be relative to root and stay inside it"
+    exec_reason = _code_execution_path_reason(lowered_path)
+    if exec_reason:
+        return exec_reason
     if any(token in lowered_path for token in CIM_ARB_MIGRATION_NAME_TOKENS):
         return "CIM/ARB migration files are not invented"
     lowered = content.lower()
@@ -676,7 +870,80 @@ def _proposal_refusal(path: str, content: str, answers: dict[str, Any], facts: d
     for token, label in SAMPLE_VALUE_TOKENS:
         if token.lower() in lowered and token.lower() not in supplied:
             return f"merchant value was not supplied ({label})"
+    content_reason = _content_refusal(content)
+    if content_reason:
+        return content_reason
     return ""
+
+
+def _code_execution_path_reason(rel_path: str) -> str:
+    """Reason text when ``rel_path`` is a git-internal, hook, or CI path, else ''."""
+    parts = [part for part in rel_path.replace("\\", "/").lower().split("/") if part and part != "."]
+    if not parts:
+        return ""
+    if any(part in CODE_EXECUTION_DIRS for part in parts[:-1]) or parts[-1] in CODE_EXECUTION_DIRS:
+        return "git internals, hooks, and CI paths run code; writes there are refused"
+    joined = "/".join(parts)
+    if any(joined.startswith(prefix) or ("/" + prefix) in ("/" + joined) for prefix in CODE_EXECUTION_PREFIXES):
+        return "git internals, hooks, and CI paths run code; writes there are refused"
+    if parts[-1] in CODE_EXECUTION_FILES:
+        return "git internals, hooks, and CI paths run code; writes there are refused"
+    return ""
+
+
+def _content_refusal(content: str) -> str:
+    """Refuse card numbers, secret literals, and HTTP Signature construction in proposals."""
+    if find_pans(content):
+        return "content holds a card number (Luhn-valid 13-19 digits); card data is never written"
+    for name, _value in find_named_secrets(content):
+        bare = re.sub(r"^(?:set|get|with)(?=[A-Z_])", "", name)
+        if PROPOSAL_SECRET_NAME_RE.search(bare) or PROPOSAL_SECRET_NAME_RE.search(name):
+            return (
+                f"content holds a literal value for `{name}`; read secrets from the secret store "
+                "(for example a VAS_SMB_* environment variable), never a literal"
+            )
+    if HTTP_SIGNATURE_CONTENT_RE.search(content):
+        return "content builds HTTP Signature auth; this guide is JWT only"
+    for line in content.splitlines():
+        if HTTP_SIGNATURE_PHRASE_RE.search(line) and not _NEGATION_RE.search(line):
+            return "content builds HTTP Signature auth; this guide is JWT only"
+    if re.search(r"(?i)v-c-merchant-id", content) and re.search(r"(?i)\bsignature\b", content) and re.search(
+        r"(?i)\bdigest\b", content
+    ):
+        return "content builds HTTP Signature auth (v-c-merchant-id + Digest + Signature); this guide is JWT only"
+    return ""
+
+
+def _target_in_root(root_path: Path | None, rel: str) -> Path | None:
+    """Resolve ``rel`` under ``root_path``; None when it escapes the root (links included)."""
+    if root_path is None:
+        return None
+    target = (root_path / rel.replace("\\", "/")).resolve()
+    try:
+        target.relative_to(root_path)
+    except ValueError:
+        return None
+    return target
+
+
+def _unified_diff(target: Path, rel: str, new_content: str) -> str:
+    try:
+        with target.open("rb") as handle:
+            data = handle.read(MAX_FILE_BYTES + 1)
+    except OSError:
+        return "(existing file could not be read)"
+    if b"\0" in data[:4096]:
+        return "(existing file is binary; no diff shown)"
+    current = data[:MAX_FILE_BYTES].decode("utf-8", errors="replace")
+    current, _changed = mask_named_values(current)
+    diff = difflib.unified_diff(
+        current.splitlines(keepends=True),
+        new_content.splitlines(keepends=True),
+        fromfile=f"a/{rel}",
+        tofile=f"b/{rel}",
+    )
+    text = "".join(line if line.endswith("\n") else line + "\n" for line in diff).rstrip("\n")
+    return text or "(no changes)"
 
 
 def _language_commands(language: str) -> list[str]:
@@ -721,7 +988,7 @@ def _language_commands(language: str) -> list[str]:
             "- `ruby -c` on changed Ruby files",
         ]
     return [
-        f"- Use the standard compile and unit-test entry points for `{language}`.",
+        f"- Use the standard compile and unit-test entry points for `{mask_text(language)}`.",
         "- Prefer local unit tests before any Sandbox browser check.",
     ]
 

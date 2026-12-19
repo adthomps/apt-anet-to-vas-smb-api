@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.tools.catalog_endpoint import get_catalog_endpoint as render_catalog_endpoint
@@ -42,7 +43,7 @@ class CoverageToolHandler:
         if not hits:
             known = [str(row.get("id")) for row in maps]
             return (
-                f"No field map for `{anet_concept}`.\n\n"
+                f"No field map for `{mask_text(anet_concept)}`.\n\n"
                 "Available field maps:\n"
                 + "\n".join(f"- `{k}`" for k in known)
                 + "\n\nTry `SIM`, `AIM`, `Relay Response`, `Silent Post`, `Invoicing`, "

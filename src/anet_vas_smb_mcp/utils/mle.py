@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
 
 OFFICIAL_VALUES = ("Mandatory", "Optional", "N/A", "Not Enabled", "unconfirmed")
@@ -189,7 +190,7 @@ def render_mle_reply(endpoint: str) -> str:
     if resolved is None:
         known = known_endpoint_names()
         return (
-            f"Unknown catalog endpoint `{endpoint}`.\n\n"
+            f"Unknown catalog endpoint `{mask_text(endpoint)}`.\n\n"
             "This MCP does not invent a path. Known catalog endpoints:\n"
             + "\n".join(f"- `{name}`" for name in known)
         )
