@@ -58,7 +58,7 @@ move_handler = MoveToolHandler()
 # Tools that can change files on the developer's machine. Every other tool only reads.
 WRITE_TOOLS = {"propose_file_writes"}
 # Tools that may read the network (public GitHub) or the local tree when gathering.
-OPEN_WORLD_TOOLS = {"gather_anet_excerpts", "write_discovery_report"}
+OPEN_WORLD_TOOLS = {"gather_anet_excerpts", "write_discovery_report", "verify_sandbox_credentials", "ping_environment"}
 
 
 def _tool_annotations(name: str):
@@ -874,9 +874,27 @@ def check_credential_status() -> str:
 
 
 @_tool()
-def ping_environment() -> str:
-    """Credential presence helper only — does not call the network (guidance MCP)."""
-    return live_handler.ping_environment()
+def verify_sandbox_credentials(confirm: str = "", environment: str = "sandbox") -> str:
+    """Opt-in Sandbox credential check: the only tool that makes a network call.
+
+    Sends one read-only, non-payment `GET /reporting/v3/report-definitions` to the locked
+    Sandbox host `https://apitest.visaacceptance.com`, signed with a shared-secret JWT built
+    from `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, and `VAS_SMB_SECRET_KEY`. Reports pass
+    or fail with a reason (wrong kid/iss/secret, clock skew, product not enabled, network).
+    Use after Sandbox keys are created and before writing code. Never sends a payment,
+    never calls Production, never prints secret values. Secrets are read from env only.
+
+    Args:
+        confirm: Must be "yes" to send the request. Anything else returns a refusal with no network call.
+        environment: Only "sandbox" is accepted. Production or any host is refused.
+    """
+    return live_handler.verify_sandbox_credentials(confirm=confirm, environment=environment)
+
+
+@_tool()
+def ping_environment(confirm: str = "", environment: str = "sandbox") -> str:
+    """Alias of `verify_sandbox_credentials`. Network call to the Sandbox host only with confirm="yes"."""
+    return live_handler.ping_environment(confirm=confirm, environment=environment)
 
 
 def start_server() -> None:
