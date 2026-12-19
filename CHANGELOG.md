@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Move-path detection: a product name that appears only as absent, or only in a scorecard or docs file, is not a code signal. Plans do not add a webhooks workstream or ask `webhook_url` from `not_present` Silent Post text. Simple Checkout reads Sandbox from `scotest.authorize.net` and reads button, link, or QR from the code. Test-fixture hosts are not the merchant origin or cancel URL. A negative test assertion is not a server charge. Accept Customer named from code keeps the payment-product ask and CIM acknowledgment, and does not open the unidentified questionnaire.
 - Laptop client test guide: `docs/client-test-windows.md` covers Claude Desktop, Claude Code, and GitHub Copilot in Visual Studio Code against the same checkout venv, identity check, and SIM smoke. Cursor steps stay in `docs/run-and-test.md`.
 - Move checks: a plan with no source and an unidentified product does not take a destination argument as proof. `check_replacement` fails leftover SIM fingerprint fields `x_fp_sequence` and `x_fp_timestamp`, and leftover request-signature headers including `HmacSHA256`. Gather skips `.wrangler`. Receipt and cancel URLs must be https. Answered `allowedPaymentTypes` must be known VAS values.
 - JWT-only guidance: user-facing VAS replies say JWT only and name the three JWT forms. They do not direct a developer to another VAS auth method. A leftover signature header still fails the replacement check. Webhook signature checks stay.

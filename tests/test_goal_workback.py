@@ -150,11 +150,16 @@ class GoalWorkbackTests(unittest.TestCase):
                 self.assertNotIn("Destination id: `unified_checkout`", out)
 
     def test_questionnaire_triggers_without_inventing_destination(self) -> None:
-        for files in (ACCEPT_CUSTOMER, WOO_THIN, UNIDENTIFIED):
+        for files in (WOO_THIN, UNIDENTIFIED):
             out = self.inventory.inventory_anet_integration(files)
             self.assertIn("`q_intent`", out)
             self.assertIn("user claim, not a code signal", out)
             self.assertIn("Destination id: (none)", out)
+        accept_customer = self.inventory.inventory_anet_integration(ACCEPT_CUSTOMER)
+        self.assertNotIn("`q_intent`", accept_customer)
+        self.assertIn("Which Authorize.Net payment integration", accept_customer)
+        self.assertIn("`cim_arb_manual_move_ack`", accept_customer)
+        self.assertIn("Destination id: (none)", accept_customer)
 
     def test_empty_repo_does_not_questionnaire(self) -> None:
         out = self.inventory.inventory_anet_integration(
@@ -184,7 +189,7 @@ class GoalWorkbackTests(unittest.TestCase):
         self.assertNotIn("User claim: `SIM`", claimed)
         self.assertNotIn("Detected product: `SIM`", claimed)
         self.assertIn("Claimed card-entry shape: `hosted`", claimed)
-        self.assertIn("`q_intent`", claimed)
+        self.assertNotIn("`q_intent`", claimed)
         self.assertIn("unified_checkout", claimed)
         self.assertNotIn("pick a destination", claimed.lower().split("## open questions")[0])
 
