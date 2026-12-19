@@ -1,13 +1,13 @@
-"""High-level migration and integration guidance."""
+"""High-level move and integration guidance."""
 
 PRODUCT_INTENT = """
 This MCP helps draft **blueprints/guides** and **concrete code-change suggestions** for modifying
 an existing Authorize.Net integration or building a new VAS SMB integration. It is a
-**docs/migration/guidance** product — not a live transaction executor.
+**docs/move/guidance** product — not a live transaction executor.
 """.strip()
 
 OVERVIEW = """
-# ANET → VAS SMB integration overview
+# Authorize.Net → VAS SMB move overview
 
 Authorize.Net merchants and partners move from legacy XML/SOAP (AIM, CIM, ARB, etc.)
 to Visa Acceptance Solutions for SMB REST APIs (Payments, TMS, TSS, Invoicing, Pay by Link, RBS,
@@ -20,7 +20,7 @@ Boarding and account setup are separate and are not part of this guide.
 
 This MCP helps draft **blueprints/guides** and **concrete code-change suggestions** for modifying
 an existing Authorize.Net integration or building a new VAS SMB integration. It is a
-**docs/migration/guidance** product — not a live transaction executor.
+**docs/move/guidance** product — not a live transaction executor.
 
 ## Environments
 
@@ -78,14 +78,14 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 9. Call `get_catalog_endpoint` for required and optional properties and per-endpoint MLE on a path this MCP already names.
 10. Call `get_api_sample` for placeholder request/response shapes.
 11. Ask every open question the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. A sample, a usual option, and silence are not answers. Do not assume Python. When CIM or ARB is detected, the user must acknowledge that existing profiles/subscriptions need the official PCI-compliant data transfer.
-12. Call `draft_migration_plan` with those answers. Do not treat the replacement as ready while a build question is unanswered.
+12. Call `draft_move_plan` (the older name `draft_migration_plan` still works) with those answers. Do not treat the replacement as ready while a build question is unanswered.
 13. Call `get_code_template` for the coding start only after language and JWT form are known. A SIM start uses `uc_session`, not `basic_payment`. When JWT form is `rest_sdk`, follow official REST Client SDK pointers from `get_auth_guidance`.
 14. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers. Those tools ask or refuse while language or JWT form stay open.
 15. Optionally call `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
 16. Call `check_replacement` after the client writes the replacement. CIM/ARB acknowledgment is required before that check can pass when those companions were detected.
 17. Call `get_compile_test_commands` for host-run compile/test commands and expected outcomes only. This MCP does not run them and does not send a payment.
 18. Call `troubleshoot_integration` when a symptom is known.
-19. Call `get_migration_checklist` only before Production cutover.
+19. Call `get_move_checklist` (older name `get_migration_checklist`) only before Production cutover. Pass `audience` merchant_owner or sales_engineer for the plain-language checklist.
 
 Do not skip inventory or mapping. Quote the auth paragraph, the session field list, the Sandbox host, and the decline status `DECLINED`. If a required tool is missing, stop. Do not fill the gap from memory.
 
@@ -131,7 +131,7 @@ Unified Checkout is the locked hosted and card-on-page destination. Flex only wh
 """.strip()
 
 MIGRATION_CHECKLIST = """
-# Migration checklist
+# Move checklist
 
 1. Inventory ANET products in use (SIM, DPM, AIM, ANET API XML/JSON/SOAP, Invoicing, Simple Checkout, Relay Response, Silent Post, CIM, ARB, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, CVV, webhooks).
 2. Apply locked mappings: SIM/DPM→Unified Checkout; AIM/ANET API→custom REST; Invoicing→Invoicing; Simple Checkout→Pay by Link; Relay Response→Unified Checkout and/or Webhooks; Silent Post→Webhooks. Flex only when Unified Checkout cannot do the job shown in the code. Additional products follow the current integration. Do not ask the merchant to pick destination.

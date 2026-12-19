@@ -83,7 +83,7 @@ class StdioChainTests(unittest.TestCase):
         out = asyncio.run(asyncio.wait_for(chain(), timeout=60))
         self.assertIn("Detected product: `Accept.js`", out["gather"])
         self.assertIn("# ANET_DISCOVERY.md", out["report"])
-        self.assertIn("# Migration build plan", out["plan"])
+        self.assertIn("# Move build plan", out["plan"])
         self.assertIn("HTTP Signature is out", out["plan"])
         inventory = [b for b in _blocks(out["gather"]) if b["kind"] == "inventory"][-1]
         self.assertEqual(inventory["product"], "Accept.js")

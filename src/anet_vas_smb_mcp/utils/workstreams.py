@@ -263,8 +263,9 @@ def detect_workstreams(
         add("webhooks", [], "Fulfillment waits for the webhook uc.orders.transactionresults (answered).")
     if "reporting" in companion_ids or product == "Reporting":
         add("reporting", where("reporting"))
-    if product == "Invoicing":
-        add("invoicing", where("invoicing"))
+    invoice_calls = where("invoicing")
+    if product == "Invoicing" or (invoice_calls and not plugin):
+        add("invoicing", invoice_calls)
     if "wallets" in companion_ids:
         add("wallets", where("wallets"))
     if "payer_authentication" in companion_ids:

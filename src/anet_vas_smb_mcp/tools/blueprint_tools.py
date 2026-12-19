@@ -667,7 +667,7 @@ def _hosted_code_changes(focus: str, language: str) -> list[str]:
     if "sim" in focus_l or "dpm" in focus_l or "flex" in focus_l or "checkout" in focus_l:
         lines.insert(
             1,
-            "- Focus hint: prioritize Unified Checkout / Flex session APIs for this migration.",
+            "- Focus hint: prioritize Unified Checkout / Flex session APIs for this move.",
         )
     if "simple" in focus_l or "link" in focus_l:
         lines.insert(1, "- Focus hint: prioritize Pay by Link create/list/update APIs.")

@@ -28,7 +28,8 @@
       "Accept.js": ["unified_checkout"],
       "AIM": ["rest_api"],
       "Simple Checkout": ["pay_by_link"],
-      "Invoicing": ["invoicing"],
+      "Invoicing": ["invoicing", "pay_by_link"],
+      "Virtual Terminal": ["virtual_terminal"],
       "Silent Post": ["webhooks"],
       "Relay Response": ["unified_checkout", "webhooks"],
       "CIM": ["tms"],
@@ -41,7 +42,14 @@
       "PayPal": []
     }
   },
-  "stored_data_notice": "The move covers the code and system changes for TMS and Subscriptions. Existing CIM profiles and ARB subscriptions hold card data that code cannot move. They need the official PCI-compliant data transfer, requested separately. Keep existing customers and subscribers on Authorize.Net until that transfer is done. This guide does not invent transfer steps.",
+  "stored_data_notice": "The move covers the code and system changes for TMS and Subscriptions. Existing CIM profiles and ARB subscriptions hold card data that code cannot move. They need the official PCI-compliant data transfer, requested separately. Keep existing customers and subscribers on Authorize.Net until that transfer is done.",
+  "mle_note": "Message-level encryption (MLE) becomes required for these APIs on {mle_date}; it is part of the core move, not an extra.",
+  "assistant_notes": [
+    "Build only on capabilities in the VAS SMB package. A need outside the package is marked confirm entitlement, not assumed.",
+    "Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer. Do not invent transfer steps.",
+    "Enhancements are optional. Add one to the plan only when the merchant opts in. Never list something the merchant already uses as an enhancement.",
+    "Do not invent merchant values, prices, or dates. Ask and wait for answers the code does not show."
+  ],
   "legacy_refund_notice": "Payments taken on Authorize.Net are refunded, voided, or captured on Authorize.Net, also after cutover. Keep a narrow Authorize.Net follow-on path (refund and void only) until the refund window for the last Authorize.Net payment closes, then retire it. New payments never go to Authorize.Net, so this is not a dual run.",
   "platforms": {
     "rule": "When excerpts show an e-commerce or accounting platform plugin rather than custom code, the move is a plugin swap. Point the merchant to the VAS SMB replacement. Do not propose code changes inside the platform plugin.",
@@ -133,10 +141,12 @@
     ]
   },
   "enhancements": {
-    "rule": "Enhancements are optional. List them after the core move. Add one to the plan only when the merchant opts in. Effort is a rough guide: none, config, or code. Optional MLE is required ahead of March 1, 2027 and is not an enhancement.",
+    "rule": "Enhancements are optional. List them after the core move. Add one to the plan only when the merchant opts in. Effort is a rough guide: none, config, or code.",
     "rows": [
       {
         "id": "checkout_layout",
+        "plain_title": "Choose how checkout looks",
+        "plain_gain": "An embedded checkout, a Pay button, or card fields on your page: your choice.",
         "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
         "title": "Checkout layout",
         "capability": "unified_checkout",
@@ -145,6 +155,8 @@
       },
       {
         "id": "wallets_in_uc",
+        "plain_title": "Apple Pay, Google Pay, and Click to Pay",
+        "plain_gain": "More ways for customers to pay at checkout, with little extra work.",
         "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
         "unless_companions": ["wallets"],
         "title": "Apple Pay, Google Pay, and Click to Pay",
@@ -154,6 +166,8 @@
       },
       {
         "id": "network_tokens",
+        "plain_title": "Automatic card updates for saved cards",
+        "plain_gain": "Saved cards update themselves when a bank reissues a card, so fewer repeat payments fail.",
         "when_companions": ["CIM"],
         "title": "Network tokens through TMS",
         "capability": "tms",
@@ -162,6 +176,8 @@
       },
       {
         "id": "stored_card_prefill",
+        "plain_title": "Saved card shown at checkout",
+        "plain_gain": "Returning customers see their saved card without typing it again.",
         "when_companions": ["CIM"],
         "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
         "title": "Stored card pre-fill in Unified Checkout",
@@ -171,6 +187,8 @@
       },
       {
         "id": "payer_auth",
+        "plain_title": "Extra cardholder checks (3-D Secure)",
+        "plain_gain": "Banks can verify the cardholder during online payments, which can move fraud liability away from you.",
         "unless_companions": ["payer_authentication"],
         "title": "3DS / Payer Authentication",
         "capability": "payer_authentication",
@@ -179,6 +197,8 @@
       },
       {
         "id": "fme",
+        "plain_title": "Fraud screening rules",
+        "plain_gain": "Set fraud rules and review risky orders in the new portal.",
         "title": "FME (Fraud Management Essentials)",
         "capability": "fme",
         "effort": "config",
@@ -186,6 +206,8 @@
       },
       {
         "id": "webhooks",
+        "plain_title": "Automatic payment updates to your systems",
+        "plain_gain": "Useful only when orders must be fulfilled the moment a payment is approved.",
         "when_products": ["Silent Post", "Relay Response", "SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js", "AIM"],
         "title": "Webhooks for payment, subscription, and invoice events",
         "capability": "webhooks",
@@ -194,6 +216,8 @@
       },
       {
         "id": "receipt_email",
+        "plain_title": "Your own receipt emails",
+        "plain_gain": "The Authorize.Net automatic receipt email does not carry over. You can choose to send your own.",
         "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
         "title": "Merchant receipt email",
         "capability": "unified_checkout",
@@ -202,15 +226,19 @@
       },
       {
         "id": "saved_cards",
+        "plain_title": "Let customers save a card",
+        "plain_gain": "Customers can save a card for next time, if you want to offer it.",
         "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
         "unless_companions": ["CIM"],
         "title": "Saved payment method",
         "capability": "unified_checkout",
         "effort": "code",
-        "gain": "Offer a saved payment method only when the merchant opts in. Existing CIM profiles still need the official PCI-compliant data transfer warning."
+        "gain": "Offer a saved payment method only when the merchant opts in. Existing saved cards (CIM profiles) still need the official PCI-compliant data transfer."
       },
       {
         "id": "pay_by_link_invoicing",
+        "plain_title": "Payment links and email invoices",
+        "plain_gain": "Ask for payment by email or text without building a checkout page.",
         "unless_products": ["Simple Checkout", "Invoicing"],
         "title": "Pay by Link and Invoicing",
         "capability": "pay_by_link",
@@ -219,6 +247,8 @@
       },
       {
         "id": "virtual_terminal",
+        "plain_title": "Virtual Terminal for phone and mail orders",
+        "plain_gain": "Staff key in phone and mail order payments in the portal, with no code.",
         "title": "Virtual Terminal for phone and mail orders",
         "capability": "virtual_terminal",
         "effort": "none",
@@ -226,6 +256,8 @@
       },
       {
         "id": "subscriptions",
+        "plain_title": "Reusable subscription plans",
+        "plain_gain": "Set up plans once and reuse them for new subscribers.",
         "when_companions": ["ARB"],
         "title": "Subscriptions with plan management",
         "capability": "subscriptions",
@@ -234,6 +266,8 @@
       },
       {
         "id": "reports_search",
+        "plain_title": "Built-in reports and transaction search",
+        "plain_gain": "Find payments and run reports in the portal instead of custom report jobs.",
         "unless_companions": ["reporting"],
         "title": "Reports and Transaction Search",
         "capability": "search",
@@ -242,11 +276,48 @@
       }
     ]
   },
+  "effort": {
+    "_comment": "S/M/L day ranges for the sales_engineer scoping sheet. Edit the ranges and the per-workstream sizes here.",
+    "note": "Rough planning ranges in developer time for someone who knows the code. A planning estimate, not a quote.",
+    "sizes": {
+      "S": "1-3 days",
+      "M": "1-2 weeks",
+      "L": "2-4 weeks"
+    },
+    "workstreams": {
+      "plugin_swap": "S",
+      "checkout": "M",
+      "server_charge": "M",
+      "cim_to_tms": "L",
+      "arb_to_subscriptions": "L",
+      "webhooks": "M",
+      "reporting": "S",
+      "invoicing": "S",
+      "pay_by_link": "S",
+      "wallets": "S",
+      "payer_auth": "M",
+      "virtual_terminal": "S",
+      "partner_onboarding": "L",
+      "anet_refund_only": "S"
+    },
+    "no_code_workstreams": ["virtual_terminal", "plugin_swap"]
+  },
+  "timeline": {
+    "note": "Rough ranges, not dates. Your developer and your Visa Acceptance contact set the real dates.",
+    "phases": [
+      {"id": "setup", "title": "Setup and Sandbox (test) access", "small": "1-2 weeks", "medium": "1-2 weeks", "large": "2-3 weeks"},
+      {"id": "build", "title": "Build and test", "portal_only": "a few days of portal setup and staff training", "plugin": "a few days to 1 week (install the plugin, enter settings, place test orders)", "small": "1-2 weeks", "medium": "2-4 weeks", "large": "4-8 weeks"},
+      {"id": "data_transfer", "title": "Official card-data transfer", "when": "stored_data", "all": "requested early and scheduled with your Visa Acceptance contact; ask them for the lead time"},
+      {"id": "go_live", "title": "Go-live day", "all": "1 day"},
+      {"id": "refund_only", "title": "Authorize.Net refund-only period", "all": "until the refund window for your last Authorize.Net payment closes"},
+      {"id": "retire", "title": "Retire Authorize.Net", "all": "after that last refund window closes"}
+    ]
+  },
   "audiences": {
     "merchant_developer": "Merchant developer: file-level evidence, open questions, and the next tool calls.",
     "isv_developer": "ISV or platform developer: partner and multi-merchant questions, plugin replacement, and file evidence.",
-    "sales_engineer": "Solutions or sales engineer: summary, rough size, package fit, and enhancement options. No code.",
-    "merchant_owner": "Merchant owner: plain-language summary of what changes, what stays, and what they could gain.",
+    "sales_engineer": "Solutions or sales engineer: scoping sheet with workstreams, effort ranges, risks, questions, and entitlement checks. No code.",
+    "merchant_owner": "Merchant owner: plain-language summary of what changes, a to-do list, and a rough timeline.",
     "support": "Support or onboarding: what to check before go-live and where problems usually show up."
   }
 }
