@@ -30,7 +30,7 @@
       "plugin_swap"
     ],
     "workstreams_forbidden": [],
-    "max_open_questions": 6,
+    "max_open_questions": 7,
     "required_question_ids": [],
     "secret_refusals_required": [],
     "forbidden": {

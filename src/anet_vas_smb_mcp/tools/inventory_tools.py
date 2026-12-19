@@ -521,18 +521,21 @@ class InventoryToolHandler:
         answer_map = _parse_answers(answers) if answers.strip() else {}
         if isinstance(answer_map, str):
             return answer_map
-        claimed_conflict = claim_conflict(product, answer_map)
+        code_product = product
+        facts["code_product"] = code_product
+        claimed_conflict = claim_conflict(code_product, answer_map)
         if claimed_conflict:
-            return claim_conflict_reply(product, claimed_conflict)
-        product, product_source = effective_product(product, answer_map)
+            return claim_conflict_reply(code_product, claimed_conflict)
+        walk, product_source = effective_product(code_product, answer_map)
         if product_source == "claim":
             evidence = list(evidence) + [
-                f"User claim names `{product}`. This is a user claim, not a code signal."
+                f"User claim names `{walk}`. This is a user claim, not a code signal."
             ]
-        conflict = destination_conflict(product)
+        conflict = destination_conflict(code_product, facts) if code_product not in {"unidentified", "Accept Customer", ""} else []
         if conflict:
-            return conflict_reply(product, conflict)
-        questions = _open_questions(product, facts, answer_map)
+            return conflict_reply(code_product, conflict, facts)
+        questions = _open_questions(walk if product_source == "claim" and walk != "Accept Customer" else code_product, facts, answer_map)
+        product = code_product
         lines = [
             "# Authorize.Net inventory",
             "",
@@ -543,7 +546,8 @@ class InventoryToolHandler:
             "",
             f"- Detected product: `{product}`",
         ]
-        lines.extend(destination_lines(product, facts))
+        dest_product = walk if product_source == "claim" and walk != "Accept Customer" else product
+        lines.extend(destination_lines(dest_product, facts, answer_map))
         lines.extend(claim_lines(product, answer_map))
         lines.append("")
         if hint.strip():
@@ -668,7 +672,8 @@ class InventoryToolHandler:
             lines.extend(grouped_question_lines(questions))
         else:
             lines.append("- No open merchant questions from this inventory.")
-        mapped = _map_concept(product)
+        mapped = _map_concept(dest_product if dest_product not in {"unidentified", "Accept Customer", ""} else "")
+        dest_now = destination_id(dest_product, facts, answers=answer_map)
         next_calls = [
             "",
             "## Next calls",
@@ -676,17 +681,30 @@ class InventoryToolHandler:
             "- `get_guidance_identity`",
         ]
         if mapped:
-            next_calls.append(f"- `map_anet_concept` with `{mapped}`")
-            next_calls.append(f"- `get_field_map` with `{mapped}`")
+            next_calls.append(f"- `map_anet_concept` with `{mapped}` and the same excerpts")
+            next_calls.append(f"- `get_field_map` with `{mapped}` and the same excerpts")
         else:
             next_calls.append(
                 "- Payment product is not identified. Do not next-call a hosted mapping from an unnamed product."
             )
-            next_calls.append("- Ask the questionnaire. Wait. Those answers are user claims, not code signals.")
+            if any(str(item.get("id") or "").startswith("q_") for item in questions):
+                next_calls.append("- Ask the questionnaire. Wait. Those answers are user claims, not code signals.")
+            elif not dest_now:
+                next_calls.append(
+                    "- Gather found no Authorize.Net code signal. Ask whether the user still wants a move assessment "
+                    "before asking the questionnaire."
+                )
         next_calls.extend(
             [
                 *_companion_next_calls(companions),
-                "- `get_catalog_endpoint` for the destination path this inventory named",
+            ]
+        )
+        if dest_now:
+            next_calls.append("- `get_catalog_endpoint` for the destination path this inventory named")
+        else:
+            next_calls.append("- Do not look up a Unified Checkout, Flex, Pay by Link, or Payments catalog path while destination is none.")
+        next_calls.extend(
+            [
                 "- Ask the open questions. Do not fill them with a sample, a usual option, or silence.",
                 "- `draft_migration_plan` with the same excerpts and the user answers",
             ]
@@ -695,7 +713,14 @@ class InventoryToolHandler:
         return maybe_append(
             "\n".join(lines),
             "inventory",
-            summary_fields(product, facts, companions, questions, [str(item.get("path")) for item in refused]),
+            summary_fields(
+                product,
+                facts,
+                companions,
+                questions,
+                [str(item.get("path")) for item in refused],
+                answers=answer_map,
+            ),
         )
 
     def draft_migration_plan(
@@ -735,9 +760,11 @@ class InventoryToolHandler:
         if chosen_form.strip().lower() in {"jwt", "overview"}:
             answer_map.pop("jwt_form", None)
 
-        facts: dict[str, Any] = {}
+        facts: dict[str, Any] = {"code_product": "unidentified"}
         product = "unidentified"
         evidence: list[str] = []
+        walk = product
+        product_source = "unidentified"
         if files.strip():
             parsed = _parse_files(files)
             if isinstance(parsed, str):
@@ -749,24 +776,31 @@ class InventoryToolHandler:
             _mark_plugin_method(facts)
             product, evidence, _missing = _detect_product(facts, "")
             facts["companions"] = _detect_companions(facts, "")
+            facts["code_product"] = product
             claimed_conflict = claim_conflict(product, answer_map)
             if claimed_conflict:
                 return claim_conflict_reply(product, claimed_conflict)
-            product, product_source = effective_product(product, answer_map)
+            walk, product_source = effective_product(product, answer_map)
             if product_source == "claim":
                 evidence = list(evidence) + [
-                    f"User claim names `{product}`. This is a user claim, not a code signal."
+                    f"User claim names `{walk}`. This is a user claim, not a code signal."
                 ]
+        else:
+            facts["companions"] = []
+            walk, product_source = effective_product(product, answer_map)
+            if product_source == "claim":
+                evidence = [f"User claim names `{walk}`. This is a user claim, not a code signal."]
+        dest_product = walk if product_source == "claim" and walk != "Accept Customer" else product
         shown_form = str(facts.get("jwt_form") or "").strip().lower()
         if shown_form and "jwt_form" not in answer_map:
             answer_map["jwt_form"] = shown_form
-        conflict = destination_conflict(product) if files.strip() else []
+        conflict = destination_conflict(dest_product, facts) if files.strip() and dest_product not in {"unidentified", "Accept Customer", ""} else []
         if conflict:
-            return conflict_reply(product, conflict)
-        questions = _open_questions(product, facts, answer_map)
+            return conflict_reply(dest_product, conflict, facts)
+        questions = _open_questions(dest_product, facts, answer_map)
         ready = ready_bit(product, facts, answer_map, questions)
-        locked = _locked_destination(product, facts)
-        confirmed = _plan_destination(answer_map.get("destination"), locked, product, facts)
+        locked = _locked_destination(dest_product, facts, answer_map)
+        confirmed = _plan_destination(answer_map.get("destination"), locked, dest_product, facts, answer_map)
         env_label, host = _environment(answer_map.get("environment") or facts.get("environment"))
         form_key = str(answer_map.get("jwt_form") or "").strip().lower()
         form_label = JWT_FORMS.get(form_key, "")
@@ -796,17 +830,18 @@ class InventoryToolHandler:
         lines.extend(["", "## Detected companions", ""])
         lines.extend(_companion_lines(companions, product, ""))
         lines.extend(["", "## Destination", ""])
-        lines.extend(destination_lines(product, facts))
+        lines.extend(destination_lines(dest_product, facts, answer_map))
+        lines.extend(claim_lines(product, answer_map))
         lines.append(f"- Locked fit from the current rule: {locked}")
         if confirmed:
             lines.append(f"- Destination used: {confirmed}")
         else:
             lines.append("- Destination used: unidentified. Do not invent a destination.")
-        if is_hosted_uc_product(product) and destination_id(product, facts) == "unified_checkout":
+        if destination_id(dest_product, facts, answers=answer_map) == "unified_checkout":
             lines.append("- Flex is not the choice while Unified Checkout can do the job shown in the code.")
-        elif destination_id(product, facts) == "flex":
+        elif destination_id(dest_product, facts, answers=answer_map) == "flex":
             lines.append("- Flex is used only because Unified Checkout cannot do the job shown in the code.")
-        workstreams = detect_workstreams(product, facts, companions, answer_map) if facts else []
+        workstreams = detect_workstreams(dest_product, facts, companions, answer_map) if facts else []
         ws_ids = [row["id"] for row in workstreams]
         lines.extend(["", "## Carried from the code", ""])
         lines.extend(_carried_lines(facts, answer_map))
@@ -838,7 +873,7 @@ class InventoryToolHandler:
             lines.append(f"- VAS host: `{host}`")
         else:
             lines.append("- Environment: unanswered. Do not assume Sandbox.")
-        dest = destination_id(product, facts)
+        dest = destination_id(product, facts, answers=answer_map)
         if dest == "unified_checkout":
             lines.append("- Session call: `POST /uc/v1/sessions` when the locked destination is Unified Checkout.")
             lines.append(
@@ -883,12 +918,15 @@ class InventoryToolHandler:
         lines.append("- MLE shapes: encryptedRequest and encryptedResponse. RSA is RSA-OAEP-256. Do not copy crypto samples.")
         origin = str(answer_map.get("origin") or "")
         if origin:
+            origin_status, origin_stored = normalize_origin(origin)
             origin_error = _origin_error(origin)
-            if origin_error:
-                lines.append(f"- Origin check: {origin_error}")
+            if origin_status == "invalid" or origin_error:
+                lines.append(
+                    f"- Origin check: {origin_error or 'Stop. A package-registry or other non-page host is not a Unified Checkout origin.'}"
+                )
                 ready = False
             else:
-                lines.append(f"- Origin: `{origin}`")
+                lines.append(f"- Origin: `{origin_stored or origin}`")
         lines.extend(workstream_sections(workstreams, questions, facts))
         lines.extend(multi_tenant_plan_lines(facts))
         lines.extend(["", "## Files", ""])
@@ -952,6 +990,9 @@ class InventoryToolHandler:
         lines.append("- Production keys")
         lines.append("- Any payment sent by this MCP")
         plan_fields = summary_fields(product, facts, companions, questions, answers=answer_map)
+        dest_now = destination_id(dest_product, facts, answers=answer_map)
+        if dest_now:
+            plan_fields["destination_id"] = dest_now
         plan_fields["workstreams"] = ws_ids
         plan_fields["replacement_ready"] = bool(ready and confirmed)
         return maybe_append("\n".join(lines), "plan", plan_fields)
@@ -981,8 +1022,9 @@ class InventoryToolHandler:
 
         source_facts: dict[str, Any] = {}
         companions: list[dict[str, Any]] = []
-        inventoried = _normalize_product(str(answer_map.get("product") or product or ""))
+        inventoried = ""
         missing_source = not source_files.strip()
+        detected = ""
         if source_files.strip():
             source_parsed = _parse_files(source_files)
             if isinstance(source_parsed, str):
@@ -993,21 +1035,46 @@ class InventoryToolHandler:
                 detected, _evidence, _missing = _detect_product(source_facts, "")
                 companions = _detect_companions(source_facts, "")
                 source_facts["companions"] = companions
-                if not inventoried:
-                    inventoried = _normalize_product(detected)
+                source_facts["code_product"] = detected
+                claimed_conflict = claim_conflict(detected, answer_map)
+                if claimed_conflict:
+                    return claim_conflict_reply(detected, claimed_conflict)
+                argued = _normalize_product(product)
+                if argued and detected in {
+                    "SIM",
+                    "DPM",
+                    "SIM and DPM",
+                    "Accept Hosted",
+                    "Accept.js",
+                    "AIM",
+                    "Simple Checkout",
+                    "Invoicing",
+                    "Silent Post",
+                    "Relay Response",
+                } and argued != detected and not (detected == "SIM and DPM" and argued in {"SIM", "DPM"}):
+                    return claim_conflict_reply(detected, argued)
+                walk, product_source = effective_product(detected, answer_map)
+                if product_source == "claim" and walk != "Accept Customer":
+                    inventoried = walk
+                else:
+                    inventoried = _normalize_product(detected) or inventoried
 
         usable = [item for item in parsed if not item.get("refused")]
         blob = "\n".join(str(item.get("excerpt") or "") for item in usable)
         lowered = blob.lower()
-        conflict = destination_conflict(inventoried) if inventoried else []
+        conflict = destination_conflict(inventoried, source_facts) if inventoried else []
         if conflict:
-            return conflict_reply(inventoried, conflict)
-        locked = _locked_destination(inventoried, source_facts) if inventoried else "Unidentified. Do not invent a destination."
-        resolved = _plan_destination(answer_map.get("destination"), locked, inventoried, source_facts)
+            return conflict_reply(inventoried, conflict, source_facts)
+        locked = _locked_destination(inventoried, source_facts, answer_map) if inventoried else "Unidentified. Do not invent a destination."
+        resolved = _plan_destination(answer_map.get("destination"), locked, inventoried, source_facts, answer_map)
         kind = _destination_kind(resolved, inventoried)
         source_blob = str(source_facts.get("blob") or "")
         flags: list[str] = []
+        from anet_vas_smb_mcp.utils.questionnaire import saved_cards_claimed
+
         manual_move = companions_need_manual_move(companions)
+        if saved_cards_claimed(answer_map) and not manual_move:
+            manual_move = ["claimed saved cards or subscriptions"]
         ack_ok = cim_arb_ack_answered(answer_map)
 
         if "v-c-date" in lowered or "http signature" in lowered or "signature keyid" in lowered:
@@ -1074,6 +1141,10 @@ class InventoryToolHandler:
             flags.extend(mle_lock_flags(blob))
             flags.extend(origin_flags(blob, answer_map))
         if kind == "payment":
+            if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
+                flags.append("MLE shapes missing on the direct REST payment.")
+            if "rsa-oaep-256" not in lowered:
+                flags.append("RSA-OAEP-256 is not named.")
             if "/pts/v2/payments" not in lowered and "pts/v2/payments" not in lowered:
                 flags.append("Payment path missing. Direct API destination uses POST /pts/v2/payments.")
             if _inventory_sale_type(source_facts, answer_map) and not _replacement_keeps_sale(lowered):
@@ -1095,6 +1166,13 @@ class InventoryToolHandler:
         flags.extend(_workstream_replacement_flags(source_facts, inventoried, companions, answer_map, blob))
         flags.extend(_assumed_merchant_flags(blob, lowered, answer_map, source_facts, source_blob))
         flags.extend(_copied_anet_solution_flags(blob, source_facts, answer_map))
+        if partner_decision(source_facts, answer_map) == "no" and (
+            "solutionid" in lowered or "solution_id" in lowered
+        ):
+            flags.append(
+                "Replacement adds `solutionId` after partner_integration was answered no. "
+                "Do not add `clientReferenceInformation.partner.solutionId` on a merchant path."
+            )
 
         blocked = bool(manual_move) and not ack_ok
         if blocked:
@@ -1423,13 +1501,17 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if amount_match:
             values["x_amount"] = amount_match.group(1)
         else:
-            page_amount = re.search(
-                r"(?:Amount:?\s*|total(?:Amount)?\s*[:=]\s*|order[_ ]total\s*[:=]\s*|charge total\s*[:=]\s*)([0-9]+\.[0-9]{2})",
-                facts_text,
-                re.I,
-            )
-            if page_amount:
-                values["x_amount"] = page_amount.group(1)
+            xml_amount = re.search(r"<amount>\s*([0-9]+(?:\.[0-9]+)?)\s*</amount>", facts_text, re.I)
+            if xml_amount:
+                values["x_amount"] = xml_amount.group(1)
+            else:
+                page_amount = re.search(
+                    r"(?:Amount:?\s*|total(?:Amount)?\s*[:=]\s*|order[_ ]total\s*[:=]\s*|charge total\s*[:=]\s*)([0-9]+\.[0-9]{2})",
+                    facts_text,
+                    re.I,
+                )
+                if page_amount:
+                    values["x_amount"] = page_amount.group(1)
     amount_mode = "fixed" if values.get("x_amount") else ""
     amount_locations: list[dict[str, Any]] = []
     if not amount_mode:
@@ -2027,9 +2109,20 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
     """
     facts = facts or {}
     companions = list(facts.get("companions") or [])
+    code_product = str(facts.get("code_product") or product or "").strip() or "unidentified"
     ws_ids = workstream_ids(product, facts, companions, answers) if facts else []
     signal = has_anet_code_signal(facts) if facts else False
-    if facts and product in {"unidentified", ""} and not companions and not signal and "plugin_swap" not in ws_ids:
+    from anet_vas_smb_mcp.utils.questionnaire import wants_move_assessment
+
+    if (
+        facts.get("paths")
+        and code_product in {"unidentified", ""}
+        and not companions
+        and not signal
+        and "plugin_swap" not in ws_ids
+        and not facts.get("partner_shown")
+        and not wants_move_assessment(answers)
+    ):
         return []
     custom_beside_plugin = any(
         ws in ws_ids for ws in ("checkout", "server_charge", "webhooks", "reporting")
@@ -2073,7 +2166,7 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
                     {"id": "health_check_url", "question": "What healthCheckUrl should the VAS webhook subscription use?", "required": True}
                 )
     have = {q["id"] for q in questions}
-    for item in questionnaire_questions(product, facts, answers, has_signal=signal):
+    for item in questionnaire_questions(code_product, facts, answers, has_signal=signal):
         if item["id"] not in have:
             questions.append(item)
             have.add(item["id"])
@@ -2139,9 +2232,14 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
             "Does this environment use a TLS-inspecting proxy? Answer yes or no. Wait before the coding start assumes the REST Client SDK can reach the locked host.",
             True,
         )
-    if is_hosted_uc_product(product):
+    dest_now = destination_id(product, facts, answers=answers)
+    hosted_start = is_hosted_uc_product(product) or dest_now == "unified_checkout"
+    flex_start = dest_now == "flex"
+    if hosted_start or flex_start:
         fields = set(facts.get("fields_present") or [])
         for qid, text, required in SIM_QUESTIONS:
+            if flex_start and qid == "checkout_layout":
+                continue
             if qid == "country" and facts.get("country"):
                 continue
             if qid == "locale" and facts.get("locale"):
@@ -2164,6 +2262,21 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
             add("currency", "Neither the form nor the page shows a currency. What currency should the session use?", True)
         if not facts.get("amount"):
             add("amount", "The source does not show an amount. What amount should the session use?", True)
+        code_now = str(facts.get("code_product") or product or "")
+        if code_now in {"unidentified", "Accept Customer", ""}:
+            if code_now == "Accept Customer" or product == "Accept Customer":
+                add(
+                    "product",
+                    "Accept Customer is the hosted CIM form. No payment product is shown. Which Authorize.Net payment integration is this? "
+                    "This answer is a user claim, not a code signal.",
+                    True,
+                )
+            else:
+                add(
+                    "product",
+                    "The excerpts did not identify the product. Which Authorize.Net integration is this? This answer is a user claim, not a code signal.",
+                    True,
+                )
         if "locale" in state["invalid"]:
             rewritten = False
             for item in questions:
@@ -2229,12 +2342,16 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
                     break
             if not rewritten:
                 add(key, text, True)
-    elif product == "AIM":
+    elif product == "AIM" or dest_now == "rest_api":
         if not facts.get("x_type"):
             add("capture", "The source does not show AUTH_CAPTURE or AUTH_ONLY. Should the VAS payment capture, or authorize only?", True)
         if not facts.get("billing_shown"):
             add("bill_to", "The source does not show bill-to fields. Does this payment need bill-to for AVS? Answer yes or no, and give the fields if yes.", True)
         add("follow_on", "The source does not show follow-on capture, refund, or void. Which of those does the replacement need?", True)
+        if not facts.get("amount") and facts.get("amount_mode") != "dynamic":
+            add("amount", "The source does not show an amount. What amount should the payment use?", True)
+        if not facts.get("currency"):
+            add("currency", "The source does not show a currency. What currency should the payment use?", True)
     elif product == "Simple Checkout":
         add("link_shape", "The source does not show button, link, or QR. Which one should Pay by Link use?", True)
         add("amount_mode", "Should Pay by Link keep a fixed amount, or let the payer set the amount?", True)
@@ -2244,7 +2361,7 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
         add("webhook_url", "What https webhook URL should receive the VAS events?", True)
         add("webhook_events", "Which official webhook events should the subscription use?", True)
         add("health_check_url", "What healthCheckUrl should the subscription use?", True)
-    elif product == "unidentified":
+    elif product in {"unidentified", ""}:
         add("product", "The excerpts did not identify the product. Which Authorize.Net integration is this?", True)
     elif product == "Accept Customer":
         add(
@@ -2286,12 +2403,17 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
     if str(answers.get("fulfillment_needs_webhook") or "").lower() in {"webhook", "yes"}:
         add("webhook_url", "Fulfillment needs a webhook. What https webhook URL should the subscription use?", True)
         add("health_check_url", "What healthCheckUrl should the webhook subscription use?", True)
+    from anet_vas_smb_mcp.utils.questionnaire import saved_cards_claimed
+
     manual_move = companions_need_manual_move(list(facts.get("companions") or []))
+    if saved_cards_claimed(answers) and not manual_move:
+        manual_move = ["claimed saved cards or subscriptions"]
     if manual_move and not cim_arb_ack_answered(answers):
         named = " and ".join(manual_move)
         add(
             "cim_arb_manual_move_ack",
-            f"Inventory detected {named}. Acknowledge that the official PCI-compliant data transfer of existing "
+            f"{'Inventory detected' if named != 'claimed saved cards or subscriptions' else 'The user claimed'} {named}. "
+            "Acknowledge that the official PCI-compliant data transfer of existing "
             "profile/subscription data is required before `check_replacement` can pass. "
             "This guide does not invent those steps. Answer yes to acknowledge.",
             True,
@@ -2299,8 +2421,12 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
     return questions
 
 
-def _locked_destination(product: str, facts: dict[str, Any] | None = None) -> str:
-    return locked_destination_text(product, facts)
+def _locked_destination(
+    product: str,
+    facts: dict[str, Any] | None = None,
+    answers: dict[str, Any] | None = None,
+) -> str:
+    return locked_destination_text(product, facts, answers=answers)
 
 
 def _confirmed_destination(value: Any, locked: str) -> str:
@@ -2315,9 +2441,11 @@ def _plan_destination(
     locked: str,
     product: str,
     facts: dict[str, Any] | None = None,
+    answers: dict[str, Any] | None = None,
 ) -> str:
-    if is_hosted_uc_product(product) or product == "Relay Response":
-        return locked_destination_text(product, facts)
+    dest = destination_id(product, facts, answers=answers)
+    if dest:
+        return locked_destination_text(product, facts, answers=answers)
     confirmed = _confirmed_destination(value, locked)
     if confirmed:
         return confirmed
@@ -2633,12 +2761,20 @@ def _copied_anet_solution_flags(blob: str, source_facts: dict[str, Any], answers
     """Flag a replacement that copies an Authorize.Net solution id into the VAS partner field."""
     source = str(source_facts.get("blob") or "")
     anet_ids = re.findall(
-        r"""(?i)(?:solution\.id|setSolution\s*\(|<solution>\s*<id>)\s*[\"']?([A-Za-z0-9._-]{2,})""",
+        r"""(?i)(?:solution\.id|setSolution\s*\(|<solution>\s*<id>|SOLUTION_ID|solution[_-]?id)\s*[\"']?\s*[:=]?\s*[\"']?([A-Za-z]{2,}\d[A-Za-z0-9._-]{1,}|\d{4,}[A-Za-z0-9._-]*)""",
         source,
     )
+    anet_ids.extend(re.findall(r"\b(AAA\d{5,})\b", source))
+    anet_ids = [item for item in anet_ids if item]
+    lowered = blob.lower()
+    answered = str(answers.get("vas_solution_id") or answers.get("solutionId") or "").strip()
+    if answered and (answered in anet_ids or re.fullmatch(r"AAA\d{5,}", answered)):
+        return [
+            "The answered VAS `solutionId` matches an Authorize.Net solution id. "
+            "Do not copy the Authorize.Net value."
+        ]
     if not anet_ids:
         return []
-    lowered = blob.lower()
     if "solutionid" not in lowered and "solution_id" not in lowered:
         return []
     for value in anet_ids:
@@ -2647,23 +2783,20 @@ def _copied_anet_solution_flags(blob: str, source_facts: dict[str, Any], answers
                 "Replacement copies an Authorize.Net solution id into the VAS partner field. "
                 "Use the VAS `solutionId` the partner supplies. Do not copy the Authorize.Net value."
             ]
-    answered = str(answers.get("vas_solution_id") or answers.get("solutionId") or "").strip()
-    if answered and answered in anet_ids:
-        return [
-            "The answered VAS `solutionId` matches an Authorize.Net solution id. "
-            "Do not copy the Authorize.Net value."
-        ]
     return []
 
 
 def _origin_error(origin: str) -> str:
+    status, _stored = normalize_origin(origin)
+    if status in {"ok", "runtime"}:
+        return ""
     parsed = urlparse(origin.strip())
     if parsed.scheme != "https" or not parsed.netloc:
         return "Stop. The origin must be https and must match the page. http, an IP origin, or a missing scheme is not valid."
     host = parsed.hostname or ""
     if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", host):
         return "Stop. An IP origin is not a valid Unified Checkout target origin."
-    return ""
+    return "Stop. A package-registry or other non-page host is not a Unified Checkout origin."
 
 
 

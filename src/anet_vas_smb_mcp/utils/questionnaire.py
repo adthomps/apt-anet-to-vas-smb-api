@@ -2,11 +2,13 @@
 
 Answers are user claims, not code signals. A claim does not override a product
 the code already named. Locked destinations stay locked. The merchant is not
-asked to pick a locked destination.
+asked to pick a locked destination. A hosted shape or an Accept Customer claim
+does not invent the product name SIM.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 QUESTIONNAIRE_IDS = (
@@ -53,24 +55,26 @@ QUESTIONNAIRE_QUESTIONS: tuple[tuple[str, str], ...] = (
     (
         "q_saved_cards",
         "Do you have saved cards or subscriptions that must continue? Answer yes or no. "
-        "If yes, the flow asks for the CIM or ARB acknowledgment and does not invent the transfer steps.",
+        "If yes, the flow asks for the CIM or ARB acknowledgment and does not invent the transfer steps. "
+        "This answer is a user claim, not a code signal.",
     ),
 )
 
+# Longest aliases first so "simple checkout" is not read as SIM.
 CLAIM_PRODUCT_ALIASES = {
-    "sim": "SIM",
-    "dpm": "DPM",
+    "simple checkout": "Simple Checkout",
+    "relay response": "Relay Response",
+    "silent post": "Silent Post",
     "accept hosted": "Accept Hosted",
+    "accept customer": "Accept Customer",
+    "authorize.net xml": "AIM",
     "accept.js": "Accept.js",
     "accept js": "Accept.js",
     "accept ui": "Accept.js",
-    "accept customer": "Accept Customer",
-    "aim": "AIM",
-    "authorize.net xml": "AIM",
-    "simple checkout": "Simple Checkout",
     "invoicing": "Invoicing",
-    "relay response": "Relay Response",
-    "silent post": "Silent Post",
+    "sim": "SIM",
+    "dpm": "DPM",
+    "aim": "AIM",
 }
 
 NAMED_PRODUCTS = {
@@ -118,6 +122,7 @@ CARD_ENTRY_CLAIMS = (
 )
 
 NOT_SURE = {"not sure", "unsure", "unknown", "don't know", "do not know"}
+YES_ASSESSMENT = {"yes", "y", "true", "want", "assess", "assessment"}
 
 
 def _text(value: Any) -> str:
@@ -128,6 +133,21 @@ def _text(value: Any) -> str:
 
 def _norm(value: Any) -> str:
     return " ".join(_text(value).lower().replace("_", " ").replace("-", " ").split())
+
+
+def _alias_in(token: str, lowered: str) -> bool:
+    return bool(re.search(rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", lowered))
+
+
+def wants_move_assessment(answers: dict[str, Any] | None) -> bool:
+    answers = answers or {}
+    raw = _norm(
+        answers.get("wants_assessment")
+        or answers.get("move_assessment")
+        or answers.get("still_wants_assessment")
+        or ""
+    )
+    return raw in YES_ASSESSMENT
 
 
 def claimed_products(answers: dict[str, Any] | None) -> list[str]:
@@ -143,7 +163,7 @@ def claimed_products(answers: dict[str, Any] | None) -> list[str]:
     if raw and _norm(raw) not in NOT_SURE:
         lowered = _norm(raw)
         for token, product in CLAIM_PRODUCT_ALIASES.items():
-            if token in lowered and product not in found:
+            if _alias_in(token, lowered) and product not in found:
                 found.append(product)
     return found
 
@@ -166,26 +186,36 @@ def claimed_shape(answers: dict[str, Any] | None) -> str:
 
 
 def claimed_product(answers: dict[str, Any] | None) -> str:
+    """Return a named product claim. A card-entry shape does not invent a product name."""
     products = claimed_products(answers)
     payment = [item for item in products if item != "Accept Customer"]
     if payment:
         return payment[0]
-    shape = claimed_shape(answers)
-    if shape == "hosted":
-        return "SIM"
-    if shape == "card_on_page":
-        return "Accept.js"
-    if shape == "direct_api":
-        return "AIM"
-    if shape == "simple_checkout":
-        return "Simple Checkout"
     if products:
         return products[0]
     return ""
 
 
 def questionnaire_complete(answers: dict[str, Any] | None) -> bool:
-    return bool(claimed_product(answers) or claimed_shape(answers))
+    """True only when every asked questionnaire item has an answer, plus a named product or shape."""
+    answers = answers or {}
+    if not (claimed_product(answers) or claimed_shape(answers)):
+        return False
+    answered = {key for key, value in answers.items() if _text(value)}
+    for qid, _text_q in QUESTIONNAIRE_QUESTIONS:
+        if qid == "q_platform":
+            plugin_answer = _norm(answers.get("q_plugin_or_custom") or "")
+            if plugin_answer and not any(
+                token in plugin_answer for token in ("plugin", "both", "cart", "platform")
+            ):
+                continue
+        if qid not in answered:
+            return False
+    return True
+
+
+def identification_failed(product: str) -> bool:
+    return str(product or "").strip() not in IDENTIFIED_PRODUCTS
 
 
 def needs_questionnaire(
@@ -201,7 +231,7 @@ def needs_questionnaire(
     facts = facts or {}
     answers = answers or {}
     companions = companions if companions is not None else list(facts.get("companions") or [])
-    code_product = str(product or "").strip() or "unidentified"
+    code_product = str(facts.get("code_product") or product or "").strip() or "unidentified"
     claimed = claimed_product(answers)
     if (
         code_product in IDENTIFIED_PRODUCTS
@@ -212,12 +242,13 @@ def needs_questionnaire(
         return True
     if code_product in IDENTIFIED_PRODUCTS:
         return False
+    assessment = wants_assessment or wants_move_assessment(answers)
     if code_product == "Accept Customer":
-        return not claimed or claimed == "Accept Customer"
+        return True
     if code_product in {"unidentified", ""}:
         if has_signal or companions or facts.get("plugin_method_unnamed"):
             return True
-        return bool(wants_assessment)
+        return bool(assessment)
     return False
 
 
@@ -248,7 +279,7 @@ def questionnaire_questions(
 def claim_conflict(code_product: str, answers: dict[str, Any] | None) -> str:
     claimed = claimed_product(answers)
     code_product = str(code_product or "").strip()
-    if not claimed or code_product not in IDENTIFIED_PRODUCTS:
+    if not claimed or claimed == "Accept Customer" or code_product not in IDENTIFIED_PRODUCTS:
         return ""
     if claimed in {code_product, "Accept Customer"}:
         return ""
@@ -289,7 +320,10 @@ def claim_lines(product: str, answers: dict[str, Any] | None) -> list[str]:
 
 
 def effective_product(code_product: str, answers: dict[str, Any] | None) -> tuple[str, str]:
-    """Return (product, source). source is code, claim, or unidentified."""
+    """Return (product, source). source is code, claim, or unidentified.
+
+    A hosted card-entry shape or an Accept Customer claim does not invent SIM.
+    """
     code_product = str(code_product or "").strip() or "unidentified"
     if claim_conflict(code_product, answers):
         return code_product, "conflict"
@@ -298,16 +332,31 @@ def effective_product(code_product: str, answers: dict[str, Any] | None) -> tupl
     claimed = claimed_product(answers)
     if claimed and claimed != "Accept Customer":
         return claimed, "claim"
+    if claimed == "Accept Customer" and code_product in {"unidentified", ""}:
+        return "Accept Customer", "claim"
     return code_product, "unidentified"
 
 
 def lock_for_claim(answers: dict[str, Any] | None) -> str:
     product = claimed_product(answers)
     shape = claimed_shape(answers)
-    if product in HOSTED_CLAIMS or shape in {"hosted", "card_on_page"}:
+    if product in HOSTED_CLAIMS or product == "Accept Customer" or shape in {"hosted", "card_on_page"}:
         return "unified_checkout"
     if product in DIRECT_CLAIMS or shape == "direct_api":
         return "rest_api"
     if product in POINTER_CLAIMS or shape == "simple_checkout":
         return "pay_by_link"
     return ""
+
+
+def saved_cards_claimed(answers: dict[str, Any] | None) -> bool:
+    raw = _norm((answers or {}).get("q_saved_cards") or "")
+    return raw in {"yes", "y", "true", "saved cards", "subscriptions", "cim", "arb"}
+
+
+def walk_product(code_product: str, answers: dict[str, Any] | None) -> str:
+    """Product used for destination start questions after a named claim."""
+    product, source = effective_product(code_product, answers)
+    if source == "claim" and product != "Accept Customer":
+        return product
+    return str(code_product or "").strip() or "unidentified"

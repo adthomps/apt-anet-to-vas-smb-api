@@ -821,6 +821,8 @@
         "direct post",
         "accept hosted",
         "accept.js",
+        "accept_js",
+        "accept_hosted",
         "accept ui",
         "unified_checkout",
         "checkout",

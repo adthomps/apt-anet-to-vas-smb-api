@@ -128,7 +128,7 @@ class OwnerReportTests(unittest.TestCase):
 
     def test_extras_hint_in_todo_and_no_pricing(self) -> None:
         out = report(SIM, "merchant_owner")
-        self.assertIn("- [ ] Tell your developer which optional extras you want, if any.", out)
+        self.assertIn("None suggested", out)
         self.assertIn("no pricing", out)
         self.assertNotRegex(out, r"[$€£]\s?\d")
 

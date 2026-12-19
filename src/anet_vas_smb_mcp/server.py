@@ -539,7 +539,7 @@ def get_product_mapping_table() -> str:
 
 
 @_tool()
-def map_anet_concept(anet_concept: str) -> str:
+def map_anet_concept(anet_concept: str, files: str = "", answers: str = "") -> str:
     """Map a legacy Authorize.Net concept to VAS, including pick rules and replacements.
 
     Call this first. Then get_field_map → get_integration_flow → draft_integration_blueprint
@@ -552,8 +552,10 @@ def map_anet_concept(anet_concept: str) -> str:
 
     Args:
         anet_concept: Legacy ANET feature, API name, or keyword (e.g. SIM, Relay Response).
+        files: Optional inventory excerpts. Flex stays locked when those excerpts show Unified Checkout cannot.
+        answers: Optional JSON answers. Claims stay user claims, not code signals.
     """
-    return migration_handler.map_anet_concept(anet_concept)
+    return migration_handler.map_anet_concept(anet_concept, files=files, answers=answers)
 
 
 @_tool()
@@ -648,7 +650,7 @@ def get_code_template(
 
 
 @_tool()
-def get_field_map(anet_concept: str) -> str:
+def get_field_map(anet_concept: str, files: str = "", answers: str = "") -> str:
     """Map ANET fields/concepts to VAS fields for a locked product path.
 
     Covers SIM/DPM, AIM and ANET API (XML/JSON/SOAP), Relay Response, Silent Post,
@@ -657,12 +659,14 @@ def get_field_map(anet_concept: str) -> str:
 
     Args:
         anet_concept: Product or field concept (e.g. SIM, AIM, CIM, Silent Post).
+        files: Optional inventory excerpts. Flex stays locked when those excerpts show Unified Checkout cannot.
+        answers: Optional JSON answers. Claims stay user claims, not code signals.
     """
-    return coverage_handler.get_field_map(anet_concept)
+    return coverage_handler.get_field_map(anet_concept, files=files, answers=answers)
 
 
 @_tool()
-def get_integration_flow(flow: str, environment: str = "sandbox") -> str:
+def get_integration_flow(flow: str, environment: str = "sandbox", files: str = "", answers: str = "") -> str:
     """Return a step flow for a locked destination on Sandbox or Production.
 
     Flows: uc_capture_complete | flex_token_payment | custom_rest_payment_refund_void |
@@ -673,8 +677,10 @@ def get_integration_flow(flow: str, environment: str = "sandbox") -> str:
         flow: Flow id or alias (uc, unified_checkout, checkout, flex, aim, refund, webhook,
             subscriptions, pay by link, invoicing). `refund` branches on where the payment was taken.
         environment: sandbox | production | live
+        files: Optional inventory excerpts. Flex stays locked when those excerpts show Unified Checkout cannot.
+        answers: Optional JSON answers. Claims stay user claims, not code signals.
     """
-    return coverage_handler.get_integration_flow(flow=flow, environment=environment)
+    return coverage_handler.get_integration_flow(flow=flow, environment=environment, files=files, answers=answers)
 
 
 @_tool()

@@ -69,40 +69,51 @@ def destination_id(
     product: str,
     facts: dict[str, Any] | None = None,
     blob: str = "",
+    answers: dict[str, Any] | None = None,
 ) -> str:
     if is_hosted_uc_product(product):
         if uc_cannot_reason(facts, blob):
             return FLEX_ID
         return UC_ID
-    return {
+    found = {
         "AIM": "rest_api",
         "Simple Checkout": "pay_by_link",
         "Invoicing": "invoicing",
         "Silent Post": "webhooks",
         "Relay Response": UC_ID,
     }.get(str(product or "").strip(), "")
+    if found:
+        return found
+    if answers:
+        from anet_vas_smb_mcp.utils.questionnaire import lock_for_claim
+
+        return lock_for_claim(answers)
+    return ""
 
 
 def locked_destination(
     product: str,
     facts: dict[str, Any] | None = None,
     blob: str = "",
+    answers: dict[str, Any] | None = None,
 ) -> str:
-    if is_hosted_uc_product(product):
-        reason = uc_cannot_reason(facts, blob)
-        if reason:
-            return f"{FLEX_FALLBACK_TEXT} {reason}"
-        return UC_LOCK_TEXT
-    return {
-        "AIM": "Direct custom API REST.",
-        "Simple Checkout": "Pay by Link.",
-        "Invoicing": "Invoicing.",
-        "Silent Post": "Webhooks.",
-        "Relay Response": (
+    dest = destination_id(product, facts, blob, answers)
+    if str(product or "").strip() == "Relay Response":
+        return (
             "Unified Checkout and/or Webhooks. Flex only when Unified Checkout "
             "cannot do the job shown in the code."
-        ),
-    }.get(str(product or "").strip(), "Unidentified. Do not invent a destination.")
+        )
+    if dest == FLEX_ID:
+        reason = uc_cannot_reason(facts, blob)
+        return f"{FLEX_FALLBACK_TEXT} {reason}".strip()
+    if dest == UC_ID:
+        return UC_LOCK_TEXT
+    return {
+        "rest_api": "Direct custom API REST.",
+        "pay_by_link": "Pay by Link.",
+        "invoicing": "Invoicing.",
+        "webhooks": "Webhooks.",
+    }.get(dest, "Unidentified. Do not invent a destination.")
 
 
 def destination_id_from_text(text: str) -> str:
@@ -135,11 +146,12 @@ def _fit_id(capabilities: list[Any] | None) -> str:
     return values[0]
 
 
-def destination_surfaces(product: str) -> dict[str, str]:
+def destination_surfaces(product: str, facts: dict[str, Any] | None = None) -> dict[str, str]:
     """Return one destination id per peer surface for a detected product."""
     key = str(product or "").strip()
+    expected = destination_id(key, facts)
     surfaces: dict[str, str] = {
-        "inventory": destination_id(key),
+        "inventory": expected,
     }
     api = load_api_catalog()
     mapping_id = ""
@@ -154,6 +166,8 @@ def destination_surfaces(product: str) -> dict[str, str]:
             mapping_text = str(vas)
             break
     surfaces["map"] = mapping_id or destination_id_from_text(mapping_text)
+    if expected == FLEX_ID:
+        surfaces["map"] = FLEX_ID
 
     guidance = load_guidance_catalog()
     field_id = ""
@@ -170,9 +184,13 @@ def destination_surfaces(product: str) -> dict[str, str]:
             field_text = str(row.get("locked") or "")
             break
     surfaces["field_map"] = field_id or destination_id_from_text(field_text)
+    if expected == FLEX_ID:
+        surfaces["field_map"] = FLEX_ID
 
     fit = ((load_move_catalog().get("vas_smb_package") or {}).get("product_fit") or {})
     surfaces["catalog"] = _fit_id(fit.get(key) if key != "SIM and DPM" else fit.get("SIM and DPM") or fit.get("DPM"))
+    if expected == FLEX_ID:
+        surfaces["catalog"] = FLEX_ID
 
     skill = read_skill_text()
     hosted = read_skill_text("references/hosted-checkout.md")
@@ -184,6 +202,8 @@ def destination_surfaces(product: str) -> dict[str, str]:
             and "flex only when unified checkout cannot" in skill_blob.lower()
             else destination_id_from_text(skill_blob)
         )
+        if expected == FLEX_ID:
+            surfaces["skill"] = FLEX_ID
     flow_id = {
         "SIM": "uc_capture_complete",
         "DPM": "uc_capture_complete",
@@ -195,6 +215,8 @@ def destination_surfaces(product: str) -> dict[str, str]:
         "Simple Checkout": "pay_by_link_pointer",
         "Silent Post": "webhook_subscribe_verify",
     }.get(key, "")
+    if expected == FLEX_ID:
+        flow_id = "flex_token_payment"
     if flow_id:
         for row in guidance.get("flows") or []:
             if row.get("id") == flow_id:
@@ -213,23 +235,24 @@ def destination_surfaces(product: str) -> dict[str, str]:
     }
     from anet_vas_smb_mcp.utils.catalog import load_catalog_endpoints
 
-    wanted = catalog_rows.get(destination_id(key), "")
+    wanted = catalog_rows.get(expected, "")
     if wanted:
         found_catalog = ""
         for row in load_catalog_endpoints().get("endpoints") or []:
-            if row.get("id") == wanted:
-                found_catalog = str(row.get("destination_id") or destination_id(key))
+            aliases = {str(item) for item in (row.get("aliases") or [])}
+            if row.get("id") == wanted or wanted in aliases:
+                found_catalog = str(row.get("destination_id") or expected)
                 break
         surfaces["catalog_endpoint"] = found_catalog or "(missing)"
     return surfaces
 
 
-def destination_conflict(product: str) -> list[tuple[str, str]]:
+def destination_conflict(product: str, facts: dict[str, Any] | None = None) -> list[tuple[str, str]]:
     """Return disagreeing (surface, destination_id) pairs, or empty when they agree."""
     if not str(product or "").strip() or str(product).strip() == "unidentified":
         return []
-    surfaces = destination_surfaces(product)
-    expected = destination_id(product)
+    surfaces = destination_surfaces(product, facts)
+    expected = destination_id(product, facts)
     if not expected:
         return []
     disagreements: list[tuple[str, str]] = []
@@ -242,8 +265,12 @@ def destination_conflict(product: str) -> list[tuple[str, str]]:
     return disagreements
 
 
-def conflict_reply(product: str, disagreements: list[tuple[str, str]]) -> str:
-    expected = destination_id(product)
+def conflict_reply(
+    product: str,
+    disagreements: list[tuple[str, str]],
+    facts: dict[str, Any] | None = None,
+) -> str:
+    expected = destination_id(product, facts)
     lines = [
         "# Destination conflict",
         "",
@@ -257,7 +284,7 @@ def conflict_reply(product: str, disagreements: list[tuple[str, str]]) -> str:
         "## Disagreeing results",
         "",
     ]
-    surfaces = destination_surfaces(product)
+    surfaces = destination_surfaces(product, facts)
     for name, found in surfaces.items():
         lines.append(f"- `{name}`: `{found or '(missing)'}`")
     lines.extend(["", "## Both results", ""])
@@ -269,9 +296,10 @@ def conflict_reply(product: str, disagreements: list[tuple[str, str]]) -> str:
 def destination_lines(
     product: str,
     facts: dict[str, Any] | None = None,
+    answers: dict[str, Any] | None = None,
 ) -> list[str]:
-    dest_id = destination_id(product, facts)
-    locked = locked_destination(product, facts)
+    dest_id = destination_id(product, facts, answers=answers)
+    locked = locked_destination(product, facts, answers=answers)
     reason = uc_cannot_reason(facts)
     lines = [
         f"- Destination id: `{dest_id}`" if dest_id else "- Destination id: (none)",
@@ -286,4 +314,5 @@ def destination_lines(
         lines.append("- Flex is not the destination while Unified Checkout can do the job shown in the code.")
     elif dest_id == FLEX_ID:
         lines.append(f"- UC-cannot reason: {reason}")
+        lines.append("- Session path: `POST /microform/v2/sessions`.")
     return lines

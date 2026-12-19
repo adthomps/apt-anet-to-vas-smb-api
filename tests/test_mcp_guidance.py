@@ -23,6 +23,7 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
     MigrationToolHandler,
     SupervisedToolHandler,
 )
+from tests.start_answers import AIM_START, LINK_START, SIM_START  # noqa: E402
 from anet_vas_smb_mcp.utils.catalog import (  # noqa: E402
     load_api_catalog,
     load_catalog_endpoints,
@@ -257,7 +258,18 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertNotIn("build_jwt_headers", sdk)
         jwt_auth_ask = self.migration.get_code_template("jwt_auth")
         self.assertIn("Which JWT form", jwt_auth_ask)
-        sdk_template = self.migration.get_code_template("jwt_auth", "python", jwt_form="rest_sdk")
+        sdk_answers = dict(AIM_START)
+        sdk_answers.update(
+            {
+                "jwt_form": "rest_sdk",
+                "sdk_signing_key": "shared secret key pair",
+                "sdk_new_package": "no",
+                "sdk_tls_proxy": "no",
+            }
+        )
+        sdk_template = self.migration.get_code_template(
+            "jwt_auth", "python", jwt_form="rest_sdk", answers=json.dumps(sdk_answers)
+        )
         self.assertIn("REST Client SDK", sdk_template)
         self.assertNotIn("createAuthHeaders", sdk_template)
         plan = self.inventory.draft_migration_plan(jwt_form="rest_sdk")
@@ -408,6 +420,7 @@ class GuidanceMcpTests(unittest.TestCase):
             auth_mode="shared_secret",
             focus="AIM",
             language="node",
+            answers=json.dumps({**AIM_START, "language": "node"}),
         )
         self.assertIn("request-method", suggested)
         self.assertNotIn("v-c-date", suggested)
@@ -416,6 +429,15 @@ class GuidanceMcpTests(unittest.TestCase):
             auth_mode="rest_sdk",
             focus="AIM",
             language="python",
+            answers=json.dumps(
+                {
+                    **AIM_START,
+                    "jwt_form": "rest_sdk",
+                    "sdk_signing_key": "shared secret key pair",
+                    "sdk_new_package": "no",
+                    "sdk_tls_proxy": "no",
+                }
+            ),
         )
         self.assertIn("REST Client SDK", sdk_suggest)
         self.assertIn("https://developer.visaacceptance.com/resources/rest-api-sdks.html", sdk_suggest)
@@ -751,7 +773,11 @@ class GuidanceMcpTests(unittest.TestCase):
         ):
             self.assertIn(needle, field_map)
         sim = self.blueprint.suggest_code_changes(
-            style="hosted", auth_mode="shared_secret", focus="SIM", language="node"
+            style="hosted",
+            auth_mode="shared_secret",
+            focus="SIM",
+            language="node",
+            answers=json.dumps({**SIM_START, "language": "node"}),
         )
         self.assertIn("Unified Checkout", sim)
         self.assertIn("POST /uc/v1/sessions", sim)
@@ -763,6 +789,7 @@ class GuidanceMcpTests(unittest.TestCase):
             auth_mode="shared_secret",
             focus="Simple Checkout",
             language="javascript",
+            answers=json.dumps({**LINK_START, "language": "javascript"}),
         )
         self.assertIn("Pay by Link", simple)
         jwt_form_ask = self.blueprint.suggest_code_changes(
@@ -788,7 +815,10 @@ class GuidanceMcpTests(unittest.TestCase):
             self.assertIn("HTTP Signature is out", tool_out)
             self.assertNotIn("Blueprint:", tool_out)
         template = self.migration.get_code_template(
-            "uc_session", "node", jwt_form="shared_secret"
+            "uc_session",
+            "node",
+            jwt_form="shared_secret",
+            answers=json.dumps({**SIM_START, "language": "node"}),
         )
         self.assertIn("allowedPaymentTypes", template)
         self.assertIn("clientVersion", template)
@@ -863,7 +893,10 @@ class GuidanceMcpTests(unittest.TestCase):
             self.coverage.get_integration_flow("aim", "sandbox"),
             self.coverage.get_api_sample("payment_refund", "sandbox"),
             self.blueprint.suggest_code_changes(
-                focus="payments", language="python", auth_mode="shared_secret"
+                focus="payments",
+                language="python",
+                auth_mode="shared_secret",
+                answers=json.dumps(AIM_START),
             ),
         )
         for out in refund_replies:
@@ -915,7 +948,7 @@ class GuidanceMcpTests(unittest.TestCase):
 
         asked = self.migration.get_code_template("basic_payment")
         self.assertIn("Which language should the coding start use?", asked)
-        self.assertIn("Do not assume Python", asked)
+        self.assertIn("Coding start refused", asked)
         self.assertNotIn("```python", asked)
         self.assertNotIn("```js", asked)
         asked_suggest = self.blueprint.suggest_code_changes(
@@ -974,7 +1007,7 @@ class GuidanceMcpTests(unittest.TestCase):
             style="custom",
             auth_mode="shared_secret",
             focus="AIM",
-            answers=json.dumps({"language": "python"}),
+            answers=json.dumps(AIM_START),
         )
         self.assertIn("Language: `python`", answered)
         jwt_only_lang = self.blueprint.suggest_code_changes(
@@ -986,7 +1019,10 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("Which JWT form", jwt_only_lang)
         self.assertNotIn("Language: `python`", jwt_only_lang)
         passed = self.migration.get_code_template(
-            "uc_session", language="node", jwt_form="shared_secret"
+            "uc_session",
+            language="node",
+            jwt_form="shared_secret",
+            answers=json.dumps({**SIM_START, "language": "node"}),
         )
         self.assertIn("Node.js sketch", passed)
         self.assertNotIn("21.00", passed)
@@ -1018,17 +1054,31 @@ class GuidanceMcpTests(unittest.TestCase):
             "2026-12-31",
         )
         python_start = self.migration.get_code_template(
-            "basic_payment", language="python", jwt_form="shared_secret"
+            "basic_payment",
+            language="python",
+            jwt_form="shared_secret",
+            answers=json.dumps(SIM_START),
         )
         for value in merchant_values:
+            if value in {"USD", "en_US"}:
+                continue
             self.assertNotIn(value, python_start, value)
-        self.assertIn("<AMOUNT_FROM_INVENTORY_OR_ANSWER>", python_start)
-        self.assertIn("<CURRENCY_FROM_INVENTORY_OR_ANSWER>", python_start)
-        self.assertIn("Do not include a card number until", python_start)
         self.assertIn("uc_session", python_start)
-        self.assertIn("not `basic_payment`", python_start)
+        self.assertIn("POST /uc/v1/sessions", python_start)
+        self.assertNotIn("4111111111111111", python_start)
         rest_sdk_start = self.migration.get_code_template(
-            "basic_payment", language="python", jwt_form="rest_sdk"
+            "basic_payment",
+            language="python",
+            jwt_form="rest_sdk",
+            answers=json.dumps(
+                {
+                    **SIM_START,
+                    "jwt_form": "rest_sdk",
+                    "sdk_signing_key": "shared secret key pair",
+                    "sdk_new_package": "no",
+                    "sdk_tls_proxy": "no",
+                }
+            ),
         )
         self.assertIn("Official REST Client SDK resources", rest_sdk_start)
         self.assertIn("https://developer.visaacceptance.com/resources/rest-api-sdks.html", rest_sdk_start)
@@ -1051,7 +1101,11 @@ class GuidanceMcpTests(unittest.TestCase):
         )
         self.assertIn("Do not start from `basic_payment`", plan)
         sim_suggest = self.blueprint.suggest_code_changes(
-            style="hosted", auth_mode="shared_secret", focus="SIM", language="node"
+            style="hosted",
+            auth_mode="shared_secret",
+            focus="SIM",
+            language="node",
+            answers=json.dumps({**SIM_START, "language": "node"}),
         )
         self.assertIn("`uc_session`", sim_suggest)
         self.assertNotIn("start a SIM replacement from `basic_payment`", sim_suggest.lower())
@@ -1243,6 +1297,7 @@ class GuidanceMcpTests(unittest.TestCase):
                     "excerpt": (
                         "POST https://apitest.visaacceptance.com/pts/v2/payments "
                         "processingInformation.capture true amount 4.50 currency from answer. "
+                        "encryptedRequest encryptedResponse RSA-OAEP-256 "
                         "There is no dual run."
                     ),
                 }
@@ -1398,7 +1453,7 @@ class GuidanceMcpTests(unittest.TestCase):
                 [
                     {
                         "path": "silent-post.js",
-                        "excerpt": "x_relay_url silent post https://merchant.example/relay",
+                        "excerpt": "Silent Post handler reads x_response_code from the Authorize.Net silent post",
                     }
                 ]
             ),
@@ -1478,7 +1533,10 @@ class GuidanceMcpTests(unittest.TestCase):
                 },
                 {
                     "path": "src/index.js",
-                    "excerpt": 'x_amount: "1.00" x_type: "AUTH_CAPTURE" fingerprint x_fp_hash',
+                    "excerpt": (
+                        'x_login x_amount: "1.00" x_type: "AUTH_CAPTURE" x_fp_hash '
+                        "x_fp_sequence x_fp_timestamp fingerprint"
+                    ),
                 },
             ]
         )
@@ -1634,7 +1692,11 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("Ask whether this is a partner", inventory)
         self.assertIn("## Secret store", inventory)
         self.assertIn("Do not log the capture-context JWT", inventory)
-        partner_ask = self.migration.get_code_template("partner_solution_id")
+        unanswered_partner = dict(SIM_START)
+        unanswered_partner.pop("partner_integration")
+        partner_ask = self.migration.get_code_template(
+            "partner_solution_id", answers=json.dumps(unanswered_partner)
+        )
         self.assertIn("Ask whether this is a partner", partner_ask)
         self.assertNotIn("4111111111111111", partner_ask)
 
@@ -1818,6 +1880,7 @@ class GuidanceMcpTests(unittest.TestCase):
                         "excerpt": (
                             "POST https://apitest.visaacceptance.com/pts/v2/payments "
                             "processingInformation.capture true amount 4.50. There is no dual run. "
+                            "encryptedRequest encryptedResponse RSA-OAEP-256 "
                             # The source shows CIM, so the replacement also carries its TMS step.
                             "POST https://apitest.visaacceptance.com/tms/v2/customers"
                         ),
@@ -1867,6 +1930,8 @@ class GuidanceMcpTests(unittest.TestCase):
             "partner_integration": "no",
             "secret_store": "process environment variables",
             "cim_arb_manual_move_ack": "yes",
+            "amount": "4.50",
+            "currency": "USD",
         }
         dry = self.supervised.propose_file_writes(
             proposals=json.dumps(

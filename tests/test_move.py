@@ -149,8 +149,9 @@ class InventoryMoveSectionTests(unittest.TestCase):
         self.assertIn("Detected product: `Accept.js`", out)
         self.assertIn("`CIM` moves to TMS", out)
         self.assertIn("official PCI-compliant data transfer", out)
-        self.assertIn("Network tokens through TMS", out)
-        self.assertIn("Enhancement opportunities (optional)", out)
+        extras = self.move.suggest_enhancements(files=gather("acceptjs_cim"))
+        self.assertIn("Network tokens through TMS", extras)
+        self.assertIn("Enhancements wait until the core move is mapped", out)
 
     def test_woocommerce_plugin_swap(self) -> None:
         out = self.inventory.inventory_anet_integration(gather("woocommerce_anet"))

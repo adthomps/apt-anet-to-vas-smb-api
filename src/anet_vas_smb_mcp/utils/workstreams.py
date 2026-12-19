@@ -167,6 +167,8 @@ QUESTION_WORKSTREAM = {
     "amount_mode": "pay_by_link",
     "anet_legacy_refund_path": "anet_refund_only",
     "vas_boarding_scope": "partner_onboarding",
+    "vas_solution_id": "partner_onboarding",
+    "partner_integration": "partner_onboarding",
 }
 
 # Questions needed to start building (Sandbox). Everything else is needed before go-live.
@@ -190,6 +192,12 @@ START_QUESTIONS = {
     "link_shape",
     "client_version",
     "vas_solution_id",
+    "q_intent",
+    "q_card_entry",
+    "q_product_names",
+    "q_plugin_or_custom",
+    "q_platform",
+    "q_saved_cards",
 }
 
 

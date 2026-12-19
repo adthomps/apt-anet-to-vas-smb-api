@@ -181,7 +181,9 @@ def suggest_enhancement_rows(
             continue
         if dest == "flex" and str(row.get("capability") or "") == "unified_checkout":
             continue
-        if row_id == "webhooks" and dest == "webhooks":
+        if row_id == "webhooks" and (
+            dest == "webhooks" or product in {"Silent Post", "Relay Response"}
+        ):
             continue
         if when_products and product not in when_products:
             continue
@@ -305,10 +307,11 @@ def move_sections(facts: dict[str, Any], product: str, companions: list[dict[str
         lines.extend(["", "## Move notices", ""])
         lines.extend(notices)
     uses = detect_portal_uses(facts, product)
-    enhancement_rows = suggest_enhancement_rows(product, companions, facts=facts, uses=uses)
-    if enhancement_rows:
+    from anet_vas_smb_mcp.utils.destination import destination_id as dest_id_for
+
+    dest = dest_id_for(product, facts)
+    if dest:
         lines.extend(["", "## Enhancement opportunities (optional)", ""])
-        lines.extend(enhancement_lines(enhancement_rows))
         lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
     return lines
 
@@ -467,9 +470,14 @@ class MoveToolHandler:
         if uses:
             names = {"virtual_terminal": "Virtual Terminal", "invoicing": "Invoicing"}
             lines.insert(4, "- Already in use (not offered as extras): " + ", ".join(names[u] for u in uses))
-        rows = suggest_enhancement_rows(prod, comps, facts=facts, uses=uses)
-        if not rows:
+        from anet_vas_smb_mcp.utils.destination import destination_id as dest_id_for
+
+        dest = dest_id_for(prod, facts)
+        rows = suggest_enhancement_rows(prod, comps, facts=facts, uses=uses) if dest else []
+        if not dest:
             lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
+        elif not rows:
+            lines.append("- None suggested for this inventory.")
         else:
             lines.extend(enhancement_lines(rows))
         lines.extend(
@@ -567,7 +575,12 @@ class MoveToolHandler:
             lines.extend(["", "## Move notices", ""])
             lines.extend(notices)
         lines.extend(["", "## Enhancement opportunities (optional)", ""])
-        lines.extend(enhancement_lines(result["enhancements"]))
+        from anet_vas_smb_mcp.utils.destination import destination_id as dest_id_for
+
+        if dest_id_for(product, facts):
+            lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
+        else:
+            lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
         if key in DEVELOPER_AUDIENCES:
             lines.append(f"- {mle_note()}")
 

@@ -125,12 +125,31 @@ class MigrationToolHandler:
             )
         return "\n".join(lines).strip()
 
-    def map_anet_concept(self, anet_concept: str) -> str:
+    def map_anet_concept(self, anet_concept: str, files: str = "", answers: str = "") -> str:
         refusal = start_refusal()
         if refusal:
             return refusal
         product = product_from_concept(anet_concept)
-        if product:
+        flex_lock = False
+        if files.strip():
+            from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_answers, _parse_files
+            from anet_vas_smb_mcp.utils.destination import destination_id
+            from anet_vas_smb_mcp.utils.questionnaire import walk_product
+
+            parsed_files = _parse_files(files)
+            if isinstance(parsed_files, str):
+                return parsed_files
+            usable_files = [item for item in parsed_files if not item.get("refused")]
+            if usable_files:
+                facts = _collect_facts(usable_files)
+                code_product, _evidence, _missing = _detect_product(facts, "")
+                facts["code_product"] = code_product
+                answer_map = _parse_answers(answers) if str(answers or "").strip() else {}
+                if isinstance(answer_map, str):
+                    return answer_map
+                walk = walk_product(code_product, answer_map)
+                flex_lock = destination_id(walk if walk != "unidentified" else code_product, facts, answers=answer_map) == "flex"
+        if product and not flex_lock:
             conflict = conflict_stop_for_product(product)
             if conflict:
                 return conflict
@@ -180,7 +199,16 @@ class MigrationToolHandler:
             lines.append("## Locked product mappings")
             lines.append("")
             for row in product_hits:
-                lines.extend(_render_locked_mapping(row))
+                rendered = _render_locked_mapping(row)
+                if flex_lock:
+                    rendered = [
+                        line.replace("Destination id: `unified_checkout`", "Destination id: `flex`")
+                        if "Destination id:" in line
+                        else line
+                        for line in rendered
+                    ]
+                    rendered.append("- Flex session path: `POST /microform/v2/sessions`.")
+                lines.extend(rendered)
                 lines.append("")
         if remaining_hits:
             lines.append("## Catalog detail")
@@ -511,20 +539,26 @@ class MigrationToolHandler:
         catalog = load_api_catalog()
         templates = catalog.get("templates", {})
         key = template_type.strip().lower()
-        if files.strip() and key in {"", "basic_payment"} and template_type.strip().lower() in {"", "basic_payment"}:
+        if key in {"", "basic_payment"} and template_type.strip().lower() in {"", "basic_payment"}:
             from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_files
-            from anet_vas_smb_mcp.utils.destination import is_hosted_uc_product
-            from anet_vas_smb_mcp.utils.questionnaire import effective_product
+            from anet_vas_smb_mcp.utils.destination import destination_id, is_hosted_uc_product
+            from anet_vas_smb_mcp.utils.questionnaire import effective_product, lock_for_claim
 
-            parsed_files = _parse_files(files)
-            if not isinstance(parsed_files, str):
-                usable_files = [item for item in parsed_files if not item.get("refused")]
-                if usable_files:
-                    detected, _evidence, _missing = _detect_product(_collect_facts(usable_files), "")
-                    answer_preview = parse_auth_answers(answers)
-                    detected, _source = effective_product(detected, answer_preview)
-                    if is_hosted_uc_product(detected) and template_type.strip().lower() in {"basic_payment", ""}:
-                        key = "uc_session"
+            answer_preview = parse_auth_answers(answers)
+            detected = "unidentified"
+            facts: dict[str, Any] = {}
+            if files.strip():
+                parsed_files = _parse_files(files)
+                if not isinstance(parsed_files, str):
+                    usable_files = [item for item in parsed_files if not item.get("refused")]
+                    if usable_files:
+                        facts = _collect_facts(usable_files)
+                        detected, _evidence, _missing = _detect_product(facts, "")
+                        facts["code_product"] = detected
+            detected, _source = effective_product(detected, answer_preview)
+            dest = destination_id(detected, facts, answers=answer_preview) or lock_for_claim(answer_preview)
+            if dest == "unified_checkout" or is_hosted_uc_product(detected):
+                key = "uc_session"
         if key in {"http_signature_headers", "http_signature"}:
             return (
                 "HTTP Signature is out of this guide. Use JWT only.\n\n"
@@ -638,9 +672,7 @@ def _coding_start_gate(
     jwt_form: str = "",
     language: str = "",
 ) -> str:
-    """When source excerpts are passed, wait for the same required start answers the skill names."""
-    if not str(files or "").strip():
-        return ""
+    """Wait for the same claim and required start answers, including when files are omitted."""
     from anet_vas_smb_mcp.tools.inventory_tools import (
         _collect_facts,
         _detect_companions,
@@ -649,14 +681,8 @@ def _coding_start_gate(
         _parse_answers,
         _parse_files,
     )
-    from anet_vas_smb_mcp.utils.questionnaire import effective_product
+    from anet_vas_smb_mcp.utils.questionnaire import walk_product
 
-    parsed = _parse_files(files)
-    if isinstance(parsed, str):
-        return parsed
-    usable = [item for item in parsed if not item.get("refused")]
-    if not usable:
-        return ""
     answer_map = _parse_answers(answers) if str(answers or "").strip() else {}
     if isinstance(answer_map, str):
         return answer_map
@@ -664,10 +690,21 @@ def _coding_start_gate(
         answer_map.setdefault("jwt_form", jwt_form.strip())
     if language.strip():
         answer_map.setdefault("language", language.strip())
-    facts = _collect_facts(usable)
-    product, _evidence, _missing = _detect_product(facts, "")
-    facts["companions"] = _detect_companions(facts, "")
-    product, _source = effective_product(product, answer_map)
+    facts: dict[str, Any] = {"code_product": "unidentified", "companions": []}
+    product = "unidentified"
+    if str(files or "").strip():
+        parsed = _parse_files(files)
+        if isinstance(parsed, str):
+            return parsed
+        usable = [item for item in parsed if not item.get("refused")]
+        if usable:
+            facts = _collect_facts(usable)
+            product, _evidence, _missing = _detect_product(facts, "")
+            facts["companions"] = _detect_companions(facts, "")
+            facts["code_product"] = product
+    else:
+        answer_map.setdefault("wants_assessment", "yes")
+    product = walk_product(product, answer_map)
     questions = [
         item
         for item in _open_questions(product, facts, answer_map)

@@ -290,10 +290,20 @@ class SupervisedToolHandler:
         if isinstance(answer_map, str):
             return answer_map
 
-        facts: dict[str, Any] = {}
+        facts: dict[str, Any] = {"code_product": "unidentified", "companions": []}
         product = "unidentified"
-        from anet_vas_smb_mcp.utils.questionnaire import questionnaire_complete
+        from anet_vas_smb_mcp.utils.questionnaire import claim_conflict, claim_conflict_reply, questionnaire_complete, walk_product
+        from anet_vas_smb_mcp.utils.ready_answers import normalize_origin
 
+        origin = str(answer_map.get("origin") or answer_map.get("targetOrigins") or "")
+        if origin:
+            origin_status, _stored = normalize_origin(origin)
+            if origin_status == "invalid":
+                return (
+                    "# Propose writes refused\n\n"
+                    "The origin is not a usable https page origin. "
+                    "A package-registry host is not a Unified Checkout origin."
+                )
         if not files.strip() and not questionnaire_complete(answer_map):
             return (
                 "# Propose writes refused\n\n"
@@ -310,6 +320,14 @@ class SupervisedToolHandler:
                 facts = _collect_facts(usable)
                 product, _evidence, _missing = _detect_product(facts, "")
                 facts["companions"] = _detect_companions(facts, "")
+                facts["code_product"] = product
+                claimed_conflict = claim_conflict(product, answer_map)
+                if claimed_conflict:
+                    return claim_conflict_reply(product, claimed_conflict)
+        else:
+            answer_map = dict(answer_map)
+            answer_map.setdefault("wants_assessment", "yes")
+        product = walk_product(str(facts.get("code_product") or product), answer_map)
         questions = _open_questions(product, facts, answer_map)
         required_open = [item for item in questions if item.get("required")]
         if required_open:
