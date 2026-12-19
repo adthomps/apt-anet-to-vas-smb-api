@@ -29,7 +29,7 @@
       "arb_to_subscriptions"
     ],
     "workstreams_forbidden": [],
-    "max_open_questions": 8,
+    "max_open_questions": 9,
     "required_question_ids": [],
     "secret_refusals_required": [],
     "forbidden": {

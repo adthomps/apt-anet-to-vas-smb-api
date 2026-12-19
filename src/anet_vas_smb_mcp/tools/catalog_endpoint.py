@@ -64,13 +64,34 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
             )
         facts = _collect_facts(usable)
         product, _evidence, _missing = _detect_product(facts, "")
-        from anet_vas_smb_mcp.utils.questionnaire import effective_product
+        facts["code_product"] = product
+        from anet_vas_smb_mcp.utils.destination import destination_id
+        from anet_vas_smb_mcp.utils.questionnaire import claim_conflict, claim_conflict_reply, walk_product
 
-        product, _source = effective_product(product, answer_map)
-        conflict = conflict_stop_for_product(product)
-        if conflict:
+        claimed_conflict = claim_conflict(product, answer_map)
+        if claimed_conflict:
+            return claim_conflict_reply(product, claimed_conflict)
+        product = walk_product(product, answer_map)
+        dest = destination_id(product, facts, answers=answer_map)
+        if not dest and _destination_catalog_request(needle):
+            return (
+                "# Catalog endpoint refused\n\n"
+                "The payment product is not identified. Do not look up a Unified Checkout, Flex, "
+                "Pay by Link, or Payments catalog path while destination is none."
+            )
+        conflict = conflict_stop_for_product(product) if product not in {"unidentified", "Accept Customer", ""} else ""
+        if conflict and dest != "flex":
             return conflict
-        rewritten = _rewrite_path_for_product(needle, product, rows)
+        rewritten = _rewrite_path_for_product(needle, product, rows, facts, answer_map)
+        if rewritten:
+            needle = rewritten
+    elif answer_map:
+        from anet_vas_smb_mcp.utils.destination import destination_id
+        from anet_vas_smb_mcp.utils.questionnaire import walk_product
+
+        product = walk_product("unidentified", answer_map)
+        dest = destination_id(product, facts, answers=answer_map)
+        rewritten = _rewrite_path_for_product(needle, product, rows, facts, answer_map) if dest else ""
         if rewritten:
             needle = rewritten
     lowered_needle = needle.lower()
@@ -84,20 +105,52 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
     return _render(resolved, catalog, hubs, answer_map, facts)
 
 
-def _rewrite_path_for_product(needle: str, product: str, rows: list[dict[str, Any]]) -> str:
+def _destination_catalog_request(needle: str) -> bool:
+    lowered = needle.strip().lower()
+    return any(
+        token in lowered
+        for token in (
+            "/uc/",
+            "uc_session",
+            "unified checkout",
+            "/microform/",
+            "flex_session",
+            "microform",
+            "/ipl/",
+            "pay_by_link",
+            "pay by link",
+            "/pts/v2/payments",
+            "payment_sale",
+            "payment_token",
+        )
+    )
+
+
+def _rewrite_path_for_product(
+    needle: str,
+    product: str,
+    rows: list[dict[str, Any]],
+    facts: dict[str, Any] | None = None,
+    answers: dict[str, Any] | None = None,
+) -> str:
     """Rewrite a path that disagrees with the identified product. Empty means keep the request."""
-    from anet_vas_smb_mcp.utils.destination import destination_id, is_hosted_uc_product
+    from anet_vas_smb_mcp.utils.destination import destination_id
 
     lowered = needle.strip().lower()
-    dest = destination_id(product)
+    dest = destination_id(product, facts, answers=answers)
     uc_request = "/uc/" in lowered or "uc_session" in lowered or "unified checkout" in lowered
+    flex_request = "/microform/" in lowered or "flex_session" in lowered or "microform" in lowered
     link_request = "/ipl/" in lowered or "pay_by_link" in lowered or "pay by link" in lowered
-    if dest == "rest_api" and (uc_request or link_request):
+    rest_request = "/pts/v2/payments" in lowered or "payment_sale" in lowered
+    token_request = "payment_token" in lowered
+    if dest == "rest_api" and (uc_request or link_request or flex_request or token_request):
         return "payment_sale"
-    if dest == "pay_by_link" and (uc_request or "/pts/v2/payments" in lowered or "payment_sale" in lowered):
+    if dest == "pay_by_link" and (uc_request or rest_request or flex_request or token_request):
         return "pay_by_link_pointer"
-    if dest == "unified_checkout" and is_hosted_uc_product(product) and link_request and "/uc/" not in lowered:
+    if dest == "unified_checkout" and (link_request or flex_request or rest_request):
         return "uc_session"
+    if dest == "flex" and (uc_request or link_request or rest_request or token_request):
+        return "microform_session"
     if dest == "webhooks" and uc_request:
         return "webhook_subscribe"
     return ""

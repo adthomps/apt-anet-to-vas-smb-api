@@ -36,19 +36,42 @@ class CoverageToolHandler:
     def get_catalog_endpoint(self, endpoint: str, answers: str = "", files: str = "") -> str:
         return render_catalog_endpoint(endpoint=endpoint, answers=answers, files=files)
 
-    def get_field_map(self, anet_concept: str) -> str:
+    def get_field_map(self, anet_concept: str, files: str = "", answers: str = "") -> str:
         refusal = start_refusal()
         if refusal:
             return refusal
         product = product_from_concept(anet_concept)
-        if product:
+        flex_lock = False
+        facts: dict[str, Any] = {}
+        if files.strip():
+            from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_answers, _parse_files
+            from anet_vas_smb_mcp.utils.destination import destination_id
+            from anet_vas_smb_mcp.utils.questionnaire import walk_product
+
+            parsed = _parse_files(files)
+            if isinstance(parsed, str):
+                return parsed
+            usable = [item for item in parsed if not item.get("refused")]
+            if usable:
+                facts = _collect_facts(usable)
+                code_product, _evidence, _missing = _detect_product(facts, "")
+                facts["code_product"] = code_product
+                answer_map = _parse_answers(answers) if str(answers or "").strip() else {}
+                if isinstance(answer_map, str):
+                    return answer_map
+                walk = walk_product(code_product, answer_map)
+                flex_lock = destination_id(walk if walk != "unidentified" else code_product, facts, answers=answer_map) == "flex"
+        if product and not flex_lock:
             conflict = conflict_stop_for_product(product)
             if conflict:
                 return conflict
         catalog = load_guidance_catalog()
         needle = anet_concept.strip().lower()
         maps: list[dict[str, Any]] = catalog.get("field_maps") or []
-        hits = [row for row in maps if _map_hit(row, needle)]
+        if needle in {"payment", "payments"}:
+            hits = [row for row in maps if str(row.get("id") or "") == "aim_anet_api"]
+        else:
+            hits = [row for row in maps if _map_hit(row, needle)]
         if not hits:
             known = [str(row.get("id")) for row in maps]
             return (
@@ -63,9 +86,13 @@ class CoverageToolHandler:
         lines = ["# ANET → VAS field maps", ""]
         for row in hits:
             lines.append(f"## `{row.get('id')}` — {row.get('locked')}")
-            if row.get("destination_id"):
-                lines.append(f"- Destination id: `{row.get('destination_id')}`")
+            dest_id = "flex" if flex_lock else row.get("destination_id")
+            if dest_id:
+                lines.append(f"- Destination id: `{dest_id}`")
                 lines.append("- Destination is locked. Do not ask the merchant to pick.")
+            if flex_lock:
+                lines.append("- Flex session path: `POST /microform/v2/sessions`.")
+                lines.append("- Unified Checkout cannot do the job shown in the code.")
             if row.get("pointer_only"):
                 lines.append("")
                 lines.append(
@@ -89,11 +116,30 @@ class CoverageToolHandler:
         )
         return "\n".join(lines).strip()
 
-    def get_integration_flow(self, flow: str, environment: str = "sandbox") -> str:
+    def get_integration_flow(self, flow: str, environment: str = "sandbox", files: str = "", answers: str = "") -> str:
         catalog = load_guidance_catalog()
         env = _normalize_env(environment)
         if env is None:
             return errors.unknown_topic(environment, ["sandbox", "production", "live"])
+        if files.strip():
+            from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_answers, _parse_files
+            from anet_vas_smb_mcp.utils.destination import destination_id
+            from anet_vas_smb_mcp.utils.questionnaire import walk_product
+
+            parsed = _parse_files(files)
+            if isinstance(parsed, str):
+                return parsed
+            usable = [item for item in parsed if not item.get("refused")]
+            if usable:
+                facts = _collect_facts(usable)
+                code_product, _evidence, _missing = _detect_product(facts, "")
+                facts["code_product"] = code_product
+                answer_map = _parse_answers(answers) if str(answers or "").strip() else {}
+                if isinstance(answer_map, str):
+                    return answer_map
+                walk = walk_product(code_product, answer_map)
+                if destination_id(walk if walk != "unidentified" else code_product, facts, answers=answer_map) == "flex":
+                    flow = "flex_token_payment"
         needle = " ".join(flow.strip().lower().split())
         spaced = needle.replace("_", " ").replace("-", " ")
         refund_branch = spaced in REFUND_FLOW_KEYS

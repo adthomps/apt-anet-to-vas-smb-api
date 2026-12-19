@@ -448,11 +448,8 @@ def _stored_data(result: dict[str, Any]) -> list[str]:
 def _plain_extras(result: dict[str, Any], uses: dict[str, str]) -> list[tuple[str, str]]:
     from anet_vas_smb_mcp.tools.move_tools import suggest_enhancement_rows  # local import: cycle
 
-    rows = suggest_enhancement_rows(result["product"], result["companions"], facts=result["facts"], uses=uses)
-    out: list[tuple[str, str]] = []
-    for row in rows:
-        out.append((str(row.get("plain_title") or row["title"]), str(row.get("plain_gain") or row["gain"])))
-    return out
+    # Discovery is the first scan. Extras wait until the core move is mapped.
+    return []
 
 
 def _entitlement_rows(result: dict[str, Any], workstreams: list[dict[str, Any]]) -> list[tuple[str, str, str]]:

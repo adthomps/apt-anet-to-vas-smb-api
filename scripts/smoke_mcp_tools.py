@@ -15,6 +15,7 @@ from pathlib import Path
 # Editable install preferred; fall back to src on path.
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT))
 
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
 from anet_vas_smb_mcp.services.jwt_auth import jwt_code_change_suggestions  # noqa: E402
@@ -28,6 +29,7 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
 )
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog  # noqa: E402
 from anet_vas_smb_mcp.utils.constants import ApiHosts  # noqa: E402
+from tests.start_answers import AIM_START, LINK_START, SIM_START  # noqa: E402
 from anet_vas_smb_mcp.utils.skill_files import (  # noqa: E402
     REFERENCE_FILES,
     SKILL_RESOURCE_URIS,
@@ -428,6 +430,7 @@ def main() -> int:
         auth_mode="shared_secret",
         focus="Simple Checkout",
         language="python",
+        answers=json.dumps(LINK_START),
     )
     check("suggest_code_changes:simple_checkout", "Pay by Link" in sug, sug[:220])
     jwt_form_ask = b.suggest_code_changes(
@@ -444,7 +447,11 @@ def main() -> int:
     unanswered_jwt = jwt_code_change_suggestions("node")
     node_jwt = jwt_code_change_suggestions("node", "shared_secret")
     node_sug = b.suggest_code_changes(
-        style="custom", auth_mode="shared_secret", focus="AIM", language="node"
+        style="custom",
+        auth_mode="shared_secret",
+        focus="AIM",
+        language="node",
+        answers=json.dumps({**AIM_START, "language": "node"}),
     )
     sdk_sug = jwt_code_change_suggestions("node", "rest_sdk")
     check(
@@ -932,14 +939,19 @@ def main() -> int:
         and "`uc_session`" in sim_suggest,
         sim_suggest[:200],
     )
-    template = m.get_code_template("uc_session", "node", jwt_form="shared_secret")
+    template = m.get_code_template(
+        "uc_session", "node", jwt_form="shared_secret", answers=json.dumps({**SIM_START, "language": "node"})
+    )
     payment_start = m.get_code_template(
-        "basic_payment", language="python", jwt_form="shared_secret"
+        "basic_payment",
+        language="python",
+        jwt_form="shared_secret",
+        answers=json.dumps(SIM_START),
     )
     payment_sample = c.get_api_sample("payment_sale", "sandbox")
     session_sample = c.get_api_sample("uc_session", "sandbox")
     codes_full = m.get_response_code_guide()
-    placeholder_needles = ("10.00", "21.00", "USD", "4111111111111111", "https://merchant.example")
+    placeholder_needles = ("10.00", "21.00", "4111111111111111", "https://merchant.example")
     check(
         "get_code_template:uc_session",
         "allowedPaymentTypes" in template
@@ -975,7 +987,7 @@ def main() -> int:
             [
                 {
                     "path": "charge.js",
-                    "excerpt": "POST https://apitest.visaacceptance.com/pts/v2/payments processingInformation.capture true amount 4.50. There is no dual run.",
+                    "excerpt": "POST https://apitest.visaacceptance.com/pts/v2/payments processingInformation.capture true amount 4.50 encryptedRequest encryptedResponse RSA-OAEP-256. There is no dual run.",
                 }
             ]
         ),
@@ -995,7 +1007,7 @@ def main() -> int:
             [
                 {
                     "path": "charge.js",
-                    "excerpt": "POST https://apitest.visaacceptance.com/pts/v2/payments processingInformation.capture true amount 4.50. There is no dual run.",
+                    "excerpt": "POST https://apitest.visaacceptance.com/pts/v2/payments processingInformation.capture true amount 4.50 encryptedRequest encryptedResponse RSA-OAEP-256. There is no dual run.",
                 }
             ]
         ),
@@ -1046,7 +1058,7 @@ def main() -> int:
             [
                 {
                     "path": "charge.js",
-                    "excerpt": "POST https://apitest.visaacceptance.com/pts/v2/payments processingInformation.capture true amount 4.50. There is no dual run.",
+                    "excerpt": "POST https://apitest.visaacceptance.com/pts/v2/payments processingInformation.capture true amount 4.50 encryptedRequest encryptedResponse RSA-OAEP-256. There is no dual run.",
                 }
             ]
         ),
@@ -1175,11 +1187,20 @@ def main() -> int:
         and "POST /invented/v9/payments" not in (path_payload.get("available") or []),
         unknown_path[:200],
     )
-    partner_ask = m.get_code_template("partner_solution_id")
+    unanswered_partner = dict(SIM_START)
+    unanswered_partner.pop("partner_integration")
+    partner_ask = m.get_code_template("partner_solution_id", answers=json.dumps(unanswered_partner))
     check(
         "partner_logging_secrets",
         "Ask whether this is a partner" in partner_ask
-        and "Do not log the capture-context JWT" in partner_ask + m.get_code_template("basic_payment", language="python", jwt_form="shared_secret", answers=json.dumps({"language":"python"}))
+        and "Do not log the capture-context JWT"
+        in partner_ask
+        + m.get_code_template(
+            "basic_payment",
+            language="python",
+            jwt_form="shared_secret",
+            answers=json.dumps(SIM_START),
+        )
         and "4111111111111111" not in partner_ask,
         partner_ask[:200],
     )

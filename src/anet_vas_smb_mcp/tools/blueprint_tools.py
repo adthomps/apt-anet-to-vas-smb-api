@@ -453,17 +453,25 @@ class BlueprintToolHandler:
         gate = _coding_start_gate(files, answers, jwt_form=form_key, language=lang)
         if gate:
             return gate
-        if files.strip() and style_key == "custom" and style.strip().lower() in {"", "custom"}:
+        if style_key == "custom" and style.strip().lower() in {"", "custom"}:
             from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_files
-            from anet_vas_smb_mcp.utils.destination import is_hosted_uc_product
+            from anet_vas_smb_mcp.utils.destination import destination_id, is_hosted_uc_product
+            from anet_vas_smb_mcp.utils.questionnaire import effective_product, lock_for_claim
 
-            parsed_files = _parse_files(files)
-            if not isinstance(parsed_files, str):
-                usable_files = [item for item in parsed_files if not item.get("refused")]
-                if usable_files:
-                    detected, _evidence, _missing = _detect_product(_collect_facts(usable_files), "")
-                    if is_hosted_uc_product(detected):
-                        style_key = "hosted"
+            detected = "unidentified"
+            facts: dict[str, Any] = {}
+            if files.strip():
+                parsed_files = _parse_files(files)
+                if not isinstance(parsed_files, str):
+                    usable_files = [item for item in parsed_files if not item.get("refused")]
+                    if usable_files:
+                        facts = _collect_facts(usable_files)
+                        detected, _evidence, _missing = _detect_product(facts, "")
+                        facts["code_product"] = detected
+            detected, _source = effective_product(detected, answer_map)
+            dest = destination_id(detected, facts, answers=answer_map) or lock_for_claim(answer_map)
+            if dest == "unified_checkout" or is_hosted_uc_product(detected):
+                style_key = "hosted"
 
         lines = [
             "# Concrete code-change suggestions",

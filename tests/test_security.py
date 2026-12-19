@@ -46,6 +46,16 @@ READY_ANSWERS = {
     "product": "AIM",
     "partner_integration": "no",
     "secret_store": "vault",
+    "capture": "sale",
+    "bill_to": "no",
+    "follow_on": "none",
+    "amount": "4.50",
+    "currency": "USD",
+    "q_intent": "take a payment",
+    "q_card_entry": "on your server",
+    "q_product_names": "AIM",
+    "q_plugin_or_custom": "custom code",
+    "q_saved_cards": "no",
 }
 
 

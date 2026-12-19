@@ -181,7 +181,10 @@ class GoalWorkbackTests(unittest.TestCase):
         claimed = self.inventory.inventory_anet_integration(
             ACCEPT_CUSTOMER, answers=json.dumps({"q_card_entry": "on an Authorize.Net page"})
         )
-        self.assertIn("User claim: `SIM`", claimed)
+        self.assertNotIn("User claim: `SIM`", claimed)
+        self.assertNotIn("Detected product: `SIM`", claimed)
+        self.assertIn("Claimed card-entry shape: `hosted`", claimed)
+        self.assertIn("`q_intent`", claimed)
         self.assertIn("unified_checkout", claimed)
         self.assertNotIn("pick a destination", claimed.lower().split("## open questions")[0])
 
@@ -339,6 +342,9 @@ class GoalWorkbackTests(unittest.TestCase):
                     "capture": "sale",
                     "bill_to": "no",
                     "follow_on": "none",
+                    "currency": "USD",
+                    "amount": "4.50",
+                    "bill_to": "no",
                 }
             ),
             files=AIM_FILES,

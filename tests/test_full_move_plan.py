@@ -28,6 +28,7 @@ from anet_vas_smb_mcp.tools.migration_tools import MigrationToolHandler  # noqa:
 from anet_vas_smb_mcp.tools.move_tools import detect_platforms  # noqa: E402
 from anet_vas_smb_mcp.tools.supervised_tools import SupervisedToolHandler  # noqa: E402
 from anet_vas_smb_mcp.utils.scan import detect_languages, strip_comments  # noqa: E402
+from tests.start_answers import SIM_START  # noqa: E402
 from anet_vas_smb_mcp.utils.structured import STRUCTURED_ENV, extract_blocks  # noqa: E402
 
 CORPUS = ROOT / "tests" / "eval" / "corpus"
@@ -342,12 +343,12 @@ class ConsistencyTests(StructuredTestCase):
         self.assertIn("### Needed before go-live", plan)
 
     def test_template_uses_answers(self) -> None:
-        answers = json.dumps({"currency": "USD", "capture": "capture", "country": "US", "locale": "en-US"})
+        answers = json.dumps({**SIM_START, "currency": "USD", "capture": "capture", "country": "US", "locale": "en-US"})
         body = MigrationToolHandler().get_code_template(
             "basic_payment", language="python", jwt_form="shared_secret", answers=answers
         )
-        self.assertIn('"currency": "USD"', body)
-        self.assertIn('"capture": True', body)
+        self.assertIn("currency `USD`", body)
+        self.assertIn("uc_session", body)
         session = MigrationToolHandler().get_code_template(
             "uc_session", language="node", jwt_form="shared_secret", answers=answers
         )

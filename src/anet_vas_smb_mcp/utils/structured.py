@@ -106,7 +106,10 @@ def summary_fields(
 
     platforms = detect_platforms(platform_blob(facts), list(facts.get("paths") or []))
     legacy_notice = any("Authorize.Net payments after cutover" in line for line in notice_lines(product, companions))
-    dest = destination_id(product, facts) if product and product != "unidentified" else ""
+    from anet_vas_smb_mcp.utils.questionnaire import walk_product
+
+    dest_product = walk_product(str(facts.get("code_product") or product or ""), answers)
+    dest = destination_id(dest_product, facts, answers=answers) if dest_product and dest_product != "unidentified" else destination_id("", facts, answers=answers)
     # Reporting-only code is not a payment integration: the eval's `product` stays null and
     # `detected_integration` names what was found.
     payment_product = None if product in {"Reporting", "unidentified", "Accept Customer", ""} else product

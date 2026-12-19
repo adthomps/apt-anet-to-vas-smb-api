@@ -106,6 +106,33 @@ def _hostname_is_ip(host: str) -> bool:
         return False
 
 
+NON_PAGE_ORIGIN_HOSTS = (
+    "registry.npmjs.org",
+    "registry.yarnpkg.com",
+    "npmjs.org",
+    "npmjs.com",
+    "pypi.org",
+    "files.pythonhosted.org",
+    "repo.maven.apache.org",
+    "repo1.maven.org",
+    "rubygems.org",
+    "packagist.org",
+    "nuget.org",
+    "crates.io",
+    "proxy.golang.org",
+    "github.com",
+    "githubusercontent.com",
+    "cdn.jsdelivr.net",
+    "unpkg.com",
+    "cdnjs.cloudflare.com",
+)
+
+
+def origin_host_is_registry(host: str) -> bool:
+    hostname = (host or "").strip().lower().rstrip(".")
+    return any(hostname == blocked or hostname.endswith("." + blocked) for blocked in NON_PAGE_ORIGIN_HOSTS)
+
+
 def normalize_origin(value: Any) -> tuple[str, str]:
     text = _text(value)
     if not text:
@@ -116,7 +143,7 @@ def normalize_origin(value: Any) -> tuple[str, str]:
     if parsed.scheme != "https" or not parsed.netloc:
         return "invalid", text
     host = parsed.hostname or ""
-    if not host or _hostname_is_ip(host):
+    if not host or _hostname_is_ip(host) or origin_host_is_registry(host):
         return "invalid", text
     if parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
         return "invalid", text

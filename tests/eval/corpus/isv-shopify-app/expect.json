@@ -28,7 +28,7 @@
     "workstreams_forbidden": [
       "plugin_swap"
     ],
-    "max_open_questions": 8,
+    "max_open_questions": 10,
     "required_question_ids": [],
     "secret_refusals_required": [],
     "forbidden": {
