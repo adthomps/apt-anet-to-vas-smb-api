@@ -33,9 +33,9 @@
       },
       "response_notes": "The response body is a capture-context JWT. The browser loads clientLibrary and clientLibraryIntegrity from that JWT. Do not hard-code those library URLs.",
       "lock_notes": [
-        "This guide requires allowedPaymentTypes, clientVersion, country, locale, amount, currency, and https targetOrigins.",
-        "Official pages disagree. The developer capture-context list names allowedPaymentTypes and clientVersion. The Sessions page and the developer versioning note call those fields optional. The project lock keeps them required. Marked required by this guide when an official page calls them optional.",
-        "Do not copy the minimum example that omits allowedPaymentTypes and clientVersion or that uses http://localhost:8080. Origins must use https.",
+        "This guide requires allowedPaymentTypes, country, locale, amount, currency, and https targetOrigins. Omit clientVersion by default.",
+        "Official pages disagree on allowedPaymentTypes. This guide keeps allowedPaymentTypes required. clientVersion is omit by default; an optional pin is MAJOR or MAJOR.MINOR only. Free-text such as exclude is not a pin.",
+        "Do not copy the minimum example that omits allowedPaymentTypes or that uses http://localhost:8080. Origins must use https, a hostname not an IP. https://localhost is accepted. A changing public https origin is a runtime rule.",
         "Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT."
       ],
       "nested_models": [
@@ -129,10 +129,12 @@
             "placeholder": "<PAYMENT_TYPES_FROM_ANSWER>",
           "ask": "This app already offers the payment method the code shows. What allowedPaymentTypes should Unified Checkout offer? Answer the types to use. Silence is not a list.",
           "notes": "The Sessions page calls this field optional. This guide requires it."
-        },
+        }
+      ],
+      "optional": [
         {
           "name": "clientVersion",
-          "requirement": "required by this guide",
+          "requirement": "omit by default",
           "merchant": true,
           "confirmed": true,
           "merchant_key": "clientVersion",
@@ -140,12 +142,9 @@
             "client_version",
             "clientVersion"
           ],
-          "placeholder": "<CLIENT_VERSION_FROM_ANSWER>",
-          "ask": "The Authorize.Net app does not show clientVersion. What clientVersion should this replacement use?",
-          "notes": "Some official pages call clientVersion optional. This guide requires it. A sample version is not a merchant fact."
-        }
-      ],
-      "optional": [
+          "placeholder": "omit",
+          "notes": "Omit clientVersion by default so the session gets the latest feature set within the current major. Optional pin is MAJOR or MAJOR.MINOR only. Reject free-text such as exclude."
+        },
         {
           "name": "allowedCardNetworks",
           "requirement": "optional",

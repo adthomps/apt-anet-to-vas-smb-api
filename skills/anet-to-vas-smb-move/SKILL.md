@@ -51,6 +51,7 @@ Before `get_code_template`, `suggest_code_changes`, `propose_file_writes`, or a 
 1. Language must be answered or shown by inventory. Do not assume Python.
 2. JWT form must be `p12`, `shared_secret`, or `rest_sdk`. `jwt` is not a form.
 3. Required merchant values the inventory did not show stay open. Placeholders are not answers.
+4. A required answer is ready only when it is a normalized value. `English` is not a locale tag. `exclude` is not a clientVersion pin. Omit clientVersion by default.
 
 Use only what the code shows and what the user answered. A sample, a usual option, and silence are not answers. An unanswered choice stays open.
 

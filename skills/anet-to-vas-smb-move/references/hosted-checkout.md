@@ -17,7 +17,7 @@ The locked destination is Unified Checkout for SIM, DPM, Accept Hosted, Accept.j
 
 ## Ask and wait
 
-Ask only for values the inventory did not show. Question copy matches the detected product: a DPM page with card inputs is not a SIM form with no card inputs. Carry amount, currency, country, AVS/billing, email, CVV, and secret-store names when present. Do not re-ask those carried facts or the locked destination. AVS and CVV stay on the Unified Checkout path. Language and JWT form must be answered before `get_code_template` or `suggest_code_changes`. A sample, a usual option, and silence are not answers. Do not assume Python or a JWT form.
+Ask only for values the inventory did not show. Question copy matches the detected product: a DPM page with card inputs is not a SIM form with no card inputs. Carry amount, currency, country, AVS/billing, email, CVV, and secret-store names when present. Do not re-ask those carried facts or the locked destination. AVS and CVV stay on the Unified Checkout path. Omit `clientVersion` by default. An optional pin is MAJOR or MAJOR.MINOR only. A locale answer must be a tag such as `en_US`. An origin must be https with a hostname, `https://localhost`, or a changing public https origin runtime rule. Language and JWT form must be answered before `get_code_template` or `suggest_code_changes`. A sample, a usual option, and silence are not answers. Do not assume Python or a JWT form.
 
 When JWT form is REST Client SDK, call `get_auth_guidance` with mode=`rest_sdk` for official Visa Acceptance / CyberSource REST Client SDK pointers. Do not download SDKs from this MCP.
 
