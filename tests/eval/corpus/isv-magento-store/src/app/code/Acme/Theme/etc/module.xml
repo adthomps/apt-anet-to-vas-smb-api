@@ -1,0 +1,2 @@
+<?xml version="1.0"?>
+<config><module name="Acme_Theme"><sequence><module name="Magento_Checkout"/></sequence></module></config>

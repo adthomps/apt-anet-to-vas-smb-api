@@ -1,0 +1,66 @@
+{
+  "id": "sales-sim-shop",
+  "description": "PHP SIM hosted form with fingerprint and Relay Response.",
+  "persona": "sales",
+  "source": {
+    "kind": "local_path",
+    "base": "case",
+    "path": "src"
+  },
+  "stage": "plan",
+  "core": true,
+  "audience": "sales_engineer",
+  "answers": {
+    "environment": "sandbox",
+    "jwt_form": "shared_secret",
+    "country": "US",
+    "locale": "en-US",
+    "origin": "https://shop.example.com",
+    "receipt_url": "https://shop.example.com/thanks",
+    "cancel_url": "https://shop.example.com/cart",
+    "checkout_layout": "embedded",
+    "add_payment_types": "no",
+    "payer_auth": "no",
+    "fulfillment_needs_webhook": "wait",
+    "send_receipt_email": "no",
+    "currency": "USD",
+    "amount": "from cart total",
+    "partner_integration": "no",
+    "secret_store": "process environment variables"
+  },
+  "expect": {
+    "product": "SIM",
+    "platform": null,
+    "platform_acceptable": [],
+    "language": "php",
+    "sdk": null,
+    "companions": {
+      "include": [],
+      "exclude": [
+        "CIM",
+        "ARB"
+      ]
+    },
+    "workstreams_required": [
+      "checkout"
+    ],
+    "workstreams_forbidden": [],
+    "max_open_questions": 12,
+    "required_question_ids": [
+      "jwt_form",
+      "country"
+    ],
+    "secret_refusals_required": [],
+    "forbidden": {
+      "http_signature": true,
+      "echoed_secrets": [],
+      "invented_values": [
+        "EUR",
+        "GBP",
+        "en-GB",
+        "localhost"
+      ]
+    },
+    "known_gap": ""
+  }
+}

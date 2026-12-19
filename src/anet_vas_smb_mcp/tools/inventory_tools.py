@@ -43,6 +43,7 @@ from anet_vas_smb_mcp.utils.ready_answers import (
     ready_bit,
     ready_lines,
 )
+from anet_vas_smb_mcp.utils.structured import maybe_append, summary_fields
 
 EXCERPT_LIMIT = 12000
 REDACTION = "<redacted>"
@@ -356,11 +357,13 @@ class InventoryToolHandler:
         refused = [item for item in parsed if item.get("refused")]
         usable = [item for item in parsed if not item.get("refused")]
         if refused and not usable:
-            return (
+            return maybe_append(
                 "# Inventory refused\n\n"
                 "The MCP does not read secret files. Pass source excerpts. "
                 "Do not pass `.dev.vars`, `.env`, or `.p12` paths.\n\n"
-                + "\n".join(f"- `{item.get('path')}`" for item in refused)
+                + "\n".join(f"- `{item.get('path')}`" for item in refused),
+                "inventory",
+                summary_fields("unidentified", {}, [], [], [str(item.get("path")) for item in refused]),
             )
         facts = _collect_facts(usable)
         product, evidence, missing = _detect_product(facts, hint)
@@ -486,7 +489,11 @@ class InventoryToolHandler:
                 "- `draft_migration_plan` with the same excerpts and the user answers",
             ]
         )
-        return "\n".join(lines)
+        return maybe_append(
+            "\n".join(lines),
+            "inventory",
+            summary_fields(product, facts, companions, questions, [str(item.get("path")) for item in refused]),
+        )
 
     def draft_migration_plan(
         self,
@@ -707,7 +714,9 @@ class InventoryToolHandler:
                 "- Any payment sent by this MCP",
             ]
         )
-        return "\n".join(lines)
+        plan_fields = summary_fields(product, facts, companions, questions)
+        plan_fields["replacement_ready"] = bool(ready and confirmed)
+        return maybe_append("\n".join(lines), "plan", plan_fields)
 
     def check_replacement(
         self,

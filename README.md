@@ -90,6 +90,8 @@ Official docs:
 Step-by-step Windows guide: **[`docs/run-and-test.md`](docs/run-and-test.md)**  
 (prerequisites, editable venv, Cursor MCP reload, Cursor smoke, unittest/smoke, AIM Sandbox placeholders, expected pass/fail, what is not published yet).
 
+Offline end-to-end eval: `python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json` (corpus, scoring, and how to add a case: [`tests/eval/README.md`](tests/eval/README.md)). Set `ANET_VAS_STRUCTURED=1` to make gather, inventory, report, and plan replies end with a small machine-readable `json` block.
+
 ## Install
 
 Install the command once and point any MCP client at it. Full steps, client configs (Cursor, Claude Desktop, Claude Code), and the release process: **[`docs/install.md`](docs/install.md)**.

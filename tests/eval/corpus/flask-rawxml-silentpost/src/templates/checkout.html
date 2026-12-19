@@ -1,0 +1,20 @@
+<script type="text/javascript" src="https://jstest.authorize.net/v1/Accept.js" charset="utf-8"></script>
+<form id="paymentForm" method="POST" action="/checkout">
+  <input type="text" id="cardNumber" /><input type="text" id="expMonth" /><input type="text" id="expYear" /><input type="text" id="cardCode" />
+  <input type="hidden" name="dataValue" id="dataValue" /><input type="hidden" name="dataDescriptor" id="dataDescriptor" />
+  <input type="hidden" name="amount" value="{{ amount }}" /><input type="hidden" name="invoice" value="{{ invoice }}" />
+  <button type="button" onclick="sendPaymentDataToAnet()">Pay</button>
+</form>
+<script>
+function sendPaymentDataToAnet() {
+  var authData = { clientKey: "{{ client_key }}", apiLoginID: "{{ login_id }}" };
+  var cardData = { cardNumber: document.getElementById("cardNumber").value, month: document.getElementById("expMonth").value,
+                   year: document.getElementById("expYear").value, cardCode: document.getElementById("cardCode").value };
+  Accept.dispatchData({ authData: authData, cardData: cardData }, function (response) {
+    if (response.messages.resultCode === "Error") { return; }
+    document.getElementById("dataDescriptor").value = response.opaqueData.dataDescriptor;
+    document.getElementById("dataValue").value = response.opaqueData.dataValue;
+    document.getElementById("paymentForm").submit();
+  });
+}
+</script>

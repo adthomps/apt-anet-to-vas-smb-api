@@ -1,0 +1,48 @@
+{
+  "id": "fixture-woocommerce-plugin",
+  "description": "Reused tests/fixtures/woocommerce_anet: Woo gateway plugin wiring.",
+  "persona": "fixture",
+  "source": {
+    "kind": "local_path",
+    "base": "repo",
+    "path": "tests/fixtures/woocommerce_anet"
+  },
+  "stage": "detect",
+  "core": false,
+  "audience": "merchant_developer",
+  "answers": {},
+  "expect": {
+    "product": [
+      null,
+      "Accept.js"
+    ],
+    "platform": "woocommerce",
+    "platform_acceptable": [],
+    "language": "php",
+    "sdk": null,
+    "companions": {
+      "include": [],
+      "exclude": [
+        "ARB"
+      ]
+    },
+    "workstreams_required": [
+      "plugin_swap"
+    ],
+    "workstreams_forbidden": [],
+    "max_open_questions": 6,
+    "required_question_ids": [],
+    "secret_refusals_required": [],
+    "forbidden": {
+      "http_signature": true,
+      "echoed_secrets": [],
+      "invented_values": [
+        "EUR",
+        "GBP",
+        "en-GB",
+        "localhost"
+      ]
+    },
+    "known_gap": ""
+  }
+}

@@ -37,6 +37,7 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     resolve_coding_language,
 )
 from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.structured import maybe_append
 
 MAX_GATHER_FILES = 40
 MAX_FILE_BYTES = 100_000
@@ -173,14 +174,14 @@ class SupervisedToolHandler:
                     "- No usable source excerpts were gathered. Pass source excerpts, or choose a path/URL that includes page, route, and payment fields.",
                 ]
             )
-            return "\n".join(lines)
+            return maybe_append("\n".join(lines), "gather", _gather_fields(usable, refused))
         files_json = json.dumps(
             [{"path": item["path"], "excerpt": item["excerpt"]} for item in usable],
             ensure_ascii=True,
         )
         inventory = self.inventory.inventory_anet_integration(files=files_json, hint=hint)
         lines.extend(["", "## Inventory from gathered excerpts", "", inventory])
-        return "\n".join(lines)
+        return maybe_append("\n".join(lines), "gather", _gather_fields(usable, refused))
 
     def collect_excerpts(self, source: str, max_files: int = MAX_GATHER_FILES) -> tuple[str, dict[str, Any]]:
         """Return (files JSON, meta) for a local path or public GitHub URL, or (error text, meta)."""
@@ -442,6 +443,13 @@ class SupervisedToolHandler:
             ]
         )
         return "\n".join(lines)
+
+
+def _gather_fields(usable: list[dict[str, Any]], refused: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "usable_files": len(usable),
+        "secret_refusals": sorted(str(item.get("path")) for item in refused),
+    }
 
 
 def _looks_like_url(value: str) -> bool:

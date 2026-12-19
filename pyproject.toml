@@ -41,3 +41,11 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 anet_vas_smb_mcp = ["config/*.json", "static/templates/**/*", "bundled_skills/**/*.md"]
+
+[tool.coverage.run]
+source = ["anet_vas_smb_mcp"]
+branch = false
+
+[tool.coverage.report]
+show_missing = false
+skip_empty = true

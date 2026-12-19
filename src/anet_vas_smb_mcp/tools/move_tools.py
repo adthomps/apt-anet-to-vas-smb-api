@@ -18,6 +18,7 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     _parse_files,
 )
 from anet_vas_smb_mcp.utils.catalog import load_move_catalog
+from anet_vas_smb_mcp.utils.structured import maybe_append, structured_enabled, summary_fields
 
 AUDIENCE_ALIASES = {
     "": "merchant_developer",
@@ -338,6 +339,21 @@ class MoveToolHandler:
         return "\n".join(lines)
 
     def write_discovery_report(
+        self, files: str, audience: str = "merchant_developer", hint: str = "", target: str = ""
+    ) -> str:
+        text = self._write_discovery_report(files=files, audience=audience, hint=hint, target=target)
+        if not structured_enabled() or not text.startswith("# ANET_DISCOVERY.md"):
+            return text
+        result = self.analyze(files, hint)
+        if isinstance(result, str):
+            return text
+        fields = summary_fields(
+            result["product"], result["facts"], result["companions"], result["questions"], result["refused"]
+        )
+        fields["audience"] = normalize_audience(audience)
+        return maybe_append(text, "report", fields)
+
+    def _write_discovery_report(
         self, files: str, audience: str = "merchant_developer", hint: str = "", target: str = ""
     ) -> str:
         key = normalize_audience(audience)
