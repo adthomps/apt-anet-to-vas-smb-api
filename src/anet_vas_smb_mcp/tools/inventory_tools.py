@@ -59,10 +59,12 @@ from anet_vas_smb_mcp.utils.workstreams import (
     DATA_TRANSFER,
     detect_workstreams,
     files_lines,
+    plugin_reads_gateway_name,
     question_stage,
     workstream_ids,
     workstream_sections,
 )
+from anet_vas_smb_mcp.utils.multitenant import multi_tenant_plan_lines
 
 EXCERPT_LIMIT = 12000
 REDACTION = "<redacted>"
@@ -188,6 +190,10 @@ PARTNER_SIGNALS = (
     r"tech partner",
     r"\bISV\b",
     r"independent software vendor",
+    # Authorize.Net solution id (SDK, XML): a partner signal, but not the VAS solutionId value.
+    r"solution\.id\b",
+    r"\bsetSolution\b",
+    r"<solution>\s*<id>",
 )
 
 SECRET_STORE_SIGNALS = (
@@ -553,6 +559,22 @@ class InventoryToolHandler:
                 "- Ask whether this is a partner integration before requiring "
                 "`clientReferenceInformation.partner.solutionId`. OAuth stays out."
             )
+        lines.extend(["", "## Multi-tenant", ""])
+        if facts.get("multi_tenant"):
+            from anet_vas_smb_mcp.utils.scan import format_locations
+
+            lines.append("- multi_tenant: yes. Authorize.Net credentials are held per tenant (merchant, account, or shop).")
+            lines.append(f"- Signals: {format_locations(list(facts.get('multi_tenant_locations') or []))}")
+            lines.append(
+                "- Each tenant moves on its own with its own VAS SMB JWT credentials (`partner_onboarding` workstream). "
+                "Amount, currency, and country are per transaction."
+            )
+        else:
+            lines.append("- multi_tenant: no per-tenant Authorize.Net credentials shown.")
+        if facts.get("anet_solution_id_locations"):
+            from anet_vas_smb_mcp.utils.multitenant import SOLUTION_ID_NOTE
+
+            lines.append(f"- {SOLUTION_ID_NOTE}")
         lines.extend(["", "## Logging", "", f"- {LOGGING_RULE}"])
         lines.extend(["", "## Detected companions", ""])
         lines.extend(_companion_lines(companions, product, hint))
@@ -755,10 +777,12 @@ class InventoryToolHandler:
             else:
                 lines.append(f"- Origin: `{origin}`")
         lines.extend(workstream_sections(workstreams, questions, facts))
+        lines.extend(multi_tenant_plan_lines(facts))
         lines.extend(["", "## Files", ""])
         if "plugin_swap" in ws_ids:
             # The replacement plugin carries checkout, saved cards, 3DS, and wallets; only custom code changes.
             code_change = any(ws in {"checkout", "server_charge", "webhooks", "reporting", "partner_onboarding"} for ws in ws_ids)
+            code_change = code_change or any(plugin_reads_gateway_name(row) for row in workstreams)
         else:
             code_change = any(ws not in {"virtual_terminal", "anet_refund_only"} for ws in ws_ids) or not ws_ids
         if "plugin_swap" in ws_ids and not code_change:
@@ -1413,6 +1437,12 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if not detect_platforms(code_text, paths):
             language = ""
             browser_language = ""
+    from anet_vas_smb_mcp.utils.multitenant import detect_multi_tenant
+
+    # Per-tenant credentials only count when the excerpts hold Authorize.Net code.
+    tenancy = detect_multi_tenant(items) if ANET_CODE_SIGNAL.search(facts_text) else {
+        "multi_tenant": False, "locations": [], "onboarding": [], "solution_id": []
+    }
     return {
         "blob": blob,
         "code_blob": code_text,
@@ -1467,6 +1497,10 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "values": values,
         "partner_shown": _detect_partner(code_text),
         "secret_stores": detect_secret_stores(facts_text, paths),
+        "multi_tenant": tenancy["multi_tenant"],
+        "multi_tenant_locations": tenancy["locations"],
+        "multi_tenant_onboarding": tenancy["onboarding"],
+        "anet_solution_id_locations": tenancy["solution_id"],
     }
 
 
@@ -1834,6 +1868,11 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
             drop.add("receipt_url")
         if facts.get("cancel_url"):
             drop.add("cancel_url")
+        if facts.get("multi_tenant"):
+            # Multi-tenant SaaS: amount, currency, and country come from each tenant's transaction.
+            from anet_vas_smb_mcp.utils.multitenant import PER_TRANSACTION_QUESTIONS
+
+            drop.update(PER_TRANSACTION_QUESTIONS)
         questions = [q for q in questions if q["id"] not in drop]
         answered = set(normalize_answer_set(answers)["ready_keys"])
         have = {q["id"] for q in questions}
@@ -2025,6 +2064,14 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
             "The code and the answers do not show a partner or technology-partner integration. "
             "Is this a partner integration? Do not add `clientReferenceInformation.partner.solutionId` "
             "because a usual partner option exists. OAuth stays out. Answer yes or no.",
+            True,
+        )
+    if facts.get("multi_tenant"):
+        add(
+            "vas_boarding_scope",
+            "The code holds Authorize.Net credentials per tenant. Is VAS SMB boarding or partner onboarding of your "
+            "merchants in scope for this move, or does each tenant bring its own VAS SMB credentials? This MCP does not "
+            "invent a boarding API; ask the partner team for the official partner onboarding documentation.",
             True,
         )
     if not facts.get("secret_stores"):
