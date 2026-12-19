@@ -1,0 +1,10 @@
+[
+  {
+    "path": "public/pay.html",
+    "excerpt": "Direct Post Method. Card inputs: x_card_num x_exp_date x_card_code. x_address x_zip x_email x_country: \"US\" Amount 12.50 USD AUTH_CAPTURE. country US. process.env.ANET_TRANSACTION_KEY"
+  },
+  {
+    "path": "src/index.js",
+    "excerpt": "posts card fields on the merchant page"
+  }
+]
