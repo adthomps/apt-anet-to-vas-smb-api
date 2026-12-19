@@ -6,6 +6,7 @@ import json
 import re
 from typing import Any
 
+from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.prompts import errors, guidance, security
 from anet_vas_smb_mcp.services.jwt_auth import (
     describe_jwt_plan,
@@ -157,7 +158,7 @@ class MigrationToolHandler:
                 locked.extend(str(a) for a in (row.get("anet") or []))
             closest = closest_names(needle, locked + known, limit=5)
             return (
-                f"No direct mapping for `{anet_concept}`.\n\n"
+                f"No direct mapping for `{mask_text(anet_concept)}`.\n\n"
                 "Closest catalog names:\n"
                 + "\n".join(f"- {k}" for k in closest)
                 + "\n\nTry `SIM`, `DPM`, `AIM`, `Simple Checkout`, `Invoicing`, `CIM`, `ARB`, `refund`. "
@@ -191,7 +192,7 @@ class MigrationToolHandler:
             [
                 "## Next MCP calls",
                 "",
-                f"- `get_field_map` with anet_concept=`{anet_concept}`",
+                f"- `get_field_map` with anet_concept=`{mask_text(anet_concept)}`",
                 "- `get_integration_flow` for the locked destination (UC, Flex, custom REST, CIM→TMS, ARB→RBS, webhooks, or pointers)",
                 "- `get_auth_guidance` for JWT",
                 "- `get_host_inventory`",
