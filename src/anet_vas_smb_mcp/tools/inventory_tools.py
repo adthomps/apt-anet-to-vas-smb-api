@@ -643,6 +643,11 @@ class InventoryToolHandler:
             lines.append("- No user answers yet.")
         lines.extend(ready_lines(answer_map, facts))
         lines.extend(["", "## Session and auth", ""])
+        if "plugin_swap" in ws_ids:
+            lines.append(
+                "- Plugin swap: the replacement plugin creates sessions and signs requests. The lines below apply only "
+                "to custom code beside the platform."
+            )
         if env_label and host:
             lines.append(f"- Environment: {env_label}")
             lines.append(f"- VAS host: `{host}`")
@@ -689,7 +694,11 @@ class InventoryToolHandler:
                 lines.append(f"- Origin: `{origin}`")
         lines.extend(workstream_sections(workstreams, questions, facts))
         lines.extend(["", "## Files", ""])
-        code_change = any(ws not in {"plugin_swap", "virtual_terminal", "anet_refund_only"} for ws in ws_ids) or not ws_ids
+        if "plugin_swap" in ws_ids:
+            # The replacement plugin carries checkout, saved cards, 3DS, and wallets; only custom code changes.
+            code_change = any(ws in {"checkout", "server_charge", "webhooks", "reporting", "partner_onboarding"} for ws in ws_ids)
+        else:
+            code_change = any(ws not in {"virtual_terminal", "anet_refund_only"} for ws in ws_ids) or not ws_ids
         if "plugin_swap" in ws_ids and not code_change:
             lines.append("- Plugin swap: no code files change. Configure the replacement plugin; keep the old plugin for refunds only.")
         elif confirmed and "unified checkout" in confirmed.lower():
@@ -1600,6 +1609,12 @@ def _without_disabled_modules(blob: str) -> str:
 def _code_detection_blob(facts: dict[str, Any]) -> str:
     raw = facts.get("code_blob") if "code_blob" in facts else facts.get("blob")
     return _detection_blob(_without_disabled_modules(str(raw or "")))
+
+
+def platform_blob(facts: dict[str, Any]) -> str:
+    """Code (docs left out) with disabled-module lines kept, so a disabled module reads as disabled."""
+    raw = facts.get("code_blob") if "code_blob" in facts else facts.get("blob")
+    return str(raw or "")
 
 
 def has_anet_code_signal(facts: dict[str, Any]) -> bool:

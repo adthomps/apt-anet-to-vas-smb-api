@@ -281,6 +281,15 @@ def detect_workstreams(
         )
     if facts.get("partner_shown") or where("partner_onboarding"):
         add("partner_onboarding", where("partner_onboarding"))
+    if plugin:
+        for ws_id in ("payer_auth", "wallets", "cim_to_tms"):
+            if ws_id in found:
+                add(
+                    ws_id,
+                    [],
+                    "Plugin swap: the replacement plugin's settings carry this; no custom code."
+                    + (f" Existing stored profiles still need the {DATA_TRANSFER}." if ws_id == "cim_to_tms" else ""),
+                )
     takes_payments = product in PAYMENT_PRODUCTS or bool(companion_ids & {"CIM", "ARB"}) or plugin
     if takes_payments:
         add("anet_refund_only", where("anet_refund_only"))
@@ -317,6 +326,24 @@ def _flow_title(flow_id: str) -> str:
         if row.get("id") == flow_id:
             return str(row.get("title") or flow_id)
     return ""
+
+
+def _flow_steps(flow_id: str, limit: int = 3) -> list[str]:
+    """Endpoint and verification steps from the bundled flow (get_integration_flow data)."""
+    for row in load_guidance_catalog().get("flows") or []:
+        if row.get("id") != flow_id:
+            continue
+        picked: list[str] = []
+        for step in row.get("steps") or []:
+            text = str(step)
+            if text.lower().startswith("warn that") or "{host}" in text or "{hostname}" in text:
+                continue
+            if re.search(r"\b(?:POST|GET|PATCH|PUT)\s+/|Verify|events", text):
+                picked.append(text.replace("{env_label}", "the answered environment"))
+            if len(picked) >= limit:
+                break
+        return picked
+    return []
 
 
 CHANGES = {
@@ -446,6 +473,8 @@ def workstream_sections(
         flow = FLOWS.get(ws_id)
         if flow and _flow_title(flow):
             lines.append(f"- Flow: `get_integration_flow` with `{flow}` ({_flow_title(flow)})")
+            for step in _flow_steps(flow):
+                lines.append(f"  - {step}")
         own = [q for q in questions if QUESTION_WORKSTREAM.get(str(q.get("id"))) == ws_id]
         if ws_id == "arb_to_subscriptions":
             own = [q for q in questions if str(q.get("id")) == "cim_arb_manual_move_ack"] or own

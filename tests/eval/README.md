@@ -46,9 +46,12 @@ discovery report, and plan replies end with one fenced `json` block:
 The block holds no merchant values, no secret values, and no line or file
 coordinates. Readers ignore keys they do not know, so later work can add keys
 (for example `sdk` or an explicit workstream list) without breaking the eval.
-Today `workstreams` is derived from what detection already found (product,
-companions, plugin module, the Authorize.Net follow-on notice); it is not yet a
-separate plan section. Helpers live in `src/anet_vas_smb_mcp/utils/structured.py`.
+`workstreams` come from the same detector that renders the plan's workstream
+sections (`src/anet_vas_smb_mcp/utils/workstreams.py`). `open_question_ids` are
+the questions needed to start (Sandbox build); `go_live_question_ids` are the
+ones that can wait until before go-live. `product` is the primary payment
+product, or null; reporting-only code shows `detected_integration: "Reporting"`
+with a null `product`. Helpers live in `src/anet_vas_smb_mcp/utils/structured.py`.
 
 MCP `structuredContent` is not used: FastMCP wraps a `str` return as
 `{"result": "<markdown>"}`, which carries no fields, and changing every tool's
@@ -93,7 +96,7 @@ Top level (inputs):
 | `language`, `sdk` | implementation language; SDK (scored only once the reply carries `sdk`) |
 | `companions.include`, `companions.exclude` | companions that must be found / must not be found; others are reported as notes, not false positives |
 | `workstreams_required`, `workstreams_forbidden` | `checkout`, `server_charge`, `cim_to_tms`, `arb_to_subscriptions`, `webhooks`, `reporting`, `anet_refund_only`, `plugin_swap`, `invoicing`, `wallets`, `payer_auth`, `virtual_terminal`, `partner_onboarding`, ... |
-| `max_open_questions` | budget for the inventory's open questions before answers |
+| `max_open_questions` | budget for the inventory's needed-to-start questions before answers |
 | `required_question_ids` | ids the inventory must ask |
 | `secret_refusals_required` | file names gather must refuse (for example `.env`) |
 | `forbidden.http_signature` | a line naming HTTP Signature without refusing it is a violation (default on) |
