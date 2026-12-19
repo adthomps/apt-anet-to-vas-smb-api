@@ -14,6 +14,12 @@ from anet_vas_smb_mcp.utils.catalog import (
     looks_like_catalog_endpoint,
 )
 from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.skill_gates import (
+    conflict_stop_for_product,
+    hosted_catalog_conflict,
+    product_from_concept,
+    start_refusal,
+)
 
 
 class CoverageToolHandler:
@@ -21,6 +27,14 @@ class CoverageToolHandler:
         return render_catalog_endpoint(endpoint=endpoint, answers=answers, files=files)
 
     def get_field_map(self, anet_concept: str) -> str:
+        refusal = start_refusal()
+        if refusal:
+            return refusal
+        product = product_from_concept(anet_concept)
+        if product:
+            conflict = conflict_stop_for_product(product)
+            if conflict:
+                return conflict
         catalog = load_guidance_catalog()
         needle = anet_concept.strip().lower()
         maps: list[dict[str, Any]] = catalog.get("field_maps") or []
@@ -39,6 +53,9 @@ class CoverageToolHandler:
         lines = ["# ANET → VAS field maps", ""]
         for row in hits:
             lines.append(f"## `{row.get('id')}` — {row.get('locked')}")
+            if row.get("destination_id"):
+                lines.append(f"- Destination id: `{row.get('destination_id')}`")
+                lines.append("- Destination is locked. Do not ask the merchant to pick.")
             if row.get("pointer_only"):
                 lines.append("")
                 lines.append(
@@ -91,6 +108,8 @@ class CoverageToolHandler:
             locked = row.get("locked_for") or []
             if locked:
                 lines.append("- Locked for: " + ", ".join(locked))
+            if row.get("destination_id"):
+                lines.append(f"- Destination id: `{row.get('destination_id')}`")
             if row.get("pointer_only"):
                 lines.append(
                     "- Pointer only: do not duplicate `@visaacceptance/mcp` for live Invoicing / Pay by Link."
@@ -107,6 +126,14 @@ class CoverageToolHandler:
         return "\n".join(lines).strip()
 
     def get_api_sample(self, sample_id: str, environment: str = "sandbox") -> str:
+        refusal = start_refusal()
+        if refusal:
+            return refusal
+        needle_gate = sample_id.strip().lower()
+        if "uc" in needle_gate or "unified" in needle_gate:
+            hosted_conflict = hosted_catalog_conflict()
+            if hosted_conflict:
+                return hosted_conflict
         catalog = load_guidance_catalog()
         env = _normalize_env(environment)
         if env is None:

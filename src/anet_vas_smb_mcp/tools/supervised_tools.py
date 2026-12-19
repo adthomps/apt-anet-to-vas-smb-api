@@ -127,6 +127,11 @@ class SupervisedToolHandler:
         self.inventory = inventory or InventoryToolHandler()
 
     def gather_anet_excerpts(self, source: str, hint: str = "", max_files: int = MAX_GATHER_FILES) -> str:
+        from anet_vas_smb_mcp.utils.skill_gates import start_refusal
+
+        refusal = start_refusal()
+        if refusal:
+            return refusal
         raw = (source or "").strip()
         if not raw:
             return (

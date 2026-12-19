@@ -7,15 +7,32 @@ import re
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors
-from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _parse_answers, _parse_files
+from anet_vas_smb_mcp.tools.inventory_tools import (
+    _collect_facts,
+    _detect_product,
+    _parse_answers,
+    _parse_files,
+)
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_catalog_endpoints
+from anet_vas_smb_mcp.utils.skill_gates import conflict_stop_for_product, hosted_catalog_conflict, start_refusal
 from anet_vas_smb_mcp.utils.mle import applicability_for_row, mle_catalog, resolve_endpoint
+from anet_vas_smb_mcp.utils.ready_answers import (
+    answer_status,
+    normalize_answer_set,
+    normalize_client_version,
+    normalize_locale,
+    normalize_origin,
+    ready_lines,
+)
 
 PATH_TEMPLATE = re.compile(r"\{[^}]+\}")
 BOARDING = re.compile(r"boarding|/boarding/", re.I)
 
 
 def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> str:
+    refusal = start_refusal()
+    if refusal:
+        return refusal
     catalog = load_catalog_endpoints()
     api_catalog = load_api_catalog()
     hubs = catalog.get("official_hubs") or (api_catalog.get("docs") or {})
@@ -45,6 +62,15 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
                 "The MCP does not read secret files. Pass source excerpts.\n"
             )
         facts = _collect_facts(usable)
+        product, _evidence, _missing = _detect_product(facts, "")
+        conflict = conflict_stop_for_product(product)
+        if conflict:
+            return conflict
+    lowered_needle = needle.lower()
+    if "uc" in lowered_needle or "unified checkout" in lowered_needle or "/uc/" in lowered_needle:
+        hosted_conflict = hosted_catalog_conflict()
+        if hosted_conflict:
+            return hosted_conflict
     resolved = _resolve(needle, rows, answer_map, facts)
     if isinstance(resolved, str):
         return resolved
@@ -271,16 +297,33 @@ def _render(
     else:
         lines.append("- None needed beyond the properties above.")
     origin = _stringify(_lookup_answer(answers, ["origin", "targetOrigins", "https_origin"]))
-    if origin and not origin.startswith("https://"):
+    if origin:
+        origin_status, _origin_value = normalize_origin(origin)
+        if origin_status == "invalid":
+            questions.append(
+                "targetOrigins must use https, a hostname not an IP, https://localhost, or a changing public https origin runtime rule. "
+                "Do not copy http://localhost:8080. What exact https origin should the session use?"
+            )
+    locale = _stringify(_lookup_answer(answers, ["locale"]))
+    if locale and normalize_locale(locale)[0] != "ok":
         questions.append(
-            "targetOrigins must use https. Do not copy http://localhost:8080. What exact https origin should the session use?"
+            "That answer is not a locale tag. Confirm a locale tag such as en_US. Do not store the language word."
         )
+    if row.get("id") == "uc_session":
+        version = _stringify(_lookup_answer(answers, ["client_version", "clientVersion"]))
+        version_status, version_value = normalize_client_version(version)
+        if version_status == "invalid":
+            questions.append(
+                "clientVersion pin must be MAJOR or MAJOR.MINOR. Free-text such as exclude is not a pin. Omit is the default."
+            )
+        elif version_status == "omit":
+            lines.append("- clientVersion: omit by default. Optional pin is MAJOR or MAJOR.MINOR only.")
     webhook_url = _stringify(
         _lookup_answer(answers, ["webhook_url", "webhookUrl", "health_check_url", "healthCheckUrl"])
     )
     if webhook_url and not webhook_url.startswith("https://"):
         questions.append("Webhook URLs must use https. What exact https URL should this subscription use?")
-    ready = not questions and row.get("field_status") != "unconfirmed"
+    ready = not questions and row.get("field_status") != "unconfirmed" and not normalize_answer_set(answers)["invalid"]
     lines.extend(["", "## Merchant values", ""])
     lines.append("Each property is marked `from inventory`, `from answer`, `ask`, or `placeholder`.")
     lines.append("Placeholders are not merchant facts.")
@@ -296,6 +339,11 @@ def _render(
         [
             "",
             f"- Ready for coding start: `{'yes' if ready else 'no'}`",
+        ]
+    )
+    lines.extend(ready_lines(answers, facts))
+    lines.extend(
+        [
             "",
             "Next: `get_integration_flow`, then `get_api_sample` for the placeholder shape. `get_field_map` stays the ANET-to-VAS map.",
         ]
@@ -448,6 +496,20 @@ def _value_source(
         if item.get("merchant_key") == "capture" or str(item.get("name")) == "processingInformation.capture":
             mapped = _capture_flag(_stringify(answer_value))
             return "from answer", mapped or _stringify(answer_value), ""
+        merchant_key = str(item.get("merchant_key") or item.get("name") or "")
+        if merchant_key in {"locale", "origin", "clientVersion"} or str(item.get("name")) in {
+            "locale",
+            "targetOrigins",
+            "clientVersion",
+        }:
+            key = "locale" if "locale" in merchant_key or str(item.get("name")) == "locale" else (
+                "origin" if str(item.get("name")) == "targetOrigins" or merchant_key == "origin" else "client_version"
+            )
+            ok, stored = answer_status(key, answer_value)
+            if not ok:
+                ask = str(item.get("ask") or "")
+                return "ask", "", ask or "That answer is not a normalized value."
+            return "from answer", stored, ""
         return "from answer", _stringify(answer_value), ""
     placeholder = str(item.get("placeholder") or "")
     ask = str(item.get("ask") or "")

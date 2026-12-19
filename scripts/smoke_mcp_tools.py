@@ -19,6 +19,7 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
     CoverageToolHandler,
     InventoryToolHandler,
     MigrationToolHandler,
+    MoveToolHandler,
     SupervisedToolHandler,
 )
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog  # noqa: E402
@@ -44,6 +45,7 @@ def main() -> int:
     b = BlueprintToolHandler()
     c = CoverageToolHandler()
     inv = InventoryToolHandler()
+    move = MoveToolHandler()
     supervised = SupervisedToolHandler(inv)
     results: list[dict] = []
 
@@ -236,7 +238,7 @@ def main() -> int:
         and "Direct custom API REST" in table
         and "Direct custom API REST or Payments REST" not in table
         and "Relay Response" in table
-        and "Unified Checkout or Flex and/or Webhooks" in table
+        and "Unified Checkout and/or Webhooks" in table
         and "Silent Post" in table
         and "When to pick which product" in table
         and "What ANET pieces go away" in table
@@ -267,7 +269,7 @@ def main() -> int:
 
     for concept, expect, forbid in [
         ("SIM", "Unified Checkout", "Simple Checkout / Payment Button"),
-        ("DPM", "Flex", None),
+        ("DPM", "Unified Checkout", None),
         ("AIM", "custom", None),
         ("SOAP", "REST", None),
         ("Invoicing", "Invoicing", None),
@@ -1154,6 +1156,30 @@ def main() -> int:
         "draft_integration_blueprint:http_signature_refused",
         "HTTP Signature is out" in refused and "Blueprint:" not in refused,
         refused[:200],
+    )
+
+    dpm_map = m.map_anet_concept("DPM")
+    dpm_fields = c.get_field_map("DPM")
+    dpm_catalog = c.get_catalog_endpoint("uc_session")
+    check(
+        "uc_first_contract:dpm",
+        "Destination id: `unified_checkout`" in dpm_map
+        and "Destination id: `unified_checkout`" in dpm_fields
+        and "POST /uc/v1/sessions" in dpm_fields
+        and "Unified Checkout" in dpm_catalog
+        and "`/uc/v1/sessions`" in dpm_catalog
+        and "Flex stays the fallback only when Unified Checkout cannot" in dpm_catalog,
+        dpm_map[:160],
+    )
+    enhancements = move.suggest_enhancements(product="DPM")
+    auth = m.get_auth_guidance("shared_secret")
+    check(
+        "mle_required_not_enhancement",
+        "mle_day_one" not in enhancements
+        and "JWT with MLE from day one" not in enhancements
+        and "March 1, 2027" in auth
+        and "encryptedRequest" in auth,
+        enhancements[:160],
     )
 
     failed = [r for r in results if not r["ok"]]

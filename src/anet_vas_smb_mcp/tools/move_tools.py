@@ -117,6 +117,19 @@ def package_fit(product: str, companions: list[dict[str, Any]]) -> list[dict[str
         if not item:
             continue
         caps = fit.get(item)
+        if item in {"AVS", "CVV"}:
+            if product and product != "unidentified":
+                # Companions stay on the locked checkout path of the current integration.
+                caps = fit.get(product) or caps
+            else:
+                rows.append(
+                    {
+                        "item": item,
+                        "capabilities": ["card-payment path of the current integration"],
+                        "status": "in_package",
+                    }
+                )
+                continue
         if caps is None:
             rows.append({"item": item, "capabilities": [], "status": "unknown"})
         elif not caps:
@@ -126,12 +139,21 @@ def package_fit(product: str, companions: list[dict[str, Any]]) -> list[dict[str
     return rows
 
 
-def suggest_enhancement_rows(product: str, companions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def suggest_enhancement_rows(
+    product: str,
+    companions: list[dict[str, Any]],
+    facts: dict[str, Any] | None = None,
+    answers: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     catalog = load_move_catalog()
     names = {row["id"]: row["name"] for row in (catalog.get("vas_smb_package") or {}).get("capabilities") or []}
     companion_ids = {str(item.get("id") or "") for item in companions or []}
+    facts = facts or {}
+    answers = answers or {}
+    webhook_needed = str(answers.get("fulfillment_needs_webhook") or "").strip().lower() in {"webhook", "yes"}
     rows: list[dict[str, Any]] = []
     for row in (catalog.get("enhancements") or {}).get("rows") or []:
+        row_id = str(row.get("id") or "")
         when_products = row.get("when_products")
         when_companions = row.get("when_companions")
         if when_products and product not in when_products:
@@ -141,6 +163,16 @@ def suggest_enhancement_rows(product: str, companions: list[dict[str, Any]]) -> 
         if companion_ids.intersection(row.get("unless_companions") or []):
             continue
         if product in (row.get("unless_products") or []):
+            continue
+        if row_id == "webhooks" and product not in {"Silent Post", "Relay Response"} and not webhook_needed:
+            continue
+        if row_id == "payer_auth" and facts.get("payer_auth_shown"):
+            continue
+        if row_id == "saved_cards" and facts.get("saved_cards_shown"):
+            continue
+        if row_id == "receipt_email" and facts.get("receipt_email_shown"):
+            continue
+        if row_id == "mle_day_one":
             continue
         rows.append(
             {
@@ -231,7 +263,7 @@ def move_sections(facts: dict[str, Any], product: str, companions: list[dict[str
         lines.extend(["", "## Move notices", ""])
         lines.extend(notices)
     lines.extend(["", "## Enhancement opportunities (optional)", ""])
-    lines.extend(enhancement_lines(suggest_enhancement_rows(product, companions)))
+    lines.extend(enhancement_lines(suggest_enhancement_rows(product, companions, facts=facts)))
     return lines
 
 
@@ -266,17 +298,19 @@ class MoveToolHandler:
             "companions": companions,
             "platforms": platforms,
             "fit": package_fit(product, companions),
-            "enhancements": suggest_enhancement_rows(product, companions),
+            "enhancements": suggest_enhancement_rows(product, companions, facts=facts),
             "questions": _open_questions(product, facts, {}),
             "refused": [item.get("path") for item in parsed if item.get("refused")],
         }
 
     def suggest_enhancements(self, files: str = "", product: str = "", companions: str = "") -> str:
+        facts: dict[str, Any] = {}
         if files.strip():
             result = self.analyze(files)
             if isinstance(result, str):
                 return result
             prod, comps = result["product"], result["companions"]
+            facts = result.get("facts") or {}
         else:
             prod = (product or "").strip()
             comps = [{"id": c.strip()} for c in (companions or "").split(",") if c.strip()]
@@ -290,9 +324,10 @@ class MoveToolHandler:
             "",
             f"- Current integration: `{prod or 'unidentified'}`",
             "- Companions: " + (", ".join(f"`{c.get('id')}`" for c in comps) or "(none)"),
+            "- Optional MLE is required ahead of March 1, 2027 and is not an enhancement.",
             "",
         ]
-        lines.extend(enhancement_lines(suggest_enhancement_rows(prod, comps)))
+        lines.extend(enhancement_lines(suggest_enhancement_rows(prod, comps, facts=facts)))
         lines.extend(
             [
                 "",

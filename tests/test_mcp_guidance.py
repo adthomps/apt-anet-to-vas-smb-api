@@ -61,7 +61,7 @@ REQUIRED_TOOLS = (
 
 LOCKED_DESTINATIONS = (
     ("SIM", "Unified Checkout"),
-    ("DPM", "Flex"),
+    ("DPM", "Unified Checkout"),
     ("AIM", "Direct custom API REST"),
     ("Invoicing", "Invoicing"),
     ("Simple Checkout", "Pay by Link"),
@@ -105,12 +105,14 @@ class GuidanceMcpTests(unittest.TestCase):
     def test_locked_product_mappings(self) -> None:
         table = self.migration.get_product_mapping_table()
         self.assertIn("SIM, DPM", table)
-        self.assertIn("Unified Checkout or Flex", table)
+        self.assertIn("Unified Checkout", table)
+        self.assertNotIn("| Unified Checkout or Flex |", table)
+        self.assertIn("| Unified Checkout |", table)
         self.assertIn("Direct custom API REST", table)
         self.assertNotIn("Direct custom API REST or Payments REST", table)
         self.assertIn("Invoicing", table)
         self.assertIn("Pay by Link", table)
-        self.assertIn("Unified Checkout or Flex and/or Webhooks", table)
+        self.assertIn("Unified Checkout and/or Webhooks", table)
         self.assertIn("Silent Post", table)
         for concept, expect in LOCKED_DESTINATIONS:
             out = self.migration.map_anet_concept(concept)
@@ -325,7 +327,8 @@ class GuidanceMcpTests(unittest.TestCase):
             auth_mode="jwt",
             focus="DPM",
         )
-        self.assertIn("flex_token_payment", dpm)
+        self.assertIn("uc_capture_complete", dpm)
+        self.assertNotIn("flex_token_payment", dpm)
 
     def test_cim_arb_maps_flows_and_blueprints(self) -> None:
         cim = self.migration.map_anet_concept("CIM")
@@ -626,6 +629,7 @@ class GuidanceMcpTests(unittest.TestCase):
         for needle in (
             "allowedPaymentTypes",
             "clientVersion",
+            "omit",
             "<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>",
             "https",
             "placeholders are not merchant facts",
@@ -637,7 +641,8 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertEqual(origins, ["<HTTPS_ORIGIN_OR_URL_FROM_ANSWER>"])
         self.assertIn("must contain https", (uc_sample.get("response_notes") or "").lower())
         self.assertIn("allowedPaymentTypes", uc_sample.get("request") or {})
-        self.assertIn("clientVersion", uc_sample.get("request") or {})
+        self.assertNotIn("clientVersion", uc_sample.get("request") or {})
+        self.assertIn("omit", (uc_sample.get("response_notes") or "").lower())
         cim = self.coverage.get_field_map("CIM")
         self.assertIn("/tms/v2/customers/{customerTokenId}/payment-instruments", cim)
         self.assertIn("manual", cim.lower())
@@ -684,6 +689,8 @@ class GuidanceMcpTests(unittest.TestCase):
             )
         )
         self.assertIn("Detected product: `DPM`", dpm)
+        self.assertIn("Destination id: `unified_checkout`", dpm)
+        self.assertNotIn("`destination`", dpm)
         aim = self.inventory.inventory_anet_integration(
             json.dumps(
                 [
@@ -713,13 +720,10 @@ class GuidanceMcpTests(unittest.TestCase):
                     "client_version": "1.0",
                     "receipt_url": "https://checkout.example/receipt",
                     "cancel_url": "https://checkout.example/cancel",
+                    "checkout_layout": "embedded",
                     "add_payment_types": "no",
-                    "collect_billing": "no",
-                    "collect_shipping": "no",
-                    "collect_email": "no",
                     "save_credentials": "no",
                     "payer_auth": "no",
-                    "fraud": "no",
                     "fulfillment_needs_webhook": "wait",
                     "send_receipt_email": "no",
                     "language": "javascript",
@@ -1280,7 +1284,7 @@ class GuidanceMcpTests(unittest.TestCase):
             answers=json.dumps({"amount": "1.00"}),
         )
         self.assertIn("Session field missing: allowedpaymenttypes.", sim_missing)
-        self.assertIn("Session field missing: clientversion.", sim_missing)
+        self.assertNotIn("Session field missing: clientversion.", sim_missing)
         self.assertIn("MLE shapes missing on the session POST.", sim_missing)
 
         leftover = self.inventory.check_replacement(
@@ -1383,6 +1387,7 @@ class GuidanceMcpTests(unittest.TestCase):
         for needle in (
             "allowedPaymentTypes",
             "clientVersion",
+            "omit by default",
             "country",
             "locale",
             "totalAmount",

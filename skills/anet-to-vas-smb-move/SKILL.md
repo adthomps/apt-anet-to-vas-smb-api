@@ -17,8 +17,8 @@ This MCP drafts maps, plans, samples, and code-change notes. It does not send a 
 
 Call the tools in this order. Do not draft a replacement from memory.
 
-1. `get_guidance_identity`. Quote the auth paragraph. Stop if it is stale.
-2. `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Read the page, the server route, and the payment fields. A folder name or a client hint is not enough. Secret paths stay refused.
+1. `get_guidance_identity`. Quote the auth paragraph. Refuse to start the migration when gather-to-check tools are missing or the auth paragraph is stale. Connect one current `anet-vas-smb-mcp` server before gather.
+2. `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Read the page, the server route, and the payment fields. A folder name or a client hint is not enough. Secret paths stay refused. Do not gather until one current server is connected.
    When the user named no folder or repository, call `gather_anet_excerpts` with no source. It checks the workspace roots and asks the user. Never guess a target.
    Then call `write_discovery_report` for the audience the user named: merchant_developer (default), isv_developer, sales_engineer, merchant_owner, or support. When the inventory shows a platform plugin, open `references/platform-plugins.md`.
 3. `map_anet_concept`, and `get_product_mapping_table` when the product set is unclear.
@@ -51,10 +51,11 @@ Before `get_code_template`, `suggest_code_changes`, `propose_file_writes`, or a 
 1. Language must be answered or shown by inventory. Do not assume Python.
 2. JWT form must be `p12`, `shared_secret`, or `rest_sdk`. `jwt` is not a form.
 3. Required merchant values the inventory did not show stay open. Placeholders are not answers.
+4. A required answer is ready only when it is a normalized value. `English` is not a locale tag. `exclude` is not a clientVersion pin. Omit clientVersion by default.
 
 Use only what the code shows and what the user answered. A sample, a usual option, and silence are not answers. An unanswered choice stays open.
 
-When VAS needs a value or a capability the Authorize.Net app does not show, ask and wait. Carry what the current integration already has.
+When VAS needs a value or a capability the Authorize.Net app does not show, ask and wait. Carry what the current integration already has. Question copy matches the detected product. Do not re-ask a locked destination or a carried amount, currency, country, AVS, billing, email, CVV, or secret store. AVS and CVV stay on the locked checkout path. Ask only for JWT form when the code does not show one, checkout layout, payment types beyond the current page, 3-D Secure, saved cards, and receipt email when those are not already decided, a webhook only when fulfillment cannot wait, locale, https origin or origin rule, receipt URL, and cancel URL when the code does not show them, secret store only when the scan does not show one, and CIM/ARB acknowledgment without inventing steps. Do not ask about HTTP Signature, whether to skip MLE, or CIM/ARB export steps. Optional MLE is required and is not an enhancement.
 
 When the code and the answers do not show a partner or technology-partner integration, ask. Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists. OAuth stays out.
 
@@ -78,7 +79,9 @@ Do not download SDKs from this MCP. Do not vendor SDK binaries. Do not ship a li
 - HTTP Signature is out of this guide.
 - Call `get_auth_guidance` for the form the user chose. Do not paste a signing recipe. Do not copy crypto samples.
 - There is no dual run. No Authorize.Net credential carries over. Payments taken on Authorize.Net before cutover are still refunded or voided on Authorize.Net until that refund window closes (`references/cutover.md`).
-- Locked destinations stay locked. Hosted checkout goes to Unified Checkout. A direct API goes to the matching REST path. Additional products follow the current integration.
+- Locked destinations stay locked. Hosted and card-on-page shapes (SIM, DPM, Accept Hosted, Accept.js, Accept UI, and aliases) go to Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. A direct API goes to the matching REST path. Additional products follow the current integration.
+- Do not ask the merchant to pick destination. The lock already names it.
+- If two tool results disagree, stop and show both. Do not ask the user to resolve a lock. Do not continue to catalog, sample, or plan until inventory is internally consistent.
 - Treat Optional request and response MLE as required. GET and DELETE request MLE stays N/A. Not Enabled stays Not Enabled. Name `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256 only.
 - Payment and Unified Checkout webhook MLE uses a separate subscription certificate.
 - Do not assume merchant values. A replacement uses code findings and user answers.
@@ -89,11 +92,11 @@ Do not download SDKs from this MCP. Do not vendor SDK binaries. Do not ship a li
 ## Authority order
 
 1. This skill owns tool order and required asks. Unanswered asks win over silent defaults.
-2. MCP tool replies and the project locks own catalog facts, hosts, MLE rows, and refuse rules.
-3. Official pages on the three locked hubs, when a tool marked a field unconfirmed.
+2. The connected `anet-vas-smb-mcp` owns destination, JWT claims, MLE, hosts, and open questions.
+3. Official pages on the three locked hubs may be cited, including when a tool marked a field unconfirmed.
 4. Destination references under `references/`, as pointers after inventory names the product.
 
-An unconfirmed field stays unconfirmed until an official page or the user settles it. Do not use a live call as the tiebreaker. This MCP must not send a payment.
+An unconfirmed field stays unconfirmed until an official page or the user settles it. Do not use a live call as the tiebreaker. This MCP must not send a payment. Web search and other-demo HTTP Signature are not fallbacks. Do not use an older demo's auth method as a template. If the connected server is missing gather-to-check tools or quotes a stale auth paragraph, refuse to start.
 
 ## Destination references
 

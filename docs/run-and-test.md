@@ -125,8 +125,8 @@ Optional extra Cursor checks:
 - `get_code_template` / `suggest_code_changes` with language but no JWT form must ask which form; with neither must ask language first.
 - `get_host_inventory` (Production and Sandbox hosts, the two VAS SMB portals, and Authorize.Net webhook management URLs)
 - `get_response_code_guide` with status `DECLINED` (held-for-review labels stay separate and unpaired; reply points at the official Sandbox test-data and response-code pages and does not paste a test-card table)
-- `get_catalog_endpoint` `uc_session` (must list this guide's required session fields, mark `allowedPaymentTypes` and `clientVersion` as required by this guide, include the official hubs, and keep unanswered merchant values as questions)
-- `get_api_sample` `uc_session` (must include `allowedPaymentTypes`, `clientVersion`, and an `https` origin)
+- `get_catalog_endpoint` `uc_session` (must list this guide's required session fields, mark `allowedPaymentTypes` as required by this guide, omit `clientVersion` by default, include the official hubs, and keep unanswered merchant values as questions)
+- `get_api_sample` `uc_session` (must include `allowedPaymentTypes` and an `https` origin, and must say `clientVersion` is omitted by default)
 
 ## 5. Local tests
 
@@ -216,7 +216,7 @@ Pass: exit 0, `PASS:`, and still **No live request was sent.**
 |-------|------|------|
 | Venv help | `--help` prints the MCP usage banner | import error or missing `.venv` |
 | Cursor MCP | `anet-vas-smb-mcp` listed and On; tools callable | missing server, red status, or tools absent after reload |
-| Cursor SIM map | UC or Flex locked path | wrong product or empty mapping |
+| Cursor SIM map | Unified Checkout locked path | wrong product or empty mapping |
 | Cursor SIM field map | `x_tran_key` present | no field map |
 | Cursor Sandbox AIM flow | VAS Sandbox host + `/pts/v2/payments` | VAS Production host or an Authorize.Net host in Sandbox flow text |
 | Cursor environment guide | four API hosts: ANET Production/Sandbox and VAS Sandbox/Production, plus SMB portals | ANET host on visaacceptance.com, or VAS host on authorize.net |

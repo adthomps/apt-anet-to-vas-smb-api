@@ -9,8 +9,8 @@
       {"id": "reports", "name": "Reports", "replaces": "Authorize.Net transaction and settlement reports"},
       {"id": "search", "name": "Search (Transaction Search)", "replaces": "Authorize.Net reporting API calls"},
       {"id": "rest_api", "name": "REST API", "replaces": "AIM and the Authorize.Net XML, JSON, or SOAP API"},
-      {"id": "unified_checkout", "name": "Unified Checkout", "replaces": "SIM, Accept Hosted, and Accept UI"},
-      {"id": "flex", "name": "Flex (Microform)", "replaces": "DPM and Accept.js"},
+      {"id": "unified_checkout", "name": "Unified Checkout", "replaces": "SIM, DPM, Accept Hosted, Accept.js, and Accept UI"},
+      {"id": "flex", "name": "Flex (Microform)", "replaces": "Hosted or card-on-page checkout only when Unified Checkout cannot do the job shown in the code"},
       {"id": "tms", "name": "TMS (Token Management)", "replaces": "CIM customer and payment profiles"},
       {"id": "subscriptions", "name": "Subscriptions (Recurring Billing)", "replaces": "ARB"},
       {"id": "invoicing", "name": "Invoicing", "replaces": "Authorize.Net Invoicing"},
@@ -22,22 +22,22 @@
     ],
     "product_fit": {
       "SIM": ["unified_checkout"],
-      "DPM": ["unified_checkout", "flex"],
-      "SIM and DPM": ["unified_checkout", "flex"],
+      "DPM": ["unified_checkout"],
+      "SIM and DPM": ["unified_checkout"],
       "Accept Hosted": ["unified_checkout"],
-      "Accept.js": ["flex", "unified_checkout"],
+      "Accept.js": ["unified_checkout"],
       "AIM": ["rest_api"],
       "Simple Checkout": ["pay_by_link"],
       "Invoicing": ["invoicing"],
       "Silent Post": ["webhooks"],
-      "Relay Response": ["unified_checkout", "flex", "webhooks"],
+      "Relay Response": ["unified_checkout", "webhooks"],
       "CIM": ["tms"],
       "ARB": ["subscriptions"],
       "reporting": ["reports", "search"],
       "wallets": ["unified_checkout", "rest_api"],
       "payer_authentication": ["payer_authentication"],
-      "AVS": ["rest_api"],
-      "CVV": ["rest_api"],
+      "AVS": ["unified_checkout", "rest_api"],
+      "CVV": ["unified_checkout", "rest_api"],
       "PayPal": []
     }
   },
@@ -122,8 +122,16 @@
     ]
   },
   "enhancements": {
-    "rule": "Enhancements are optional. List them after the core move. Add one to the plan only when the merchant opts in. Effort is a rough guide: none, config, or code.",
+    "rule": "Enhancements are optional. List them after the core move. Add one to the plan only when the merchant opts in. Effort is a rough guide: none, config, or code. Optional MLE is required ahead of March 1, 2027 and is not an enhancement.",
     "rows": [
+      {
+        "id": "checkout_layout",
+        "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
+        "title": "Checkout layout",
+        "capability": "unified_checkout",
+        "effort": "config",
+        "gain": "Embedded widget, Pay button, or card fields, chosen by the merchant. Do not assume a layout."
+      },
       {
         "id": "wallets_in_uc",
         "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
@@ -171,7 +179,24 @@
         "title": "Webhooks for payment, subscription, and invoice events",
         "capability": "webhooks",
         "effort": "code",
-        "gain": "Fulfillment does not depend on the browser return or on polling."
+        "gain": "Use only when fulfillment cannot wait for the shopper to return. Do not add a webhook from silence."
+      },
+      {
+        "id": "receipt_email",
+        "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
+        "title": "Merchant receipt email",
+        "capability": "unified_checkout",
+        "effort": "code",
+        "gain": "The Authorize.Net email receipt does not carry over. Send a merchant receipt only when the merchant opts in."
+      },
+      {
+        "id": "saved_cards",
+        "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
+        "unless_companions": ["CIM"],
+        "title": "Saved payment method",
+        "capability": "unified_checkout",
+        "effort": "code",
+        "gain": "Offer a saved payment method only when the merchant opts in. Existing CIM profiles still need the manual move warning."
       },
       {
         "id": "pay_by_link_invoicing",
@@ -203,14 +228,6 @@
         "capability": "search",
         "effort": "none",
         "gain": "Built-in reports and search in place of custom reporting jobs."
-      },
-      {
-        "id": "mle_day_one",
-        "when_products": ["AIM", "Accept.js", "DPM", "SIM and DPM"],
-        "title": "JWT with MLE from day one",
-        "capability": "mle",
-        "effort": "config",
-        "gain": "No second auth change later when MLE becomes required for more APIs."
       }
     ]
   },

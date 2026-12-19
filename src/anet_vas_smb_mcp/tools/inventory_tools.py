@@ -18,6 +18,31 @@ from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.services.jwt_auth import detect_jwt_form
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.destination import (
+    conflict_reply,
+    destination_conflict,
+    destination_id,
+    destination_lines,
+    is_hosted_uc_product,
+    locked_destination as locked_destination_text,
+)
+from anet_vas_smb_mcp.utils.skill_gates import (
+    AUTH_PARAGRAPH,
+    GATHER_TO_CHECK_TOOLS,
+    identity_gate_lines,
+    start_refusal,
+)
+from anet_vas_smb_mcp.utils.ready_answers import (
+    jwt_claim_flags,
+    jwt_teaching_lines,
+    mle_lock_flags,
+    normalize_answer_set,
+    normalize_client_version,
+    normalize_origin,
+    origin_flags,
+    ready_bit,
+    ready_lines,
+)
 
 EXCERPT_LIMIT = 12000
 REDACTION = "<redacted>"
@@ -117,6 +142,7 @@ FIELD_PATTERNS = {
     "x_cust_id": r"\bx_cust_id\b",
     "x_line_item": r"\bx_line_item\b",
     "x_email": r"\bx_email\b",
+    "x_email_customer": r"\bx_email_customer\b",
     "x_receipt_link_url": r"\bx_receipt_link_url\b",
     "x_cancel_url": r"\bx_cancel_url\b",
     "x_email_customer": r"\bx_email_customer\b",
@@ -125,6 +151,15 @@ FIELD_PATTERNS = {
     "x_freight": r"\bx_freight\b",
     "x_duty": r"\bx_duty\b",
     "x_card_num": r"\bx_card_num\b",
+    "x_card_code": r"\bx_card_code\b",
+    "x_exp_date": r"\bx_exp_date\b",
+    "x_address": r"\bx_address\b",
+    "x_city": r"\bx_city\b",
+    "x_state": r"\bx_state\b",
+    "x_zip": r"\bx_zip\b",
+    "x_country": r"\bx_country\b",
+    "x_ship_to_address": r"\bx_ship_to_address\b",
+    "x_ship_to_zip": r"\bx_ship_to_zip\b",
 }
 
 VALUE_PATTERNS = {
@@ -138,6 +173,9 @@ VALUE_PATTERNS = {
     "x_invoice_num": r"""x_invoice_num["']?\s*[:=]\s*["']([^"']+)["']""",
     "x_receipt_link_url": r"""x_receipt_link_url["']?\s*[:=]\s*["'](https://[^"']+)["']""",
     "x_cancel_url": r"""x_cancel_url["']?\s*[:=]\s*["'](https://[^"']+)["']""",
+    "x_country": r"""x_country["']?\s*[:=]\s*["']([A-Za-z]{2})["']""",
+    "x_email": r"""x_email["']?\s*[:=]\s*["']([^"']+@[^"']+)["']""",
+    "x_zip": r"""x_zip["']?\s*[:=]\s*["']([^"']+)["']""",
 }
 
 SECRET_ASSIGN = re.compile(
@@ -146,13 +184,6 @@ SECRET_ASSIGN = re.compile(
 )
 
 SIM_QUESTIONS = (
-    (
-        "destination",
-        "Confirm the destination. The code shows a hosted card form with no card inputs. "
-        "The locked fit is Unified Checkout. Flex stays available only when Unified Checkout cannot do the job. "
-        "A recommendation is not an answer. Reply with the destination to use.",
-        True,
-    ),
     (
         "country",
         "The Authorize.Net app does not show country. Unified Checkout needs country. What two-letter country should the session use?",
@@ -169,11 +200,6 @@ SIM_QUESTIONS = (
         True,
     ),
     (
-        "client_version",
-        "The Authorize.Net app does not show clientVersion. The sample value is a placeholder. What clientVersion should this replacement use?",
-        True,
-    ),
-    (
         "receipt_url",
         "The form does not show a receipt URL. A Merchant Interface receipt setting may still exist and is not proven by this source. What https receipt URL should the replacement use?",
         True,
@@ -184,51 +210,89 @@ SIM_QUESTIONS = (
         True,
     ),
     (
+        "checkout_layout",
+        "Unified Checkout can use an embedded widget, a Pay button, or card fields. Which checkout layout should this replacement use? Ask and wait. Do not assume a layout.",
+        True,
+    ),
+    (
         "add_payment_types",
-        "This app already offers the payment method the code shows. Unified Checkout can also offer wallets, eCheck, PayPal, and other listed types. Add any of those? Answer yes or no. Silence is not a no.",
-        False,
-    ),
-    (
-        "collect_billing",
-        "The form does not collect billing fields. Should Unified Checkout collect billing? Answer yes or no.",
-        False,
-    ),
-    (
-        "collect_shipping",
-        "The form does not collect shipping. Should Unified Checkout collect shipping? Answer yes or no.",
-        False,
-    ),
-    (
-        "collect_email",
-        "The form does not send a customer email. Should Unified Checkout collect email? Answer yes or no.",
-        False,
+        "This app already offers the payment method the code shows. Card-only stays card-only until the merchant adds types. Add wallets, eCheck, PayPal, or other listed types? Answer yes or no. Silence is not a no.",
+        True,
     ),
     (
         "save_credentials",
         "The form does not offer saved cards. Should the checkout offer a saved payment method? Existing CIM profiles still need the manual move warning. Answer yes or no.",
-        False,
+        True,
     ),
     (
         "payer_auth",
         "The form does not run Payer Authentication. Should this checkout run 3-D Secure? Answer yes or no. Do not enable it because Unified Checkout can.",
-        False,
-    ),
-    (
-        "fraud",
-        "The form does not show fraud checks. Should this checkout run fraud checks? Answer yes or no.",
-        False,
+        True,
     ),
     (
         "fulfillment_needs_webhook",
-        "Does fulfillment wait for the shopper to return, or does it need the webhook uc.orders.transactionresults? Answer wait or webhook.",
-        False,
+        "Does fulfillment wait for the shopper to return, or does it need the webhook uc.orders.transactionresults? Answer wait or webhook. Do not add a webhook from silence.",
+        True,
     ),
     (
         "send_receipt_email",
         "The Authorize.Net email receipt does not carry over. Should the merchant send its own receipt email? Answer yes or no.",
-        False,
+        True,
     ),
 )
+
+
+def _checkout_lead(product: str, facts: dict[str, Any]) -> str:
+    """Name the detected checkout shape. DPM with card inputs is not a SIM form."""
+    if product == "DPM" or (product == "SIM and DPM" and facts.get("card_inputs")):
+        return "This DPM page collects card inputs on the merchant site."
+    if product == "Accept.js":
+        return "This Accept.js page collects card inputs and tokenizes them."
+    if product == "Accept Hosted":
+        return "This Accept Hosted checkout uses a hosted payment page."
+    if product in {"SIM", "SIM and DPM"}:
+        return "This SIM hosted form has no card inputs on the merchant page."
+    if facts.get("card_inputs"):
+        return "This page collects card inputs on the merchant site."
+    return "This checkout source does not show the missing field."
+
+
+def _shape_question(product: str, qid: str, text: str, facts: dict[str, Any]) -> str:
+    """Rewrite SIM-default question copy so it matches the detected product."""
+    lead = _checkout_lead(product, facts)
+    rewrites = {
+        "receipt_url": (
+            f"{lead} The source does not show a receipt URL. "
+            "A Merchant Interface receipt setting may still exist and is not proven by this source. "
+            "What https receipt URL should the replacement use?"
+            if product == "SIM"
+            else f"{lead} The source does not show a receipt URL. What https receipt URL should the replacement use?"
+        ),
+        "cancel_url": f"{lead} The source does not show a cancel URL. What https cancel URL should the replacement use?",
+        "save_credentials": (
+            f"{lead} The source does not offer saved cards. Should the checkout offer a saved payment method? "
+            "Existing CIM profiles still need the manual move warning. Answer yes or no."
+        ),
+        "payer_auth": (
+            f"{lead} The source does not run Payer Authentication. Should this checkout run 3-D Secure? "
+            "Answer yes or no. Do not enable it because Unified Checkout can."
+        ),
+        "checkout_layout": (
+            f"{lead} Unified Checkout can use an embedded widget, a Pay button, or card fields. "
+            "Which checkout layout should this replacement use? Ask and wait. Do not assume a layout."
+        ),
+        "country": f"{lead} The source does not show country. Unified Checkout needs country. What two-letter country should the session use?",
+        "locale": f"{lead} The source does not show locale. Unified Checkout needs locale. What locale should the session use?",
+        "origin": (
+            f"{lead} The source does not show the browser https origin. Unified Checkout needs an https "
+            "targetOrigins value that matches the page. What exact https origin should the session use?"
+        ),
+        "add_payment_types": (
+            f"{lead} This app already offers the payment method the code shows. Unified Checkout can also "
+            "offer wallets, eCheck, PayPal, and other listed types. Add any of those? Answer yes or no. Silence is not a no."
+        ),
+    }
+    return rewrites.get(qid, text)
 
 
 def http_signature_refusal() -> str:
@@ -254,11 +318,11 @@ class InventoryToolHandler:
         vas = str(stamp.get("vas") or docs.get("vas") or "https://docs.visaacceptance.com/vas/experience/")
         vas_smb = str(stamp.get("vas_smb") or docs.get("vas_smb") or "https://docs.visaacceptance.com/smb/experience/")
         confirmed_on = str(stamp.get("confirmed_on") or "")
-        auth = (
-            "This guide uses JWT only. HTTP Signature is out of this guide. "
-            "shared_secret is accepted as a JWT form. "
-            "The three JWT forms stay available: P12 certificate, shared secret key pair, and REST Client SDK."
-        )
+        auth = AUTH_PARAGRAPH
+        refusal = start_refusal(auth)
+        if refusal:
+            return refusal
+        required = ", ".join(f"`{name}`" for name in GATHER_TO_CHECK_TOOLS if name != "get_guidance_identity")
         lines = [
             "# Guidance identity",
             "",
@@ -266,13 +330,8 @@ class InventoryToolHandler:
             "- Version alone is not enough. Quote the auth paragraph below.",
             f"- Auth paragraph: {auth}",
             "- Call the environments Production and Sandbox. Do not lead with CAS.",
-            "- Required tools: `inventory_anet_integration`, `map_anet_concept`, `get_field_map`, "
-            "`get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, "
-            "`get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`, "
-            "`draft_migration_plan`, `get_code_template`, `draft_integration_blueprint`, "
-            "`suggest_code_changes`, `propose_file_writes`, `check_replacement`, "
-            "`get_compile_test_commands`. "
-            "Optional gather: `gather_anet_excerpts` may accept a local path or public GitHub URL "
+            f"- Required tools: {required}. "
+            "`gather_anet_excerpts` may accept a local path or public GitHub URL "
             "and then feeds the same excerpt inventory path.",
             f"- Source stamp: official hubs confirmed on `{confirmed_on}`.",
             f"- Authorize.Net hub: {authorize_net}",
@@ -282,10 +341,15 @@ class InventoryToolHandler:
             "- If the quoted auth paragraph allows HTTP Signature for a sandbox proof of concept, "
             "or it uses the retired sandbox deadline wording, stop and reload `anet-vas-smb-mcp`. Do not continue into a replacement.",
             "- Leave one `anet-vas-smb-mcp` server connected. A stale user-level server can answer while this checkout is current.",
+            "- Refuse to start a migration when gather-to-check tools are missing or the auth paragraph is stale.",
         ]
+        lines.extend(identity_gate_lines(auth))
         return "\n".join(lines)
 
     def inventory_anet_integration(self, files: str, hint: str = "") -> str:
+        refusal = start_refusal()
+        if refusal:
+            return refusal
         parsed = _parse_files(files)
         if isinstance(parsed, str):
             return parsed
@@ -302,6 +366,9 @@ class InventoryToolHandler:
         product, evidence, missing = _detect_product(facts, hint)
         companions = _detect_companions(facts, hint)
         facts["companions"] = companions
+        conflict = destination_conflict(product)
+        if conflict:
+            return conflict_reply(product, conflict)
         questions = _open_questions(product, facts, {})
         lines = [
             "# Authorize.Net inventory",
@@ -313,6 +380,8 @@ class InventoryToolHandler:
             "",
             f"- Detected product: `{product}`",
         ]
+        lines.extend(destination_lines(product, facts))
+        lines.append("")
         if hint.strip():
             lines.append(f"- Client hint: `{hint.strip()}`")
         if refused:
@@ -333,6 +402,8 @@ class InventoryToolHandler:
             "amount",
             "currency",
             "currency_source",
+            "country",
+            "country_source",
             "x_type",
             "x_method",
             "relay",
@@ -342,6 +413,12 @@ class InventoryToolHandler:
         ):
             value = facts.get(key)
             lines.append(f"- {key}: {value if value else '(not shown)'}")
+        lines.append(f"- billing/AVS: {'shown' if facts.get('billing_shown') else '(not shown)'}")
+        lines.append(f"- email: {facts.get('email') or ('shown' if facts.get('email_shown') else '(not shown)')}")
+        lines.append(f"- CVV: {'shown' if facts.get('cvv_shown') else '(not shown)'}")
+        lines.append(f"- card inputs: {'shown' if facts.get('card_inputs') else '(not shown)'}")
+        lines.append(f"- locale: {facts.get('locale') or '(not shown)'}")
+        lines.append(f"- origin: {facts.get('origin') or '(not shown)'}")
         lines.append("")
         lines.append("Present fields: " + (", ".join(facts.get("fields_present") or []) or "(none)"))
         lines.append("Absent from the form: " + (", ".join(facts.get("fields_absent") or []) or "(none listed)"))
@@ -421,6 +498,9 @@ class InventoryToolHandler:
         answers: str = "",
         destination: str = "",
     ) -> str:
+        refusal = start_refusal()
+        if refusal:
+            return refusal
         if is_http_signature(jwt_form) or is_http_signature(destination):
             return http_signature_refusal()
         answer_map = _parse_answers(answers)
@@ -461,12 +541,13 @@ class InventoryToolHandler:
         shown_form = str(facts.get("jwt_form") or "").strip().lower()
         if shown_form and "jwt_form" not in answer_map:
             answer_map["jwt_form"] = shown_form
+        conflict = destination_conflict(product) if files.strip() else []
+        if conflict:
+            return conflict_reply(product, conflict)
         questions = _open_questions(product, facts, answer_map)
-        required_open = [item for item in questions if item.get("required")]
-        optional_open = [item for item in questions if not item.get("required")]
-        ready = not required_open and not optional_open and product != "unidentified"
-        locked = _locked_destination(product)
-        confirmed = _confirmed_destination(answer_map.get("destination"), locked)
+        ready = ready_bit(product, facts, answer_map, questions)
+        locked = _locked_destination(product, facts)
+        confirmed = _plan_destination(answer_map.get("destination"), locked, product, facts)
         env_label, host = _environment(answer_map.get("environment") or facts.get("environment"))
         form_key = str(answer_map.get("jwt_form") or "").strip().lower()
         form_label = JWT_FORMS.get(form_key, "")
@@ -489,15 +570,16 @@ class InventoryToolHandler:
         lines.extend(["", "## Detected companions", ""])
         lines.extend(_companion_lines(companions, product, ""))
         lines.extend(["", "## Destination", ""])
+        lines.extend(destination_lines(product, facts))
         lines.append(f"- Locked fit from the current rule: {locked}")
         if confirmed:
-            lines.append(f"- Confirmed destination: {confirmed}")
+            lines.append(f"- Destination used: {confirmed}")
         else:
-            lines.append("- Confirmed destination: unanswered. The plan does not choose one.")
-        if "flex" not in locked.lower():
-            lines.append("- Flex is not the choice while the locked fit can do the job.")
-        elif "unified checkout" in locked.lower():
-            lines.append("- Flex is the fallback only when Unified Checkout cannot do the job.")
+            lines.append("- Destination used: unidentified. Do not invent a destination.")
+        if is_hosted_uc_product(product) and destination_id(product, facts) == "unified_checkout":
+            lines.append("- Flex is not the choice while Unified Checkout can do the job shown in the code.")
+        elif destination_id(product, facts) == "flex":
+            lines.append("- Flex is used only because Unified Checkout cannot do the job shown in the code.")
         lines.extend(["", "## Carried from the code", ""])
         lines.append(f"- Amount: {facts.get('amount') or '(not shown; ask)'}")
         currency = facts.get("currency")
@@ -505,6 +587,21 @@ class InventoryToolHandler:
             lines.append(f"- Currency: {currency} ({facts.get('currency_source')})")
         else:
             lines.append("- Currency: not shown. Ask. Do not use a sample currency.")
+        country = facts.get("country")
+        if country:
+            lines.append(f"- Country: {country} ({facts.get('country_source')})")
+        else:
+            lines.append("- Country: not shown. Ask. Do not assume a country.")
+        lines.append(
+            f"- Billing/AVS: {'carried from the code' if facts.get('billing_shown') else 'not shown'}"
+        )
+        lines.append(
+            f"- Email: {facts.get('email') or ('carried from the code' if facts.get('email_shown') else 'not shown')}"
+        )
+        lines.append(f"- CVV: {'carried from the code' if facts.get('cvv_shown') else 'not shown'}")
+        stores = facts.get("secret_stores") or []
+        if stores:
+            lines.append("- Secret store: " + ", ".join(stores))
         lines.append(f"- Sale type: {facts.get('x_type') or '(not shown)'}")
         if str(facts.get("x_type") or "").upper() == "AUTH_CAPTURE":
             lines.append(
@@ -513,9 +610,14 @@ class InventoryToolHandler:
                 "The server confirms the VAS payment id. A browser return is not that confirmation."
             )
         lines.extend(["", "## Answers in this plan", ""])
+        answer_state = normalize_answer_set(answer_map)
+        stored = answer_state["stored"]
         if answer_map:
             for key in sorted(answer_map):
-                value = answer_map[key]
+                if key in answer_state["invalid"]:
+                    lines.append(f"- {key}: unnormalized `{answer_map[key]}`")
+                    continue
+                value = stored.get(key, answer_map[key])
                 if key == "environment":
                     label, _host = _environment(value)
                     if label:
@@ -523,17 +625,20 @@ class InventoryToolHandler:
                 lines.append(f"- {key}: {value}")
         else:
             lines.append("- No user answers yet.")
+        lines.extend(ready_lines(answer_map, facts))
         lines.extend(["", "## Session and auth", ""])
         if env_label and host:
             lines.append(f"- Environment: {env_label}")
             lines.append(f"- VAS host: `{host}`")
         else:
             lines.append("- Environment: unanswered. Do not assume Sandbox.")
-        lines.append("- Session call: `POST /uc/v1/sessions` when the confirmed destination is Unified Checkout.")
+        lines.append("- Session call: `POST /uc/v1/sessions` when the locked destination is Unified Checkout.")
         lines.append(
-            "- Required session fields: allowedPaymentTypes, clientVersion, country, locale, "
-            "amount, currency, and https targetOrigins."
+            "- Required session fields: allowedPaymentTypes, country, locale, "
+            "amount, currency, and https targetOrigins. Omit clientVersion by default. "
+            "An optional pin is MAJOR or MAJOR.MINOR only."
         )
+        lines.extend(jwt_teaching_lines())
         lines.append("- Official Unified Checkout pages may still mention HTTP Signature. This guide uses JWT.")
         lines.append("- Browser loads clientLibrary and clientLibraryIntegrity from the session.")
         lines.append("- Session response field source: Unified Checkout Get Started page.")
@@ -572,8 +677,10 @@ class InventoryToolHandler:
             lines.append("- Change the page so it stops the Authorize.Net form post and mounts Unified Checkout.")
             lines.append("- Add a return route, a receipt route, and a cancel route. Confirm the payment on the server.")
             lines.append("- Coding start: `uc_session`, then `uc_browser`. Do not start from `basic_payment`.")
+        elif confirmed and "flex" in confirmed.lower() and "unified checkout" not in confirmed.lower():
+            lines.append("- Unified Checkout cannot do the job shown in the code. Use the Flex fallback named in the lock.")
         else:
-            lines.append("- File list waits for the confirmed destination and the other answers.")
+            lines.append("- File list waits for a locked destination and the other answers.")
         lines.extend(["", "## Sandbox checks", ""])
         lines.append("- Session created. Checkout mounted.")
         lines.append("- Approval and decline judged with the response-code guide. Decline status is DECLINED.")
@@ -644,8 +751,11 @@ class InventoryToolHandler:
         usable = [item for item in parsed if not item.get("refused")]
         blob = "\n".join(str(item.get("excerpt") or "") for item in usable)
         lowered = blob.lower()
-        locked = _locked_destination(inventoried) if inventoried else "Unidentified. Do not invent a destination."
-        resolved = _resolved_destination(answer_map.get("destination"), locked, inventoried)
+        conflict = destination_conflict(inventoried) if inventoried else []
+        if conflict:
+            return conflict_reply(inventoried, conflict)
+        locked = _locked_destination(inventoried, source_facts) if inventoried else "Unidentified. Do not invent a destination."
+        resolved = _plan_destination(answer_map.get("destination"), locked, inventoried, source_facts)
         kind = _destination_kind(resolved, inventoried)
         source_blob = str(source_facts.get("blob") or "")
         flags: list[str] = []
@@ -676,13 +786,29 @@ class InventoryToolHandler:
                 )
 
         if kind == "uc":
-            for field in ("allowedpaymenttypes", "clientversion"):
-                if field not in lowered:
-                    flags.append(f"Session field missing: {field}.")
+            if "allowedpaymenttypes" not in lowered:
+                flags.append("Session field missing: allowedpaymenttypes.")
+            version_status, _version = normalize_client_version(
+                answer_map.get("client_version") or answer_map.get("clientVersion") or ""
+            )
+            if version_status == "invalid":
+                flags.append(
+                    "clientVersion pin must be MAJOR or MAJOR.MINOR. Free-text such as exclude is not a pin. "
+                    "Omit is the default."
+                )
+            if "clientversion" in lowered:
+                pin = re.search(r"clientversion[\"']?\s*[:=]\s*[\"']?([^\s,\"']+)", blob, re.I)
+                if pin and normalize_client_version(pin.group(1))[0] == "invalid":
+                    flags.append(
+                        "Replacement clientVersion is not a MAJOR or MAJOR.MINOR pin. Omit the field or pin a version."
+                    )
             if "https://" not in lowered:
                 flags.append("Session field missing: https://.")
             if "targetorigins" in lowered and "https://" not in lowered:
                 flags.append("targetOrigins does not show an https origin.")
+            flags.extend(origin_flags(blob, answer_map))
+            flags.extend(jwt_claim_flags(blob))
+            flags.extend(mle_lock_flags(blob))
             if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
                 flags.append("MLE shapes missing on the session POST.")
             if "rsa-oaep-256" not in lowered:
@@ -695,7 +821,11 @@ class InventoryToolHandler:
                 flags.append("Cancel route missing after the cancel URL was answered.")
             if _inventory_sale_type(source_facts, answer_map) and not _replacement_keeps_sale(lowered):
                 flags.append("Sale type dropped. AUTH_CAPTURE is not in the replacement excerpts.")
-        elif kind == "payment":
+        else:
+            flags.extend(jwt_claim_flags(blob))
+            flags.extend(mle_lock_flags(blob))
+            flags.extend(origin_flags(blob, answer_map))
+        if kind == "payment":
             if "/pts/v2/payments" not in lowered and "pts/v2/payments" not in lowered:
                 flags.append("Payment path missing. Direct API destination uses POST /pts/v2/payments.")
             if _inventory_sale_type(source_facts, answer_map) and not _replacement_keeps_sale(lowered):
@@ -919,7 +1049,11 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if amount_match:
             values["x_amount"] = amount_match.group(1)
         else:
-            page_amount = re.search(r"Amount:\s*([0-9]+\.[0-9]{2})", blob)
+            page_amount = re.search(
+                r"(?:Amount:?\s*|total(?:Amount)?\s*[:=]\s*|order[_ ]total\s*[:=]\s*|charge total\s*[:=]\s*)([0-9]+\.[0-9]{2})",
+                blob,
+                re.I,
+            )
             if page_amount:
                 values["x_amount"] = page_amount.group(1)
     currency = values.get("x_currency_code")
@@ -929,6 +1063,72 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         if page_currency:
             currency = page_currency.group(1)
             currency_source = "page text"
+    country = values.get("x_country", "").upper()
+    country_source = "form x_country" if country else ""
+    if not country:
+        country_match = re.search(
+            r"""(?:\bcountry\b|billTo\.country|orderInformation\.billTo\.country)["']?\s*[:=]\s*["']([A-Za-z]{2})["']""",
+            blob,
+            re.I,
+        )
+        if not country_match:
+            country_match = re.search(r"\bcountry\s+([A-Za-z]{2})\b", blob, re.I)
+        if country_match:
+            country = country_match.group(1).upper()
+            country_source = "page or order code"
+    locale = ""
+    locale_match = re.search(
+        r"""(?:\blocale\b|\blang(?:uage)?\b)["']?\s*[:=]\s*["']([A-Za-z]{2}(?:[_-][A-Za-z]{2})?)["']""",
+        blob,
+        re.I,
+    )
+    if locale_match:
+        locale = locale_match.group(1).replace("-", "_")
+    origin = ""
+    for host in re.findall(r"https://[A-Za-z0-9._:-]+", blob):
+        host = host.rstrip(".-:")
+        lowered_host = host.lower()
+        if any(token in lowered_host for token in ("authorize.net", "visaacceptance.com", "cybersource.com")):
+            continue
+        status, stored = normalize_origin(host)
+        if status == "ok":
+            origin = stored
+            break
+    payer_auth_shown = bool(
+        re.search(
+            r"\b(?:cardholderAuthentication|payerAuthentication|3-D Secure|3DS|payer_authentication)\b",
+            blob,
+            re.I,
+        )
+    )
+    saved_cards_shown = bool(
+        re.search(r"\b(?:createCustomerProfileRequest|customerProfileId|saved cards?|paymentProfile)\b", blob, re.I)
+    )
+    receipt_email_shown = bool(
+        "x_email_customer" in fields_present
+        or re.search(r"\b(?:x_email_customer|email receipt|send.?receipt.?email)\b", blob, re.I)
+    )
+    billing_fields = [
+        name
+        for name in ("x_address", "x_city", "x_state", "x_zip", "x_country")
+        if name in fields_present
+    ]
+    billing_shown = bool(billing_fields) or bool(
+        re.search(r"\b(?:billTo|billing address|x_zip|avsResultCode|Address Verification)\b", blob, re.I)
+    )
+    email_shown = bool(
+        {"x_email", "x_email_customer"} & set(fields_present)
+        or re.search(r"\b(?:x_email|customer email|billTo\.email)\b", blob, re.I)
+        or values.get("x_email")
+    )
+    cvv_shown = bool(
+        "x_card_code" in fields_present
+        or re.search(r"\b(?:x_card_code|cardCode|cvvResultCode|CVV2?)\b", blob, re.I)
+    )
+    shipping_shown = bool(
+        {"x_ship_to_address", "x_ship_to_zip"} & set(fields_present)
+        or re.search(r"\b(?:x_ship_to_|shipTo|shipping address)\b", blob, re.I)
+    )
     hosts = sorted(set(re.findall(r"https://[A-Za-z0-9._:-]+(?:/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]*)?", blob)))
     language = ""
     joined_paths = " ".join(paths).lower()
@@ -958,6 +1158,19 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "amount": values.get("x_amount", ""),
         "currency": currency or "",
         "currency_source": currency_source,
+        "country": country or "",
+        "country_source": country_source,
+        "locale": locale,
+        "origin": origin,
+        "payer_auth_shown": payer_auth_shown,
+        "saved_cards_shown": saved_cards_shown,
+        "receipt_email_shown": receipt_email_shown,
+        "billing_shown": billing_shown,
+        "billing_fields": billing_fields,
+        "email_shown": email_shown,
+        "email": values.get("x_email", ""),
+        "cvv_shown": cvv_shown,
+        "shipping_shown": shipping_shown,
         "x_type": values.get("x_type", ""),
         "x_method": values.get("x_method", ""),
         "relay": relay,
@@ -1045,6 +1258,12 @@ def _companion_lines(companions: list[dict[str, Any]], product: str, hint: str) 
         else:
             lines.append(f"  Destination {destination}. Current integration: `{product}`.")
         companion_id = str(item.get("id") or "")
+        if companion_id in {"AVS", "CVV"} and is_hosted_uc_product(product):
+            lines.append(
+                "  Stays on the locked Unified Checkout path. AVS and CVV are not a REST API destination."
+            )
+        if companion_id in {"AVS", "CVV"} and product == "AIM":
+            lines.append("  Stays on the REST API card-payment path of this direct integration.")
         if companion_id == "CIM":
             lines.append(
                 "  Existing CIM profiles need a manual per-merchant move to continue. This guide does not invent those steps."
@@ -1143,7 +1362,8 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
 
 
 def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]) -> list[dict[str, Any]]:
-    answered = {str(key).strip().lower() for key, value in answers.items() if str(value).strip()}
+    state = normalize_answer_set(answers)
+    answered = set(state["ready_keys"])
     questions: list[dict[str, Any]] = []
 
     def add(qid: str, text: str, required: bool) -> None:
@@ -1179,25 +1399,101 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
             "Does this environment use a TLS-inspecting proxy? Answer yes or no. Wait before the coding start assumes the REST Client SDK can reach the locked host.",
             True,
         )
-    if product in {"SIM", "DPM", "Accept Hosted", "Accept.js"}:
+    if is_hosted_uc_product(product):
         fields = set(facts.get("fields_present") or [])
         for qid, text, required in SIM_QUESTIONS:
-            if qid == "add_payment_types" and facts.get("x_method"):
-                add(qid, text, required)
+            if qid == "country" and facts.get("country"):
+                continue
+            if qid == "locale" and facts.get("locale"):
+                continue
+            if qid == "origin" and facts.get("origin"):
                 continue
             if qid == "receipt_url" and "x_receipt_link_url" in fields:
                 continue
             if qid == "cancel_url" and "x_cancel_url" in fields:
                 continue
-            add(qid, text, required)
+            companion_ids = {str(item.get("id") or "") for item in facts.get("companions") or []}
+            if qid == "payer_auth" and (facts.get("payer_auth_shown") or "payer_authentication" in companion_ids):
+                continue
+            if qid == "save_credentials" and (facts.get("saved_cards_shown") or "CIM" in companion_ids):
+                continue
+            if qid == "send_receipt_email" and facts.get("receipt_email_shown"):
+                continue
+            add(qid, _shape_question(product, qid, text, facts), required)
         if not facts.get("currency"):
             add("currency", "Neither the form nor the page shows a currency. What currency should the session use?", True)
         if not facts.get("amount"):
             add("amount", "The source does not show an amount. What amount should the session use?", True)
+        if "locale" in state["invalid"]:
+            rewritten = False
+            for item in questions:
+                if item["id"] == "locale":
+                    item["question"] = (
+                        "That answer is not a locale tag. Confirm a locale tag such as en_US. "
+                        "Do not store the language word."
+                    )
+                    rewritten = True
+                    break
+            if not rewritten:
+                add(
+                    "locale",
+                    "That answer is not a locale tag. Confirm a locale tag such as en_US. Do not store the language word.",
+                    True,
+                )
+        if any(key in state["invalid"] for key in ("origin", "targetorigins", "https_origin")):
+            rewritten = False
+            for item in questions:
+                if item["id"] == "origin":
+                    item["question"] = (
+                        "That origin is not ready. Use an https hostname, https://localhost, "
+                        "or a changing public https origin runtime rule. Do not use http or an IP address."
+                    )
+                    rewritten = True
+                    break
+            if not rewritten:
+                add(
+                    "origin",
+                    "That origin is not ready. Use an https hostname, https://localhost, or a changing public https origin runtime rule. Do not use http or an IP address.",
+                    True,
+                )
+        version_raw = answers.get("client_version") or answers.get("clientVersion") or ""
+        if version_raw and normalize_client_version(version_raw)[0] == "invalid":
+            add(
+                "client_version",
+                "clientVersion pin must be MAJOR or MAJOR.MINOR. Free-text such as exclude is not a pin. Omit is the default.",
+                True,
+            )
+        menu_invalid = {
+            "checkout_layout": (
+                "That layout is not ready. Answer embedded widget, Pay button, or card fields."
+            ),
+            "add_payment_types": (
+                "That payment-type answer is not ready. Answer yes or no. Silence is not a no. "
+                "Card-only stays card-only until the merchant adds types."
+            ),
+            "save_credentials": "That saved-card answer is not ready. Answer yes or no.",
+            "payer_auth": "That 3-D Secure answer is not ready. Answer yes or no.",
+            "send_receipt_email": "That receipt-email answer is not ready. Answer yes or no.",
+            "fulfillment_needs_webhook": (
+                "That fulfillment answer is not ready. Answer wait or webhook. Do not add a webhook from silence."
+            ),
+        }
+        for key, text in menu_invalid.items():
+            if key not in state["invalid"]:
+                continue
+            rewritten = False
+            for item in questions:
+                if item["id"] == key:
+                    item["question"] = text
+                    rewritten = True
+                    break
+            if not rewritten:
+                add(key, text, True)
     elif product == "AIM":
         if not facts.get("x_type"):
             add("capture", "The source does not show AUTH_CAPTURE or AUTH_ONLY. Should the VAS payment capture, or authorize only?", True)
-        add("bill_to", "The source does not show bill-to fields. Does this payment need bill-to for AVS? Answer yes or no, and give the fields if yes.", True)
+        if not facts.get("billing_shown"):
+            add("bill_to", "The source does not show bill-to fields. Does this payment need bill-to for AVS? Answer yes or no, and give the fields if yes.", True)
         add("follow_on", "The source does not show follow-on capture, refund, or void. Which of those does the replacement need?", True)
     elif product == "Simple Checkout":
         add("link_shape", "The source does not show button, link, or QR. Which one should Pay by Link use?", True)
@@ -1241,18 +1537,8 @@ def _open_questions(product: str, facts: dict[str, Any], answers: dict[str, Any]
     return questions
 
 
-def _locked_destination(product: str) -> str:
-    return {
-        "SIM": "Unified Checkout. Flex only when Unified Checkout cannot do the job.",
-        "DPM": "Unified Checkout or Flex. Unified Checkout is preferred.",
-        "AIM": "Direct custom API REST.",
-        "Accept Hosted": "Unified Checkout.",
-        "Accept.js": "Unified Checkout when the current path is hosted. A direct nonce stays on the matching REST path.",
-        "Simple Checkout": "Pay by Link.",
-        "Invoicing": "Invoicing.",
-        "Silent Post": "Webhooks.",
-        "Relay Response": "Unified Checkout or Flex and/or Webhooks.",
-    }.get(product, "Unidentified. Do not invent a destination.")
+def _locked_destination(product: str, facts: dict[str, Any] | None = None) -> str:
+    return locked_destination_text(product, facts)
 
 
 def _confirmed_destination(value: Any, locked: str) -> str:
@@ -1260,6 +1546,22 @@ def _confirmed_destination(value: Any, locked: str) -> str:
     if not text:
         return ""
     return text
+
+
+def _plan_destination(
+    value: Any,
+    locked: str,
+    product: str,
+    facts: dict[str, Any] | None = None,
+) -> str:
+    if is_hosted_uc_product(product) or product == "Relay Response":
+        return locked_destination_text(product, facts)
+    confirmed = _confirmed_destination(value, locked)
+    if confirmed:
+        return confirmed
+    if product:
+        return locked
+    return "Unidentified. Do not invent a destination."
 
 
 PRODUCT_NAMES = {
@@ -1303,12 +1605,7 @@ def _normalize_product(value: str) -> str:
 
 
 def _resolved_destination(value: Any, locked: str, product: str) -> str:
-    confirmed = _confirmed_destination(value, locked)
-    if confirmed:
-        return confirmed
-    if product:
-        return locked
-    return "Unidentified. Do not invent a destination."
+    return _plan_destination(value, locked, product)
 
 
 def _destination_kind(destination: str, product: str) -> str:
@@ -1580,6 +1877,15 @@ def _constraint_lines(facts: dict[str, Any], answers: dict[str, Any]) -> list[st
             "- Secret store: unanswered. Ask before a coding start writes config. "
             "Do not copy `.env.example` to `.env` unless that is the store the inventory showed."
         )
+    lines.extend(ready_lines(answers, facts))
+    product = ""
+    if facts:
+        product, _evidence, _missing = _detect_product(facts, "")
+        facts = dict(facts)
+        facts["companions"] = facts.get("companions") or _detect_companions(facts, "")
+    questions = _open_questions(product or "unidentified", facts, answers) if facts else []
+    ready = ready_bit(product or "unidentified", facts, answers, questions) if facts else False
+    lines.append(f"- Ready for coding start: `{'yes' if ready else 'no'}`")
     return lines
 
 

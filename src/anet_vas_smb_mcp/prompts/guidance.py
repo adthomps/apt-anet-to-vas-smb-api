@@ -54,11 +54,11 @@ API hosts and portal URLs are different. Do not send SMB users to Business Cente
 
 | ANET | VAS |
 |------|-----|
-| SIM, DPM | Unified Checkout or Flex |
+| SIM, DPM | Unified Checkout |
 | AIM, ANET API (XML, JSON, SOAP) | Direct custom API REST |
 | Invoicing | Invoicing |
 | Simple Checkout | Pay by Link |
-| Relay Response | Unified Checkout or Flex and/or Webhooks |
+| Relay Response | Unified Checkout and/or Webhooks |
 | Silent Post | Webhooks |
 
 Additional products follow the current integration: Payments, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, and CVV. Hosted checkout goes to Unified Checkout. A direct API goes to the matching REST path. AVS and CVV stay on that card-payment path.
@@ -67,7 +67,7 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 
 ## Recommended assistant workflow (required)
 
-1. Call `get_guidance_identity`. Quote the auth paragraph. Stop if it is stale.
+1. Call `get_guidance_identity`. Quote the auth paragraph. Refuse to start when gather-to-check tools are missing or the auth paragraph is stale. Connect one current `anet-vas-smb-mcp` server before gather.
 2. Call `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Do not start from an earlier notes file.
 3. Call `get_product_mapping_table` / `map_anet_concept` for locked ANET → VAS products.
 4. Call `get_field_map` for ANET fields → VAS fields (include CIM when profiles exist).
@@ -119,22 +119,22 @@ Reference Flex only when there is no other option.
 PRODUCT_MAPPING_TABLE = """
 | ANET | VAS |
 |------|-----|
-| SIM, DPM (legacy hosted / direct post) | Unified Checkout or Flex |
+| SIM, DPM (legacy hosted / direct post) | Unified Checkout |
 | AIM, ANET API (XML, JSON, SOAP / createTransactionRequest) | Direct custom API REST |
 | Invoicing (Merchant Interface) | Invoicing (SMB Portal + API) |
 | Simple Checkout / Payment Button | Pay by Link |
-| Relay Response | Unified Checkout or Flex and/or Webhooks |
+| Relay Response | Unified Checkout and/or Webhooks |
 | Silent Post | Webhooks |
 
 Naming and path detail strengthened from `adthomps/acceptance-journey-compass` (`src/lib/migration/content.ts`); locked targets above win if compass lists alternatives.
-Unified Checkout is the preferred hosted destination. Reference Flex only when there is no other option.
+Unified Checkout is the locked hosted and card-on-page destination. Flex only when Unified Checkout cannot do the job shown in the code. Do not ask the merchant to pick destination.
 """.strip()
 
 MIGRATION_CHECKLIST = """
 # Migration checklist
 
 1. Inventory ANET products in use (SIM, DPM, AIM, ANET API XML/JSON/SOAP, Invoicing, Simple Checkout, Relay Response, Silent Post, CIM, ARB, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, CVV, webhooks).
-2. Apply locked mappings: SIM/DPM→UC|Flex; AIM/ANET API→custom REST; Invoicing→Invoicing; Simple Checkout→Pay by Link; Relay Response→UC|Flex and/or Webhooks; Silent Post→Webhooks. Additional products follow the current integration.
+2. Apply locked mappings: SIM/DPM→Unified Checkout; AIM/ANET API→custom REST; Invoicing→Invoicing; Simple Checkout→Pay by Link; Relay Response→Unified Checkout and/or Webhooks; Silent Post→Webhooks. Flex only when Unified Checkout cannot do the job shown in the code. Additional products follow the current integration. Do not ask the merchant to pick destination.
 3. Choose style: hosted vs custom (or hybrid). Hosted checkout goes to Unified Checkout first.
 4. Create VAS SMB **Sandbox** REST keys for JWT: P12 certificate, shared secret key pair, or REST Client SDK.
 5. None of the ANET credentials carry over. Map API Login/Transaction Key to Merchant ID + Key ID + JWT.
@@ -182,7 +182,7 @@ WORKFLOW_PROMPT = """
 You are integrating Authorize.Net → Visa Acceptance Solutions SMB (a move onto the Cybersource platform) using the `anet-vas-smb-mcp` tools.
 
 Required tool order:
-1. `get_guidance_identity`. Quote the auth paragraph. Stop and reload if it is stale.
+1. `get_guidance_identity`. Quote the auth paragraph. Refuse to start when gather-to-check tools are missing or the auth paragraph is stale. Connect one current `anet-vas-smb-mcp` server before gather.
 2. `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Read the page, the server route, and the payment fields. When the user named no folder or repository, call `gather_anet_excerpts` with no source: it asks the user. Never guess a target.
    Then `write_discovery_report` for the audience the user named (merchant_developer by default). When the inventory shows a platform plugin, the move is a plugin swap: point to the VAS SMB replacement it names.
 3. `map_anet_concept` (and `get_product_mapping_table` if the product set is unclear)
@@ -205,7 +205,8 @@ Required tool order:
 Rules:
 - Guidance only. Do not invent charges or secrets. No full unattended autonomy mode.
 - The router skill owns tool order and required asks. Unanswered asks win over silent defaults.
-- Keep locked destinations. Ask the user to confirm the locked fit before the plan treats it as chosen. Additional products follow the current integration.
+- Keep locked destinations. Do not ask the merchant to pick destination. If two tool results disagree, stop and show both. Do not ask the user to resolve a lock. Do not continue to catalog, sample, or plan until inventory is internally consistent. Additional products follow the current integration.
+- The connected MCP owns destination, JWT claims, MLE, hosts, and open questions. Official pages may be cited. Web search and other-demo HTTP Signature are not fallbacks.
 - Use only what the inventory found and what the user answered. Do not assume a sample amount, currency, country, locale, clientVersion, origin, payment type, language, or JWT form.
 - An unanswered choice stays open. Silence is not a no.
 - When JWT form is REST Client SDK, point at official Visa Acceptance / CyberSource REST Client SDKs. Do not download SDKs from this MCP.

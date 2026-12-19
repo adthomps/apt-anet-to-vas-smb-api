@@ -23,6 +23,7 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     replacement_constraint_lines,
     resolve_coding_language,
 )
+from anet_vas_smb_mcp.utils.skill_gates import conflict_stop_for_product, product_from_concept, start_refusal
 from anet_vas_smb_mcp.utils.catalog import (
     known_catalog_endpoints,
     load_api_catalog,
@@ -121,6 +122,14 @@ class MigrationToolHandler:
         return "\n".join(lines).strip()
 
     def map_anet_concept(self, anet_concept: str) -> str:
+        refusal = start_refusal()
+        if refusal:
+            return refusal
+        product = product_from_concept(anet_concept)
+        if product:
+            conflict = conflict_stop_for_product(product)
+            if conflict:
+                return conflict
         catalog = load_api_catalog()
         needle = anet_concept.strip().lower()
         product_hits = _match_product_mappings(catalog.get("product_mappings", []), needle)
@@ -702,7 +711,7 @@ def _uc_session_template(language: str, jwt_form: str = "") -> str:
     return f"""### uc_session ({lang} sketch — placeholders only)
 
 Sandbox `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
-Required body fields: `allowedPaymentTypes`, `clientVersion`, `country`, `locale`, amount, currency, and `https` `targetOrigins`.
+Required body fields: `allowedPaymentTypes`, `country`, `locale`, amount, currency, and `https` `targetOrigins`. Omit `clientVersion` by default. An optional pin is MAJOR or MAJOR.MINOR only.
 Fill each value from the inventory or the user answer. Keep every merchant value as a placeholder until the inventory or the user supplied that value. Placeholders are not merchant facts.
 Hosted checkout starts carry no card number.
 {auth_note}
@@ -805,6 +814,7 @@ def _render_locked_mapping(row: dict[str, Any]) -> list[str]:
     lines = [
         f"### {anet} → {vas}",
         f"- Mapping id: `{row.get('id')}`",
+        f"- Destination id: `{row.get('destination_id') or ''}`" if row.get("destination_id") else "- Destination id: (from locked VAS product)",
         f"- Style: `{row.get('style')}`",
         f"- Notes: {row.get('notes')}",
         "",

@@ -200,7 +200,8 @@ def get_guidance_identity() -> str:
 
     Returns the package version, the JWT-only auth paragraph, the required tools,
     the identity source stamp, and the official Authorize.Net, VAS, and VAS SMB hubs.
-    Quote this reply. If it is stale, stop and reload the MCP.
+    Quote this reply. Refuse to start a migration when gather-to-check tools are missing
+    or the auth paragraph is stale. Connect one current anet-vas-smb-mcp server before gather.
     """
     return inventory_handler.get_guidance_identity()
 
@@ -430,7 +431,7 @@ def get_compile_test_commands(
 def get_product_mapping_table() -> str:
     """Return the locked ANET → VAS product mappings with decision depth.
 
-    Destinations stay locked. Each path also returns when to pick UC vs Flex,
+    Destinations stay locked. Hosted and card-on-page shapes lock to Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. Each path also returns when Flex is the fallback,
     when Webhooks are required, retired ANET pieces, replacements, JWT notes,
     Sandbox vs Production, hosted vs custom hints,
     and what not to duplicate (@visaacceptance/mcp).
@@ -445,8 +446,8 @@ def map_anet_concept(anet_concept: str) -> str:
     Call this first. Then get_field_map → get_integration_flow → draft_integration_blueprint
     → suggest_code_changes.
 
-    Locked destinations: SIM/DPM → UC or Flex; AIM/ANET API → custom REST;
-    Relay Response → UC/Flex and/or Webhooks; Silent Post → Webhooks;
+    Locked destinations: SIM/DPM/Accept Hosted → Unified Checkout; AIM/ANET API → custom REST;
+    Relay Response → Unified Checkout and/or Webhooks; Silent Post → Webhooks;
     Invoicing → Invoicing; Simple Checkout → Pay by Link.
     Additional products follow the current integration.
 
@@ -566,8 +567,8 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
 
     Call after get_field_map and before the coding start. Resolves only paths and sample ids
     already listed in the catalog. Unknown paths are refused. Missing merchant values stay
-    questions. Unified Checkout session requests keep allowedPaymentTypes, clientVersion,
-    country, locale, amount, currency, and https origins.
+    questions. Unified Checkout session requests keep allowedPaymentTypes,
+    country, locale, amount, currency, and https origins. Omit clientVersion by default.
 
     Args:
         endpoint: Catalog path or sample id, such as POST /uc/v1/sessions, uc_session,

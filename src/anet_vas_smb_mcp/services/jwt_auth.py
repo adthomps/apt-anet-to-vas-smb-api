@@ -226,6 +226,10 @@ def shared_jwt_setup_facts(environment: str = "") -> str:
         "",
         "- JWT only. HTTP Signature is out.",
         "- Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the default.",
+        "- Sandbox Org ID is the JWT `iss` claim. Sandbox Key ID is the JWT `kid` claim. Do not invert those claims.",
+        "- Sandbox Shared Secret signs the JWT. `request-method` is lowercase. Digest matches the exact request body.",
+        "- A P12 file is not the PEM the app reads. This MCP does not read secret files.",
+        "- Optional request and response MLE stays required ahead of March 1, 2027. A plain Sandbox 201 does not change that lock. Name the response MLE key id when encryption is used.",
         "- Create Sandbox keys on `https://cte.acceptance.visa.com/`. Create Production keys on `https://acceptance.visa.com/`.",
         "- VAS Sandbox host `https://apitest.visaacceptance.com`. VAS Production host `https://api.visaacceptance.com`. Credentials match the environment. Do not use an Authorize.Net host.",
         "- No Authorize.Net credential carries over.",
@@ -260,6 +264,9 @@ def describe_jwt_plan() -> str:
 - Send `Authorization: Bearer <JWS>` plus `host` and `Content-Type: application/json`.
 - JWT request headers do not include `signature`, `digest`, `v-c-date`, or `v-c-merchant-id`.
 - Claims: `iat` and `exp` are Unix seconds. `exp` cannot exceed two minutes after `iat`. Also include `iss`, `jti`, `digest` and `digestAlgorithm` for bodies, `request-host`, `request-method`, `request-resource-path`, `v-c-merchant-id`, and `v-c-jwt-version` `2`.
+- Sandbox Org ID is `iss`. Sandbox Key ID is `kid`. Do not invert those claims. `request-method` is lowercase. Digest matches the exact request body.
+- A P12 file is not the PEM the app reads. This MCP does not read secret files.
+- Optional MLE stays required ahead of March 1, 2027. A plain Sandbox 201 does not change that lock.
 - Clock skew and an expired or future `exp` are common 401 causes. Sync NTP. Do not invent a signing-algorithm recipe to fix a 401.
 - Digest is a JWT claim, not an HTTP header. Omit it on empty GET and DELETE.
 - Finish the February 2026 JWT construction and MLE update by March 2027.
