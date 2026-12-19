@@ -7,3 +7,5 @@ Each case names an explicit gather source (in-repo path, synthetic excerpts dir,
 Expectations are grounded in what `gather_anet_excerpts` / `inventory_anet_integration` return from the code on disk — not README labels alone, and not sample values as merchant answers.
 
 Demo material stays outside the guidance catalog.
+
+A green scored-harness run is a CI scorecard only. It is not laptop demo proof and it is not human Sandbox proof.

@@ -1,0 +1,10 @@
+[
+  {
+    "path": "public/index.html",
+    "excerpt": "Amount: 1.00 USD. Gateway https://test.authorize.net/gateway/transact.dll"
+  },
+  {
+    "path": "src/index.js",
+    "excerpt": "x_login, x_method: \"CC\", x_type: \"AUTH_CAPTURE\", x_amount: \"1.00\", x_fp_sequence, x_fp_timestamp, x_fp_hash, x_relay_response: \"FALSE\""
+  }
+]
