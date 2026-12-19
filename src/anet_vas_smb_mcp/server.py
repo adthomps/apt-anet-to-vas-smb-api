@@ -126,7 +126,7 @@ def _configure_logging(enabled: bool, base_dir: Optional[Path]) -> None:
 
 @_tool()
 def get_integration_overview() -> str:
-    """Return an ANET → VAS SMB integration overview, environments, styles, and workflow.
+    """Return an Authorize.Net → VAS SMB move overview: environments, styles, and workflow.
 
     Call get_guidance_identity first, then inventory_anet_integration. This overview does not replace that order.
     """
@@ -166,7 +166,7 @@ def draft_integration_blueprint(
 ) -> str:
     """Draft a markdown blueprint/guide for modifying or building a VAS SMB integration.
 
-    Call after inventory, the open questions, and draft_migration_plan.
+    Call after inventory, the open questions, and draft_move_plan.
     Covers hosted or custom style, Sandbox or Production, JWT, and modify-existing
     vs build-new including Sandbox-then-Production cutover.
 
@@ -202,7 +202,7 @@ def suggest_code_changes(
 ) -> str:
     """Return concrete code-change suggestions for ANET → VAS SMB (what to change in the repo).
 
-    Call after draft_migration_plan. A SIM request returns the Unified Checkout change only.
+    Call after draft_move_plan. A SIM request returns the Unified Checkout change only.
     An omitted language asks. Inventory excerpts that show one language can supply it.
 
     Args:
@@ -311,19 +311,25 @@ async def write_discovery_report(
     max_files: int = 40,
     ctx: Context | None = None,
 ) -> str:
-    """Write ANET_DISCOVERY.md content for the move from Authorize.Net to VAS SMB.
+    """Write a discovery report for the move from Authorize.Net to VAS SMB, shaped for one audience.
 
     Pass `files` (excerpts) or `source` (local path or public GitHub URL). With neither, the
     server resolves the target the same way as `gather_anet_excerpts` and asks the user rather
     than guessing. The report covers the current integration, companions, platform plugin
     swaps, VAS SMB package fit, stored-card and refund notices, optional enhancements, and
-    open questions, shaped for one audience.
+    open questions, shaped for one audience. Developers get `ANET_DISCOVERY.md` content with
+    file evidence. `merchant_owner` gets a plain-language summary (what changes, what your
+    customers will see, to-do list, rough timeline). `sales_engineer` gets a scoping sheet
+    (effort per workstream, phases, risk register, business questions, entitlement checks).
 
     Args:
         files: JSON list of path and excerpt. Optional when source is given.
         source: Local folder path, GitHub URL, or owner/repo. Optional.
         audience: merchant_developer, isv_developer, sales_engineer, merchant_owner, or support.
-        hint: Optional product name the client already suspects.
+            Everyday names also work: developer, dev, ISV, sales engineer, sales, owner,
+            merchant owner, support agent.
+        hint: Optional product name the client already suspects, for example
+            "Virtual Terminal" or "Invoicing" for a merchant with little or no code.
         max_files: Cap on usable text files when gathering (max 40).
     """
     target = ""
@@ -354,8 +360,7 @@ def suggest_enhancements(files: str = "", product: str = "", companions: str = "
     return move_handler.suggest_enhancements(files=files, product=product, companions=companions)
 
 
-@_tool()
-def draft_migration_plan(
+def _draft_plan(
     files: str = "",
     environment: str = "",
     jwt_form: str = "",
@@ -364,10 +369,31 @@ def draft_migration_plan(
     answers: str = "",
     destination: str = "",
 ) -> str:
-    """Return the scoped build plan from inventory findings and user answers.
+    return inventory_handler.draft_migration_plan(
+        files=files,
+        environment=environment,
+        jwt_form=jwt_form,
+        language=language,
+        path_mode=path_mode,
+        answers=answers,
+        destination=destination,
+    )
 
-    Unanswered choices stay open. Sample values are not answers.
-    HTTP Signature is refused.
+
+@_tool()
+def draft_move_plan(
+    files: str = "",
+    environment: str = "",
+    jwt_form: str = "",
+    language: str = "",
+    path_mode: str = "modify_existing",
+    answers: str = "",
+    destination: str = "",
+) -> str:
+    """Return the scoped move plan from inventory findings and user answers.
+
+    Same tool as `draft_migration_plan` under the move wording. Unanswered choices stay
+    open. Sample values are not answers. HTTP Signature is refused.
 
     Args:
         files: Same JSON excerpts passed to inventory_anet_integration.
@@ -378,15 +404,34 @@ def draft_migration_plan(
         answers: JSON object of question ids to answers.
         destination: Confirmed destination, when the user chose it.
     """
-    return inventory_handler.draft_migration_plan(
-        files=files,
-        environment=environment,
-        jwt_form=jwt_form,
-        language=language,
-        path_mode=path_mode,
-        answers=answers,
-        destination=destination,
-    )
+    return _draft_plan(files, environment, jwt_form, language, path_mode, answers, destination)
+
+
+@_tool()
+def draft_migration_plan(
+    files: str = "",
+    environment: str = "",
+    jwt_form: str = "",
+    language: str = "",
+    path_mode: str = "modify_existing",
+    answers: str = "",
+    destination: str = "",
+) -> str:
+    """Return the scoped move plan from inventory findings and user answers.
+
+    Deprecated name, kept for one release: use `draft_move_plan` (same arguments and reply).
+    Unanswered choices stay open. Sample values are not answers. HTTP Signature is refused.
+
+    Args:
+        files: Same JSON excerpts passed to inventory_anet_integration.
+        environment: sandbox or production, when answered or found.
+        jwt_form: p12, shared_secret, or rest_sdk, when the user chose one.
+        language: Implementation language, when found or answered.
+        path_mode: modify_existing or build_new.
+        answers: JSON object of question ids to answers.
+        destination: Confirmed destination, when the user chose it.
+    """
+    return _draft_plan(files, environment, jwt_form, language, path_mode, answers, destination)
 
 
 @_tool()
@@ -544,13 +589,29 @@ def get_auth_guidance(
 
 
 @_tool()
-def get_migration_checklist(path_mode: str = "modify_existing") -> str:
-    """Return a practical ANET → VAS SMB migration checklist (sandbox then production).
+def get_move_checklist(path_mode: str = "modify_existing", audience: str = "developer") -> str:
+    """Return a practical Authorize.Net → VAS SMB move checklist (Sandbox then Production).
 
     Args:
-        path_mode: modify_existing | build_new
+        path_mode: modify_existing | build_new (developer checklist).
+        audience: developer (default) for the technical checklist; merchant_owner or
+            sales_engineer (also "owner", "sales") for a plain-language checklist with the
+            card-data transfer and Authorize.Net refund-retention steps.
     """
-    return migration_handler.get_migration_checklist(path_mode=path_mode)
+    return migration_handler.get_migration_checklist(path_mode=path_mode, audience=audience)
+
+
+@_tool()
+def get_migration_checklist(path_mode: str = "modify_existing", audience: str = "developer") -> str:
+    """Return a practical Authorize.Net → VAS SMB move checklist (Sandbox then Production).
+
+    Deprecated name, kept for one release: use `get_move_checklist` (same arguments and reply).
+
+    Args:
+        path_mode: modify_existing | build_new (developer checklist).
+        audience: developer (default), merchant_owner, or sales_engineer.
+    """
+    return migration_handler.get_migration_checklist(path_mode=path_mode, audience=audience)
 
 
 @_tool()
