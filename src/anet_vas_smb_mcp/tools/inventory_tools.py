@@ -419,8 +419,16 @@ class InventoryToolHandler:
             for line in missing:
                 lines.append(f"- {line}")
         lines.extend(["", "## Checkout facts", ""])
+        if facts.get("amount"):
+            lines.append(f"- amount: {facts.get('amount')}")
+        elif facts.get("amount_mode") == "dynamic":
+            from anet_vas_smb_mcp.utils.scan import format_locations
+
+            where = format_locations(list(facts.get("amount_locations") or []), limit=2)
+            lines.append(f"- amount: dynamic, computed by the code{(' at ' + where) if where else ''}")
+        else:
+            lines.append("- amount: (not shown)")
         for key in (
-            "amount",
             "currency",
             "currency_source",
             "country",
@@ -440,6 +448,15 @@ class InventoryToolHandler:
         lines.append(f"- card inputs: {'shown' if facts.get('card_inputs') else '(not shown)'}")
         lines.append(f"- locale: {facts.get('locale') or '(not shown)'}")
         lines.append(f"- origin: {facts.get('origin') or '(not shown)'}")
+        lines.append(f"- receipt/return URL: {facts.get('receipt_url') or '(not shown)'}")
+        lines.append(f"- cancel URL: {facts.get('cancel_url') or '(not shown)'}")
+        if facts.get("browser_language"):
+            lines.append(f"- browser language: {facts.get('browser_language')} (server language above)")
+        routes = facts.get("server_routes") or []
+        if routes:
+            from anet_vas_smb_mcp.utils.scan import format_locations
+
+            lines.append(f"- server routes: {format_locations(routes, limit=6)}")
         lines.append("")
         lines.append("Present fields: " + (", ".join(facts.get("fields_present") or []) or "(none)"))
         lines.append("Absent from the form: " + (", ".join(facts.get("fields_absent") or []) or "(none listed)"))
@@ -863,8 +880,10 @@ class InventoryToolHandler:
                 flags.append("Follow-on void or reversal path missing after that follow-on was answered.")
 
         amount = str(answer_map.get("amount") or source_facts.get("amount") or "")
-        if amount and amount not in blob:
+        amount_dynamic = _amount_answer(answer_map)[0] == "dynamic" or source_facts.get("amount_mode") == "dynamic"
+        if amount and not amount_dynamic and amount not in blob:
             flags.append("Amount changed or dropped with no matching answer in the excerpts.")
+        flags.extend(_workstream_replacement_flags(source_facts, inventoried, companions, answer_map, blob))
         flags.extend(_assumed_merchant_flags(blob, lowered, answer_map, source_facts, source_blob))
 
         blocked = bool(manual_move) and not ack_ok
@@ -1297,10 +1316,11 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     env = detect_environment(facts_text)
     environment = env["environment"]
     lowered_paths = [path.lower() for path in paths]
+    server_routes = locate(items, SERVER_ROUTE, flags=0, limit=8)
     page = any(path.endswith(PAGE_SUFFIXES) or "index.html" in path for path in lowered_paths) or "amount:" in blob.lower()
     server = any(
         "index.js" in path or "fingerprint" in path or path.endswith(SERVER_SUFFIXES) for path in lowered_paths
-    ) or "x_fp_hash" in fields_present
+    ) or "x_fp_hash" in fields_present or bool(server_routes)
     payment = "x_amount" in fields_present or bool(values.get("x_amount")) or amount_mode == "dynamic"
     notes_only = all(
         "notes" in path or path.endswith("readme.md") or is_doc_path(path) for path in lowered_paths
@@ -1327,7 +1347,15 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         "paths": paths,
         "doc_paths": doc_paths,
         "fields_present": fields_present,
-        "fields_absent": [name for name in watched_absent if name not in fields_present],
+        "fields_absent": [
+            name
+            for name in watched_absent
+            if name not in fields_present
+            and not (name == "x_receipt_link_url" and receipt_url)
+            and not (name == "x_cancel_url" and cancel_url)
+            and not (name == "x_currency_code" and currency_source == "code or config value")
+        ],
+        "server_routes": server_routes,
         "amount": values.get("x_amount", ""),
         "amount_mode": amount_mode,
         "amount_locations": amount_locations,
@@ -1368,6 +1396,18 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+# Server routes: Express, ASP.NET controllers, Flask/FastAPI/Django, Spring, Rails, Laravel/Slim.
+SERVER_ROUTE = re.compile(
+    r"\b(?:app|router|server|api)\.(?:get|post|put|patch|delete|all|use)\s*\(\s*['\"`]"
+    r"|\[(?:Http(?:Get|Post|Put|Delete|Patch)|Route)(?:\(|\])"
+    r"|@(?:\w+\.)?(?:route|get|post|put|delete|patch|api_view)\s*\("
+    r"|\bpath\s*\(\s*['\"][^'\"]*['\"]\s*,"
+    r"|@(?:Get|Post|Put|Delete|Patch|Request)Mapping\b|@RestController\b|@Controller\b"
+    r"|\bRoute::(?:get|post|put|delete|any)\s*\("
+    r"|^\s*(?:get|post|put|delete|patch)\s+['\"]/"
+    r"|\bclass\s+\w+Controller\b|export\s+const\s+(?:action|loader)\b",
+    re.M,
+)
 KNOWN_CURRENCIES = {"USD", "EUR", "GBP", "CAD", "AUD", "NZD", "JPY", "CHF", "SEK", "NOK", "DKK", "MXN", "SGD", "HKD"}
 PAGE_SUFFIXES = (".html", ".htm", ".cshtml", ".razor", ".phtml", ".twig", ".tpl", ".liquid", ".vue", ".jsx", ".tsx")
 SERVER_SUFFIXES = (".py", ".php", ".rb", ".java", ".kt", ".cs", ".go", ".ts", ".mjs", ".cjs")
@@ -2142,8 +2182,67 @@ def _replacement_keeps_sale(lowered: str) -> bool:
     )
 
 
+WORKSTREAM_REPLACEMENT_TOKENS = {
+    "server_charge": ("/pts/v2/payments",),
+    "cim_to_tms": ("/tms/v2/", "/tms/v1/"),
+    "arb_to_subscriptions": ("/rbs/v1",),
+    "webhooks": ("/notification-subscriptions", "v-c-signature"),
+    "reporting": ("/tss/v2", "/reporting/"),
+}
+ANET_HANDLER_LEFT = re.compile(
+    r"x_SHA2_Hash|x_MD5_Hash|X[-_]ANET[-_]SIGNATURE|silent[-_]post|net\.authorize\.(?:payment|customer|fraud)\.", re.I
+)
+
+
+def _workstream_replacement_flags(
+    source_facts: dict[str, Any],
+    product: str,
+    companions: list[dict[str, Any]],
+    answers: dict[str, Any],
+    blob: str,
+) -> list[str]:
+    """Flag a detected workstream that has no replacement in the excerpts, a dropped ARB cancel
+    route, and a Silent Post or Authorize.Net webhook handler left in place."""
+    if not source_facts:
+        return []
+    lowered = blob.lower()
+    ws_ids = workstream_ids(product or "unidentified", source_facts, companions, answers)
+    if "plugin_swap" in ws_ids:
+        return []
+    flags: list[str] = []
+    for ws_id, tokens in WORKSTREAM_REPLACEMENT_TOKENS.items():
+        if ws_id not in ws_ids:
+            continue
+        if ws_id == "webhooks" and not re.search(
+            r"x_SHA2_Hash|x_MD5_Hash|X[-_]ANET[-_]SIGNATURE|silent[-_ ]?post|net\.authorize\.", str(source_facts.get("code_blob") or ""), re.I
+        ):
+            continue  # relay-only pages move with the checkout
+        if not any(token in lowered for token in tokens):
+            flags.append(f"Detected workstream `{ws_id}` has no replacement in these excerpts.")
+    source_code = str(source_facts.get("code_blob") or source_facts.get("blob") or "")
+    if "arb_to_subscriptions" in ws_ids and re.search(r"ARBCancelSubscription", source_code, re.I):
+        if "cancel" not in lowered:
+            flags.append(
+                "The ARB cancel route (ARBCancelSubscriptionRequest) has no Subscriptions replacement in these excerpts. "
+                "Map the cancel route too, so a member who cancels is not billed."
+            )
+    if "webhooks" in ws_ids and ANET_HANDLER_LEFT.search(blob):
+        flags.append(
+            "A Silent Post or Authorize.Net webhook handler is still in the replacement. The webhooks workstream moves it "
+            "to a VAS webhook subscription verified with v-c-signature."
+        )
+    return flags
+
+
 def _supplied_values(answers: dict[str, Any], facts: dict[str, Any], source_blob: str) -> str:
     parts = [str(value) for value in answers.values() if str(value).strip()]
+    # Normalized answers count too (en-US answered is en_US in code).
+    parts.extend(str(value) for value in normalize_answer_set(answers)["stored"].values() if str(value).strip())
+    if str(answers.get("add_payment_types") or "").strip().lower() in {"no", "n", "false"} or answers.get(
+        "allowedPaymentTypes"
+    ) or answers.get("allowed_payment_types"):
+        # Card-only answered: the card entry type follows from the answer, not from a sample.
+        parts.append("PANENTRY")
     for key in ("amount", "currency", "x_type", "x_method"):
         if facts.get(key):
             parts.append(str(facts.get(key)))

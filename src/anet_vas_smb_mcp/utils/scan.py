@@ -180,7 +180,9 @@ def locate(
             match = regex.search(line)
             if not match:
                 continue
-            found.append({"path": path, "line": number, "signal": match.group(0).strip()[:60]})
+            tail = re.match(r"[\w.$>\-\[\]]*", line[match.end():])
+            signal = (match.group(0) + (tail.group(0) if tail else "")).strip().strip("([{").strip()
+            found.append({"path": path, "line": number, "signal": signal[:60]})
             if len(found) >= limit:
                 return found
     return found

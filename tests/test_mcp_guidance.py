@@ -1784,7 +1784,9 @@ class GuidanceMcpTests(unittest.TestCase):
                         "path": "charge.js",
                         "excerpt": (
                             "POST https://apitest.visaacceptance.com/pts/v2/payments "
-                            "processingInformation.capture true amount 4.50. There is no dual run."
+                            "processingInformation.capture true amount 4.50. There is no dual run. "
+                            # The source shows CIM, so the replacement also carries its TMS step.
+                            "POST https://apitest.visaacceptance.com/tms/v2/customers"
                         ),
                     }
                 ]
