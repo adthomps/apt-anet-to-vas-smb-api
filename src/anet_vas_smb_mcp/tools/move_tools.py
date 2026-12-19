@@ -15,6 +15,8 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     _detect_companions,
     _detect_product,
     _open_questions,
+    grouped_question_lines,
+    platform_blob,
     _parse_files,
 )
 from anet_vas_smb_mcp.utils.catalog import load_move_catalog
@@ -71,9 +73,19 @@ PLAIN_PRODUCT = {
 
 
 def _match(blob: str, signal: str) -> bool:
+    """Whole-identifier match. A signal that contains `_` also matches a longer
+    identifier of the same family (WC_Gateway_Authorize_Net matches WC_Gateway_Authorize_Net_CIM)."""
     if not signal:
         return False
-    return bool(re.search(rf"(?i)(?<![A-Za-z0-9_]){re.escape(signal)}(?![A-Za-z0-9_])", blob))
+    tail = r"(?![A-Za-z0-9])" if "_" in signal or "-" in signal else r"(?![A-Za-z0-9_])"
+    return bool(re.search(rf"(?i)(?<![A-Za-z0-9_]){re.escape(signal)}{tail}", blob))
+
+
+def _disabled(blob: str, signal: str) -> bool:
+    """True when the module shows only as disabled (`'Magento_X' => 0` / `"Magento_X": 0`)."""
+    off = re.search(rf"""['"]{re.escape(signal)}['"]\s*(?:=>|:)\s*(?:0|false)\b""", blob, re.I)
+    on = re.search(rf"""['"]{re.escape(signal)}['"]\s*(?:=>|:)\s*(?:1|true)\b""", blob, re.I)
+    return bool(off) and not on
 
 
 def normalize_audience(value: str) -> str:
@@ -81,21 +93,37 @@ def normalize_audience(value: str) -> str:
 
 
 def detect_platforms(blob: str, paths: list[str] | None = None) -> list[dict[str, Any]]:
-    """Find e-commerce or accounting platforms and whether their Authorize.Net module shows."""
+    """Find e-commerce or accounting platforms and whether their Authorize.Net module shows.
+
+    A plugin swap needs the platform AND its Authorize.Net module, active. A module listed as
+    disabled (`=> 0`) is "installed but disabled". A custom accounting connector that calls
+    Authorize.Net is code, not a plugin swap.
+    """
     haystack = blob + "\n" + "\n".join(paths or [])
     found: list[dict[str, Any]] = []
     for row in (load_move_catalog().get("platforms") or {}).get("rows") or []:
         platform_hits = [s for s in row.get("platform_signals") or [] if _match(haystack, str(s))]
-        module_hits = [s for s in row.get("anet_module_signals") or [] if _match(haystack, str(s))]
         if not platform_hits:
             continue
+        module_hits = [s for s in row.get("anet_module_signals") or [] if _match(haystack, str(s))]
+        active = [s for s in module_hits if not _disabled(haystack, str(s))]
+        disabled = [s for s in module_hits if s not in active]
+        connector_hits = [s for s in row.get("custom_connector_signals") or [] if _match(haystack, str(s))]
+        products = row.get("module_products") or {}
+        module_product = next((products[s] for s in active if s in products), "")
         found.append(
             {
                 "id": row.get("id"),
                 "name": row.get("name"),
                 "platform_signals": platform_hits,
-                "anet_module_signals": module_hits,
-                "anet_module_shown": bool(module_hits),
+                "anet_module_signals": active,
+                "anet_module_shown": bool(active),
+                "anet_module_disabled": bool(disabled) and not active,
+                "disabled_module_signals": disabled,
+                "custom_connector": bool(connector_hits),
+                "custom_connector_note": row.get("custom_connector_note") or "",
+                "module_product": module_product,
+                "module_note": row.get("module_note") or "",
                 "replacement": row.get("replacement"),
                 "url": row.get("url") or "",
                 "status": row.get("status"),
@@ -198,13 +226,23 @@ def platform_lines(platforms: list[dict[str, Any]]) -> list[str]:
         if item["anet_module_shown"]:
             mods = ", ".join(f"`{s}`" for s in item["anet_module_signals"])
             lines.append(f"  Authorize.Net module shown ({mods}). This is a plugin swap.")
+            if item.get("module_note"):
+                lines.append(f"  {item['module_note']}")
+        elif item.get("anet_module_disabled"):
+            mods = ", ".join(f"`{s}`" for s in item.get("disabled_module_signals") or [])
+            lines.append(
+                f"  Authorize.Net module installed but disabled ({mods}). Not an active integration; "
+                "no plugin swap. Confirm with the merchant before removing it."
+            )
+        elif item.get("custom_connector"):
+            lines.append(f"  {item.get('custom_connector_note') or 'Custom connector code calls Authorize.Net. This is code, not a plugin swap.'}")
         else:
             lines.append(
                 "  The Authorize.Net module itself is not shown. Ask whether payments run through the platform's "
                 "Authorize.Net plugin or through custom code."
             )
         if item["status"] == "coming_soon":
-            lines.append("  VAS SMB replacement: coming soon. Tell the merchant it is not available yet.")
+            lines.append("  Visa-built VAS SMB connector: coming soon. Tell the merchant it is not available yet.")
         else:
             lines.append(f"  VAS SMB replacement: {item['replacement']} ({item['url']}).")
     lines.append(f"- {catalog.get('signals_note')}")
@@ -253,8 +291,7 @@ def notice_lines(product: str, companions: list[dict[str, Any]]) -> list[str]:
 
 def move_sections(facts: dict[str, Any], product: str, companions: list[dict[str, Any]]) -> list[str]:
     """Extra inventory sections: platform, package fit, move notices, enhancements."""
-    blob = str(facts.get("blob") or "")
-    platforms = detect_platforms(blob, list(facts.get("paths") or []))
+    platforms = detect_platforms(platform_blob(facts), list(facts.get("paths") or []))
     lines = ["", "## Platform plugins", ""]
     lines.extend(platform_lines(platforms))
     lines.extend(["", "## VAS SMB package fit", ""])
@@ -290,7 +327,7 @@ class MoveToolHandler:
         product, evidence, missing = _detect_product(facts, hint)
         companions = _detect_companions(facts, hint)
         facts["companions"] = companions
-        platforms = detect_platforms(str(facts.get("blob") or ""), list(facts.get("paths") or []))
+        platforms = detect_platforms(platform_blob(facts), list(facts.get("paths") or []))
         return {
             "facts": facts,
             "product": product,
@@ -454,7 +491,7 @@ class MoveToolHandler:
         if key in {"merchant_developer", "isv_developer", "support"}:
             lines.extend(["", "## Open questions", ""])
             if result["questions"]:
-                lines.extend(f"- `{q['id']}`: {q['question']}" for q in result["questions"])
+                lines.extend(grouped_question_lines(result["questions"]))
             else:
                 lines.append("- None from this inventory.")
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from anet_vas_smb_mcp.prompts import errors, guidance, security
@@ -23,6 +24,7 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     replacement_constraint_lines,
     resolve_coding_language,
 )
+from anet_vas_smb_mcp.utils.ready_answers import normalize_locale
 from anet_vas_smb_mcp.utils.skill_gates import conflict_stop_for_product, product_from_concept, start_refusal
 from anet_vas_smb_mcp.utils.catalog import (
     known_catalog_endpoints,
@@ -531,15 +533,83 @@ class MigrationToolHandler:
             return language_error
         if not form:
             return jwt_form_unanswered_reply()
+        answered = _answered_values(answer_map)
         if key == "basic_payment":
-            body = _basic_payment_template(lang, constraints, form)
+            body = _hosted_redirect_lines(files) + _fill_answered(_basic_payment_template(lang, constraints, form), answered, lang)
         elif key == "uc_session":
-            body = _uc_session_template(lang, form)
+            body = _uc_session_template(lang, form) + _answered_session_lines(answered)
         elif key == "payment_token":
             body = _payment_token_template(lang, form)
         else:
             return errors.unknown_topic(template_type, list(templates.keys()))
         return body + "\n\n" + "\n".join(constraints) + "\n- " + security.LOGGING_RULE
+
+
+_CAPTURE_TRUE = {"capture", "sale", "auth_capture", "authcapture", "auth capture", "yes", "true"}
+_CAPTURE_FALSE = {"auth_only", "authonly", "auth only", "authorize", "authorize only", "authorization", "no", "false"}
+
+
+def _answered_values(answers: dict[str, Any]) -> dict[str, str]:
+    """Merchant answers that fill template placeholders. Inventory samples never do."""
+    values: dict[str, str] = {}
+    currency = str(answers.get("currency") or "").strip().upper()
+    if re.fullmatch(r"[A-Z]{3}", currency):
+        values["currency"] = currency
+    country = str(answers.get("country") or "").strip().upper()
+    if re.fullmatch(r"[A-Z]{2}", country):
+        values["country"] = country
+    locale_status, locale = normalize_locale(answers.get("locale") or "")
+    if locale_status == "ok":
+        values["locale"] = locale
+    sale = str(answers.get("sale_type") or answers.get("capture") or answers.get("x_type") or "").strip().lower()
+    first = sale.split(",")[0].strip()
+    if first in _CAPTURE_TRUE or sale in _CAPTURE_TRUE:
+        values["capture"] = "true"
+    elif first in _CAPTURE_FALSE or sale in _CAPTURE_FALSE or sale.startswith("authorize only"):
+        values["capture"] = "false"
+    return values
+
+
+def _fill_answered(body: str, answered: dict[str, str], language: str = "") -> str:
+    if answered.get("currency"):
+        body = body.replace("<CURRENCY_FROM_INVENTORY_OR_ANSWER>", answered["currency"])
+    if answered.get("capture"):
+        literal = answered["capture"]
+        if language.strip().lower() in {"python", "py"}:
+            literal = "True" if literal == "true" else "False"
+        body = body.replace('"<CAPTURE_FROM_INVENTORY_SALE_TYPE>"', literal)
+        body = body.replace("<CAPTURE_FROM_INVENTORY_SALE_TYPE>", literal)
+    return body
+
+
+def _answered_session_lines(answered: dict[str, str]) -> str:
+    parts = [f"{name} `{answered[name]}`" for name in ("country", "locale", "currency") if answered.get(name)]
+    if not parts:
+        return ""
+    return "\n\nAnswered session values (from the user, not a sample): " + ", ".join(parts) + "."
+
+
+def _hosted_redirect_lines(files: str) -> str:
+    """basic_payment on a hosted or card-on-page source points to uc_session first (SIM, DPM, Accept Hosted, Accept.js)."""
+    if not files.strip():
+        return ""
+    from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _detect_product, _parse_files
+    from anet_vas_smb_mcp.utils.destination import is_hosted_uc_product
+
+    parsed = _parse_files(files)
+    if isinstance(parsed, str):
+        return ""
+    usable = [item for item in parsed if not item.get("refused")]
+    if not usable:
+        return ""
+    product, _evidence, _missing = _detect_product(_collect_facts(usable), "")
+    if not is_hosted_uc_product(product):
+        return ""
+    return (
+        f"### Coding start for `{product}`: `uc_session`, then `uc_browser`\n\n"
+        f"The source is `{product}`, which locks to Unified Checkout. Start from `get_code_template` with `uc_session`, "
+        "not `basic_payment`. The payment sketch below is only the server payment after the transient token.\n\n"
+    )
 
 
 def _partner_shown_in_constraints(constraints: list[str]) -> bool:

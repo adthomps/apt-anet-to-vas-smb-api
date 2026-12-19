@@ -83,7 +83,23 @@ TEXT_SUFFIXES = {
     ".ini",
     ".cfg",
     ".conf",
+    ".csproj",
+    ".cshtml",
+    ".razor",
+    ".config",
+    ".kt",
+    ".kts",
+    ".gradle",
+    ".phtml",
+    ".twig",
+    ".tpl",
+    ".liquid",
+    ".sql",
+    ".jsonc",
+    ".mts",
+    ".cts",
 }
+TEXT_FILE_NAMES = {"dockerfile", "makefile", "gemfile", "pipfile", "procfile"}
 CIM_ARB_MIGRATION_NAME_TOKENS = (
     "cim-export",
     "cim_export",
@@ -362,7 +378,7 @@ class SupervisedToolHandler:
             lines.append("- Apply refused:")
             for row in apply_refused:
                 lines.append(f"  - {row}")
-        lines.append("- Reminder: existing CIM profiles and ARB subscriptions still need a manual per-merchant move. This guide does not invent those steps.")
+        lines.append("- Reminder: existing CIM profiles and ARB subscriptions still need the official PCI-compliant data transfer. This guide does not invent those steps.")
         return "\n".join(lines)
 
     def get_compile_test_commands(
@@ -495,10 +511,10 @@ def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, d
 
 
 def _read_local_file(path: Path, root: Path) -> dict[str, Any] | None:
-    rel = str(path.relative_to(root)) if path.is_relative_to(root) else path.name
+    rel = path.relative_to(root).as_posix() if path.is_relative_to(root) else path.name
     if is_secret_path_name(str(path)) or is_secret_path_name(rel):
         return {"path": rel, "refused": True}
-    if path.suffix.lower() not in TEXT_SUFFIXES and path.name.lower() not in {"dockerfile", "makefile"}:
+    if path.suffix.lower() not in TEXT_SUFFIXES and path.name.lower() not in TEXT_FILE_NAMES:
         return None
     try:
         data = path.read_bytes()
@@ -572,7 +588,7 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
             items.append({"path": path, "refused": True})
             continue
         suffix = Path(path).suffix.lower()
-        if suffix not in TEXT_SUFFIXES:
+        if suffix not in TEXT_SUFFIXES and Path(path).name.lower() not in TEXT_FILE_NAMES:
             continue
         raw_url = f"https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{path}"
         text, file_err = _http_get_text(raw_url)
@@ -676,7 +692,7 @@ def _proposal_refusal(path: str, content: str, answers: dict[str, Any], facts: d
         return "CIM/ARB migration files are not invented"
     lowered = content.lower()
     if any(claim in lowered for claim in CIM_ARB_INVENT_CLAIMS):
-        return "CIM/ARB manual steps are not invented"
+        return "CIM/ARB transfer steps are not invented (existing data needs the official PCI-compliant data transfer)"
     supplied = "\n".join(
         [str(value) for value in answers.values() if str(value).strip()]
         + [str(facts.get("blob") or "")]
