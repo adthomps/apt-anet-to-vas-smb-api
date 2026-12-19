@@ -183,7 +183,12 @@ class DiscoveryReportTests(unittest.TestCase):
     def test_all_audiences(self) -> None:
         for audience in ("merchant_developer", "isv_developer", "sales_engineer", "merchant_owner", "support"):
             out = self.move.write_discovery_report(self.files, audience=audience)
-            self.assertIn("# ANET_DISCOVERY.md", out, audience)
+            # Owner and sales reports are shared with non-developers: no file-name title.
+            title = {
+                "merchant_owner": "# Your move to Visa Acceptance Solutions SMB",
+                "sales_engineer": "# Move scoping sheet",
+            }.get(audience, "# ANET_DISCOVERY.md")
+            self.assertIn(title, out, audience)
             self.assertIn("VAS SMB", out, audience)
             self.assertNotIn("migration", out.lower().replace("draft_migration_plan", ""), audience)
 
@@ -195,7 +200,7 @@ class DiscoveryReportTests(unittest.TestCase):
         self.assertNotIn("## Evidence", se)
         self.assertIn("not a quote", se)
         owner = self.move.write_discovery_report(self.files, audience="merchant_owner")
-        self.assertIn("## What you could gain (optional)", owner)
+        self.assertIn("## Optional extras", owner)
         self.assertNotIn("`check_replacement`", owner)
         isv = self.move.write_discovery_report(self.files, audience="isv")
         self.assertIn("multi-merchant", isv)

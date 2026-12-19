@@ -98,6 +98,8 @@ def main() -> int:
         "get_compile_test_commands",
         "write_discovery_report",
         "suggest_enhancements",
+        "draft_move_plan",
+        "get_move_checklist",
     ]
     missing_tools = [name for name in required_tools if name not in tool_names]
     check(
@@ -706,6 +708,19 @@ def main() -> int:
         "get_migration_checklist:build_new",
         "build a new" in checklist_new.lower() and "production" in checklist_new.lower(),
         checklist_new[:200],
+    )
+    check(
+        "get_move_checklist:title",
+        checklist_mod.startswith("# Move checklist") and "# Migration checklist" not in checklist_mod,
+        checklist_mod[:80],
+    )
+    checklist_owner = m.get_migration_checklist("modify_existing", audience="owner")
+    check(
+        "get_move_checklist:owner",
+        "official PCI-compliant data transfer" in checklist_owner
+        and "refund window" in checklist_owner
+        and "`" not in checklist_owner,
+        checklist_owner[:200],
     )
 
     identity = inv.get_guidance_identity()
