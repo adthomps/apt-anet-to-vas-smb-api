@@ -63,6 +63,11 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
                 "The MCP does not read secret files. Pass source excerpts.\n"
             )
         facts = _collect_facts(usable)
+        from anet_vas_smb_mcp.tools.inventory_tools import mixed_tree_products, mixed_tree_reply
+
+        mixed = mixed_tree_products(facts)
+        if mixed:
+            return mixed_tree_reply(mixed)
         product, _evidence, _missing = _detect_product(facts, "")
         facts["code_product"] = product
         from anet_vas_smb_mcp.utils.destination import destination_id
@@ -603,7 +608,7 @@ def _inventory_value(item: dict[str, Any], facts: dict[str, Any]) -> str:
     keys = list(item.get("inventory_keys") or [])
     values = facts.get("values") or {}
     for key in keys:
-        if key == "amount" and facts.get("amount"):
+        if key == "amount" and facts.get("amount") and facts.get("amount_mode") != "dynamic":
             return str(facts.get("amount"))
         if key == "currency" and facts.get("currency"):
             return str(facts.get("currency"))

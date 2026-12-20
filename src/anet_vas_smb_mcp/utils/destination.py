@@ -119,6 +119,13 @@ def files_lock(files: str = "", answers: str = "") -> dict[str, Any] | str:
     if not usable:
         return result
     facts = _collect_facts(usable)
+    from anet_vas_smb_mcp.tools.inventory_tools import mixed_tree_products
+
+    mixed = mixed_tree_products(facts)
+    if mixed:
+        from anet_vas_smb_mcp.tools.inventory_tools import mixed_tree_reply
+
+        return mixed_tree_reply(mixed)
     code_product, _evidence, _missing = _detect_product(facts, "")
     facts["code_product"] = code_product
     walk = walk_product(code_product, answer_map)
