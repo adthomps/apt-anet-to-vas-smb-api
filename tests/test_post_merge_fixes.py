@@ -207,7 +207,7 @@ class PostMergeFixTests(unittest.TestCase):
                     }
                 ]
             ),
-            product="AIM",
+            product="ANET API",
             source_files=AIM_XML,
             answers=json.dumps({"partner_integration": "no", "amount": "4.50"}),
         )

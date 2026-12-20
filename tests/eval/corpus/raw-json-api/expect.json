@@ -13,7 +13,7 @@
   "answers": {},
   "expect": {
     "product": [
-      "AIM",
+      "ANET API",
       "Accept.js"
     ],
     "platform": null,

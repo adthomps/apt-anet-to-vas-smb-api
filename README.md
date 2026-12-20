@@ -64,7 +64,8 @@ This guide treats the work as a **move** from Authorize.Net to VAS SMB, which ru
 | ANET | VAS |
 |------|-----|
 | SIM, DPM | Unified Checkout |
-| AIM, ANET API (XML, JSON, SOAP) | Direct custom API REST |
+| AIM, ANET API (XML or JSON) | Direct custom API REST |
+| SOAP ARB or CIM | Subscriptions or TMS |
 | Invoicing | Invoicing |
 | Simple Checkout | Pay by Link |
 | Relay Response | Unified Checkout and/or Webhooks |

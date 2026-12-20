@@ -85,7 +85,40 @@ class SampleProductDetectionTests(unittest.TestCase):
         self.assertIn("`AIM` moves to REST API", out)
         self.assertNotIn("Detected product: `DPM`", out)
 
-    def test_json_api_card_page_is_aim_not_dpm(self) -> None:
+    def test_soap_cim_is_not_aim(self) -> None:
+        out = inventory(
+            [
+                {
+                    "path": "AnetSoapClient.php",
+                    "excerpt": (
+                        "https://apitest.authorize.net/soap/v1/Service.asmx?WSDL "
+                        "CreateCustomerProfileTransaction customerProfileId customerPaymentProfileId"
+                    ),
+                }
+            ]
+        )
+        self.assertNotIn("Detected product: `AIM`", out)
+        self.assertNotIn("Detected product: `ANET API`", out)
+        self.assertIn("`CIM`", out)
+        self.assertIn("SOAP endpoint present", out)
+
+    def test_json_arb_subscription_is_not_anet_api(self) -> None:
+        out = inventory(
+            [
+                {
+                    "path": "create_subscription.js",
+                    "excerpt": (
+                        "ARBCreateSubscriptionRequest customerProfileId "
+                        "https://apitest.authorize.net/xml/v1/request.api"
+                    ),
+                }
+            ]
+        )
+        self.assertIn("Detected product: `unidentified`", out)
+        self.assertNotIn("Detected product: `ANET API`", out)
+        self.assertIn("`ARB`", out)
+
+    def test_json_api_card_page_is_anet_api_not_dpm(self) -> None:
         out = inventory(
             [
                 {
@@ -101,8 +134,10 @@ class SampleProductDetectionTests(unittest.TestCase):
                 },
             ]
         )
-        self.assertIn("Detected product: `AIM`", out)
-        self.assertIn("`AIM` moves to REST API", out)
+        self.assertIn("Detected product: `ANET API`", out)
+        self.assertIn("`ANET API` moves to REST API", out)
+        self.assertNotIn("Detected product: `AIM`", out)
+        self.assertNotIn("Detected product: `DPM`", out)
 
     def test_browser_x_card_num_stays_dpm(self) -> None:
         out = inventory(
@@ -217,7 +252,7 @@ class SampleProductDetectionTests(unittest.TestCase):
                 }
             ]
         )
-        self.assertIn("Detected product: `AIM`", out)
+        self.assertIn("Detected product: `ANET API`", out)
         self.assertIn("jwt_form: shared_secret", out)
 
     def test_absence_assertion_on_the_same_line_keeps_a_real_aim_signal(self) -> None:
@@ -232,8 +267,8 @@ class SampleProductDetectionTests(unittest.TestCase):
                 }
             ]
         )
-        self.assertIn("Detected product: `AIM`", out)
-        self.assertIn("`AIM` moves to REST API", out)
+        self.assertIn("Detected product: `ANET API`", out)
+        self.assertIn("`ANET API` moves to REST API", out)
 
     def test_real_card_field_stays_present_beside_an_absence_assertion(self) -> None:
         out = inventory(

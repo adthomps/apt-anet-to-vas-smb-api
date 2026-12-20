@@ -198,7 +198,7 @@ class SdkDetectionTests(unittest.TestCase):
             with self.subTest(sdk=name):
                 facts = facts_for(pair)
                 product, evidence, _ = _detect_product(facts, "")
-                self.assertEqual(product, "AIM")
+                self.assertEqual(product, "ANET API")
                 self.assertIn("Official Authorize.Net SDK in use", evidence)
 
     def test_environment_from_sdk_constants(self) -> None:

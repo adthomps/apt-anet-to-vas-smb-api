@@ -653,7 +653,7 @@ def get_code_template(
 def get_field_map(anet_concept: str, files: str = "", answers: str = "") -> str:
     """Map ANET fields/concepts to VAS fields for a locked product path.
 
-    Covers SIM/DPM, AIM and ANET API (XML/JSON/SOAP), Relay Response, Silent Post,
+    Covers SIM/DPM, AIM and ANET API (XML or JSON), SOAP for ARB or CIM, Relay Response, Silent Post,
     Invoicing, Simple Checkout, CIM/customer profiles, ARB, Reporting, ACH/eCheck,
     wallets, PayPal, 3DS/Payer Auth, AVS, and CVV. Call after map_anet_concept.
 

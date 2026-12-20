@@ -1055,6 +1055,7 @@ class InventoryToolHandler:
                     "Accept Hosted",
                     "Accept.js",
                     "AIM",
+                    "ANET API",
                     "Simple Checkout",
                     "Invoicing",
                     "Silent Post",
@@ -1979,7 +1980,7 @@ def _companion_lines(companions: list[dict[str, Any]], product: str, hint: str) 
             lines.append(
                 "  Stays on the locked Unified Checkout path. AVS and CVV are not a REST API destination."
             )
-        if companion_id in {"AVS", "CVV"} and product == "AIM":
+        if companion_id in {"AVS", "CVV"} and product in {"AIM", "ANET API"}:
             lines.append("  Stays on the REST API card-payment path of this direct integration.")
         if companion_id == "CIM":
             lines.append(
@@ -2023,8 +2024,12 @@ CHARGE_TYPES = re.compile(
     r"(?<![A-Za-z])(?:auth_?capture|auth_?only|capture_?only|prior_?auth_?capture)_?transaction", re.I
 )
 CREATE_TRANSACTION = re.compile(r"create_?transaction_?(?:request|controller)|\bcreate_transaction\b", re.I)
-AIM_LEGACY = re.compile(
-    r"\bx_tran_key\b|api\.authorize\.net/soap|apitest\.authorize\.net/soap", re.I
+AIM_LEGACY = re.compile(r"\bx_tran_key\b", re.I)
+ANET_API_HOST = re.compile(
+    r"(?:api|apitest)\.authorize\.net/xml/v1/request\.api", re.I
+)
+SOAP_ENDPOINT = re.compile(
+    r"(?:api|apitest)\.authorize\.net/soap|Service\.asmx", re.I
 )
 # Official SDK markers (PHP, Node, .NET, Java, Python, Ruby). Used for evidence; an import alone is not AIM.
 SDK_MARKERS = re.compile(
@@ -2125,7 +2130,9 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     )
     charge = bool(CHARGE_TYPES.search(blob))
     create_tx = bool(CREATE_TRANSACTION.search(blob))
-    aim = charge or create_tx or bool(AIM_LEGACY.search(blob))
+    anet_api = create_tx or charge
+    aim_legacy = bool(AIM_LEGACY.search(blob))
+    soap = bool(SOAP_ENDPOINT.search(blob))
     sdk = bool(SDK_MARKERS.search(blob))
     reporting = bool(REPORTING_CALLS.search(blob))
     stored = bool(
@@ -2139,6 +2146,8 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     relay = "x_relay_url" in fields
     if sdk:
         evidence.append("Official Authorize.Net SDK in use")
+    if soap:
+        evidence.append("SOAP endpoint present: ARB and CIM can use XML, JSON, or SOAP")
     if dpm and accept_js and not sim and "x_fp_hash" not in fields:
         evidence.append("Accept.js signal present: card fields feed Accept.dispatchData, not a DPM post")
         return "Accept.js", evidence, []
@@ -2149,12 +2158,16 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
         evidence.append("Accept.js signal present")
         return "Accept.js", evidence, []
     # A merchant page can collect a card and still post the charge from the server.
-    # Browser name=x_card_num is the DPM post. Server x_tran_key or createTransactionRequest is AIM.
-    if aim and not browser_dpm:
+    # Browser name=x_card_num is the DPM post. Server x_tran_key is AIM.
+    # createTransactionRequest is ANET API XML or JSON. SOAP is for ARB and CIM.
+    if anet_api and not browser_dpm:
         evidence.append(
-            "AIM signal present: createTransactionRequest or a charge transaction type (any case, SDK or raw API), "
-            "x_tran_key, or a SOAP endpoint"
+            "ANET API signal present: createTransactionRequest or a charge transaction type "
+            "(any case, SDK or raw XML or JSON)"
         )
+        return "ANET API", evidence, []
+    if aim_legacy and not browser_dpm:
+        evidence.append("AIM signal present: x_tran_key name-value post to transact.dll")
         return "AIM", evidence, []
     if sim and dpm:
         evidence.append("SIM and DPM signals are both present. Card-field evidence decides DPM.")
@@ -2195,7 +2208,7 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
             re.I,
         )
     )
-    if accept_customer and not (aim or sim or dpm or accept_js or accept_hosted or simple or invoicing or silent or relay):
+    if accept_customer and not (anet_api or aim_legacy or soap or sim or dpm or accept_js or accept_hosted or simple or invoicing or silent or relay):
         evidence.append(
             "Accept Customer hosted CIM form shown. CIM stays the companion. "
             "No payment product is named. Destination stays none until a payment product is named or claimed."
@@ -2469,7 +2482,7 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
                     break
             if not rewritten:
                 add(key, text, True)
-    elif product == "AIM" or dest_now == "rest_api":
+    elif product in {"AIM", "ANET API"} or dest_now == "rest_api":
         if not facts.get("x_type"):
             add("capture", "The source does not show AUTH_CAPTURE or AUTH_ONLY. Should the VAS payment capture, or authorize only?", True)
         if not facts.get("billing_shown"):
@@ -2590,6 +2603,11 @@ PRODUCT_NAMES = {
     "sim": "SIM",
     "dpm": "DPM",
     "aim": "AIM",
+    "anet api": "ANET API",
+    "anet api json": "ANET API",
+    "anet api xml": "ANET API",
+    "authorize.net json": "ANET API",
+    "authorize.net xml": "ANET API",
     "accept hosted": "Accept Hosted",
     "accept_hosted": "Accept Hosted",
     "accept.js": "Accept.js",
@@ -2648,7 +2666,7 @@ def _destination_kind(destination: str, product: str) -> str:
         return "pay_by_link"
     if product == "Invoicing" or "invoicing" in confirmed:
         return "invoicing"
-    if product == "AIM" or "direct custom api" in confirmed:
+    if product in {"AIM", "ANET API"} or "direct custom api" in confirmed:
         return "payment"
     if product == "Accept.js":
         # Accept.js follows the current integration: direct nonce → matching REST, hosted → UC.
@@ -3066,6 +3084,7 @@ def _map_concept(product: str) -> str:
         "SIM": "SIM",
         "DPM": "DPM",
         "AIM": "AIM",
+        "ANET API": "ANET API",
         "Simple Checkout": "Simple Checkout",
         "Invoicing": "Invoicing",
         "Silent Post": "Silent Post",

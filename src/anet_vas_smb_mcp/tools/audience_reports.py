@@ -274,7 +274,7 @@ def size_text(result: dict[str, Any], uses: dict[str, str], workstreams: list[di
     checkout = any(r["id"] == "checkout" for r in workstreams)
     if (
         uses
-        and product == "AIM"
+        and product in {"AIM", "ANET API"}
         and not ids.intersection({"CIM", "ARB"})
         and not checkout
         and len(code_files(workstreams)) <= 1
@@ -301,6 +301,7 @@ PLAIN_TODAY = {
     "Accept Hosted": "a payment page hosted by Authorize.Net",
     "Accept.js": "a card form on your website that sends payments to Authorize.Net",
     "AIM": "your own system charging cards through Authorize.Net behind the scenes",
+    "ANET API": "your own system charging cards through Authorize.Net XML or JSON",
     "Simple Checkout": "Authorize.Net payment buttons or links",
     "Invoicing": "Authorize.Net email invoices",
     "Silent Post": "automatic payment notices from Authorize.Net to your system",

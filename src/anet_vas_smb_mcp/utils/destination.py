@@ -148,6 +148,7 @@ def destination_id(
         return UC_ID
     found = {
         "AIM": "rest_api",
+        "ANET API": "rest_api",
         "Simple Checkout": "pay_by_link",
         "Invoicing": "invoicing",
         "Silent Post": "webhooks",
@@ -283,6 +284,7 @@ def destination_surfaces(product: str, facts: dict[str, Any] | None = None) -> d
         "Accept.js": "uc_capture_complete",
         "Relay Response": "uc_capture_complete",
         "AIM": "custom_rest_payment_refund_void",
+        "ANET API": "custom_rest_payment_refund_void",
         "Simple Checkout": "pay_by_link_pointer",
         "Silent Post": "webhook_subscribe_verify",
     }.get(key, "")

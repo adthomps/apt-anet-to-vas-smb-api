@@ -40,6 +40,7 @@ SIZE_BY_PRODUCT = {
     "Accept Hosted": "medium",
     "Accept.js": "medium",
     "AIM": "medium",
+    "ANET API": "medium",
     "Simple Checkout": "small",
     "Invoicing": "small",
     "Silent Post": "small",

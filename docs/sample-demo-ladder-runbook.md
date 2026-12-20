@@ -23,7 +23,7 @@ Point `gather_anet_excerpts` at an **explicit** GitHub URL for one sample-demo f
 | A | https://github.com/adthomps/anet-demo-samples/tree/main/sim-sandbox-demo | SIM → Unified Checkout (Flex only if UC impossible) |
 | B | https://github.com/adthomps/anet-demo-samples/tree/main/dpm-sandbox-demo | DPM → Unified Checkout |
 | C | https://github.com/adthomps/anet-demo-samples/tree/main/aim-sandbox-demo | AIM → Direct custom API REST |
-| D | https://github.com/adthomps/anet-demo-samples/tree/main/anet-api-sandbox-demo | Direct API, filed as AIM → Direct custom API REST |
+| D | https://github.com/adthomps/anet-demo-samples/tree/main/anet-api-sandbox-demo | ANET API XML or JSON → Direct custom API REST |
 | E | https://github.com/adthomps/anet-demo-samples/tree/main/acceptjs-sandbox-demo | Accept.js → Unified Checkout |
 | F | https://github.com/adthomps/anet-demo-samples/tree/main/accept-hosted-sandbox-demo | Accept Hosted → Unified Checkout |
 | G | https://github.com/adthomps/anet-demo-samples/tree/main/accept-customer-sandbox-demo | Accept Customer; payment product not invented; CIM companion; destination stays unlocked |

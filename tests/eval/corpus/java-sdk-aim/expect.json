@@ -1,6 +1,6 @@
 {
   "id": "java-sdk-aim",
-  "description": "Java SDK (net.authorize.api) server charge.",
+  "description": "Java SDK (net.authorize.api) ANET API server charge.",
   "persona": "synthetic",
   "source": {
     "kind": "local_path",
@@ -12,7 +12,7 @@
   "audience": "merchant_developer",
   "answers": {},
   "expect": {
-    "product": "AIM",
+    "product": "ANET API",
     "platform": null,
     "platform_acceptable": [],
     "language": "java",

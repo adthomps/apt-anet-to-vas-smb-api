@@ -1,6 +1,6 @@
 {
   "id": "node-express-aim-arb",
-  "description": "Node/Express: AIM SDK charge with raw card fields, ARB membership, refunds route.",
+  "description": "Node/Express: ANET API SDK charge with raw card fields, ARB membership, refunds route.",
   "persona": "merchant-dev",
   "source": {
     "kind": "local_path",
@@ -26,7 +26,7 @@
     "proposals": true
   },
   "expect": {
-    "product": "AIM",
+    "product": "ANET API",
     "platform": null,
     "platform_acceptable": [],
     "language": "javascript",

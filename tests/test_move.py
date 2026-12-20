@@ -138,10 +138,10 @@ class InventoryMoveSectionTests(unittest.TestCase):
         self.inventory = InventoryToolHandler()
         self.move = MoveToolHandler()
 
-    def test_python_sdk_is_aim(self) -> None:
+    def test_python_sdk_is_anet_api(self) -> None:
         out = self.inventory.inventory_anet_integration(gather("aim_python_sdk"))
-        self.assertIn("Detected product: `AIM`", out)
-        self.assertIn("`AIM` moves to REST API", out)
+        self.assertIn("Detected product: `ANET API`", out)
+        self.assertIn("`ANET API` moves to REST API", out)
         self.assertIn("refunded, voided, or captured on Authorize.Net", out)
 
     def test_acceptjs_with_cim(self) -> None:
@@ -219,13 +219,13 @@ class LegacyRefundPathTests(unittest.TestCase):
         self.files = gather("aim_refund_replacement")
 
     def test_flagged_without_answer(self) -> None:
-        out = self.inventory.check_replacement(self.files, answers=json.dumps({"product": "AIM"}))
+        out = self.inventory.check_replacement(self.files, answers=json.dumps({"product": "ANET API"}))
         self.assertIn("Remaining Authorize.Net payment path", out)
         self.assertIn("anet_legacy_refund_path", out)
 
     def test_allowed_with_answer_and_refund_only(self) -> None:
         out = self.inventory.check_replacement(
-            self.files, answers=json.dumps({"product": "AIM", "anet_legacy_refund_path": "yes"})
+            self.files, answers=json.dumps({"product": "ANET API", "anet_legacy_refund_path": "yes"})
         )
         self.assertNotIn("Remaining Authorize.Net payment path", out)
         self.assertIn("refund/void-only path kept", out)
@@ -234,7 +234,7 @@ class LegacyRefundPathTests(unittest.TestCase):
         files = json.loads(self.files)
         files[0]["excerpt"] += '\n# "transactionType": "authCaptureTransaction"\n'
         out = self.inventory.check_replacement(
-            json.dumps(files), answers=json.dumps({"product": "AIM", "anet_legacy_refund_path": "yes"})
+            json.dumps(files), answers=json.dumps({"product": "ANET API", "anet_legacy_refund_path": "yes"})
         )
         self.assertIn("Remaining Authorize.Net payment path", out)
 

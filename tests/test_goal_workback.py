@@ -292,7 +292,7 @@ class GoalWorkbackTests(unittest.TestCase):
                     }
                 ]
             ),
-            product="AIM",
+            product="ANET API",
             source_files=AIM_FILES,
         )
         self.assertIn("Pass: `no`", leftover)
@@ -338,7 +338,7 @@ class GoalWorkbackTests(unittest.TestCase):
             ),
             answers=json.dumps(
                 {
-                    "product": "AIM",
+                    "product": "ANET API",
                     "language": "javascript",
                     "jwt_form": "p12",
                     "environment": "sandbox",

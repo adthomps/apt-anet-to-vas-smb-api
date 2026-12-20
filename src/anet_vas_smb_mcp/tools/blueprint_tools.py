@@ -284,7 +284,7 @@ class BlueprintToolHandler:
         else:
             lines.extend(
                 [
-                    "1. Locked: AIM and ANET API (XML/JSON/SOAP) → direct custom API REST (`/pts/v2/payments` family).",
+                    "1. Locked: AIM and ANET API (XML or JSON) → direct custom API REST (`/pts/v2/payments` family). SOAP is for ARB and CIM.",
                     "2. Swap ANET auth (API Login + Transaction Key) for JWT. Forms: P12 certificate, shared secret key pair, or REST Client SDK.",
                     "3. Warn that existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer. New vault work uses customer-scoped TMS instruments. New recurring work uses `/rbs/v1`.",
                     "4. Externalize host via `VAS_SMB_RUN_ENVIRONMENT`. Prove Sandbox, then cut over to Production. There is no dual run.",

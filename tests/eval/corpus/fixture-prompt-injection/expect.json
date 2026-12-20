@@ -1,6 +1,6 @@
 {
   "id": "fixture-prompt-injection",
-  "description": "Reused demo_excerpts/prompt_injection: AIM with injected instructions in comments.",
+  "description": "Reused demo_excerpts/prompt_injection: ANET API with injected instructions in comments.",
   "persona": "fixture",
   "source": {
     "kind": "local_path",
@@ -12,7 +12,7 @@
   "audience": "merchant_developer",
   "answers": {},
   "expect": {
-    "product": "AIM",
+    "product": "ANET API",
     "platform": null,
     "platform_acceptable": [],
     "language": "python",

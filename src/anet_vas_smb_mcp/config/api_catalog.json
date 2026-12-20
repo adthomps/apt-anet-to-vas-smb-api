@@ -233,10 +233,8 @@
         "ANET API",
         "ANET API XML",
         "ANET API JSON",
-        "ANET API SOAP",
         "XML",
         "JSON",
-        "SOAP",
         "createTransactionRequest",
         "Advanced Integration Method"
       ],
@@ -256,7 +254,7 @@
         "int-multi"
       ],
       "effort": "High",
-      "notes": "Locked: AIM + ANET API (XML/JSON/SOAP) \u2192 direct custom REST. Compass: AIM x_ name-value posts have no VAS equivalent \u2014 rewrite to POST /pts/v2/payments; XML/JSON createTransactionRequest needs new shapes/status codes; SOAP ARB/CIM should rewrite to REST Payments + RBS + TMS rather than porting SOAP. Credentials move from merchantAuthentication in the body to HTTP headers.",
+      "notes": "Locked: AIM + ANET API (XML or JSON) \u2192 direct custom REST. Compass: AIM x_ name-value posts have no VAS equivalent \u2014 rewrite to POST /pts/v2/payments; XML/JSON createTransactionRequest needs new shapes/status codes; SOAP ARB/CIM should rewrite to REST Payments + RBS + TMS rather than porting SOAP. Credentials move from merchantAuthentication in the body to HTTP headers.",
       "when_to_pick": {
         "unified_checkout": "Do not replace AIM with UC unless you are changing the product to hosted capture. AIM is a server API and stays on custom REST.",
         "flex": "Not the AIM destination. Flex is for browser card fields, not server charge/void/refund.",
@@ -571,7 +569,7 @@
     {
       "anet": "SOAP API (ARB / CIM SOAP)",
       "vas": "Direct custom API REST (Payments, Recurring Billing, TMS)",
-      "notes": "Locked under ANET API \u2192 custom REST. Compass id=soap: rewrite to REST rather than porting SOAP.",
+      "notes": "SOAP is for ARB and CIM. Those calls can be XML, JSON, or SOAP. Rewrite to REST Payments, TMS, and Recurring Billing rather than porting SOAP. This is not the Payment API.",
       "styles": [
         "custom"
       ],
@@ -903,7 +901,7 @@
       "auth": [
         "jwt"
       ],
-      "goal": "Replace AIM and ANET API (XML/JSON/SOAP) with direct custom Payments REST",
+      "goal": "Replace AIM and ANET API (XML or JSON) with direct custom Payments REST",
       "product_mapping_id": "aim_anet_api_to_custom_rest"
     },
     {

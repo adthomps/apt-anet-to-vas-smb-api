@@ -159,7 +159,7 @@ class DemoDetectionHarnessTests(unittest.TestCase):
                 or json.dumps(
                     [{"path": "charge.py", "excerpt": "createTransactionRequest AUTH_CAPTURE"}]
                 ),
-                product="AIM",
+                product="ANET API",
                 answers=json.dumps(
                     {
                         "jwt_form": "http_signature",
