@@ -59,6 +59,7 @@ from anet_vas_smb_mcp.utils.scan import (
     is_doc_path,
     is_expectation_path,
     live_fact_blob,
+    live_items,
     locate,
     strip_absence_assertions,
 )
@@ -514,6 +515,13 @@ class InventoryToolHandler:
             )
         facts = _collect_facts(usable)
         _mark_plugin_method(facts)
+        mixed = mixed_tree_products(facts)
+        if mixed:
+            return maybe_append(
+                mixed_tree_reply(mixed),
+                "inventory",
+                summary_fields("unidentified", facts, [], [], []),
+            )
         product, evidence, missing = _detect_product(facts, hint)
         companions = _detect_companions(facts, hint)
         facts["companions"] = companions
@@ -771,6 +779,9 @@ class InventoryToolHandler:
                 return self.inventory_anet_integration(files)
             facts = _collect_facts(usable)
             _mark_plugin_method(facts)
+            mixed = mixed_tree_products(facts)
+            if mixed:
+                return mixed_tree_reply(mixed)
             product, evidence, _missing = _detect_product(facts, "")
             facts["companions"] = _detect_companions(facts, "")
             facts["code_product"] = product
@@ -1040,6 +1051,9 @@ class InventoryToolHandler:
             source_usable = [item for item in source_parsed if not item.get("refused")]
             if source_usable:
                 source_facts = _collect_facts(source_usable)
+                mixed = mixed_tree_products(source_facts)
+                if mixed:
+                    return mixed_tree_reply(mixed)
                 detected, _evidence, _missing = _detect_product(source_facts, "")
                 companions = _detect_companions(source_facts, "")
                 source_facts["companions"] = companions
@@ -1599,12 +1613,17 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
                 )
                 if page_amount:
                     values["x_amount"] = page_amount.group(1)
-    amount_mode = "fixed" if values.get("x_amount") else ""
-    amount_locations: list[dict[str, Any]] = []
-    if not amount_mode:
-        amount_locations = locate(items, DYNAMIC_AMOUNT, flags=0, limit=3)
-        if amount_locations:
-            amount_mode = "dynamic"
+    amount_locations = locate(items, DYNAMIC_AMOUNT, flags=0, limit=3)
+    carried_amount = str(values.get("x_amount") or "").strip()
+    if _zero_amount(carried_amount):
+        values.pop("x_amount", None)
+        carried_amount = ""
+    amount_mode = ""
+    if amount_locations:
+        amount_mode = "dynamic"
+        values.pop("x_amount", None)
+    elif carried_amount:
+        amount_mode = "fixed"
     currency = values.get("x_currency_code")
     currency_source = "form x_currency_code" if currency else ""
     if not currency:
@@ -1639,7 +1658,10 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         re.I,
     )
     if locale_match:
-        locale = locale_match.group(1).replace("-", "_")
+        shown_locale = locale_match.group(1).replace("-", "_")
+        # A language word such as en from html lang is not a Unified Checkout locale tag.
+        if "_" in shown_locale:
+            locale = shown_locale
     url_facts = live_fact_blob(items)
     origin = ""
     for host in re.findall(r"https://[A-Za-z0-9._:-]+", url_facts):
@@ -1667,7 +1689,12 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
         match = re.search(CANCEL_URL_CONFIG, url_facts)
         if match:
             cancel_url = _carried_page_url(match.group(1))
-    link_shape = _detect_link_shape(url_facts)
+    shape_blob = "\n".join(
+        strip_comments(str(item.get("excerpt") or ""), str(item.get("path") or ""))
+        for item in live_items(items)
+        if not str(item.get("path") or "").lower().endswith(".css")
+    )
+    link_shape = _detect_link_shape(shape_blob)
     payer_auth_shown = bool(
         re.search(
             r"\b(?:cardholderAuthentication|payerAuthentication|3-D Secure|3DS|payer_authentication|AuthorizenetCardinal)\b",
@@ -1850,6 +1877,7 @@ RAW_CARD_ON_SERVER = re.compile(
 DYNAMIC_AMOUNT = re.compile(
     r"(?i)(?:set_?amount\s*\(\s*(?![\d\"'\s)])[$@A-Za-z_]"
     r"|\bamount\s*(?:=|:|=>)\s*(?![\d\"'\s])(?:\$|@|[A-Za-z_])"
+    r"|x_amount[\"']?\s*,\s*(?:order|cart|quote)\.amount"
     r"|<amount>\s*\{|[{,]\s*amount\s*[,}]|\bamount\s*,\s*$)"
 )
 RETURN_URL_CONFIG = re.compile(
@@ -1873,10 +1901,20 @@ def _carried_page_url(value: str) -> str:
     return stored if status == "ok" else ""
 
 
+def _zero_amount(value: str) -> bool:
+    text = str(value or "").strip()
+    if not text:
+        return False
+    try:
+        return float(text) == 0.0
+    except ValueError:
+        return False
+
+
 def _detect_link_shape(text: str) -> str:
     """Button, link, or QR when live Simple Checkout code shows exactly one shape."""
     blob = str(text or "")
-    qr = bool(re.search(r"\bqr(?:[\s-]?code)?\b|\bscan to pay\b|\bscan with a phone\b", blob, re.I))
+    qr = bool(re.search(r"\bqr[\s-]?code\b|\bqrcode\b|\bscan to pay\b|\bscan with a phone\b", blob, re.I))
     button = bool(
         re.search(
             r"buy now|payment button|website button|name\s*=\s*[\"']PrePage[\"']",
@@ -1886,13 +1924,19 @@ def _detect_link_shape(text: str) -> str:
     )
     link = bool(
         re.search(
-            r"payment link|<a\b[^>]{0,200}(?:CatalogPayment\.aspx|LinkId)",
+            r"payment link|linkSnippet|paymentUrl|"
+            r"<a\b[^>]{0,200}(?:CatalogPayment\.aspx|LinkId)|"
+            r"CatalogPayment\.aspx[\s\S]{0,400}LinkId",
             blob,
             re.I,
         )
     )
+    if button and not qr:
+        return "button"
     if qr and not button:
         return "qr"
+    if link and not button and not qr:
+        return "link"
     shown = [name for name, flag in (("button", button), ("link", link), ("qr", qr)) if flag]
     if len(shown) == 1:
         return shown[0]
@@ -2230,6 +2274,122 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
             + ". That is not the platform module. The payment method is unnamed."
         )
     return "unidentified", evidence, missing or ["Excerpts are too thin to identify the product."]
+
+
+def _shown_primary_products(facts: dict[str, Any]) -> list[str]:
+    """Independent payment products shown in the excerpts. Companions are not products."""
+    blob = _code_detection_blob(facts)
+    fields = set(facts.get("fields_present") or [])
+    found: list[str] = []
+    sim_bits = {
+        "fingerprint": bool(re.search(r"fingerprint|x_fp_hash", blob, re.I)),
+        "sequence": "x_fp_sequence" in fields,
+        "timestamp": "x_fp_timestamp" in fields,
+        "login": "x_login" in fields,
+        "form_post": bool(re.search(r"test\.authorize\.net/gateway/transact\.dll|secure\.authorize\.net/gateway/transact\.dll", blob)),
+    }
+    sim = all(sim_bits.values()) and not facts.get("card_inputs")
+    dpm = bool(facts.get("card_inputs"))
+    accept_js = bool(re.search(r"Accept\.js|AcceptUI|opaqueData|Accept\.dispatchData", blob))
+    browser_dpm = bool(re.search(r"""name\s*=\s*['"]x_card_num['"]""", blob, re.I))
+    accept_hosted = bool(
+        re.search(
+            r"accept\.authorize\.net/payment/payment|test\.authorize\.net/payment/payment|Accept Hosted"
+            r"|get_?hosted_?payment_?page_?(?:request|controller)",
+            blob,
+            re.I,
+        )
+    )
+    charge = bool(CHARGE_TYPES.search(blob))
+    create_tx = bool(CREATE_TRANSACTION.search(blob))
+    anet_api = create_tx or charge
+    aim_legacy = bool(AIM_LEGACY.search(blob))
+    simple = bool(re.search(r"buy now|simple checkout|payment button|\bQR\b", blob, re.I))
+    invoicing = bool(re.search(r"createInvoice|sendInvoice|invoiceNumber|/invoicing/", blob, re.I))
+    silent = _has_silent_post(blob.lower())
+    relay = "x_relay_url" in fields
+    reporting = bool(REPORTING_CALLS.search(blob))
+    stored = bool(
+        re.search(r"customer_?profile|ARB(?:Create|Update|Cancel|Get)Subscription|x_subscription_id", blob, re.I)
+    )
+    accept_customer = bool(
+        re.search(
+            r"get_?hosted_?profile_?page_?(?:request|controller)"
+            r"|accept\.authorize\.net/customer"
+            r"|test\.authorize\.net/customer"
+            r"|Accept Customer",
+            blob,
+            re.I,
+        )
+    )
+    if accept_hosted:
+        found.append("Accept Hosted")
+    if accept_js:
+        found.append("Accept.js")
+    elif dpm and browser_dpm:
+        found.append("DPM")
+    if sim:
+        found.append("SIM")
+    if anet_api and not browser_dpm:
+        found.append("ANET API")
+    elif aim_legacy and not browser_dpm:
+        found.append("AIM")
+    if simple:
+        found.append("Simple Checkout")
+    if invoicing and not sim:
+        found.append("Invoicing")
+    if silent:
+        found.append("Silent Post")
+    if relay:
+        found.append("Relay Response")
+    if reporting and not stored and not found:
+        found.append(REPORTING_PRODUCT)
+    if accept_customer:
+        found.append("Accept Customer")
+    # Keep order, drop duplicates.
+    unique: list[str] = []
+    for name in found:
+        if name not in unique:
+            unique.append(name)
+    return unique
+
+
+def mixed_tree_products(facts: dict[str, Any]) -> list[str]:
+    """Mixed only when independent payment families share one tree.
+
+    Relay Response, Silent Post, invoicing fields, and a server charge beside
+    Accept.js or Accept Hosted are companions of one integration, not a mixed tree.
+    """
+    products = _shown_primary_products(facts)
+    hosted = [name for name in products if name in {"SIM", "DPM", "Accept Hosted", "Accept.js"}]
+    families: list[str] = []
+    if len(hosted) > 1:
+        families.extend(hosted)
+    elif hosted:
+        families.append(hosted[0])
+    if "Simple Checkout" in products:
+        families.append("Simple Checkout")
+    if "Accept Customer" in products:
+        families.append("Accept Customer")
+    direct = [name for name in products if name in {"AIM", "ANET API"}]
+    if direct and not hosted:
+        families.extend(direct)
+    if "Invoicing" in products and not hosted and not direct and "Simple Checkout" not in products:
+        families.append("Invoicing")
+    unique: list[str] = []
+    for name in families:
+        if name not in unique:
+            unique.append(name)
+    return unique if len(unique) > 1 else []
+
+
+def mixed_tree_reply(products: list[str]) -> str:
+    named = ", ".join(f"`{name}`" for name in products)
+    return (
+        "# Mixed tree\n\n"
+        "The excerpts show more than one Authorize.Net payment product: "
+        f"{named}. Do not pick one product. Scan one integration folder at a time.\n"
+    )
 
 
 REPORTING_PRODUCT = "Reporting"

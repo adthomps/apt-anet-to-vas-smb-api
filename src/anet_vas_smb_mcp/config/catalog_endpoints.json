@@ -71,6 +71,9 @@
           "answer_keys": [
             "country"
           ],
+          "inventory_keys": [
+            "country"
+          ],
           "placeholder": "<COUNTRY_FROM_ANSWER>",
           "ask": "The Authorize.Net app does not show country. Unified Checkout needs country. What two-letter country should the session use?"
         },
@@ -81,6 +84,9 @@
           "confirmed": true,
           "merchant_key": "locale",
           "answer_keys": [
+            "locale"
+          ],
+          "inventory_keys": [
             "locale"
           ],
           "placeholder": "<LOCALE_FROM_ANSWER>",

@@ -145,6 +145,13 @@ class CoverageToolHandler:
                 return locked
             dest = str(locked.get("dest") or "")
             walk = str(locked.get("product") or "")
+            requested = " ".join(flow.strip().lower().split()).replace("_", " ").replace("-", " ")
+            if dest == "unified_checkout" and requested in {"flex", "flex token payment", "microform"}:
+                return (
+                    "# Flow refused\n\n"
+                    "The locked destination is Unified Checkout. Flex is used only when "
+                    "Unified Checkout cannot do the job shown in the code.\n"
+                )
             if dest == "flex":
                 flow = "flex_token_payment"
         needle = " ".join(flow.strip().lower().split())
