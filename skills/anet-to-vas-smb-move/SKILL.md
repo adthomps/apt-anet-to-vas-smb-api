@@ -1,6 +1,6 @@
 ---
 name: anet-to-vas-smb-move
-description: Use this skill when the user is moving Authorize.Net SIM, DPM, Accept Hosted, Accept.js, Accept UI, AIM, XML, JSON, SOAP, Simple Checkout, Invoicing, Relay Response, Silent Post, CIM, ARB, reporting, ACH, wallets, PayPal, 3-D Secure, AVS, or CVV to Visa Acceptance Solutions SMB, or when they ask for a blueprint, field map, JWT setup, or replacement check for that move. Trigger phrases include Authorize.Net, ANET, x_fp_hash, createTransactionRequest, Accept.js, and Unified Checkout migration.
+description: Use this skill when the user is moving Authorize.Net SIM, DPM, Accept Hosted, Accept.js, Accept UI, AIM, ANET API XML or JSON, SOAP ARB or CIM, Simple Checkout, Invoicing, Relay Response, Silent Post, CIM, ARB, reporting, ACH, wallets, PayPal, 3-D Secure, AVS, or CVV to Visa Acceptance Solutions SMB, or when they ask for a blueprint, field map, JWT setup, or replacement check for that move. Trigger phrases include Authorize.Net, ANET, x_fp_hash, createTransactionRequest, Accept.js, and Unified Checkout migration.
 keywords:
   - authorize-net
   - vas-smb
@@ -104,7 +104,7 @@ After inventory names the product, open the matching reference. Do not load ever
 | Open when inventory names | Reference |
 | --- | --- |
 | SIM, DPM, Accept Hosted, Accept.js, Accept UI, and the checkout half of Relay Response | `references/hosted-checkout.md` |
-| AIM, Authorize.Net XML, JSON, or SOAP, and a direct eCheck debit | `references/direct-api.md` |
+| AIM, ANET API XML or JSON, and a direct eCheck debit | `references/direct-api.md` |
 | Silent Post, Authorize.Net webhooks, and Relay Response when fulfillment cannot depend on the browser return | `references/webhooks.md` |
 | CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV, once named | `references/companions.md` |
 | Simple Checkout or Invoicing | `references/pointer-products.md` |

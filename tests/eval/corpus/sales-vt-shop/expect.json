@@ -12,7 +12,7 @@
   "audience": "merchant_owner",
   "answers": {},
   "expect": {
-    "product": "AIM",
+    "product": "ANET API",
     "platform": null,
     "platform_acceptable": [],
     "language": "python",

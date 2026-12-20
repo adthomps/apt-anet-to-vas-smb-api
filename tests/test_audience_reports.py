@@ -156,10 +156,10 @@ class VirtualTerminalShopTests(unittest.TestCase):
 
     def test_docs_never_override_code_product(self) -> None:
         result = MoveToolHandler().analyze(excerpts(VT))
-        self.assertEqual(result["product"], "AIM")
+        self.assertEqual(result["product"], "ANET API")
         self.assertEqual(result["uses"].get("virtual_terminal"), "docs")
         dev = report(VT, "merchant_developer")
-        self.assertIn("- Current integration: `AIM`", dev)
+        self.assertIn("- Current integration: `ANET API`", dev)
         self.assertNotIn("Virtual Terminal for phone and mail orders:", dev)
 
     def test_hint_only_portal_merchant(self) -> None:

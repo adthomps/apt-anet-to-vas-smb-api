@@ -1,6 +1,6 @@
 # Direct API
 
-Open this reference when inventory names AIM, Authorize.Net XML, JSON, or SOAP, or a direct eCheck debit.
+Open this reference when inventory names AIM or ANET API XML or JSON, or a direct eCheck debit. SOAP is for ARB and CIM, not the Payment API.
 
 The locked destination is the matching REST path for that current integration. Call `map_anet_concept` for the path. Do not move a direct API onto Unified Checkout unless the current integration is hosted checkout.
 

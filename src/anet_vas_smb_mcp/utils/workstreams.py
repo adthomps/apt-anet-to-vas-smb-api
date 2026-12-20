@@ -22,7 +22,7 @@ from anet_vas_smb_mcp.utils.scan import format_locations, locate
 DATA_TRANSFER = "official PCI-compliant data transfer"
 
 HOSTED_PRODUCTS = {"SIM", "DPM", "SIM and DPM", "Accept.js", "Accept Hosted", "Relay Response"}
-PAYMENT_PRODUCTS = HOSTED_PRODUCTS | {"AIM", "Simple Checkout", "Invoicing", "Silent Post"}
+PAYMENT_PRODUCTS = HOSTED_PRODUCTS | {"AIM", "ANET API", "Simple Checkout", "Invoicing", "Silent Post"}
 
 GATEWAY_NAME_NOTE = (
     "App code reads the Authorize.Net gateway name. That part is code: update it to recognise the replacement "
@@ -268,7 +268,7 @@ def detect_workstreams(
 
     if (not plugin) or custom_checkout or custom_charge:
         if product in HOSTED_PRODUCTS or (
-            custom_checkout and product not in {"AIM", "Simple Checkout", "Invoicing", "Reporting"}
+            custom_checkout and product not in {"AIM", "ANET API", "Simple Checkout", "Invoicing", "Reporting"}
         ):
             add("checkout", beside_plugin(where("checkout")))
         elif product in {"Simple Checkout"} and not plugin:
@@ -289,7 +289,7 @@ def detect_workstreams(
             )
         if charge and product not in {"Reporting"}:
             add("server_charge", charge)
-        elif product == "AIM" and not plugin:
+        elif product in {"AIM", "ANET API"} and not plugin:
             add("server_charge", [])
 
     if "CIM" in companion_ids:

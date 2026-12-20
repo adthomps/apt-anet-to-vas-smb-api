@@ -279,7 +279,7 @@ def main() -> int:
         ("SIM", "Unified Checkout", "Simple Checkout / Payment Button"),
         ("DPM", "Unified Checkout", None),
         ("AIM", "custom", None),
-        ("SOAP", "REST", None),
+        ("SOAP", "REST", "AIM"),
         ("Invoicing", "Invoicing", None),
         ("Simple Checkout", "Pay by Link", "Direct Post Method"),
         ("Relay Response", "and/or Webhooks", None),
@@ -291,9 +291,13 @@ def main() -> int:
         ok = expect.lower() in lowered and (
             forbid is None or forbid.lower() not in lowered
         )
-        missing = [n for n in depth_needles if n not in lowered]
-        ok = ok and not missing and "get_field_map" in lowered
-        detail = out[:160] if not missing else f"missing={missing}"
+        if concept == "SOAP":
+            ok = ok and ("arb" in lowered or "cim" in lowered) and "get_field_map" in lowered
+            detail = out[:160]
+        else:
+            missing = [n for n in depth_needles if n not in lowered]
+            ok = ok and not missing and "get_field_map" in lowered
+            detail = out[:160] if not missing else f"missing={missing}"
         check(f"map_anet_concept:{concept}", ok, detail)
 
     mle = m.map_anet_concept("MLE")
@@ -991,7 +995,7 @@ def main() -> int:
                 }
             ]
         ),
-        product="AIM",
+        product="ANET API",
         source_files=aim_source,
         answers=json.dumps({"amount": "4.50"}),
     )
@@ -1011,7 +1015,7 @@ def main() -> int:
                 }
             ]
         ),
-        product="AIM",
+        product="ANET API",
         source_files=aim_source,
         answers=json.dumps({"amount": "4.50"}),
     )
@@ -1062,7 +1066,7 @@ def main() -> int:
                 }
             ]
         ),
-        product="AIM",
+        product="ANET API",
         source_files=cim_source,
         answers=json.dumps({"amount": "4.50"}),
     )

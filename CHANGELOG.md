@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Product names: inventory names AIM for `transact.dll` / `x_tran_key`, and ANET API for XML or JSON `createTransactionRequest`. SOAP is for ARB and CIM, not the Payment API. Both AIM and ANET API still move to Direct custom API REST.
 - Sample-demo testing docs: sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders stay CI fixtures and are not that demo set. Demo proof, MCP reload, the SIM/DPM ladder, Sandbox sale, and recording point at that GitHub sample set and the connected MCP checkout. `docs/laptop-demo-ladder-runbook.md` is now `docs/sample-demo-ladder-runbook.md`. MCP behavior is unchanged.
 - Move-path detection: a product name that appears only as absent, or only in a scorecard or docs file, is not a code signal. Plans do not add a webhooks workstream or ask `webhook_url` from `not_present` Silent Post text. Simple Checkout reads Sandbox from `scotest.authorize.net` and reads button, link, or QR from the code. Test-fixture hosts are not the merchant origin or cancel URL. A negative test assertion is not a server charge. Accept Customer named from code keeps the payment-product ask and CIM acknowledgment, and does not open the unidentified questionnaire.
 - Windows client test guide: `docs/client-test-windows.md` covers Claude Desktop, Claude Code, and GitHub Copilot in Visual Studio Code against the same checkout venv, identity check, and SIM smoke. Cursor steps stay in `docs/run-and-test.md`.

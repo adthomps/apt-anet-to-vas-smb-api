@@ -71,7 +71,7 @@ class MoveEnhancementTests(unittest.TestCase):
         self.assertNotIn(".wrangler", report)
         self.assertNotIn("x_fp_hash", report)
         self.assertIn("Usable files: 1", report)
-        self.assertIn("Detected product: `AIM`", report)
+        self.assertIn("Detected product: `ANET API`", report)
 
     def test_receipt_cancel_and_payment_types(self) -> None:
         self.assertEqual(normalize_page_url("https://checkout.example/receipt")[0], "ok")

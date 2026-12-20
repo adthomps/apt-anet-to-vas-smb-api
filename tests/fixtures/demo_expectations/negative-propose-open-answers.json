@@ -5,11 +5,19 @@
     "kind": "local_path",
     "path": "tests/fixtures/aim_python_sdk"
   },
-  "stages": ["propose_open"],
+  "stages": [
+    "propose_open"
+  ],
   "expect": {
-    "product": "AIM",
-    "must_contain": ["Propose writes refused", "Required answers are still open"],
-    "must_not_contain": ["Wrote:", "Mode: `apply`"],
+    "product": "ANET API",
+    "must_contain": [
+      "Propose writes refused",
+      "Required answers are still open"
+    ],
+    "must_not_contain": [
+      "Wrote:",
+      "Mode: `apply`"
+    ],
     "secret_refuse": false,
     "cim_arb_ack_required": false,
     "wrong_routing_notes": "Sample amounts/origins in excerpts are not merchant answers."

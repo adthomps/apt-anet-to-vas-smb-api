@@ -723,7 +723,7 @@ class GuidanceMcpTests(unittest.TestCase):
                 ]
             )
         )
-        self.assertIn("Detected product: `AIM`", aim)
+        self.assertIn("Detected product: `ANET API`", aim)
         plan = self.inventory.draft_migration_plan(files=sim_files)
         self.assertIn("Replacement ready: `no`", plan)
         self.assertIn("`jwt_form`", plan)
@@ -1227,7 +1227,7 @@ class GuidanceMcpTests(unittest.TestCase):
                 ]
             )
         )
-        self.assertIn("Detected product: `AIM`", folder_only)
+        self.assertIn("Detected product: `ANET API`", folder_only)
         self.assertIn("(none shown from code signals)", folder_only)
         self.assertNotIn("`CIM` (Customer Information Manager)", folder_only)
         self.assertNotIn("`ARB` (Automatic Recurring Billing)", folder_only)
@@ -1305,7 +1305,7 @@ class GuidanceMcpTests(unittest.TestCase):
         )
         aim = self.inventory.check_replacement(
             files=aim_replacement,
-            product="AIM",
+            product="ANET API",
             source_files=aim_source,
             answers=json.dumps({"amount": "4.50", "follow_on": "none"}),
         )
@@ -1381,7 +1381,7 @@ class GuidanceMcpTests(unittest.TestCase):
                     }
                 ]
             ),
-            product="AIM",
+            product="ANET API",
             source_files=aim_source,
             answers=json.dumps({"amount": "4.50"}),
         )
@@ -1426,7 +1426,7 @@ class GuidanceMcpTests(unittest.TestCase):
                     }
                 ]
             ),
-            product="AIM",
+            product="ANET API",
             source_files=aim_source,
         )
         self.assertIn("Merchant value was not supplied: sample amount.", assumed)
@@ -1863,7 +1863,7 @@ class GuidanceMcpTests(unittest.TestCase):
                     }
                 ]
             ),
-            product="AIM",
+            product="ANET API",
             source_files=aim_source,
             answers=json.dumps({"amount": "4.50"}),
         )
@@ -1887,7 +1887,7 @@ class GuidanceMcpTests(unittest.TestCase):
                     }
                 ]
             ),
-            product="AIM",
+            product="ANET API",
             source_files=aim_source,
             answers=json.dumps({"amount": "4.50", "cim_arb_manual_move_ack": "yes"}),
         )

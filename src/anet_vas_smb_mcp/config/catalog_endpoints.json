@@ -214,7 +214,7 @@
       "sample_ids": [
         "payment_sale"
       ],
-      "locked_destination": "Direct custom API REST for AIM and Authorize.Net XML, JSON, or SOAP. Hosted checkout completes with a transient token and does not post a PAN to this endpoint.",
+      "locked_destination": "Direct custom API REST for AIM and Authorize.Net XML or JSON. Hosted checkout completes with a transient token and does not post a PAN to this endpoint.",
       "source": {
         "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/ctv/rest/payments/payments-processing-basic-intro/payments-processing-basic-sale-intro/payments-processing-basic-sale-reqfields.html",
         "also": [

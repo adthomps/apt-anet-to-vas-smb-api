@@ -336,11 +336,10 @@
         "anet api",
         "xml",
         "json",
-        "soap",
         "createtransactionrequest",
         "advanced integration method"
       ],
-      "locked": "AIM, ANET API (XML/JSON/SOAP) \u2192 Direct custom API REST",
+      "locked": "AIM, ANET API (XML or JSON) \u2192 Direct custom API REST. SOAP is for ARB and CIM",
       "rows": [
         {
           "anet": "merchantAuthentication.name / transactionKey",
@@ -898,7 +897,7 @@
       "style": "custom",
       "locked_for": [
         "AIM",
-        "ANET API XML/JSON/SOAP"
+        "ANET API XML/JSON"
       ],
       "steps": [
         "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}). Use JWT and matching REST keys. Request host is `{hostname}`.",

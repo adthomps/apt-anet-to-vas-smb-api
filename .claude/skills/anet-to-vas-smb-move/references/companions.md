@@ -1,6 +1,6 @@
 # Companions
 
-Open this reference when inventory names CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV.
+Open this reference when inventory names CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV. CIM and ARB may arrive as XML, JSON, or SOAP. SOAP is not the Payment API.
 
 Inventory decides the companion from code signals. A folder name or a client hint is not enough. Companion detection does not invent a destination.
 

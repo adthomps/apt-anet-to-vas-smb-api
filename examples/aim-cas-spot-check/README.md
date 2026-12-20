@@ -2,7 +2,7 @@
 
 Guidance walkthrough for a Sandbox check of the locked AIM path. This folder is a test fixture for AIM → Direct custom API REST. The example directory name still includes `cas` because the script path is unchanged. Call the environment Sandbox. Inventory of this folder names product `AIM` and destination `rest_api`.
 
-- Locked mapping: **AIM, ANET API (XML/JSON/SOAP) → Direct custom API REST**
+- Locked mapping: **AIM, ANET API (XML or JSON) → Direct custom API REST**. SOAP is for ARB and CIM.
 - Environment: **VAS Sandbox only**
 - VAS Sandbox host: `https://apitest.visaacceptance.com`
 - JWT request host: `apitest.visaacceptance.com`

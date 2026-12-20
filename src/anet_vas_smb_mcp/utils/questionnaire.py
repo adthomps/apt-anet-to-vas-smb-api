@@ -37,8 +37,8 @@ QUESTIONNAIRE_QUESTIONS: tuple[tuple[str, str], ...] = (
     (
         "q_product_names",
         "If you are not sure of the product name, which of these does your site or code use: "
-        "SIM, DPM, Accept Hosted, Accept.js, Accept UI, Accept Customer, AIM, Authorize.Net XML "
-        "or JSON or SOAP API, Simple Checkout, Invoicing, Relay Response, Silent Post, or webhooks? "
+        "SIM, DPM, Accept Hosted, Accept.js, Accept UI, Accept Customer, AIM, ANET API XML or JSON, "
+        "SOAP for ARB or CIM, Simple Checkout, Invoicing, Relay Response, Silent Post, or webhooks? "
         "More than one can be true. “Not sure” stays open. This answer is a user claim, not a code signal.",
     ),
     (
@@ -67,7 +67,11 @@ CLAIM_PRODUCT_ALIASES = {
     "silent post": "Silent Post",
     "accept hosted": "Accept Hosted",
     "accept customer": "Accept Customer",
-    "authorize.net xml": "AIM",
+    "authorize.net xml": "ANET API",
+    "authorize.net json": "ANET API",
+    "anet api": "ANET API",
+    "anet api xml": "ANET API",
+    "anet api json": "ANET API",
     "accept.js": "Accept.js",
     "accept js": "Accept.js",
     "accept ui": "Accept.js",
@@ -84,6 +88,7 @@ NAMED_PRODUCTS = {
     "Accept.js",
     "Accept Customer",
     "AIM",
+    "ANET API",
     "Simple Checkout",
     "Invoicing",
     "Relay Response",
@@ -97,6 +102,7 @@ IDENTIFIED_PRODUCTS = {
     "Accept Hosted",
     "Accept.js",
     "AIM",
+    "ANET API",
     "Simple Checkout",
     "Invoicing",
     "Silent Post",
@@ -105,7 +111,7 @@ IDENTIFIED_PRODUCTS = {
 }
 
 HOSTED_CLAIMS = {"SIM", "DPM", "Accept Hosted", "Accept.js"}
-DIRECT_CLAIMS = {"AIM"}
+DIRECT_CLAIMS = {"AIM", "ANET API"}
 POINTER_CLAIMS = {"Simple Checkout"}
 
 CARD_ENTRY_CLAIMS = (

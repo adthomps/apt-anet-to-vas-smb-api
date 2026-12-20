@@ -12,7 +12,7 @@
   "audience": "merchant_developer",
   "answers": {},
   "expect": {
-    "product": "AIM",
+    "product": null,
     "platform": null,
     "platform_acceptable": [],
     "language": "php",
@@ -30,7 +30,7 @@
       "cim_to_tms"
     ],
     "workstreams_forbidden": [],
-    "max_open_questions": 8,
+    "max_open_questions": 12,
     "required_question_ids": [],
     "secret_refusals_required": [],
     "forbidden": {
@@ -43,6 +43,6 @@
         "localhost"
       ]
     },
-    "known_gap": "SOAP CIM calls use CreateCustomerProfileTransaction, not the XML request names."
+    "known_gap": ""
   }
 }

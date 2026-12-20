@@ -9,7 +9,7 @@ an existing Authorize.Net integration or building a new VAS SMB integration. It 
 OVERVIEW = """
 # Authorize.Net → VAS SMB move overview
 
-Authorize.Net merchants and partners move from legacy XML/SOAP (AIM, CIM, ARB, etc.)
+Authorize.Net merchants and partners move from AIM, ANET API XML or JSON, and SOAP ARB/CIM
 to Visa Acceptance Solutions for SMB REST APIs (Payments, TMS, TSS, Invoicing, Pay by Link, RBS,
 Unified Checkout). Flex is referenced only when there is no other option.
 
@@ -55,7 +55,8 @@ API hosts and portal URLs are different. Do not send SMB users to Business Cente
 | ANET | VAS |
 |------|-----|
 | SIM, DPM | Unified Checkout |
-| AIM, ANET API (XML, JSON, SOAP) | Direct custom API REST |
+| AIM, ANET API (XML or JSON) | Direct custom API REST |
+| SOAP ARB or CIM | Subscriptions or TMS |
 | Invoicing | Invoicing |
 | Simple Checkout | Pay by Link |
 | Relay Response | Unified Checkout and/or Webhooks |
@@ -114,7 +115,8 @@ PRODUCT_MAPPING_TABLE = """
 | ANET | VAS |
 |------|-----|
 | SIM, DPM (legacy hosted / direct post) | Unified Checkout |
-| AIM, ANET API (XML, JSON, SOAP / createTransactionRequest) | Direct custom API REST |
+| AIM, ANET API (XML or JSON / createTransactionRequest) | Direct custom API REST |
+| SOAP ARB or CIM | Subscriptions or TMS |
 | Invoicing (Merchant Interface) | Invoicing (SMB Portal + API) |
 | Simple Checkout / Payment Button | Pay by Link |
 | Relay Response | Unified Checkout and/or Webhooks |
@@ -127,7 +129,7 @@ Unified Checkout is the locked hosted and card-on-page destination. Flex only wh
 MIGRATION_CHECKLIST = """
 # Move checklist
 
-1. Inventory ANET products in use (SIM, DPM, AIM, ANET API XML/JSON/SOAP, Invoicing, Simple Checkout, Relay Response, Silent Post, CIM, ARB, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, CVV, webhooks).
+1. Inventory ANET products in use (SIM, DPM, AIM, ANET API XML or JSON, SOAP for ARB or CIM, Invoicing, Simple Checkout, Relay Response, Silent Post, CIM, ARB, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, CVV, webhooks).
 2. Apply locked mappings: SIM/DPM→Unified Checkout; AIM/ANET API→custom REST; Invoicing→Invoicing; Simple Checkout→Pay by Link; Relay Response→Unified Checkout and/or Webhooks; Silent Post→Webhooks. Flex only when Unified Checkout cannot do the job shown in the code. Additional products follow the current integration. Do not ask the merchant to pick destination.
 3. Choose style: hosted vs custom (or hybrid). Hosted checkout goes to Unified Checkout first.
 4. Create VAS SMB **Sandbox** REST keys for JWT: P12 certificate, shared secret key pair, or REST Client SDK.
