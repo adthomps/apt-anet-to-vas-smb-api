@@ -146,7 +146,10 @@ class GoalWorkbackTests(unittest.TestCase):
                 next_calls = out.split("## Next calls", 1)[-1]
                 self.assertNotIn("`map_anet_concept` with `SIM`", next_calls)
                 self.assertNotIn("`get_field_map` with `SIM`", next_calls)
-                self.assertIn("Destination id: (none)", out)
+                if label == "accept_customer":
+                    self.assertIn("Destination id: `tms`", out)
+                else:
+                    self.assertIn("Destination id: (none)", out)
                 self.assertNotIn("Destination id: `unified_checkout`", out)
 
     def test_questionnaire_triggers_without_inventing_destination(self) -> None:
@@ -157,9 +160,9 @@ class GoalWorkbackTests(unittest.TestCase):
             self.assertIn("Destination id: (none)", out)
         accept_customer = self.inventory.inventory_anet_integration(ACCEPT_CUSTOMER)
         self.assertNotIn("`q_intent`", accept_customer)
-        self.assertIn("Which Authorize.Net payment integration", accept_customer)
+        self.assertNotIn("Which Authorize.Net payment integration", accept_customer)
         self.assertIn("`cim_arb_manual_move_ack`", accept_customer)
-        self.assertIn("Destination id: (none)", accept_customer)
+        self.assertIn("Destination id: `tms`", accept_customer)
 
     def test_empty_repo_does_not_questionnaire(self) -> None:
         out = self.inventory.inventory_anet_integration(
@@ -190,14 +193,17 @@ class GoalWorkbackTests(unittest.TestCase):
         self.assertNotIn("Detected product: `SIM`", claimed)
         self.assertIn("Claimed card-entry shape: `hosted`", claimed)
         self.assertNotIn("`q_intent`", claimed)
-        self.assertIn("unified_checkout", claimed)
+        self.assertIn("Destination id: `tms`", claimed)
+        self.assertNotIn("Destination id: `unified_checkout`", claimed)
         self.assertNotIn("pick a destination", claimed.lower().split("## open questions")[0])
 
     def test_claim_locks_without_destination_pick(self) -> None:
         hosted = self.inventory.draft_migration_plan(
             files=ACCEPT_CUSTOMER, answers=json.dumps({"q_card_entry": "card fields on your page"})
         )
-        self.assertIn("Unified Checkout", hosted)
+        self.assertIn("TMS REST manage", hosted)
+        self.assertIn("Destination id: `tms`", hosted)
+        self.assertNotIn("Destination id: `unified_checkout`", hosted)
         self.assertNotIn("which destination", hosted.lower())
         direct = self.inventory.draft_migration_plan(
             files=UNIDENTIFIED, answers=json.dumps({"q_card_entry": "on your server"})

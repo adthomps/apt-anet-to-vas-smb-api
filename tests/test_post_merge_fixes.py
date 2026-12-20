@@ -98,9 +98,10 @@ class PostMergeFixTests(unittest.TestCase):
         self.assertNotIn("Detected product: `SIM`", out)
         self.assertNotIn("User claim: `SIM`", out)
         self.assertIn("Claimed card-entry shape: `hosted`", out)
-        self.assertIn("unified_checkout", out)
+        self.assertIn("Destination id: `tms`", out)
+        self.assertNotIn("Destination id: `unified_checkout`", out)
         self.assertNotIn("`q_intent`", out)
-        self.assertIn("Which Authorize.Net payment integration", out)
+        self.assertNotIn("Which Authorize.Net payment integration", out)
 
     def test_accept_customer_claim_keeps_label(self) -> None:
         out = self.inventory.inventory_anet_integration(
@@ -108,9 +109,9 @@ class PostMergeFixTests(unittest.TestCase):
         )
         self.assertIn("User claim: `Accept Customer`", out)
         self.assertNotIn("User claim: `SIM`", out)
-        self.assertIn("unified_checkout", out)
+        self.assertIn("Destination id: `tms`", out)
+        self.assertNotIn("Destination id: `unified_checkout`", out)
         self.assertIn("`q_product_names`", out)
-        self.assertIn("Payment product is not identified", out)
 
     def test_questionnaire_stays_needed_to_start(self) -> None:
         first = self.inventory.inventory_anet_integration(UNIDENTIFIED)

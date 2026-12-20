@@ -34,6 +34,7 @@
       "Silent Post": ["webhooks"],
       "Relay Response": ["unified_checkout", "webhooks"],
       "CIM": ["tms"],
+      "Accept Customer": ["tms"],
       "ARB": ["subscriptions"],
       "reporting": ["reports", "search"],
       "wallets": ["unified_checkout", "rest_api"],

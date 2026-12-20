@@ -171,7 +171,7 @@ def suggest_enhancement_rows(
     rows: list[dict[str, Any]] = []
     from anet_vas_smb_mcp.utils.destination import destination_id
 
-    dest = destination_id(product, facts) if product and product not in {"unidentified", "Accept Customer", ""} else ""
+    dest = destination_id(product, facts) if product and product not in {"unidentified", ""} else ""
     if not dest:
         return []
     for row in (catalog.get("enhancements") or {}).get("rows") or []:

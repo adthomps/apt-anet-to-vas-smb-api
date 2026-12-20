@@ -84,7 +84,7 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
                 "The payment product is not identified. Do not look up a Unified Checkout, Flex, "
                 "Pay by Link, or Payments catalog path while destination is none."
             )
-        conflict = conflict_stop_for_product(product) if product not in {"unidentified", "Accept Customer", ""} else ""
+        conflict = conflict_stop_for_product(product) if product not in {"unidentified", ""} else ""
         if conflict and dest != "flex":
             return conflict
         rewritten = _rewrite_path_for_product(needle, product, rows, facts, answer_map)
@@ -127,6 +127,8 @@ def _destination_catalog_request(needle: str) -> bool:
             "/pts/v2/payments",
             "payment_sale",
             "payment_token",
+            "/tms/",
+            "tms_customer",
         )
     )
 
@@ -158,6 +160,11 @@ def _rewrite_path_for_product(
         return "microform_session"
     if dest == "webhooks" and uc_request:
         return "webhook_subscribe"
+    tms_request = "/tms/" in lowered or lowered.startswith("tms_")
+    if dest == "tms" and (uc_request or rest_request or flex_request or link_request or token_request):
+        return "tms_customer"
+    if dest == "tms" and tms_request:
+        return ""
     return ""
 
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Accept Customer: destination is TMS REST manage of stored customers and customer-scoped payment instruments. Add, edit, change, and delete. No payment action and no Unified Checkout session checks. Do not invent a VAS hosted Accept Customer page. CIM data transfer stays a warning and acknowledgment. Shipping manage paths are listed when the current form manages shipping.
 - Shared facts: inventory, plan, and catalog keep the same carried country, locale, and amount. An empty-cart `0.00` is not the order amount. A computed cart amount is dynamic. `html lang="en"` is not a Unified Checkout locale tag. Simple Checkout reads button, link, or QR from payment code and ignores shared CSS. A Unified Checkout lock refuses the Flex flow. A tree with more than one independent payment product is a mixed tree and does not pick one product.
 - Product names: inventory names AIM for `transact.dll` / `x_tran_key`, and ANET API for XML or JSON `createTransactionRequest`. SOAP is for ARB and CIM, not the Payment API. Both AIM and ANET API still move to Direct custom API REST.
 - Sample-demo testing docs: sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders stay CI fixtures and are not that demo set. Demo proof, MCP reload, the SIM/DPM ladder, Sandbox sale, and recording point at that GitHub sample set and the connected MCP checkout. `docs/laptop-demo-ladder-runbook.md` is now `docs/sample-demo-ladder-runbook.md`. MCP behavior is unchanged.

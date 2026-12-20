@@ -69,6 +69,8 @@ class CoverageToolHandler:
                 hits = [row for row in maps if str(row.get("id") or "") == "sim_dpm"]
             elif dest == "pay_by_link":
                 hits = [row for row in maps if str(row.get("id") or "") == "simple_checkout"]
+            elif dest == "tms":
+                hits = [row for row in maps if str(row.get("id") or "") == "cim"]
             else:
                 hits = [row for row in maps if str(row.get("id") or "") == "aim_anet_api"]
         elif walk == "Simple Checkout" and needle in {"sim", "dpm", "accept hosted", "accept.js", "accept_js"}:
@@ -152,6 +154,21 @@ class CoverageToolHandler:
                     "The locked destination is Unified Checkout. Flex is used only when "
                     "Unified Checkout cannot do the job shown in the code.\n"
                 )
+            if dest == "tms" and requested in {
+                "flex",
+                "flex token payment",
+                "microform",
+                "uc",
+                "unified checkout",
+                "uc capture complete",
+                "payment",
+                "payments",
+            }:
+                return (
+                    "# Flow refused\n\n"
+                    "The locked destination is TMS REST manage. Accept Customer has no payment action "
+                    "and no Unified Checkout session.\n"
+                )
             if dest == "flex":
                 flow = "flex_token_payment"
         needle = " ".join(flow.strip().lower().split())
@@ -166,6 +183,8 @@ class CoverageToolHandler:
                 needle = spaced = "uc_capture_complete"
             elif dest == "pay_by_link":
                 needle = spaced = "pay_by_link_pointer"
+            elif dest == "tms":
+                needle = spaced = "cim_to_tms"
         elif walk == "Simple Checkout" and needle in {"sim", "dpm", "accept hosted", "accept.js", "accept_js"}:
             needle = spaced = "pay_by_link_pointer"
         flows: list[dict[str, Any]] = catalog.get("flows") or []
@@ -256,6 +275,8 @@ class CoverageToolHandler:
             "aim": "payment_sale",
             "simple checkout": "pay_by_link_pointer",
             "simple_checkout": "pay_by_link_pointer",
+            "accept customer": "tms_customer",
+            "accept_customer": "tms_customer",
         }
         samples: list[dict[str, Any]] = catalog.get("samples") or []
         mapped_sample = product_samples.get(needle) or product_samples.get(needle.replace("_", " "))

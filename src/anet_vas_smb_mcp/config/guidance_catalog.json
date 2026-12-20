@@ -565,9 +565,12 @@
         "customer profile",
         "customerpaymentprofile",
         "createcustomerprofile",
-        "customer information manager"
+        "customer information manager",
+        "accept customer",
+        "accept_customer",
+        "hosted profile"
       ],
-      "locked": "CIM / customer profiles \u2192 TMS. Best fit is customer-scoped POST /tms/v2/customers/{customerTokenId}/payment-instruments. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need the official PCI-compliant data transfer. This guide does not invent those steps.",
+      "locked": "CIM / customer profiles and Accept Customer \u2192 TMS REST manage. Best fit is customer-scoped payment instruments. Add, edit, change, and delete. No payment action unless a payment product is also shown. Warning: existing CIM profiles need the official PCI-compliant data transfer. This guide does not invent those steps.",
       "rows": [
         {
           "anet": "customerProfileId",
@@ -598,8 +601,29 @@
           "anet": "deleteCustomerPaymentProfileRequest",
           "vas": "DELETE TMS payment instrument",
           "notes": "Existing CIM profiles need the official PCI-compliant data transfer. This guide does not invent those steps."
+        },
+        {
+          "anet": "getHostedProfilePageRequest",
+          "vas": "Merchant app TMS REST manage. No VAS hosted Accept Customer page.",
+          "notes": "Accept Customer has no direct payment action."
+        },
+        {
+          "anet": "updateCustomerProfileRequest",
+          "vas": "PATCH /tms/v2/customers/{customerTokenId}",
+          "notes": "Include only the fields to add or update."
+        },
+        {
+          "anet": "deleteCustomerProfileRequest",
+          "vas": "DELETE /tms/v2/customers/{customerTokenId}",
+          "notes": "GET and DELETE request MLE stays N/A."
+        },
+        {
+          "anet": "updateCustomerPaymentProfileRequest",
+          "vas": "PATCH /tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId}",
+          "notes": "Customer-scoped path."
         }
-      ]
+      ],
+      "destination_id": "tms"
     },
     {
       "id": "arb",
@@ -918,21 +942,26 @@
         "tms",
         "customer information manager",
         "customer profile",
-        "customerpaymentprofile"
+        "customerpaymentprofile",
+        "accept customer",
+        "accept_customer"
       ],
       "title": "CIM profiles \u2192 TMS vault",
       "style": "custom",
       "locked_for": [
-        "CIM / Customer Information Manager (companion to custom REST)"
+        "CIM / Customer Information Manager",
+        "Accept Customer hosted CIM form"
       ],
       "steps": [
         "Warn that existing CIM profiles need the official PCI-compliant data transfer to continue. Do not invent the transfer steps.",
         "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}) and sign TMS calls with JWT and matching REST keys.",
-        "Create or look up the TMS customer: POST /tms/v2/customers.",
-        "Attach the payment method with POST /tms/v2/customers/{customerTokenId}/payment-instruments. A standalone payment instrument cannot be attached to a customer.",
-        "Charge with POST /pts/v2/payments using the customer or payment-instrument token. Do not send createCustomerProfileRequest.",
+        "Create or look up the TMS customer: POST /tms/v2/customers or GET /tms/v2/customers/{customerTokenId}.",
+        "Manage customer-scoped payment instruments with GET, POST, PATCH, and DELETE on /tms/v2/customers/{customerTokenId}/payment-instruments. A standalone payment instrument cannot be attached to a customer.",
+        "When the current form manages shipping, use /tms/v2/customers/{customerTokenId}/shipping-addresses.",
+        "A later charge of a saved card is a payment companion, only when that charge is shown or claimed. Do not add POST /pts/v2/payments from Accept Customer or CIM manage alone.",
         "Keep CIM to TMS work on {env_label} host {host}."
-      ]
+      ],
+      "destination_id": "tms"
     },
     {
       "id": "arb_to_rbs",

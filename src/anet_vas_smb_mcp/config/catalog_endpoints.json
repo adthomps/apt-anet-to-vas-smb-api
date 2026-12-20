@@ -133,7 +133,7 @@
             "payment_types",
             "add_payment_types"
           ],
-            "placeholder": "<PAYMENT_TYPES_FROM_ANSWER>",
+          "placeholder": "<PAYMENT_TYPES_FROM_ANSWER>",
           "ask": "This app already offers the payment method the code shows. What allowedPaymentTypes should Unified Checkout offer? Answer the types to use. Silence is not a list.",
           "notes": "The Sessions page calls this field optional. This guide requires it."
         }
@@ -1442,7 +1442,8 @@
           "confirmed": true
         }
       ],
-      "ask_when_empty": "TMS customer create has no always-required field on the official page. Which customer fields should this replacement send? A sample email is not an answer."
+      "ask_when_empty": "TMS customer create has no always-required field on the official page. Which customer fields should this replacement send? A sample email is not an answer.",
+      "destination_id": "tms"
     },
     {
       "id": "tms_payment_instrument",
@@ -1545,6 +1546,484 @@
           "merchant": false,
           "confirmed": true
         }
+      ],
+      "destination_id": "tms"
+    },
+    {
+      "id": "tms_customer_get",
+      "aliases": [
+        "tms_customer_get",
+        "GET /tms/v2/customers/{customerTokenId}",
+        "retrieve tms customer"
+      ],
+      "title": "TMS customer retrieve",
+      "method": "GET",
+      "path": "/tms/v2/customers/{customerTokenId}",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms/tms-cust-tkn/tms-manage-cust-tkn/tms-cust-tkn-retrieve-intro.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "GET request MLE stays N/A. Store the TMS customer id.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "GET /tms/v2/customers/{customerTokenId} field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
+      ]
+    },
+    {
+      "id": "tms_customer_update",
+      "aliases": [
+        "tms_customer_update",
+        "PATCH /tms/v2/customers/{customerTokenId}",
+        "update tms customer"
+      ],
+      "title": "TMS customer update",
+      "method": "PATCH",
+      "path": "/tms/v2/customers/{customerTokenId}",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms/tms-cust-tkn/tms-manage-cust-tkn/tms-cust-tkn-update-intro.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Include only the fields to add or update. Official optional fields include buyerInformation.merchantCustomerID, buyerInformation.email, clientReferenceInformation.code, and merchantDefinedInformation.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "PATCH /tms/v2/customers/{customerTokenId} field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields."
+    },
+    {
+      "id": "tms_customer_delete",
+      "aliases": [
+        "tms_customer_delete",
+        "DELETE /tms/v2/customers/{customerTokenId}",
+        "delete tms customer"
+      ],
+      "title": "TMS customer delete",
+      "method": "DELETE",
+      "path": "/tms/v2/customers/{customerTokenId}",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms/tms-cust-tkn/tms-manage-cust-tkn/tms-cust-tkn-delete-intro.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "A successful delete returns HTTP 204. GET and DELETE request MLE stays N/A.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "DELETE /tms/v2/customers/{customerTokenId} field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
+      ]
+    },
+    {
+      "id": "tms_payment_instruments_list",
+      "aliases": [
+        "tms_payment_instruments_list",
+        "GET /tms/v2/customers/{customerTokenId}/payment-instruments"
+      ],
+      "title": "Customer payment instrument list",
+      "method": "GET",
+      "path": "/tms/v2/customers/{customerTokenId}/payment-instruments",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "The first record is the default payment method. GET request MLE stays N/A.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "GET /tms/v2/customers/{customerTokenId}/payment-instruments field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
+      ]
+    },
+    {
+      "id": "tms_payment_instrument_get",
+      "aliases": [
+        "tms_payment_instrument_get",
+        "GET /tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId}"
+      ],
+      "title": "Customer payment instrument retrieve",
+      "method": "GET",
+      "path": "/tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId}",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Masked card data only. GET request MLE stays N/A.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        },
+        {
+          "name": "{paymentInstrumentTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_PAYMENT_INSTRUMENT_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "GET /tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId} field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
+      ]
+    },
+    {
+      "id": "tms_payment_instrument_update",
+      "aliases": [
+        "tms_payment_instrument_update",
+        "PATCH /tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId}"
+      ],
+      "title": "Customer payment instrument update",
+      "method": "PATCH",
+      "path": "/tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId}",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Set default to true to change the default payment method.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        },
+        {
+          "name": "{paymentInstrumentTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_PAYMENT_INSTRUMENT_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "PATCH /tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId} field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields."
+    },
+    {
+      "id": "tms_payment_instrument_delete",
+      "aliases": [
+        "tms_payment_instrument_delete",
+        "DELETE /tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId}"
+      ],
+      "title": "Customer payment instrument delete",
+      "method": "DELETE",
+      "path": "/tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId}",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "GET and DELETE request MLE stays N/A.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        },
+        {
+          "name": "{paymentInstrumentTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_PAYMENT_INSTRUMENT_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "DELETE /tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId} field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
+      ]
+    },
+    {
+      "id": "tms_shipping_address_create",
+      "aliases": [
+        "tms_shipping_address_create",
+        "POST /tms/v2/customers/{customerTokenId}/shipping-addresses"
+      ],
+      "title": "Customer shipping address create",
+      "method": "POST",
+      "path": "/tms/v2/customers/{customerTokenId}/shipping-addresses",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Use when the current form manages shipping. The first address becomes the default.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "POST /tms/v2/customers/{customerTokenId}/shipping-addresses field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields."
+    },
+    {
+      "id": "tms_shipping_addresses_list",
+      "aliases": [
+        "tms_shipping_addresses_list",
+        "GET /tms/v2/customers/{customerTokenId}/shipping-addresses"
+      ],
+      "title": "Customer shipping address list",
+      "method": "GET",
+      "path": "/tms/v2/customers/{customerTokenId}/shipping-addresses",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Use when the current form manages shipping. GET request MLE stays N/A.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "GET /tms/v2/customers/{customerTokenId}/shipping-addresses field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
+      ]
+    },
+    {
+      "id": "tms_shipping_address_get",
+      "aliases": [
+        "tms_shipping_address_get",
+        "GET /tms/v2/customers/{customerTokenId}/shipping-addresses/{shippingAddressTokenId}"
+      ],
+      "title": "Customer shipping address retrieve",
+      "method": "GET",
+      "path": "/tms/v2/customers/{customerTokenId}/shipping-addresses/{shippingAddressTokenId}",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Use when the current form manages shipping. GET request MLE stays N/A.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        },
+        {
+          "name": "{shippingAddressTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_SHIPPING_ADDRESS_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "GET /tms/v2/customers/{customerTokenId}/shipping-addresses/{shippingAddressTokenId} field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
+      ]
+    },
+    {
+      "id": "tms_shipping_address_update",
+      "aliases": [
+        "tms_shipping_address_update",
+        "PATCH /tms/v2/customers/{customerTokenId}/shipping-addresses/{shippingAddressTokenId}"
+      ],
+      "title": "Customer shipping address update",
+      "method": "PATCH",
+      "path": "/tms/v2/customers/{customerTokenId}/shipping-addresses/{shippingAddressTokenId}",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Use when the current form manages shipping. Set default to true to change the default address.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        },
+        {
+          "name": "{shippingAddressTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_SHIPPING_ADDRESS_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "PATCH /tms/v2/customers/{customerTokenId}/shipping-addresses/{shippingAddressTokenId} field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields."
+    },
+    {
+      "id": "tms_shipping_address_delete",
+      "aliases": [
+        "tms_shipping_address_delete",
+        "DELETE /tms/v2/customers/{customerTokenId}/shipping-addresses/{shippingAddressTokenId}"
+      ],
+      "title": "Customer shipping address delete",
+      "method": "DELETE",
+      "path": "/tms/v2/customers/{customerTokenId}/shipping-addresses/{shippingAddressTokenId}",
+      "sample_ids": [],
+      "locked_destination": "Accept Customer and CIM manage. TMS REST add, edit, change, and delete. No payment action.",
+      "destination_id": "tms",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html",
+        "also": [
+          "https://developer.visaacceptance.com/docs/vas/en-us/tms/developer/all/rest/tms.html"
+        ],
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Use when the current form manages shipping. GET and DELETE request MLE stays N/A.",
+      "path_params": [
+        {
+          "name": "{customerTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_CUSTOMER_ID_FROM_RESPONSE>"
+        },
+        {
+          "name": "{shippingAddressTokenId}",
+          "requirement": "required",
+          "merchant": false,
+          "confirmed": true,
+          "placeholder": "<TMS_SHIPPING_ADDRESS_ID_FROM_RESPONSE>"
+        }
+      ],
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "DELETE /tms/v2/customers/{customerTokenId}/shipping-addresses/{shippingAddressTokenId} field detail beyond the path tokens is unconfirmed. Wait. Do not invent fields.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
       ]
     },
     {

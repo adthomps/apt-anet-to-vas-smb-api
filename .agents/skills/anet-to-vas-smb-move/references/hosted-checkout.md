@@ -1,6 +1,6 @@
 # Hosted checkout
 
-Open this reference when inventory names SIM, DPM, Accept Hosted, Accept.js, Accept UI, or the checkout half of Relay Response.
+Open this reference when inventory names SIM, DPM, Accept Hosted, Accept.js, Accept UI, or the checkout half of Relay Response. Accept Customer is not hosted checkout. Open `references/companions.md` for that form.
 
 The locked destination is Unified Checkout for SIM, DPM, Accept Hosted, Accept.js, Accept UI, and aliases. Flex is the fallback only when Unified Checkout cannot do the job shown in the code. Name that code-backed reason in the tool result. Do not ask the merchant to pick destination. Do not reopen destination fit. If two tools disagree, stop and show both.
 

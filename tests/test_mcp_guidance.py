@@ -123,7 +123,7 @@ class GuidanceMcpTests(unittest.TestCase):
         catalog_fields = self.catalog.get("mapping_depth_fields") or []
         self.assertEqual(list(catalog_fields), list(DEPTH_FIELDS))
         rows = self.catalog.get("product_mappings") or []
-        self.assertEqual(len(rows), 6)
+        self.assertEqual(len(rows), 7)
         for row in rows:
             missing = [field for field in DEPTH_FIELDS if not row.get(field)]
             self.assertFalse(missing, f"{row.get('id')} missing {missing}")

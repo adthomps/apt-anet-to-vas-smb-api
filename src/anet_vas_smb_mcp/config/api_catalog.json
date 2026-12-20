@@ -500,6 +500,52 @@
         "custom": "Replace the Silent Post controller with a signed webhook controller. Make handlers idempotent. Look up the payment if the event is delayed."
       },
       "do_not_duplicate": "Do not implement live webhook fan-out in this MCP. @visaacceptance/mcp does not replace Silent Post; it only covers Invoicing and Pay by Link live tools."
+    },
+    {
+      "id": "accept_customer_to_tms",
+      "anet": [
+        "Accept Customer",
+        "getHostedProfilePageRequest",
+        "hosted profile page"
+      ],
+      "vas": [
+        "TMS REST manage"
+      ],
+      "vas_heading": "TMS REST manage of stored customers and payment instruments",
+      "vas_apis": [
+        "tms"
+      ],
+      "style": "custom",
+      "destination_id": "tms",
+      "notes": "Accept Customer has no direct payment action. The replacement is TMS REST manage: add, edit, change, and delete stored customers and customer-scoped payment instruments. Do not invent a VAS hosted Accept Customer page. Do not add POST /pts/v2/payments unless a payment product is also shown or claimed. Existing CIM profiles need the official PCI-compliant data transfer. This guide does not invent those steps.",
+      "effort": "Medium",
+      "when_to_pick": {
+        "tms": "Locked destination for Accept Customer. TMS REST manage of stored customers and payment instruments. No payment action.",
+        "unified_checkout": "Do not replace Accept Customer with Unified Checkout. Accept Customer has no direct payment action.",
+        "flex": "Not the Accept Customer destination."
+      },
+      "anet_retired": [
+        "getHostedProfilePageRequest",
+        "Authorize.Net hosted customer profile page",
+        "createCustomerProfileRequest and related CIM manage calls"
+      ],
+      "replacements": [
+        "POST/GET/PATCH/DELETE /tms/v2/customers",
+        "Customer-scoped payment instruments on /tms/v2/customers/{customerTokenId}/payment-instruments",
+        "Customer shipping addresses on that same customer path when the form manages shipping"
+      ],
+      "auth_notes": {
+        "http_signature": "This guide uses JWT only.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027."
+      },
+      "environments": {
+        "sandbox": "VAS Sandbox host https://apitest.visaacceptance.com. TMS manage calls use sandbox REST keys. Do not point TMS calls at an Authorize.Net host.",
+        "production": "VAS production host https://api.visaacceptance.com with production keys. There is no dual run."
+      },
+      "code_change_hints": {
+        "custom": "Replace the hosted profile page with merchant-app TMS REST manage calls. Do not invent a VAS hosted Accept Customer page. Do not add a charge unless a payment product is also shown."
+      },
+      "do_not_duplicate": "This MCP does not become a full TMS SDK. Catalog rows stay the curated manage verbs this move needs."
     }
   ],
   "auth_modes": [
@@ -631,8 +677,8 @@
     },
     {
       "anet": "Customer / CIM profiles / Customer Information Manager",
-      "vas": "TMS /tms/v2/customers and POST /tms/v2/customers/{customerTokenId}/payment-instruments",
-      "notes": "CIM best fit is the customer-scoped payment-instrument path. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need the official PCI-compliant data transfer. This guide does not invent those steps.",
+      "vas": "TMS /tms/v2/customers and customer-scoped payment instruments, including get, update, and delete",
+      "notes": "CIM best fit is the customer-scoped payment-instrument path. Accept Customer manage uses the same TMS REST verbs. A standalone instrument cannot be attached to a customer. Warning: existing CIM profiles need the official PCI-compliant data transfer. This guide does not invent those steps. A later charge is a payment companion only when that charge is shown or claimed.",
       "styles": [
         "custom"
       ],
@@ -762,7 +808,13 @@
       "key_endpoints": [
         "POST /tms/v1/instrumentidentifiers",
         "POST /tms/v2/customers",
-        "POST /tms/v2/paymentinstruments"
+        "POST /tms/v2/paymentinstruments",
+        "GET /tms/v2/customers/{customerTokenId}",
+        "PATCH /tms/v2/customers/{customerTokenId}",
+        "DELETE /tms/v2/customers/{customerTokenId}",
+        "GET /tms/v2/customers/{customerTokenId}/payment-instruments",
+        "PATCH /tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId}",
+        "DELETE /tms/v2/customers/{customerTokenId}/payment-instruments/{paymentInstrumentTokenId}"
       ]
     },
     {

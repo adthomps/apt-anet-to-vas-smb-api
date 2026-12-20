@@ -320,8 +320,8 @@ class AcceptCustomerQuestionsTests(unittest.TestCase):
         )
         out = inventory(payload, {"jwt_form": "shared_secret"})
         self.assertIn("Detected product: `Accept Customer`", out)
-        self.assertIn("Destination id: (none)", out)
-        self.assertIn("Which Authorize.Net payment integration", out)
+        self.assertIn("Destination id: `tms`", out)
+        self.assertNotIn("Which Authorize.Net payment integration", out)
         self.assertIn("`cim_arb_manual_move_ack`", out)
         self.assertNotIn("`q_intent`", out)
         self.assertNotIn("`q_card_entry`", out)
@@ -332,7 +332,9 @@ class AcceptCustomerQuestionsTests(unittest.TestCase):
         self.assertNotIn("Detected product: `SIM`", out)
         self.assertNotIn("`webhooks`", out)
         planned = plan(payload, {"jwt_form": "shared_secret"})
-        self.assertIn("Unidentified. Do not invent a destination.", planned)
+        self.assertIn("TMS REST manage", planned)
+        self.assertIn("Destination id: `tms`", planned)
+        self.assertNotIn("Destination id: `unified_checkout`", planned)
         self.assertNotIn("`q_intent`", planned)
 
 
