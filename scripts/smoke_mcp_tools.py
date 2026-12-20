@@ -70,7 +70,7 @@ def main() -> int:
         "catalog_mapping_depth",
         bool(required_fields)
         and not incomplete
-        and len(catalog.get("product_mappings") or []) == 7,
+        and len(catalog.get("product_mappings") or []) == 8,
         "fields=" + ",".join(required_fields)
         if not incomplete
         else "incomplete=" + ";".join(incomplete),
@@ -480,7 +480,7 @@ def main() -> int:
         ("SIM", "x_tran_key", "Unified Checkout"),
         ("AIM", "merchantAuthentication", "/pts/v2/payments"),
         ("SOAP", "merchantAuthentication", "JWT"),
-        ("Reporting", "/tss/v2/searches", "query"),
+        ("Reporting", "/tss/v2/searches", "/reporting/v3/payment-batch-summaries"),
         ("ACH", "CHECK", "/pts/v2/payments"),
         ("Apple Pay", "APPLEPAY", "001"),
         ("Google Pay", "GOOGLEPAY", "012"),
@@ -513,7 +513,7 @@ def main() -> int:
         ("invoicing", "production", "@visaacceptance/mcp"),
         ("cim", "sandbox", "/tms/v2/customers"),
         ("arb", "production", "/rbs/v1/plans"),
-        ("reporting", "sandbox", "/tss/v2/searches"),
+        ("reporting", "sandbox", "/reporting/v3/payment-batch-summaries"),
         ("echeck", "sandbox", "/pts/v2/payments"),
         ("aim", "live", "/pts/v2/payments"),
     ]
