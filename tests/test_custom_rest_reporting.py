@@ -17,7 +17,13 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
     InventoryToolHandler,
     MigrationToolHandler,
 )
-from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_catalog_endpoints  # noqa: E402
+from anet_vas_smb_mcp.tools.audience_reports import OWNER_CHANGES, WORKSTREAM_CAPABILITIES  # noqa: E402
+from anet_vas_smb_mcp.tools.move_tools import package_fit  # noqa: E402
+from anet_vas_smb_mcp.utils.catalog import (  # noqa: E402
+    load_api_catalog,
+    load_catalog_endpoints,
+    load_move_catalog,
+)
 from anet_vas_smb_mcp.utils.destination import destination_conflict, destination_id  # noqa: E402
 
 REPORTING_ONLY = json.dumps(
@@ -178,6 +184,19 @@ class CustomRestReportingTests(unittest.TestCase):
         self.assertIn("SOAP used as a charge API", text)
         self.assertNotIn("Destination id: `rest_api`", text)
         self.assertIn("Do not invent a destination", text)
+
+    def test_package_fit_does_not_collapse_reporting_onto_search(self) -> None:
+        package = load_move_catalog()["vas_smb_package"]
+        search = next(row for row in package["capabilities"] if row["id"] == "search")
+        self.assertNotIn("Authorize.Net reporting API calls", search["replaces"])
+        self.assertEqual(package["product_fit"]["Reporting"], ["rest_api"])
+        fit = package_fit("Reporting", [])
+        names = fit[0]["capabilities"]
+        self.assertEqual(names, ["REST API"])
+        self.assertNotIn("Search (Transaction Search)", names)
+        self.assertEqual(WORKSTREAM_CAPABILITIES["reporting"], ["rest_api"])
+        self.assertIn("reporting REST", OWNER_CHANGES["reporting"])
+        self.assertNotIn("transaction search in the new portal", OWNER_CHANGES["reporting"])
 
     def test_soap_cim_arb_and_reporting_keep_rest_destinations(self) -> None:
         cim = self.inventory.inventory_anet_integration(SOAP_CIM)

@@ -150,7 +150,7 @@ class GuidanceMcpTests(unittest.TestCase):
             ("CIM", "customerProfileId"),
             ("ARB", "/rbs/v1"),
             ("AcceptUI", "Unified Checkout"),
-            ("Reporting", "/tss/v2/searches"),
+            ("Reporting", "/reporting/v3/payment-batch-summaries"),
             ("ACH", "CHECK"),
             ("ACH", "/pts/v2/payments"),
             ("Apple Pay", "APPLEPAY"),
@@ -300,6 +300,7 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("@visaacceptance/mcp", invoice)
         reporting = self.coverage.get_integration_flow("reporting", "sandbox")
         self.assertIn("/tss/v2/searches", reporting)
+        self.assertIn("/reporting/v3/payment-batch-summaries", reporting)
         self.assertIn("Sandbox", reporting)
         self.assertNotIn("sandbox/CAS", reporting)
         echeck = self.coverage.get_integration_flow("echeck", "sandbox")
