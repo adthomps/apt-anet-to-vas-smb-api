@@ -39,7 +39,7 @@ QUESTIONNAIRE_QUESTIONS: tuple[tuple[str, str], ...] = (
         "q_product_names",
         "If you are not sure of the product name, which of these does your site or code use: "
         "SIM, DPM, Accept Hosted, Accept.js, Accept UI, Accept Customer, AIM, ANET API XML or JSON, "
-        "SOAP for ARB or CIM, Simple Checkout, Invoicing, Relay Response, Silent Post, or webhooks? "
+        "SOAP for ARB, CIM, or reporting, Simple Checkout, Invoicing, Relay Response, Silent Post, or webhooks? "
         "More than one can be true. “Not sure” stays open. This answer is a user claim, not a code signal.",
     ),
     (

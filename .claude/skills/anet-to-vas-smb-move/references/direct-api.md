@@ -1,8 +1,8 @@
 # Direct API
 
-Open this reference when inventory names AIM or ANET API XML or JSON, or a direct eCheck debit. SOAP is for ARB and CIM, not the Payment API.
+Open this reference when inventory names AIM or ANET API XML or JSON, reporting on that custom API, SOAP CIM, SOAP ARB, SOAP reporting, or a direct eCheck debit. SOAP is not the Payment API.
 
-The locked destination is the matching REST path for that current integration. Call `map_anet_concept` for the path. Do not move a direct API onto Unified Checkout unless the current integration is hosted checkout.
+The locked destination is the matching REST path for that current integration. AIM and ANET API payments stay on Payments REST. Each shown reporting method maps to the related VAS reporting REST call. Reporting-only code locks to reporting REST. SOAP CIM maps to TMS REST. SOAP ARB maps to Subscriptions REST. SOAP reporting follows the reporting REST map. If excerpts show SOAP used as a charge API, ask. Call `map_anet_concept` for the path. Do not move a direct API onto Unified Checkout unless the current integration is hosted checkout. Credentials move to JWT.
 
 ## Procedure
 

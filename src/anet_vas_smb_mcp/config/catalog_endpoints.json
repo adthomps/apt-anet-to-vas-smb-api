@@ -2397,7 +2397,7 @@
       "sample_ids": [
         "tss_search"
       ],
-      "locked_destination": "Reporting follows the current integration. Transaction Search POST /tss/v2/searches.",
+      "locked_destination": "Reporting follows the current integration. Transaction list methods use POST /tss/v2/searches. Settled-batch and batch-statistics methods use reporting REST.",
       "source": {
         "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/txn-search/developer/all/rest/txn-search/txn-search-intro/txn-search-request.html",
         "confirmed_on": "2026-12-17"
@@ -2470,7 +2470,8 @@
           "merchant": false,
           "confirmed": true
         }
-      ]
+      ],
+      "destination_id": "reporting"
     },
     {
       "id": "tss_search_get",
@@ -2498,7 +2499,8 @@
         }
       ],
       "required": [],
-      "optional": []
+      "optional": [],
+      "destination_id": "reporting"
     },
     {
       "id": "tss_transaction_get",
@@ -2526,7 +2528,145 @@
         }
       ],
       "required": [],
-      "optional": []
+      "optional": [],
+      "destination_id": "reporting"
+    },
+    {
+      "id": "reporting_reports",
+      "aliases": [
+        "GET /reporting/v3/reports",
+        "reporting reports"
+      ],
+      "title": "Available reports list",
+      "method": "GET",
+      "path": "/reporting/v3/reports",
+      "sample_ids": [],
+      "locked_destination": "Reporting REST. Payments REST is not the destination for a reporting-only tree. Reporting follows the current integration.",
+      "destination_id": "reporting",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/reporting/developer/all/rest/reporting.html",
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Official page names startTime, endTime, and timeQueryType.",
+      "required": [],
+      "optional": [
+        {
+          "name": "startTime",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "placeholder": "<REPORT_START_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "endTime",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "placeholder": "<REPORT_END_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "timeQueryType",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "placeholder": "<TIME_QUERY_TYPE_FROM_ANSWER>"
+        }
+      ],
+      "unconfirmed_notes": "GET /reporting/v3/reports field detail beyond the official path and named query values is unconfirmed. Wait.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
+      ]
+    },
+    {
+      "id": "reporting_report_downloads",
+      "aliases": [
+        "GET /reporting/v3/report-downloads",
+        "report downloads"
+      ],
+      "title": "Report download",
+      "method": "GET",
+      "path": "/reporting/v3/report-downloads",
+      "sample_ids": [],
+      "locked_destination": "Reporting REST. Payments REST is not the destination for a reporting-only tree. Reporting follows the current integration.",
+      "destination_id": "reporting",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/reporting/developer/all/rest/reporting.html",
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Official page names reportDate and reportName for a download.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "GET /reporting/v3/report-downloads field detail beyond the official path and named query values is unconfirmed. Wait.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
+      ]
+    },
+    {
+      "id": "reporting_report_definitions",
+      "aliases": [
+        "GET /reporting/v3/report-definitions",
+        "report definitions"
+      ],
+      "title": "Report definitions",
+      "method": "GET",
+      "path": "/reporting/v3/report-definitions",
+      "sample_ids": [],
+      "locked_destination": "Reporting REST. Payments REST is not the destination for a reporting-only tree. Reporting follows the current integration.",
+      "destination_id": "reporting",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/reporting/developer/all/rest/reporting.html",
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Official report classes include PaymentBatchDetailClass and ProcessorSettlementDetailClass.",
+      "required": [],
+      "optional": [],
+      "unconfirmed_notes": "GET /reporting/v3/report-definitions field detail beyond the official path and named query values is unconfirmed. Wait.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
+      ]
+    },
+    {
+      "id": "reporting_payment_batch_summaries",
+      "aliases": [
+        "GET /reporting/v3/payment-batch-summaries",
+        "payment batch summaries"
+      ],
+      "title": "Payment batch summary report",
+      "method": "GET",
+      "path": "/reporting/v3/payment-batch-summaries",
+      "sample_ids": [],
+      "locked_destination": "Reporting REST. Payments REST is not the destination for a reporting-only tree. Reporting follows the current integration.",
+      "destination_id": "reporting",
+      "source": {
+        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/reporting/developer/all/rest/reporting.html",
+        "confirmed_on": "2026-12-20"
+      },
+      "field_status": "unconfirmed",
+      "response_notes": "Official page: total sales and refunds by currency and payment method. Query names startTime and endTime.",
+      "required": [],
+      "optional": [
+        {
+          "name": "startTime",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "placeholder": "<BATCH_START_FROM_CODE_OR_ANSWER>"
+        },
+        {
+          "name": "endTime",
+          "requirement": "required",
+          "merchant": true,
+          "confirmed": true,
+          "placeholder": "<BATCH_END_FROM_CODE_OR_ANSWER>"
+        }
+      ],
+      "unconfirmed_notes": "GET /reporting/v3/payment-batch-summaries field detail beyond the official path and named query values is unconfirmed. Wait.",
+      "lock_notes": [
+        "GET and DELETE request MLE stays N/A."
+      ]
     },
     {
       "id": "webhook_subscribe",

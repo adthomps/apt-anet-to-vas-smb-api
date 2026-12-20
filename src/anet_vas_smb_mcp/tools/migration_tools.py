@@ -562,6 +562,13 @@ class MigrationToolHandler:
                     "Unified Checkout session. Call `get_catalog_endpoint` for the TMS manage path, "
                     "and `get_code_template` with `jwt_auth` after language and JWT form are answered.\n"
                 )
+            elif dest == "reporting" and key in {"", "basic_payment", "uc_session"}:
+                return (
+                    "# Coding start refused\n\n"
+                    "Reporting-only code locks to reporting REST. Payments REST is not the destination. "
+                    "Call `get_field_map` with `Reporting`, then `get_catalog_endpoint` for the related "
+                    "reporting REST path. There is no payment template and no Unified Checkout session.\n"
+                )
             elif key in {"", "basic_payment"} and (dest == "unified_checkout" or is_hosted_uc_product(detected)):
                 key = "uc_session"
         if key in {"http_signature_headers", "http_signature"}:

@@ -25,6 +25,11 @@ TMS_LOCK_TEXT = (
     "TMS REST manage of stored customers and payment instruments. "
     "Add, edit, change, and delete. No payment action."
 )
+REPORTING_ID = "reporting"
+REPORTING_LOCK_TEXT = (
+    "Reporting REST. Map each shown Authorize.Net reporting method to the related VAS REST call. "
+    "Payments REST is not the destination."
+)
 
 HOSTED_UC_PRODUCTS = frozenset(
     {
@@ -166,9 +171,13 @@ def destination_id(
         "Silent Post": "webhooks",
         "Relay Response": UC_ID,
         "Accept Customer": TMS_ID,
+        "Reporting": REPORTING_ID,
     }.get(str(product or "").strip(), "")
     if found:
         return found
+    soap_dest = soap_destination(facts, blob)
+    if soap_dest is not None:
+        return soap_dest
     if answers:
         from anet_vas_smb_mcp.utils.questionnaire import lock_for_claim
 
@@ -201,7 +210,41 @@ def locked_destination(
         "invoicing": "Invoicing.",
         "webhooks": "Webhooks.",
         "tms": TMS_LOCK_TEXT,
+        "reporting": REPORTING_LOCK_TEXT,
+        "subscriptions": "Subscriptions REST.",
     }.get(dest, "Unidentified. Do not invent a destination.")
+
+
+def soap_destination(facts: dict[str, Any] | None = None, blob: str = "") -> str | None:
+    """SOAP CIM, ARB, and reporting keep REST destinations. SOAP charge stays unidentified."""
+    text = blob or str((facts or {}).get("code_blob") or (facts or {}).get("blob") or "")
+    if not text:
+        return None
+    from anet_vas_smb_mcp.tools.inventory_tools import REPORTING_CALLS, SOAP_CHARGE, SOAP_ENDPOINT
+
+    if not SOAP_ENDPOINT.search(text):
+        return None
+    if SOAP_CHARGE.search(text):
+        return ""
+    if REPORTING_CALLS.search(text):
+        return REPORTING_ID
+    if re_search_arb(text):
+        return "subscriptions"
+    if re_search_cim(text):
+        return TMS_ID
+    return None
+
+
+def re_search_arb(text: str) -> bool:
+    import re
+
+    return bool(re.search(r"ARB[A-Za-z]*Subscription|Automated? Recurring Billing", text, re.I))
+
+
+def re_search_cim(text: str) -> bool:
+    import re
+
+    return bool(re.search(r"customer_?(?:payment_?)?profile|CreateCustomerProfile|Customer Information Manager", text, re.I))
 
 
 def destination_id_from_text(text: str) -> str:
@@ -214,6 +257,10 @@ def destination_id_from_text(text: str) -> str:
         return "invoicing"
     if "direct custom api" in lowered or "matching rest" in lowered:
         return "rest_api"
+    if "reporting rest" in lowered or (
+        "reporting" in lowered and "payments rest is not" in lowered
+    ):
+        return REPORTING_ID
     if "tms rest" in lowered or "tms manage" in lowered or (
         "tms" in lowered and "unified checkout" not in lowered and "direct custom" not in lowered
     ):
@@ -283,12 +330,21 @@ def destination_surfaces(product: str, facts: dict[str, Any] | None = None) -> d
     surfaces["catalog"] = _fit_id(fit.get(key) if key != "SIM and DPM" else fit.get("SIM and DPM") or fit.get("DPM"))
     if expected == FLEX_ID:
         surfaces["catalog"] = FLEX_ID
+    if expected == REPORTING_ID:
+        surfaces["catalog"] = REPORTING_ID
 
     skill = read_skill_text()
     hosted = read_skill_text("references/hosted-checkout.md")
     companions = read_skill_text("references/companions.md")
     skill_blob = f"{skill}\n{hosted}"
-    if key == "Accept Customer":
+    if key == "Reporting":
+        companion_blob = f"{skill}\n{companions}".lower()
+        surfaces["skill"] = (
+            REPORTING_ID
+            if "reporting rest" in companion_blob or "related vas reporting rest" in companion_blob
+            else destination_id_from_text(companion_blob)
+        )
+    elif key == "Accept Customer":
         companion_blob = f"{skill}\n{companions}".lower()
         surfaces["skill"] = (
             TMS_ID
@@ -316,6 +372,7 @@ def destination_surfaces(product: str, facts: dict[str, Any] | None = None) -> d
         "Simple Checkout": "pay_by_link_pointer",
         "Silent Post": "webhook_subscribe_verify",
         "Accept Customer": "cim_to_tms",
+        "Reporting": "reporting_transaction_search",
     }.get(key, "")
     if expected == FLEX_ID:
         flow_id = "flex_token_payment"
@@ -335,6 +392,7 @@ def destination_surfaces(product: str, facts: dict[str, Any] | None = None) -> d
         "webhooks": "webhook_subscribe",
         "flex": "flex_session",
         "tms": "tms_customer",
+        "reporting": "tss_search",
     }
     from anet_vas_smb_mcp.utils.catalog import load_catalog_endpoints
 
@@ -422,4 +480,7 @@ def destination_lines(
         lines.append("- TMS manage paths: `/tms/v2/customers` and customer-scoped payment instruments.")
         lines.append("- No payment action. Do not add `POST /pts/v2/payments` unless a payment product is also shown.")
         lines.append("- Do not invent a VAS hosted Accept Customer page.")
+    elif dest_id == REPORTING_ID:
+        lines.append("- Map each shown reporting method to the related VAS reporting REST call.")
+        lines.append("- Payments REST is not the destination for reporting-only code.")
     return lines

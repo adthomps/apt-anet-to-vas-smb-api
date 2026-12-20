@@ -56,7 +56,7 @@ TITLES = {
     "cim_to_tms": "CIM saved cards to TMS",
     "arb_to_subscriptions": "ARB subscriptions to Subscriptions (Recurring Billing)",
     "webhooks": "Silent Post / Authorize.Net webhooks / relay handler to VAS Webhooks",
-    "reporting": "Reporting to Reports and Transaction Search",
+    "reporting": "Reporting to related VAS reporting REST",
     "invoicing": "Invoicing",
     "pay_by_link": "Simple Checkout to Pay by Link",
     "wallets": "Wallets (Apple Pay, Google Pay) in the replacement checkout",
@@ -88,8 +88,8 @@ SIGNALS: dict[str, str] = {
         r"|(?:\$_POST|\$_REQUEST|request\.(?:form|POST|body|params|values))\s*(?:\[|\.get\(|\()\s*['\"]x_response_code"
     ),
     "reporting": (
-        r"get_?settled_?batch_?list|get_?transaction_?list|get_?unsettled_?transaction_?list"
-        r"|get_?transaction_?details|get_?batch_?statistics"
+        r"get_?settled_?batch_?list|get_?transaction_?list(?:_?for_?customer)?"
+        r"|get_?unsettled_?transaction_?list|get_?transaction_?details|get_?batch_?statistics"
     ),
     "relay": r"\bx_relay_url\b",
     "invoicing": r"createInvoice|sendInvoice|/invoicing/",
@@ -128,7 +128,14 @@ ENDPOINT_IDS = {
     ),
     "arb_to_subscriptions": ("rbs_plan", "rbs_subscription"),
     "webhooks": ("webhook_subscribe",),
-    "reporting": ("tss_search", "tss_transaction_get"),
+    "reporting": (
+        "tss_search",
+        "tss_transaction_get",
+        "reporting_payment_batch_summaries",
+        "reporting_reports",
+        "reporting_report_downloads",
+        "reporting_report_definitions",
+    ),
     "invoicing": ("invoice_pointer",),
     "pay_by_link": ("pay_by_link_pointer",),
     "wallets": ("uc_session",),
@@ -470,8 +477,12 @@ CHANGES = {
         "After cutover, clear the Silent Post URL and Authorize.Net webhooks in the Merchant Interface.",
     ],
     "reporting": [
-        "Replace getSettledBatchList, getTransactionList, and getTransactionDetails calls with Transaction Search (`POST /tss/v2/searches`) and Reports.",
+        "Map each shown Authorize.Net reporting method to the related VAS reporting REST call. Do not collapse every reporting call onto Transaction Search.",
+        "getTransactionDetails: `GET /tss/v2/transactions/{id}`.",
+        "getTransactionList, getUnsettledTransactionList, and getTransactionListForCustomer: `POST /tss/v2/searches`.",
+        "getSettledBatchList and getBatchStatistics: `GET /reporting/v3/payment-batch-summaries`. Use Payment Batch Detail or Processor Settlement Detail report classes when a report download is required.",
         "Search by VAS id or clientReferenceInformation.code. An Authorize.Net transId is not a VAS id.",
+        "Do not treat `/pts/v1/transaction-batches` as the Authorize.Net settled-batch list.",
     ],
     "invoicing": ["Recreate templates and open invoices in VAS Invoicing, then cancel the Authorize.Net originals."],
     "pay_by_link": ["Recreate buttons, links, and QR codes as Pay by Link URLs."],
@@ -515,7 +526,11 @@ SANDBOX_CHECKS = {
         "Webhook subscription created with healthCheckUrl and auto-activated.",
         "A test event arrives and v-c-signature verifies; an altered body is rejected.",
     ],
-    "reporting": ["`POST /tss/v2/searches` finds the Sandbox payments by clientReferenceInformation.code."],
+    "reporting": [
+        "`GET /tss/v2/transactions/{id}` returns the Sandbox payment for a shown getTransactionDetails call.",
+        "`POST /tss/v2/searches` finds the Sandbox payments by clientReferenceInformation.code.",
+        "`GET /reporting/v3/payment-batch-summaries` returns Sandbox batch sales and refunds for a shown settled-batch or batch-statistics call.",
+    ],
     "invoicing": ["A Sandbox invoice is created and delivered."],
     "pay_by_link": ["A Sandbox payment link opens and pays."],
     "wallets": ["Wallet buttons show in the Sandbox checkout when the merchant enrolled them."],
