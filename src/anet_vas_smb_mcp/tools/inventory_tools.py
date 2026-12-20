@@ -900,11 +900,18 @@ class InventoryToolHandler:
             lines.append("- Destination id `webhooks`.")
         elif dest == "tms":
             lines.append("- Destination id `tms`. TMS REST manage. No checkout session and no payment call.")
+        elif dest == "reporting":
+            lines.append("- Destination id `reporting`. Reporting REST. Payments REST is not the destination.")
+            lines.append("- Map each shown reporting method to the related VAS reporting REST call.")
         else:
             lines.append("- Destination is unidentified. Do not invent a Unified Checkout session.")
         lines.extend(jwt_teaching_lines())
         if dest == "tms":
             lines.append("- Sign the TMS request with JWT.")
+        elif dest == "reporting":
+            lines.append("- Sign the reporting request with JWT.")
+        elif dest == "rest_api":
+            lines.append("- Sign the payment request with JWT.")
         else:
             lines.append("- Sign the session request with JWT.")
         if dest == "flex":
@@ -1241,6 +1248,31 @@ class InventoryToolHandler:
                 )
             if "unified checkout" in lowered or "/uc/v1/sessions" in lowered:
                 flags.append("Unified Checkout session present. Accept Customer destination is TMS REST manage.")
+        leftover_reporting = REPORTING_CALLS.search(blob)
+        if leftover_reporting:
+            flags.append(
+                "Authorize.Net reporting calls are still present. Map each shown method to the related VAS reporting REST call."
+            )
+        if kind == "reporting":
+            if "/pts/v2/payments" in lowered or "pts/v2/payments" in lowered:
+                flags.append("Payment path present. Reporting-only code locks to reporting REST, not Payments REST.")
+            if "unified checkout" in lowered or "/uc/v1/sessions" in lowered:
+                flags.append("Unified Checkout session present. Reporting-only code locks to reporting REST.")
+            source_code = str(source_facts.get("code_blob") or source_facts.get("blob") or "")
+            if re.search(r"get_?transaction_?details", source_code, re.I) and "/tss/v2/transactions" not in lowered:
+                flags.append("getTransactionDetails replacement missing: GET /tss/v2/transactions/{id}.")
+            if re.search(
+                r"get_?transaction_?list(?:_?for_?customer)?|get_?unsettled_?transaction_?list",
+                source_code,
+                re.I,
+            ) and "/tss/v2/searches" not in lowered:
+                flags.append("Transaction list replacement missing: POST /tss/v2/searches.")
+            if re.search(r"get_?settled_?batch_?list|get_?batch_?statistics", source_code, re.I) and (
+                "/reporting/v3/payment-batch-summaries" not in lowered and "/reporting/v3/reports" not in lowered
+            ):
+                flags.append(
+                    "Settled batch or batch statistics replacement missing: GET /reporting/v3/payment-batch-summaries."
+                )
         if kind == "payment":
             if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
                 flags.append("MLE shapes missing on the direct REST payment.")
@@ -1339,6 +1371,10 @@ class InventoryToolHandler:
             lines.append("- TMS manage checks: applied.")
         else:
             lines.append("- TMS manage checks: not applied for this destination.")
+        if kind == "reporting":
+            lines.append("- Reporting REST checks: applied.")
+        else:
+            lines.append("- Reporting REST checks: not applied for this destination.")
         lines.extend(["", "## CIM/ARB acknowledgment", ""])
         if manual_move:
             lines.append("- Detected: " + ", ".join(f"`{name}`" for name in manual_move))
@@ -2128,8 +2164,13 @@ SDK_MARKERS = re.compile(
     re.I,
 )
 REPORTING_CALLS = re.compile(
-    r"get_?settled_?batch_?list|get_?transaction_?list|get_?unsettled_?transaction_?list"
-    r"|get_?transaction_?details|get_?batch_?statistics",
+    r"get_?settled_?batch_?list|get_?transaction_?list(?:_?for_?customer)?"
+    r"|get_?unsettled_?transaction_?list|get_?transaction_?details|get_?batch_?statistics",
+    re.I,
+)
+SOAP_CHARGE = re.compile(
+    r"CreateCustomerProfileTransaction|profileTrans(?:AuthCapture|AuthOnly|CaptureOnly|PriorAuthCapture)"
+    r"|CreateTransaction",
     re.I,
 )
 ANET_DOC_MENTION = re.compile(
@@ -2236,7 +2277,10 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     if sdk:
         evidence.append("Official Authorize.Net SDK in use")
     if soap:
-        evidence.append("SOAP endpoint present: ARB and CIM can use XML, JSON, or SOAP")
+        evidence.append(
+            "SOAP endpoint present: SOAP CIM maps to TMS REST, SOAP ARB maps to Subscriptions REST, "
+            "and SOAP reporting follows the reporting REST map. SOAP is not the Payment API."
+        )
     if dpm and accept_js and not sim and "x_fp_hash" not in fields:
         evidence.append("Accept.js signal present: card fields feed Accept.dispatchData, not a DPM post")
         return "Accept.js", evidence, []
@@ -2279,8 +2323,8 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
         return "Relay Response", evidence, []
     if reporting and not stored:
         evidence.append(
-            "Reporting-only code: settled batch, transaction list, or transaction detail calls with no charge. "
-            "Maps to Reports and Transaction Search, not AIM."
+            "Reporting-only code: settled batch, transaction list, transaction detail, or batch statistics "
+            "calls with no charge. Maps to reporting REST, not Payments REST."
         )
         return REPORTING_PRODUCT, evidence, []
     module_product, platform_name = _module_product(facts)
@@ -2701,6 +2745,14 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
         add("health_check_url", "What healthCheckUrl should the subscription use?", True)
     elif product in {"unidentified", ""}:
         add("product", "The excerpts did not identify the product. Which Authorize.Net integration is this?", True)
+    blob = str(facts.get("code_blob") or facts.get("blob") or "")
+    if SOAP_ENDPOINT.search(blob) and SOAP_CHARGE.search(blob) and product not in {"AIM", "ANET API"}:
+        add(
+            "soap_charge_api",
+            "The excerpts show SOAP used as a charge API. SOAP is not the Payment API. "
+            "Which current integration should this charge use? Do not invent a SOAP payment destination.",
+            True,
+        )
     if not facts.get("partner_shown"):
         add(
             "partner_integration",
@@ -2862,6 +2914,8 @@ def _destination_kind(destination: str, product: str) -> str:
         return "payment"
     if product == "Accept Customer" or "tms rest" in confirmed or confirmed.startswith("tms"):
         return "tms"
+    if product == "Reporting" or "reporting rest" in confirmed:
+        return "reporting"
     if product == "Accept.js":
         # Accept.js follows the current integration: direct nonce → matching REST, hosted → UC.
         if "unified checkout" in confirmed:

@@ -81,12 +81,13 @@
         "id": "reporting",
         "name": "Transaction reporting",
         "source_url": "https://developer.authorize.net/api/reference/index.html",
-        "destination": "follows the current integration",
+        "destination": "follows the current integration; map each shown method to the related VAS reporting REST call",
         "signals": [
           "getSettledBatchListRequest",
           "getTransactionListRequest",
           "getUnsettledTransactionListRequest",
           "getTransactionDetailsRequest",
+          "getTransactionListForCustomerRequest",
           "getBatchStatisticsRequest"
         ]
       },
@@ -690,36 +691,49 @@
         "reporting",
         "transaction reporting",
         "settled batch",
-        "transaction search"
+        "transaction search",
+        "gettransactionlistforcustomer",
+        "batch statistics"
       ],
-      "locked": "Reporting \u2192 Transaction Search POST /tss/v2/searches",
+      "locked": "Reporting REST. Map each shown Authorize.Net reporting method to the related VAS REST call. Do not collapse every reporting call onto Transaction Search. Payments REST is not the reporting-only destination.",
       "rows": [
         {
-          "anet": "getSettledBatchListRequest",
-          "vas": "POST /tss/v2/searches with query",
-          "notes": "Settled batch list. Date range rules stay on the Authorize.Net page."
+          "anet": "getTransactionDetailsRequest / transId",
+          "vas": "GET /tss/v2/transactions/{id}",
+          "notes": "One transaction. Use the VAS request id, not an Authorize.Net transId."
         },
         {
           "anet": "getTransactionListRequest",
           "vas": "POST /tss/v2/searches",
-          "notes": "Use the VAS payment id or clientReferenceInformation.code in query."
+          "notes": "Transactions in a settled batch. Search by VAS id, clientReferenceInformation.code, or the time range the code shows."
         },
         {
           "anet": "getUnsettledTransactionListRequest",
           "vas": "POST /tss/v2/searches",
-          "notes": "Search current transactions. Do not invent a batch-id pairing."
+          "notes": "Current or unsettled transactions. Do not invent a batch-id pairing."
         },
         {
-          "anet": "getTransactionDetailsRequest / transId",
-          "vas": "GET transaction details for the VAS id, or search query id:<vas id>",
-          "notes": "Store the VAS id. There is no dual-run id map."
+          "anet": "getTransactionListForCustomerRequest",
+          "vas": "POST /tss/v2/searches",
+          "notes": "Transactions for a customer profile. Official Authorize.Net reporting method. Search the related VAS customer or payment ids the code stores."
+        },
+        {
+          "anet": "getSettledBatchListRequest",
+          "vas": "GET /reporting/v3/payment-batch-summaries",
+          "notes": "Settled batches, settlement time, and settlement state. Payment Batch Detail and Processor Settlement Detail are official report classes on /reporting/v3/reports. Do not treat /pts/v1/transaction-batches as the Authorize.Net settled-batch list."
+        },
+        {
+          "anet": "getBatchStatisticsRequest",
+          "vas": "GET /reporting/v3/payment-batch-summaries",
+          "notes": "Stats for one batch: sales and refunds by currency and payment method. Do not fold this into Transaction Search."
         },
         {
           "anet": "merchantAuthentication",
           "vas": "JWT on the VAS request",
-          "notes": "Authorize.Net login and transaction key do not carry over."
+          "notes": "Authorize.Net login and transaction key do not carry over. Credentials move to JWT."
         }
-      ]
+      ],
+      "destination_id": "reporting"
     },
     {
       "id": "echeck",
@@ -1073,17 +1087,20 @@
         "transaction search",
         "tss"
       ],
-      "title": "Reporting \u2192 Transaction Search",
+      "title": "Reporting \u2192 related VAS reporting REST",
       "style": "custom",
       "locked_for": [
         "Reporting"
       ],
       "steps": [
-        "Replace Authorize.Net reporting calls with Transaction Search on {host} ({env_label}).",
-        "POST /tss/v2/searches. Required field: query.",
+        "Map each shown Authorize.Net reporting method to the related VAS REST call on {host} ({env_label}).",
+        "getTransactionDetails: GET /tss/v2/transactions/{id}.",
+        "getTransactionList, getUnsettledTransactionList, and getTransactionListForCustomer: POST /tss/v2/searches.",
+        "getSettledBatchList and getBatchStatistics: GET /reporting/v3/payment-batch-summaries. Use Payment Batch Detail or Processor Settlement Detail report classes when a report download is required.",
         "Search by VAS id or clientReferenceInformation.code. Do not look up an Authorize.Net transId as the VAS id.",
-        "Sign the search with JWT."
-      ]
+        "Sign the reporting request with JWT."
+      ],
+      "destination_id": "reporting"
     },
     {
       "id": "echeck_debit",

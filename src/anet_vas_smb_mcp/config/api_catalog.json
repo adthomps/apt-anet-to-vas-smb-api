@@ -254,7 +254,7 @@
         "int-multi"
       ],
       "effort": "High",
-      "notes": "Locked: AIM + ANET API (XML or JSON) \u2192 direct custom REST. Compass: AIM x_ name-value posts have no VAS equivalent \u2014 rewrite to POST /pts/v2/payments; XML/JSON createTransactionRequest needs new shapes/status codes; SOAP ARB/CIM should rewrite to REST Payments + RBS + TMS rather than porting SOAP. Credentials move from merchantAuthentication in the body to HTTP headers.",
+      "notes": "Locked: AIM + ANET API (XML or JSON) payments \u2192 direct custom REST. ANET API reporting maps each shown method to the related VAS reporting REST call. SOAP CIM \u2192 TMS REST. SOAP ARB \u2192 Subscriptions REST. SOAP reporting follows the reporting map. SOAP is not the Payment API. If excerpts show SOAP used as a charge API, ask. Credentials move from merchantAuthentication in the body to JWT.",
       "when_to_pick": {
         "unified_checkout": "Do not replace AIM with UC unless you are changing the product to hosted capture. AIM is a server API and stays on custom REST.",
         "flex": "Not the AIM destination. Flex is for browser card fields, not server charge/void/refund.",
@@ -274,8 +274,8 @@
         "POST /pts/v2/payments/{id}/captures, /refunds, /reversals; POST /pts/v2/captures/{id}/voids",
         "clientReferenceInformation.code instead of refId (not a duplicate-charge lock by itself)",
         "Response id + status (AUTHORIZED, DECLINED, PENDING) instead of transId + responseCode",
-        "JWT headers; v-c-merchant-id is the transacting MID",
-        "SOAP ARB \u2192 /rbs/v1; SOAP CIM charge \u2192 TMS customer token on /pts/v2/payments"
+        "JWT. The merchant id is a JWT claim.",
+        "SOAP ARB \u2192 /rbs/v1; SOAP CIM \u2192 TMS REST; SOAP reporting \u2192 related VAS reporting REST"
       ],
       "auth_notes": {
         "http_signature": "This guide uses JWT only.",
@@ -546,6 +546,56 @@
         "custom": "Replace the hosted profile page with merchant-app TMS REST manage calls. Do not invent a VAS hosted Accept Customer page. Do not add a charge unless a payment product is also shown."
       },
       "do_not_duplicate": "This MCP does not become a full TMS SDK. Catalog rows stay the curated manage verbs this move needs."
+    },
+    {
+      "id": "reporting_to_reporting_rest",
+      "anet": [
+        "Reporting",
+        "reporting"
+      ],
+      "vas": [
+        "Reporting REST"
+      ],
+      "vas_heading": "Reporting REST",
+      "vas_apis": [
+        "transaction_search",
+        "reporting"
+      ],
+      "style": "custom",
+      "destination_id": "reporting",
+      "effort": "Medium",
+      "notes": "Reporting-only code locks to reporting REST. Payments REST is not the destination. Map each shown method to the related VAS reporting REST call.",
+      "when_to_pick": {
+        "unified_checkout": "Reporting is not a checkout destination.",
+        "flex": "Reporting is not a Flex destination.",
+        "webhooks_required": "Reporting does not add a webhook from silence."
+      },
+      "anet_retired": [
+        "getTransactionDetailsRequest",
+        "getTransactionListRequest",
+        "getUnsettledTransactionListRequest",
+        "getTransactionListForCustomerRequest",
+        "getSettledBatchListRequest",
+        "getBatchStatisticsRequest"
+      ],
+      "replacements": [
+        "GET /tss/v2/transactions/{id}",
+        "POST /tss/v2/searches",
+        "GET /reporting/v3/payment-batch-summaries",
+        "GET /reporting/v3/reports and /reporting/v3/report-downloads when a report file is required"
+      ],
+      "auth_notes": {
+        "http_signature": "This guide uses JWT only.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027."
+      },
+      "environments": {
+        "sandbox": "VAS Sandbox host https://apitest.visaacceptance.com. Reporting REST uses sandbox keys.",
+        "production": "VAS production host https://api.visaacceptance.com with production keys."
+      },
+      "code_change_hints": {
+        "custom": "Replace each shown Authorize.Net reporting call with the related VAS reporting REST path. Do not send reporting-only code to POST /pts/v2/payments."
+      },
+      "do_not_duplicate": "Do not invent a reporting endpoint. Do not treat /pts/v1/transaction-batches as the Authorize.Net settled-batch list."
     }
   ],
   "auth_modes": [
@@ -615,7 +665,7 @@
     {
       "anet": "SOAP API (ARB / CIM SOAP)",
       "vas": "Direct custom API REST (Payments, Recurring Billing, TMS)",
-      "notes": "SOAP is for ARB and CIM. Those calls can be XML, JSON, or SOAP. Rewrite to REST Payments, TMS, and Recurring Billing rather than porting SOAP. This is not the Payment API.",
+      "notes": "SOAP is for ARB, CIM, and reporting. SOAP CIM \u2192 TMS REST. SOAP ARB \u2192 Subscriptions REST. SOAP reporting follows the reporting REST map. SOAP is not the Payment API. If excerpts show SOAP used as a charge API, ask. Do not invent a SOAP payment destination.",
       "styles": [
         "custom"
       ],
@@ -696,8 +746,8 @@
     },
     {
       "anet": "Transaction reporting / unsettled",
-      "vas": "Transaction Search POST /tss/v2/searches",
-      "notes": "First-class reporting move. Required search field is query. Authorize.Net requests include getSettledBatchListRequest, getTransactionListRequest, getUnsettledTransactionListRequest, and getTransactionDetailsRequest.",
+      "vas": "Related VAS reporting REST, one confirmed path per shown method",
+      "notes": "getTransactionDetails \u2192 GET /tss/v2/transactions/{id}. getTransactionList, getUnsettledTransactionList, getTransactionListForCustomer \u2192 POST /tss/v2/searches. getSettledBatchList and getBatchStatistics \u2192 GET /reporting/v3/payment-batch-summaries. Do not collapse every reporting call onto Transaction Search. Do not invent a reporting endpoint.",
       "styles": [
         "custom"
       ]
@@ -721,8 +771,8 @@
     },
     {
       "anet": "Reporting",
-      "vas": "Transaction Search POST /tss/v2/searches",
-      "notes": "First-class reporting move. Required search field is query. Authorize.Net requests include getSettledBatchListRequest, getTransactionListRequest, getUnsettledTransactionListRequest, and getTransactionDetailsRequest."
+      "vas": "Related VAS reporting REST, one confirmed path per shown method",
+      "notes": "getTransactionDetails \u2192 GET /tss/v2/transactions/{id}. getTransactionList, getUnsettledTransactionList, getTransactionListForCustomer \u2192 POST /tss/v2/searches. getSettledBatchList and getBatchStatistics \u2192 GET /reporting/v3/payment-batch-summaries. Do not collapse every reporting call onto Transaction Search. Do not invent a reporting endpoint."
     },
     {
       "anet": "ACH / eCheck",
@@ -1029,8 +1079,8 @@
   "companion_mappings": [
     {
       "anet": "Reporting",
-      "vas": "Transaction Search POST /tss/v2/searches",
-      "notes": "First-class reporting move. Authorize.Net requests include getSettledBatchListRequest, getTransactionListRequest, getUnsettledTransactionListRequest, and getTransactionDetailsRequest. Required search field is query."
+      "vas": "Related VAS reporting REST, one confirmed path per shown method",
+      "notes": "getTransactionDetails \u2192 GET /tss/v2/transactions/{id}. getTransactionList, getUnsettledTransactionList, getTransactionListForCustomer \u2192 POST /tss/v2/searches. getSettledBatchList and getBatchStatistics \u2192 GET /reporting/v3/payment-batch-summaries. Do not collapse every reporting call onto Transaction Search. Do not invent a reporting endpoint."
     },
     {
       "anet": "ACH / eCheck",

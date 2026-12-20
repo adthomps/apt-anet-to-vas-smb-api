@@ -1,6 +1,6 @@
 # Companions
 
-Open this reference when inventory names Accept Customer, CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV. CIM and ARB may arrive as XML, JSON, or SOAP. SOAP is not the Payment API.
+Open this reference when inventory names Accept Customer, CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV. CIM, ARB, and reporting may arrive as XML, JSON, or SOAP. SOAP is not the Payment API. SOAP CIM maps to TMS REST. SOAP ARB maps to Subscriptions REST. SOAP reporting follows the reporting REST map. If excerpts show SOAP used as a charge API, ask.
 
 Inventory decides the companion from code signals. A folder name or a client hint is not enough. Companion detection does not invent a destination.
 
@@ -12,7 +12,7 @@ Inventory decides the companion from code signals. A folder name or a client hin
 4. For ARB, cover schedule, statuses, interval lock, and same-day first-charge wording from the tools. Do not teach ARB numeric limits.
 5. New CIM work uses the customer-scoped payment-instrument path the tools name.
 6. Accept Customer has no direct payment action. The replacement is TMS REST manage: customer and customer-scoped payment-instrument add, edit, change, and delete. Use customer shipping on that same customer path when the current form manages shipping. Do not lock Unified Checkout. Do not run Unified Checkout session checks. Do not add `POST /pts/v2/payments` unless a payment product is also shown or claimed. Do not invent a VAS hosted Accept Customer page.
-7. Reporting uses Transaction Search as the tools describe it. Do not invent a reporting endpoint.
+7. Reporting maps each shown Authorize.Net method to the related VAS reporting REST call the tools name. getTransactionDetails uses GET /tss/v2/transactions/{id}. getTransactionList, getUnsettledTransactionList, and getTransactionListForCustomer use POST /tss/v2/searches. getSettledBatchList and getBatchStatistics use GET /reporting/v3/payment-batch-summaries. Do not collapse every reporting call onto Transaction Search. Do not invent a reporting endpoint. Reporting-only code locks to reporting REST. Payments REST is not the destination.
 
 ## Ask and wait
 
