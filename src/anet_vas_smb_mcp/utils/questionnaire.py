@@ -3,7 +3,8 @@
 Answers are user claims, not code signals. A claim does not override a product
 the code already named. Locked destinations stay locked. The merchant is not
 asked to pick a locked destination. A hosted shape or an Accept Customer claim
-does not invent the product name SIM.
+does not invent the product name SIM. An Accept Customer claim does not lock
+Unified Checkout.
 """
 
 from __future__ import annotations
@@ -108,6 +109,7 @@ IDENTIFIED_PRODUCTS = {
     "Silent Post",
     "Relay Response",
     "Reporting",
+    "Accept Customer",
 }
 
 HOSTED_CLAIMS = {"SIM", "DPM", "Accept Hosted", "Accept.js"}
@@ -182,7 +184,7 @@ def claimed_shape(answers: dict[str, Any] | None) -> str:
             if alias in entry:
                 return shape
     products = claimed_products(answers)
-    if any(item in HOSTED_CLAIMS or item == "Accept Customer" for item in products):
+    if any(item in HOSTED_CLAIMS for item in products):
         return "hosted"
     if any(item in DIRECT_CLAIMS for item in products):
         return "direct_api"
@@ -249,8 +251,8 @@ def needs_questionnaire(
     if code_product in IDENTIFIED_PRODUCTS:
         return False
     assessment = wants_assessment or wants_move_assessment(answers)
-    # Accept Customer is named from code. Ask the payment product and CIM
-    # acknowledgment separately. Do not treat that as failed identification.
+    # Accept Customer is named from code. Identification succeeded.
+    # CIM acknowledgment is asked separately. Do not treat that as failed identification.
     if code_product == "Accept Customer":
         return False
     if code_product in {"unidentified", ""}:
@@ -338,17 +340,17 @@ def effective_product(code_product: str, answers: dict[str, Any] | None) -> tupl
     if code_product in IDENTIFIED_PRODUCTS:
         return code_product, "code"
     claimed = claimed_product(answers)
-    if claimed and claimed != "Accept Customer":
+    if claimed:
         return claimed, "claim"
-    if claimed == "Accept Customer" and code_product in {"unidentified", ""}:
-        return "Accept Customer", "claim"
     return code_product, "unidentified"
 
 
 def lock_for_claim(answers: dict[str, Any] | None) -> str:
     product = claimed_product(answers)
     shape = claimed_shape(answers)
-    if product in HOSTED_CLAIMS or product == "Accept Customer" or shape in {"hosted", "card_on_page"}:
+    if product == "Accept Customer":
+        return "tms"
+    if product in HOSTED_CLAIMS or shape in {"hosted", "card_on_page"}:
         return "unified_checkout"
     if product in DIRECT_CLAIMS or shape == "direct_api":
         return "rest_api"
@@ -365,6 +367,6 @@ def saved_cards_claimed(answers: dict[str, Any] | None) -> bool:
 def walk_product(code_product: str, answers: dict[str, Any] | None) -> str:
     """Product used for destination start questions after a named claim."""
     product, source = effective_product(code_product, answers)
-    if source == "claim" and product != "Accept Customer":
+    if source == "claim":
         return product
     return str(code_product or "").strip() or "unidentified"

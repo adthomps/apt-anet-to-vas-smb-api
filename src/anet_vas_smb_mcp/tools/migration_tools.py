@@ -161,6 +161,8 @@ class MigrationToolHandler:
                 needle = "invoicing"
             elif dest == "webhooks":
                 needle = "silent post"
+            elif dest == "tms":
+                needle = "accept customer"
             else:
                 needle = "aim"
         elif walk == "Simple Checkout" and needle in {"sim", "dpm", "accept hosted", "accept.js", "accept_js"}:
@@ -553,6 +555,13 @@ class MigrationToolHandler:
             dest = str(locked.get("dest") or "") or lock_for_claim(locked.get("answers") or {})
             if dest == "flex" and key in {"", "basic_payment", "uc_session"}:
                 key = "flex_session"
+            elif dest == "tms" and key in {"", "basic_payment", "uc_session"}:
+                return (
+                    "# Coding start refused\n\n"
+                    "Accept Customer locks to TMS REST manage. There is no payment template and no "
+                    "Unified Checkout session. Call `get_catalog_endpoint` for the TMS manage path, "
+                    "and `get_code_template` with `jwt_auth` after language and JWT form are answered.\n"
+                )
             elif key in {"", "basic_payment"} and (dest == "unified_checkout" or is_hosted_uc_product(detected)):
                 key = "uc_session"
         if key in {"http_signature_headers", "http_signature"}:
@@ -1161,6 +1170,9 @@ CONCEPT_REDIRECTS = {
     "customer payment profile": "cim",
     "customerprofile": "cim",
     "createcustomerprofilerequest": "cim",
+    "accept customer": "accept customer",
+    "accept_customer": "accept customer",
+    "gethostedprofilepagerequest": "accept customer",
     "subscription": "arb",
     "subscriptions": "arb",
     "recurring": "arb",

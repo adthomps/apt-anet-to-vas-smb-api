@@ -538,8 +538,8 @@ class InventoryToolHandler:
             evidence = list(evidence) + [
                 f"User claim names `{walk}`. This is a user claim, not a code signal."
             ]
-        dest_product = walk if product_source == "claim" and walk != "Accept Customer" else code_product
-        conflict = destination_conflict(dest_product, facts) if dest_product not in {"unidentified", "Accept Customer", ""} else []
+        dest_product = walk if product_source == "claim" else code_product
+        conflict = destination_conflict(dest_product, facts) if dest_product not in {"unidentified", ""} else []
         if conflict:
             return conflict_reply(dest_product, conflict, facts)
         questions = _open_questions(dest_product, facts, answer_map)
@@ -679,7 +679,7 @@ class InventoryToolHandler:
             lines.extend(grouped_question_lines(questions))
         else:
             lines.append("- No open merchant questions from this inventory.")
-        mapped = _map_concept(dest_product if dest_product not in {"unidentified", "Accept Customer", ""} else "")
+        mapped = _map_concept(dest_product if dest_product not in {"unidentified", ""} else "")
         dest_now = destination_id(dest_product, facts, answers=answer_map)
         next_calls = [
             "",
@@ -692,7 +692,7 @@ class InventoryToolHandler:
             next_calls.append(f"- `get_field_map` with `{mapped}` and the same excerpts")
         else:
             next_calls.append(
-                "- Payment product is not identified. Do not next-call a hosted mapping from an unnamed product."
+                "- Product is not identified. Do not next-call a hosted mapping from an unnamed product."
             )
             if any(str(item.get("id") or "").startswith("q_") for item in questions):
                 next_calls.append("- Ask the questionnaire. Wait. Those answers are user claims, not code signals.")
@@ -798,11 +798,11 @@ class InventoryToolHandler:
             walk, product_source = effective_product(product, answer_map)
             if product_source == "claim":
                 evidence = [f"User claim names `{walk}`. This is a user claim, not a code signal."]
-        dest_product = walk if product_source == "claim" and walk != "Accept Customer" else product
+        dest_product = walk if product_source == "claim" else product
         shown_form = str(facts.get("jwt_form") or "").strip().lower()
         if shown_form and "jwt_form" not in answer_map:
             answer_map["jwt_form"] = shown_form
-        conflict = destination_conflict(dest_product, facts) if files.strip() and dest_product not in {"unidentified", "Accept Customer", ""} else []
+        conflict = destination_conflict(dest_product, facts) if files.strip() and dest_product not in {"unidentified", ""} else []
         if conflict:
             return conflict_reply(dest_product, conflict, facts)
         questions = _open_questions(dest_product, facts, answer_map)
@@ -898,10 +898,15 @@ class InventoryToolHandler:
             lines.append("- Session call: `POST /microform/v2/sessions`.")
         elif dest == "webhooks":
             lines.append("- Destination id `webhooks`.")
+        elif dest == "tms":
+            lines.append("- Destination id `tms`. TMS REST manage. No checkout session and no payment call.")
         else:
             lines.append("- Destination is unidentified. Do not invent a Unified Checkout session.")
         lines.extend(jwt_teaching_lines())
-        lines.append("- Sign the session request with JWT.")
+        if dest == "tms":
+            lines.append("- Sign the TMS request with JWT.")
+        else:
+            lines.append("- Sign the session request with JWT.")
         if dest == "flex":
             lines.append("- Browser loads Flex Microform fields from the session.")
             lines.append("- Session response field source: Flex Microform Get Started page.")
@@ -968,10 +973,15 @@ class InventoryToolHandler:
             lines.append("- The excerpts show no line-level signal to change.")
         lines.extend(["", "## Sandbox checks", ""])
         lines.append("- Each workstream above lists its own Sandbox checks.")
-        if "checkout" in ws_ids or is_hosted_uc_product(product):
-            lines.append("- Session created. Checkout mounted.")
-        lines.append("- Approval and decline judged with the response-code guide. Decline status is DECLINED.")
-        lines.append("- Keep session failure, cancel, DECLINED, INVALID_REQUEST, and held review separate.")
+        dest_now = destination_id(dest_product, facts, answers=answer_map)
+        if dest_now == "tms":
+            lines.append("- TMS customer and customer-scoped payment instrument manage calls succeed on Sandbox.")
+            lines.append("- No charge is required. Do not add a payment unless a payment product is also shown.")
+        else:
+            if "checkout" in ws_ids or is_hosted_uc_product(product):
+                lines.append("- Session created. Checkout mounted.")
+            lines.append("- Approval and decline judged with the response-code guide. Decline status is DECLINED.")
+            lines.append("- Keep session failure, cancel, DECLINED, INVALID_REQUEST, and held review separate.")
         lines.append("- Results visible at `https://cte.acceptance.visa.com/` for Sandbox.")
         if str(answer_map.get("fulfillment_needs_webhook") or "").lower() in {"webhook", "yes"}:
             lines.append("- Webhook product id `unifiedCheckout` and event `uc.orders.transactionresults`.")
@@ -1077,7 +1087,7 @@ class InventoryToolHandler:
                 } and argued != detected and not (detected == "SIM and DPM" and argued in {"SIM", "DPM"}):
                     return claim_conflict_reply(detected, argued)
                 walk, product_source = effective_product(detected, answer_map)
-                if product_source == "claim" and walk != "Accept Customer":
+                if product_source == "claim":
                     inventoried = walk
                 else:
                     inventoried = _normalize_product(detected) or inventoried
@@ -1098,6 +1108,8 @@ class InventoryToolHandler:
         manual_move = companions_need_manual_move(companions)
         if saved_cards_claimed(answer_map) and not manual_move:
             manual_move = ["claimed saved cards or subscriptions"]
+        if inventoried == "Accept Customer" and "CIM" not in (manual_move or []):
+            manual_move = list(manual_move or []) + ["CIM"]
         ack_ok = cim_arb_ack_answered(answer_map)
 
         compact_sig = lowered.replace("-", "").replace("_", "").replace(" ", "")
@@ -1212,6 +1224,23 @@ class InventoryToolHandler:
             flags.extend(jwt_claim_flags(blob))
             flags.extend(mle_lock_flags(blob))
             flags.extend(origin_flags(blob, answer_map))
+        if kind == "tms":
+            if "/tms/v2/customers" not in lowered:
+                flags.append("TMS customer path missing. Accept Customer destination uses TMS REST manage.")
+            leftover_hosted = (
+                "gethostedprofilepage" in lowered.replace("_", "")
+                or "accept.authorize.net/customer" in lowered
+                or "test.authorize.net/customer" in lowered
+            )
+            if leftover_hosted:
+                flags.append("Authorize.Net Accept Customer hosted profile page is still present.")
+            payment_shown = inventoried in {"AIM", "ANET API", "SIM", "DPM", "Accept Hosted", "Accept.js", "Simple Checkout"}
+            if not payment_shown and ("/pts/v2/payments" in lowered or "pts/v2/payments" in lowered):
+                flags.append(
+                    "Payment path present. Accept Customer has no payment action unless a payment product is also shown."
+                )
+            if "unified checkout" in lowered or "/uc/v1/sessions" in lowered:
+                flags.append("Unified Checkout session present. Accept Customer destination is TMS REST manage.")
         if kind == "payment":
             if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
                 flags.append("MLE shapes missing on the direct REST payment.")
@@ -1306,6 +1335,10 @@ class InventoryToolHandler:
             lines.append("- Payment follow-on checks: applied.")
         else:
             lines.append("- Payment follow-on checks: not applied for this destination.")
+        if kind == "tms":
+            lines.append("- TMS manage checks: applied.")
+        else:
+            lines.append("- TMS manage checks: not applied for this destination.")
         lines.extend(["", "## CIM/ARB acknowledgment", ""])
         if manual_move:
             lines.append("- Detected: " + ", ".join(f"`{name}`" for name in manual_move))
@@ -1358,6 +1391,18 @@ def _carried_lines(facts: dict[str, Any], answers: dict[str, Any]) -> list[str]:
     from anet_vas_smb_mcp.utils.scan import format_locations
 
     lines: list[str] = []
+    if str(facts.get("code_product") or "") == "Accept Customer":
+        lines.append("- No payment amount, currency, or country. Accept Customer has no payment action.")
+        secret = facts.get("secret_stores") or []
+        if secret:
+            lines.append("- Secret store: " + ", ".join(str(item) for item in secret))
+        elif answers.get("secret_store"):
+            lines.append(f"- Secret store: {answers.get('secret_store')} (answered)")
+        else:
+            lines.append("- Secret store: not shown. Ask.")
+        env = facts.get("environment")
+        lines.append(f"- Environment in the code: {env or '(not shown)'}")
+        return lines
     amount_kind, amount_text = _amount_answer(answers)
     if facts.get("amount"):
         lines.append(f"- Amount: {facts.get('amount')}")
@@ -2255,9 +2300,9 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     if accept_customer and not (anet_api or aim_legacy or soap or sim or dpm or accept_js or accept_hosted or simple or invoicing or silent or relay):
         evidence.append(
             "Accept Customer hosted CIM form shown. CIM stays the companion. "
-            "No payment product is named. Destination stays none until a payment product is named or claimed."
+            "No payment product is named. Destination is TMS REST manage. No payment action."
         )
-        return "Accept Customer", evidence, missing or ["Payment product is not shown. Ask which payment product this is."]
+        return "Accept Customer", evidence, missing
     if hint.strip():
         missing.append("Hint was not enough. Detection needs the source signals.")
     from anet_vas_smb_mcp.utils.workstreams import SIGNALS
@@ -2563,20 +2608,12 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
         if not facts.get("amount"):
             add("amount", "The source does not show an amount. What amount should the session use?", True)
         code_now = str(facts.get("code_product") or product or "")
-        if code_now in {"unidentified", "Accept Customer", ""}:
-            if code_now == "Accept Customer" or product == "Accept Customer":
-                add(
-                    "product",
-                    "Accept Customer is the hosted CIM form. No payment product is shown. Which Authorize.Net payment integration is this? "
-                    "This answer is a user claim, not a code signal.",
-                    True,
-                )
-            else:
-                add(
-                    "product",
-                    "The excerpts did not identify the product. Which Authorize.Net integration is this? This answer is a user claim, not a code signal.",
-                    True,
-                )
+        if code_now in {"unidentified", ""}:
+            add(
+                "product",
+                "The excerpts did not identify the product. Which Authorize.Net integration is this? This answer is a user claim, not a code signal.",
+                True,
+            )
         if "locale" in state["invalid"]:
             rewritten = False
             for item in questions:
@@ -2664,13 +2701,6 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
         add("health_check_url", "What healthCheckUrl should the subscription use?", True)
     elif product in {"unidentified", ""}:
         add("product", "The excerpts did not identify the product. Which Authorize.Net integration is this?", True)
-    elif product == "Accept Customer":
-        add(
-            "product",
-            "Accept Customer is the hosted CIM form. No payment product is shown. Which Authorize.Net payment integration is this? "
-            "This answer is a user claim, not a code signal. Do not pick a VAS destination.",
-            True,
-        )
     if not facts.get("partner_shown"):
         add(
             "partner_integration",
@@ -2709,6 +2739,8 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
     manual_move = companions_need_manual_move(list(facts.get("companions") or []))
     if saved_cards_claimed(answers) and not manual_move:
         manual_move = ["claimed saved cards or subscriptions"]
+    if str(facts.get("code_product") or product or "") == "Accept Customer" and "CIM" not in manual_move:
+        manual_move = list(manual_move) + ["CIM"]
     if manual_move and not cim_arb_ack_answered(answers):
         named = " and ".join(manual_move)
         add(
@@ -2749,7 +2781,7 @@ def _plan_destination(
         return locked_destination_text(product, facts, answers=answers)
     # A caller-supplied destination is not evidence. Without a code signal or a
     # user claim that names the product, the destination stays unidentified.
-    if not product or product in {"unidentified", "Accept Customer"}:
+    if not product or product in {"unidentified"}:
         return "Unidentified. Do not invent a destination."
     confirmed = _confirmed_destination(value, locked)
     if confirmed:
@@ -2828,6 +2860,8 @@ def _destination_kind(destination: str, product: str) -> str:
         return "invoicing"
     if product in {"AIM", "ANET API"} or "direct custom api" in confirmed:
         return "payment"
+    if product == "Accept Customer" or "tms rest" in confirmed or confirmed.startswith("tms"):
+        return "tms"
     if product == "Accept.js":
         # Accept.js follows the current integration: direct nonce → matching REST, hosted → UC.
         if "unified checkout" in confirmed:
@@ -3252,4 +3286,5 @@ def _map_concept(product: str) -> str:
         "Accept Hosted": "Accept Hosted",
         "Accept.js": "Accept.js",
         "Reporting": "Reporting",
+        "Accept Customer": "Accept Customer",
     }.get(product, "")

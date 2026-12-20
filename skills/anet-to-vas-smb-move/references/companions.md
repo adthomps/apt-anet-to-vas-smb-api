@@ -1,6 +1,6 @@
 # Companions
 
-Open this reference when inventory names CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV. CIM and ARB may arrive as XML, JSON, or SOAP. SOAP is not the Payment API.
+Open this reference when inventory names Accept Customer, CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV. CIM and ARB may arrive as XML, JSON, or SOAP. SOAP is not the Payment API.
 
 Inventory decides the companion from code signals. A folder name or a client hint is not enough. Companion detection does not invent a destination.
 
@@ -11,7 +11,8 @@ Inventory decides the companion from code signals. A folder name or a client hin
 3. Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer. Warn that this move is required to continue existing profiles and subscriptions. The user must acknowledge that requirement before `check_replacement` can pass. Do not invent the transfer steps.
 4. For ARB, cover schedule, statuses, interval lock, and same-day first-charge wording from the tools. Do not teach ARB numeric limits.
 5. New CIM work uses the customer-scoped payment-instrument path the tools name.
-6. Reporting uses Transaction Search as the tools describe it. Do not invent a reporting endpoint.
+6. Accept Customer has no direct payment action. The replacement is TMS REST manage: customer and customer-scoped payment-instrument add, edit, change, and delete. Use customer shipping on that same customer path when the current form manages shipping. Do not lock Unified Checkout. Do not run Unified Checkout session checks. Do not add `POST /pts/v2/payments` unless a payment product is also shown or claimed. Do not invent a VAS hosted Accept Customer page.
+7. Reporting uses Transaction Search as the tools describe it. Do not invent a reporting endpoint.
 
 ## Ask and wait
 

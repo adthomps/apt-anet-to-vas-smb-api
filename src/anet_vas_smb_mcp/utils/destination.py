@@ -18,8 +18,13 @@ from anet_vas_smb_mcp.utils.skill_files import read_skill_text
 
 UC_ID = "unified_checkout"
 FLEX_ID = "flex"
+TMS_ID = "tms"
 UC_LABEL = "Unified Checkout"
 FLEX_LABEL = "Flex"
+TMS_LOCK_TEXT = (
+    "TMS REST manage of stored customers and payment instruments. "
+    "Add, edit, change, and delete. No payment action."
+)
 
 HOSTED_UC_PRODUCTS = frozenset(
     {
@@ -160,6 +165,7 @@ def destination_id(
         "Invoicing": "invoicing",
         "Silent Post": "webhooks",
         "Relay Response": UC_ID,
+        "Accept Customer": TMS_ID,
     }.get(str(product or "").strip(), "")
     if found:
         return found
@@ -187,11 +193,14 @@ def locked_destination(
         return f"{FLEX_FALLBACK_TEXT} {reason}".strip()
     if dest == UC_ID:
         return UC_LOCK_TEXT
+    if dest == TMS_ID:
+        return TMS_LOCK_TEXT
     return {
         "rest_api": "Direct custom API REST.",
         "pay_by_link": "Pay by Link.",
         "invoicing": "Invoicing.",
         "webhooks": "Webhooks.",
+        "tms": TMS_LOCK_TEXT,
     }.get(dest, "Unidentified. Do not invent a destination.")
 
 
@@ -205,6 +214,10 @@ def destination_id_from_text(text: str) -> str:
         return "invoicing"
     if "direct custom api" in lowered or "matching rest" in lowered:
         return "rest_api"
+    if "tms rest" in lowered or "tms manage" in lowered or (
+        "tms" in lowered and "unified checkout" not in lowered and "direct custom" not in lowered
+    ):
+        return TMS_ID
     if "webhook" in lowered and "unified checkout" not in lowered:
         return "webhooks"
     # Prefer the locked primary. Dual "UC or Flex" peer wording is Flex-tied
@@ -273,8 +286,16 @@ def destination_surfaces(product: str, facts: dict[str, Any] | None = None) -> d
 
     skill = read_skill_text()
     hosted = read_skill_text("references/hosted-checkout.md")
+    companions = read_skill_text("references/companions.md")
     skill_blob = f"{skill}\n{hosted}"
-    if is_hosted_uc_product(key) or key == "Relay Response":
+    if key == "Accept Customer":
+        companion_blob = f"{skill}\n{companions}".lower()
+        surfaces["skill"] = (
+            TMS_ID
+            if "tms rest" in companion_blob and "accept customer" in companion_blob
+            else destination_id_from_text(companion_blob)
+        )
+    elif is_hosted_uc_product(key) or key == "Relay Response":
         surfaces["skill"] = (
             UC_ID
             if "unified checkout" in skill_blob.lower()
@@ -294,6 +315,7 @@ def destination_surfaces(product: str, facts: dict[str, Any] | None = None) -> d
         "ANET API": "custom_rest_payment_refund_void",
         "Simple Checkout": "pay_by_link_pointer",
         "Silent Post": "webhook_subscribe_verify",
+        "Accept Customer": "cim_to_tms",
     }.get(key, "")
     if expected == FLEX_ID:
         flow_id = "flex_token_payment"
@@ -312,6 +334,7 @@ def destination_surfaces(product: str, facts: dict[str, Any] | None = None) -> d
         "pay_by_link": "pay_by_link_pointer",
         "webhooks": "webhook_subscribe",
         "flex": "flex_session",
+        "tms": "tms_customer",
     }
     from anet_vas_smb_mcp.utils.catalog import load_catalog_endpoints
 
@@ -395,4 +418,8 @@ def destination_lines(
     elif dest_id == FLEX_ID:
         lines.append(f"- UC-cannot reason: {reason}")
         lines.append("- Session path: `POST /microform/v2/sessions`.")
+    elif dest_id == TMS_ID:
+        lines.append("- TMS manage paths: `/tms/v2/customers` and customer-scoped payment instruments.")
+        lines.append("- No payment action. Do not add `POST /pts/v2/payments` unless a payment product is also shown.")
+        lines.append("- Do not invent a VAS hosted Accept Customer page.")
     return lines

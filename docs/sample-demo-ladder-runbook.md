@@ -26,12 +26,12 @@ Point `gather_anet_excerpts` at an **explicit** GitHub URL for one sample-demo f
 | D | https://github.com/adthomps/anet-demo-samples/tree/main/anet-api-sandbox-demo | ANET API XML or JSON → Direct custom API REST |
 | E | https://github.com/adthomps/anet-demo-samples/tree/main/acceptjs-sandbox-demo | Accept.js → Unified Checkout |
 | F | https://github.com/adthomps/anet-demo-samples/tree/main/accept-hosted-sandbox-demo | Accept Hosted → Unified Checkout |
-| G | https://github.com/adthomps/anet-demo-samples/tree/main/accept-customer-sandbox-demo | Accept Customer; payment product not invented; CIM companion; destination stays unlocked |
+| G | https://github.com/adthomps/anet-demo-samples/tree/main/accept-customer-sandbox-demo | Accept Customer → TMS REST manage; no charge; CIM companion; payment product not invented |
 | H | https://github.com/adthomps/anet-demo-samples/tree/main/simplecheckout-button-sandbox-demo | Simple Checkout → Pay by Link |
 | I | https://github.com/adthomps/anet-demo-samples/tree/main/simplecheckout-link-sandbox-demo | Simple Checkout → Pay by Link |
 | J | https://github.com/adthomps/anet-demo-samples/tree/main/simplecheckout-qrcode-sandbox-demo | Simple Checkout → Pay by Link |
 
-**Minimum:** A through J through stages 0–6, plus negatives once. Accept Customer (G) stops destination mapping until a payment product is named; do not invent SIM or Unified Checkout from that folder alone.
+**Minimum:** A through J through stages 0–6, plus negatives once. Accept Customer (G) locks to TMS REST manage; do not invent SIM, Unified Checkout, or a charge from that folder alone.
 
 ## Stages 0–6 (per fixture)
 

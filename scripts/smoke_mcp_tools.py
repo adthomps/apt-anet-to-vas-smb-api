@@ -70,7 +70,7 @@ def main() -> int:
         "catalog_mapping_depth",
         bool(required_fields)
         and not incomplete
-        and len(catalog.get("product_mappings") or []) == 6,
+        and len(catalog.get("product_mappings") or []) == 7,
         "fields=" + ",".join(required_fields)
         if not incomplete
         else "incomplete=" + ";".join(incomplete),

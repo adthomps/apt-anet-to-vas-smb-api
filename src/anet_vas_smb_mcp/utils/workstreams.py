@@ -115,7 +115,17 @@ SIGNALS: dict[str, str] = {
 ENDPOINT_IDS = {
     "checkout": ("uc_session", "payment_token"),
     "server_charge": ("payment_sale", "payment_capture", "payment_refund", "payment_void", "payment_reversal"),
-    "cim_to_tms": ("tms_customer", "tms_payment_instrument"),
+    "cim_to_tms": (
+        "tms_customer",
+        "tms_customer_get",
+        "tms_customer_update",
+        "tms_customer_delete",
+        "tms_payment_instrument",
+        "tms_payment_instruments_list",
+        "tms_payment_instrument_get",
+        "tms_payment_instrument_update",
+        "tms_payment_instrument_delete",
+    ),
     "arb_to_subscriptions": ("rbs_plan", "rbs_subscription"),
     "webhooks": ("webhook_subscribe",),
     "reporting": ("tss_search", "tss_transaction_get"),
@@ -292,7 +302,7 @@ def detect_workstreams(
         elif product in {"AIM", "ANET API"} and not plugin:
             add("server_charge", [])
 
-    if "CIM" in companion_ids:
+    if "CIM" in companion_ids or product == "Accept Customer":
         add("cim_to_tms", where("cim_to_tms"))
     if "ARB" in companion_ids:
         add("arb_to_subscriptions", where("arb_to_subscriptions"))
@@ -349,7 +359,9 @@ def detect_workstreams(
                     "Plugin swap: the replacement plugin's settings carry this; no custom code."
                     + (f" Existing stored profiles still need the {DATA_TRANSFER}." if ws_id == "cim_to_tms" else ""),
                 )
-    takes_payments = product in PAYMENT_PRODUCTS or bool(companion_ids & {"CIM", "ARB"}) or plugin
+    takes_payments = product in PAYMENT_PRODUCTS or plugin or (
+        bool(companion_ids & {"CIM", "ARB"}) and product != "Accept Customer"
+    )
     if takes_payments:
         add("anet_refund_only", where("anet_refund_only"))
     return [found[ws] for ws in ORDER if ws in found]
@@ -371,12 +383,22 @@ def workstream_ids(
 # --------------------------------------------------------------------------- rendering
 
 
-def _endpoint_lines(ws_id: str, dest: str = "") -> list[str]:
+def _endpoint_lines(ws_id: str, dest: str = "", facts: dict[str, Any] | None = None) -> list[str]:
     catalog = {row.get("id"): row for row in load_catalog_endpoints().get("endpoints") or []}
     lines: list[str] = []
     endpoint_ids = ENDPOINT_IDS.get(ws_id, ())
     if dest == "flex" and ws_id == "checkout":
         endpoint_ids = ("microform_session", "payment_token")
+    if ws_id == "cim_to_tms":
+        blob = str((facts or {}).get("blob") or "").lower()
+        if any(token in blob for token in ("shipto", "shipping", "customeraddress", "ship_to")):
+            endpoint_ids = tuple(endpoint_ids) + (
+                "tms_shipping_address_create",
+                "tms_shipping_addresses_list",
+                "tms_shipping_address_get",
+                "tms_shipping_address_update",
+                "tms_shipping_address_delete",
+            )
     for endpoint_id in endpoint_ids:
         row = catalog.get(endpoint_id)
         if not row:
@@ -430,7 +452,8 @@ CHANGES = {
     ],
     "cim_to_tms": [
         "Replace CIM profile calls with a TMS customer plus customer-scoped payment instruments.",
-        "Charge saved cards with `POST /pts/v2/payments` using the TMS token. Do not send createCustomerProfileRequest.",
+        "Manage stored customers and payment instruments with TMS REST get, update, and delete. Do not send createCustomerProfileRequest.",
+        "A later charge of a saved card is a payment companion, only when that charge is shown or claimed.",
         f"Existing stored CIM profiles cannot be moved by code. They need the {DATA_TRANSFER}. "
         "Keep those customers on Authorize.Net until that transfer is done.",
     ],
@@ -481,8 +504,8 @@ SANDBOX_CHECKS = {
         "Capture, refund, and void succeed against the VAS payment id.",
     ],
     "cim_to_tms": [
-        "TMS customer and customer-scoped payment instrument created; a charge with the token succeeds.",
-        "No createCustomerProfileRequest remains in the new path.",
+        "TMS customer and customer-scoped payment instrument manage calls succeed: add, get, update, and delete.",
+        "No createCustomerProfileRequest remains in the new path. No charge unless a payment product is also shown.",
     ],
     "arb_to_subscriptions": [
         "Plan and subscription created; cancel route cancels the Subscriptions subscription.",
@@ -549,7 +572,7 @@ def workstream_sections(
             lines.append("  - No code questions and no `check_replacement` gate: the swap is configuration.")
         found_at = format_locations(row.get("locations") or [])
         lines.append(f"- Found in: {found_at}" if found_at else "- Found in: (no line-level signal in the excerpts)")
-        endpoints = _endpoint_lines(ws_id, dest=dest)
+        endpoints = _endpoint_lines(ws_id, dest=dest, facts=facts)
         if endpoints:
             lines.append("- VAS endpoints: " + ", ".join(endpoints))
         flow = FLOWS.get(ws_id)
