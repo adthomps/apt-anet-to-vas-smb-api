@@ -1,12 +1,15 @@
 """High-level move and integration guidance."""
 
+from anet_vas_smb_mcp.utils.constants import ApiHosts, PortalUrls
+from anet_vas_smb_mcp.utils.workflow import WORKFLOW_STEP_TEXT
+
 PRODUCT_INTENT = """
 This MCP helps draft **blueprints/guides** and **concrete code-change suggestions** for modifying
 an existing Authorize.Net integration or building a new VAS SMB integration. It is a
 **docs/move/guidance** product — not a live transaction executor.
 """.strip()
 
-OVERVIEW = """
+OVERVIEW = f"""
 # Authorize.Net → VAS SMB move overview
 
 Authorize.Net merchants and partners move from AIM, ANET API XML or JSON, and SOAP ARB/CIM
@@ -28,20 +31,20 @@ Call the environments **Production** and **Sandbox**. Do not lead with CAS.
 
 Authorize.Net XML API hosts (the integration being replaced):
 
-- **ANET Production** — `https://api.authorize.net/xml/v1/request.api`
-- **ANET Sandbox** — `https://apitest.authorize.net/xml/v1/request.api`
+- **ANET Production** — `{ApiHosts.ANET_PRODUCTION}`
+- **ANET Sandbox** — `{ApiHosts.ANET_SANDBOX}`
 
 VAS SMB REST hosts (destination):
 
-- **VAS Sandbox** — `https://apitest.visaacceptance.com`
-- **VAS Production** — `https://api.visaacceptance.com`
+- **VAS Sandbox** — `{ApiHosts.VAS_CAS}`
+- **VAS Production** — `{ApiHosts.VAS_PRODUCTION}`
 
 VAS SMB portals:
 
-- **Sandbox** — `https://cte.acceptance.visa.com/`
-- **Production** — `https://acceptance.visa.com/`
+- **Sandbox** — `{PortalUrls.SANDBOX}`
+- **Production** — `{PortalUrls.PRODUCTION}`
 
-The hostname prefix `apitest` is shared. Authorize.Net Sandbox is `apitest.authorize.net`. VAS Sandbox is `apitest.visaacceptance.com`. Do not point ANET XML at a VAS host, and do not point VAS REST at an Authorize.Net host.
+The hostname prefix `apitest` is shared. Authorize.Net Sandbox is `apitest.authorize.net`. VAS Sandbox is `{ApiHosts.VAS_CAS_HOSTNAME}`. Do not point ANET XML at a VAS host, and do not point VAS REST at an Authorize.Net host.
 Use separate REST keys per VAS environment.
 API hosts and portal URLs are different. Do not send SMB users to Business Center URLs.
 
@@ -68,19 +71,7 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 
 ## Recommended assistant workflow (required)
 
-1. Call `get_guidance_identity`. Quote the auth paragraph. Refuse to start when gather-to-check tools are missing or the auth paragraph is stale. Connect one current `anet-vas-smb-mcp` server before gather.
-2. Call `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Do not start from an earlier notes file. Then call `write_discovery_report` for the audience the user named.
-3. When tools cannot identify the integration or solution, ask the questionnaire the inventory returned. Wait. Label every answer as a user claim, not a code signal. Then call `map_anet_concept`, and `get_product_mapping_table` when the product set is unclear. Do not assume SIM while the product is unidentified.
-4. Ask every open question the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. A sample, a usual option, and silence are not answers. Do not assume Python. When CIM or ARB is detected, the user must acknowledge that existing profiles/subscriptions need the official PCI-compliant data transfer.
-5. Call `draft_move_plan` (the older name `draft_migration_plan` still works) with those answers. Do not treat the replacement as ready while a build question is unanswered. A destination argument is not evidence when no source was passed and the product is unidentified.
-6. Call lookup tools when the destination needs them: `get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, `get_response_code_guide`, `get_catalog_endpoint`, and `get_api_sample`.
-7. Call `get_code_template` for the coding start only after the required start answers are known. A hosted or card-on-page start uses `uc_session`, not `basic_payment`. A Flex lock uses `flex_session`. When JWT form is `rest_sdk`, follow official REST Client SDK pointers from `get_auth_guidance`.
-8. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers. Those tools ask or refuse while language or JWT form stay open.
-9. Optionally call `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree. `apply_file_writes` writes only after the developer opts in and confirms the listed files and root.
-10. Call `check_replacement` after the client writes the replacement. CIM/ARB acknowledgment is required before that check can pass when those companions were detected.
-11. Call `get_compile_test_commands` for host-run compile/test commands and expected outcomes only. This MCP does not run them and does not send a payment.
-12. Call `troubleshoot_integration` when a symptom is known.
-13. Call `get_move_checklist` (older name `get_migration_checklist`) only before Production cutover. Pass `audience` merchant_owner or sales_engineer for the plain-language checklist.
+{WORKFLOW_STEP_TEXT}
 
 Do not skip inventory or mapping. Quote the auth paragraph, the session field list, the Sandbox host, and the decline status `DECLINED`. If a required tool is missing, stop. Do not fill the gap from memory.
 
@@ -90,16 +81,16 @@ Do not skip inventory or mapping. Quote the auth paragraph, the session field li
 - Visa Acceptance Agent Toolkit MCP (live invoices / pay-by-link): `@visaacceptance/mcp` via npx
 """.strip()
 
-ENVIRONMENT_GUIDE = """
+ENVIRONMENT_GUIDE = f"""
 Support **Sandbox** and **Production**. Always externalize the VAS host with
 `VAS_SMB_RUN_ENVIRONMENT` and never reuse keys across environments.
 
-- ANET Production: `https://api.authorize.net/xml/v1/request.api`
-- ANET Sandbox: `https://apitest.authorize.net/xml/v1/request.api`
-- VAS Sandbox: `https://apitest.visaacceptance.com`
-- VAS Production: `https://api.visaacceptance.com`
-- VAS SMB Sandbox portal: `https://cte.acceptance.visa.com/`
-- VAS SMB Production portal: `https://acceptance.visa.com/`
+- ANET Production: `{ApiHosts.ANET_PRODUCTION}`
+- ANET Sandbox: `{ApiHosts.ANET_SANDBOX}`
+- VAS Sandbox: `{ApiHosts.VAS_CAS}`
+- VAS Production: `{ApiHosts.VAS_PRODUCTION}`
+- VAS SMB Sandbox portal: `{PortalUrls.SANDBOX}`
+- VAS SMB Production portal: `{PortalUrls.PRODUCTION}`
 
 `apitest` is a shared hostname prefix, not a VAS-only alias.
 There is no dual run. Call this environment Sandbox; do not lead with CAS.
@@ -153,51 +144,32 @@ CHECKLIST_MODIFY_EXISTING = """
 6. Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer to continue. This guide does not invent those steps.
 """.strip()
 
-CHECKLIST_BUILD_NEW = """
+CHECKLIST_BUILD_NEW = f"""
 # Path: build a new VAS SMB integration
 
 1. Choose hosted vs custom from locked mappings even for greenfield (Unified Checkout vs custom REST vs Pay by Link/Invoicing). Reference Flex only when there is no other option.
-2. Stand up VAS Sandbox keys and `VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com` first. Do not use an Authorize.Net host for VAS REST.
+2. Stand up VAS Sandbox keys and `VAS_SMB_RUN_ENVIRONMENT={ApiHosts.VAS_CAS}` first. Do not use an Authorize.Net host for VAS REST.
 3. Implement JWT with one signed HTTP client. Forms: P12 certificate, shared secret key pair, or REST Client SDK.
 4. Follow the destination flow (`get_integration_flow`) and placeholder samples (`get_api_sample`).
 5. Add webhook verification before any Production order-fulfillment job.
 """.strip()
 
-CHECKLIST_CUTOVER = """
+CHECKLIST_CUTOVER = f"""
 # Sandbox-then-production cutover
 
-1. Prove the full VAS flow on Sandbox host `https://apitest.visaacceptance.com` with Sandbox keys, test outcomes from the response-code page, and a reachable Sandbox webhook URL.
-2. Create Production REST keys / P12 or shared secret key pair. Never reuse Sandbox secrets on VAS Production host `https://api.visaacceptance.com`.
-3. ANET XML stays on `https://apitest.authorize.net/xml/v1/request.api` (Sandbox) or `https://api.authorize.net/xml/v1/request.api` (Production) while the old integration is being replaced. There is no dual run.
+1. Prove the full VAS flow on Sandbox host `{ApiHosts.VAS_CAS}` with Sandbox keys, test outcomes from the response-code page, and a reachable Sandbox webhook URL.
+2. Create Production REST keys / P12 or shared secret key pair. Never reuse Sandbox secrets on VAS Production host `{ApiHosts.VAS_PRODUCTION}`.
+3. ANET XML stays on `{ApiHosts.ANET_SANDBOX}` (Sandbox) or `{ApiHosts.ANET_PRODUCTION}` (Production) while the old integration is being replaced. There is no dual run.
 4. Cut over host, keys, UC `targetOrigins`, webhook URL, and Pay by Link/Invoicing URLs together.
 5. Disable ANET Silent Post / Relay URLs after VAS webhooks verify in Production.
 6. Monitor 401s (JWT `iat`/`exp`, digest claim, host) and capture-context expiry on the first Production day.
 """.strip()
 
-WORKFLOW_PROMPT = """
+WORKFLOW_PROMPT = f"""
 You are integrating Authorize.Net → Visa Acceptance Solutions SMB (a move onto the Cybersource platform) using the `anet-vas-smb-mcp` tools.
 
 Required tool order:
-1. `get_guidance_identity`. Quote the auth paragraph. Refuse to start when gather-to-check tools are missing or the auth paragraph is stale. Connect one current `anet-vas-smb-mcp` server before gather.
-2. `inventory_anet_integration` with source excerpts, or `gather_anet_excerpts` for a local path or public GitHub URL that feeds the same excerpt inventory path. Read the page, the server route, and the payment fields. When the user named no folder or repository, call `gather_anet_excerpts` with no source: it asks the user. Never guess a target.
-   Then `write_discovery_report` for the audience the user named (merchant_developer by default). When the inventory shows a platform plugin, the move is a plugin swap: point to the VAS SMB replacement it names.
-3. When tools cannot identify the integration or solution, ask the questionnaire the inventory returned. Wait. Those answers are user claims, not code signals.
-4. Ask the open questions the inventory and the locked rules did not answer. Language and JWT form (`p12`, `shared_secret`, or `rest_sdk`) must be answered before coding tools. Do not assume Python. When CIM or ARB is detected, require `cim_arb_manual_move_ack`. Offer the optional enhancements from `suggest_enhancements` and record which ones the merchant wants now, later, or not at all.
-5. `map_anet_concept` (and `get_product_mapping_table` if the product set is unclear). Do not assume SIM while the product is unidentified.
-6. `draft_migration_plan` with those answers
-7. `get_field_map`
-8. `get_integration_flow` for the locked destination on Sandbox
-9. `get_auth_guidance` for the chosen JWT form
-10. `get_host_inventory`
-11. `get_response_code_guide`
-12. `get_catalog_endpoint` for field detail and per-endpoint MLE on a named catalog path
-13. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale
-14. `get_code_template` for the coding start only after the required start answers are known. A Flex lock uses `flex_session`. When JWT form is `rest_sdk`, use official REST Client SDK pointers from `get_auth_guidance`
-15. `suggest_code_changes` for that scope, using the same answers. Coding tools ask or refuse while required start answers stay open
-16. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree. `apply_file_writes` writes only after the developer opts in.
-17. `check_replacement` after the client writes the replacement
-18. `get_compile_test_commands` for host-run commands and expected outcomes only
-19. `get_migration_checklist` only before production
+{WORKFLOW_STEP_TEXT}
 
 Rules:
 - Guidance only. Do not invent charges or secrets. No full unattended autonomy mode.
@@ -209,8 +181,8 @@ Rules:
 - When JWT form is REST Client SDK, point at official Visa Acceptance / CyberSource REST Client SDKs. Do not download SDKs from this MCP.
 - Secret paths stay refused. CIM/ARB migration files are not invented. Compile/test help is commands only.
 - Pay by Link and Invoicing live tools stay on `@visaacceptance/mcp`.
-- Cover VAS Sandbox (`https://apitest.visaacceptance.com`) then VAS Production (`https://api.visaacceptance.com`).
-- ANET XML hosts stay separate: Sandbox `https://apitest.authorize.net/xml/v1/request.api`, Production `https://api.authorize.net/xml/v1/request.api`.
+- Cover VAS Sandbox (`{ApiHosts.VAS_CAS}`) then VAS Production (`{ApiHosts.VAS_PRODUCTION}`).
+- ANET XML hosts stay separate: Sandbox `{ApiHosts.ANET_SANDBOX}`, Production `{ApiHosts.ANET_PRODUCTION}`.
 - Do not treat `apitest` as a VAS-only alias.
 - Authentication is JWT only. Ask which JWT form to use: P12 certificate, shared secret key pair, or REST Client SDK.
 - Quote the auth paragraph, the session field list, the Sandbox host, and decline status DECLINED.

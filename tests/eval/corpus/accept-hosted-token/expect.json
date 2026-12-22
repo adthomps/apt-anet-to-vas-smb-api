@@ -43,6 +43,6 @@
         "localhost"
       ]
     },
-    "known_gap": "Detection keys on the hosted form URL, not getHostedPaymentPageRequest."
+    "known_gap": ""
   }
 }

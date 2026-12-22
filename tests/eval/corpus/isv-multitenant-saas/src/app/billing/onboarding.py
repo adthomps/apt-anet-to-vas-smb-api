@@ -1,6 +1,7 @@
 """Tenant onboarding: tenant admin pastes their Authorize.Net API Login ID and Transaction Key."""
-from app.models.tenant_gateway import TenantGatewayCredentials
 from app.crypto import kms_encrypt
+from app.models.tenant_gateway import TenantGatewayCredentials
+
 
 def save_anet_credentials(session, tenant_id, api_login_id, transaction_key, environment):
     row = TenantGatewayCredentials(

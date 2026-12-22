@@ -6,7 +6,6 @@ import json
 import re
 from typing import Any
 
-from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.prompts import errors, guidance, security
 from anet_vas_smb_mcp.services.jwt_auth import (
     describe_jwt_plan,
@@ -15,8 +14,8 @@ from anet_vas_smb_mcp.services.jwt_auth import (
     jwt_form_unanswered_reply,
     normalize_jwt_form,
     official_sdk_resources,
-    parse_auth_answers,
     p12_setup_steps,
+    parse_auth_answers,
     rest_sdk_setup_reply,
     shared_secret_setup_steps,
     unanswered_form_overview,
@@ -25,14 +24,24 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     replacement_constraint_lines,
     resolve_coding_language,
 )
-from anet_vas_smb_mcp.utils.triage import closest_names, http_signature_answer_lines, refund_branch_lines
-from anet_vas_smb_mcp.utils.ready_answers import normalize_locale
-from anet_vas_smb_mcp.utils.skill_gates import conflict_stop_for_product, product_from_concept, start_refusal
 from anet_vas_smb_mcp.utils.catalog import (
     known_catalog_endpoints,
     load_api_catalog,
     load_guidance_catalog,
     looks_like_catalog_endpoint,
+)
+from anet_vas_smb_mcp.utils.constants import ApiHosts, PortalUrls
+from anet_vas_smb_mcp.utils.ready_answers import normalize_locale
+from anet_vas_smb_mcp.utils.redact import mask_text
+from anet_vas_smb_mcp.utils.skill_gates import (
+    conflict_stop_for_product,
+    product_from_concept,
+    start_refusal,
+)
+from anet_vas_smb_mcp.utils.triage import (
+    closest_names,
+    http_signature_answer_lines,
+    refund_branch_lines,
 )
 
 
@@ -87,7 +96,7 @@ class MigrationToolHandler:
         return json.dumps(apis, indent=2)
 
     def get_product_mapping_table(self) -> str:
-        """Return the locked ANET → VAS product mapping table (Adam)."""
+        """Return the locked ANET → VAS product mapping table."""
         catalog = load_api_catalog()
         rows = catalog.get("product_mappings", [])
         lines = [
@@ -180,10 +189,10 @@ class MigrationToolHandler:
             if token and token != needle:
                 return self.map_anet_concept(_TOKEN_REDIRECTS[token], files=files, answers=answers)
             known = [str(m.get("anet", "")) for m in mappings]
-            locked: list[str] = []
+            catalog_names: list[str] = []
             for row in catalog.get("product_mappings", []):
-                locked.extend(str(a) for a in (row.get("anet") or []))
-            closest = closest_names(needle, locked + known, limit=5)
+                catalog_names.extend(str(a) for a in (row.get("anet") or []))
+            closest = closest_names(needle, catalog_names + known, limit=5)
             return (
                 f"No direct mapping for `{mask_text(anet_concept)}`.\n\n"
                 "Closest catalog names:\n"
@@ -308,7 +317,7 @@ class MigrationToolHandler:
                 return errors.unknown_topic(mode, available)
 
         form = normalize_jwt_form(mode_key) or normalize_jwt_form(str(answer_map.get("jwt_form") or ""))
-        jwt_mode = next((m for m in modes if m.get("id") == "jwt"), modes[0] if modes else {})
+        jwt_mode: dict[str, Any] = next((m for m in modes if m.get("id") == "jwt"), modes[0] if modes else {})
         blocks = [
             "# Authentication guidance",
             "",
@@ -548,7 +557,10 @@ class MigrationToolHandler:
         templates = catalog.get("templates", {})
         key = template_type.strip().lower()
         if key in {"", "basic_payment", "uc_session"}:
-            from anet_vas_smb_mcp.utils.destination import files_lock, is_hosted_uc_product
+            from anet_vas_smb_mcp.utils.destination import (
+                files_lock,
+                is_hosted_uc_product,
+            )
             from anet_vas_smb_mcp.utils.questionnaire import lock_for_claim
 
             locked = files_lock(files, answers)
@@ -939,7 +951,7 @@ def _flex_session_template(language: str, jwt_form: str = "") -> str:
     sdk_block = "\n\n" + official_sdk_resources(language) if form == "rest_sdk" else ""
     return f"""### flex_session ({lang} sketch — placeholders only)
 
-Sandbox `POST /microform/v2/sessions` on `https://apitest.visaacceptance.com`.
+Sandbox `POST /microform/v2/sessions` on `{ApiHosts.VAS_CAS}`.
 Unified Checkout cannot do the job shown in the code. This start stays on Flex.
 Required body fields: `targetOrigins` with an `https` origin, and `allowedCardNetworks` from the inventory or an answer.
 Fill each value from the inventory or the user answer. Keep every merchant value as a placeholder until the inventory or the user supplied that value. Placeholders are not merchant facts.
@@ -960,7 +972,7 @@ def _uc_session_template(language: str, jwt_form: str = "") -> str:
     sdk_block = "\n\n" + official_sdk_resources(language) if form == "rest_sdk" else ""
     return f"""### uc_session ({lang} sketch — placeholders only)
 
-Sandbox `POST /uc/v1/sessions` on `https://apitest.visaacceptance.com`.
+Sandbox `POST /uc/v1/sessions` on `{ApiHosts.VAS_CAS}`.
 Required body fields: `allowedPaymentTypes`, `country`, `locale`, amount, currency, and `https` `targetOrigins`. Omit `clientVersion` by default. An optional pin is MAJOR or MAJOR.MINOR only.
 Fill each value from the inventory or the user answer. Keep every merchant value as a placeholder until the inventory or the user supplied that value. Placeholders are not merchant facts.
 Hosted checkout starts carry no card number.
@@ -1037,15 +1049,15 @@ not the portfolio org, when processing on behalf of a boarded merchant.
 
 
 def _environment_switch_template() -> str:
-    return """### environment_switch
+    return f"""### environment_switch
 
 ```bash
 # VAS Sandbox
-export VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com
+export VAS_SMB_RUN_ENVIRONMENT={ApiHosts.VAS_CAS}
 # use Sandbox MID + REST keys
 
 # VAS Production
-export VAS_SMB_RUN_ENVIRONMENT=https://api.visaacceptance.com
+export VAS_SMB_RUN_ENVIRONMENT={ApiHosts.VAS_PRODUCTION}
 # use Production MID + REST keys (never the Sandbox secret/P12)
 
 # Authorize.Net XML hosts stay on the old integration being replaced:
@@ -1130,7 +1142,7 @@ RESPONSE_NEXT_STEPS = (
     ("AUTHORIZED", "Approved. Fulfill the order; capture later if the request was auth-only."),
     ("PARTIAL_AUTHORIZED", "Only part of the amount was approved. Ask the customer how to pay the rest, or reverse the partial authorization."),
     ("DECLINED", "The customer tries another card or payment method, or contacts their bank. Do not keep retrying the same card."),
-    ("AUTHORIZED_PENDING_REVIEW", "Hold fulfillment. Review the order in the VAS SMB portal (Sandbox https://cte.acceptance.visa.com/, Production https://acceptance.visa.com/), then accept or reject it."),
+    ("AUTHORIZED_PENDING_REVIEW", f"Hold fulfillment. Review the order in the VAS SMB portal (Sandbox {PortalUrls.SANDBOX}, Production {PortalUrls.PRODUCTION}), then accept or reject it."),
     ("AUTHORIZED_RISK_DECLINED", "Fraud rules rejected the order after authorization. Do not fulfill it; review the rule result in the portal."),
     ("PENDING_AUTHENTICATION", "Run payer authentication (3-D Secure) for the cardholder, then continue the transaction."),
     ("INVALID_REQUEST", "Fix the request: a field is missing or invalid. This is not the customer's fault; do not ask for another card."),
@@ -1211,7 +1223,7 @@ def _support_concept_reply(needle: str) -> str:
         lines.extend(refund_branch_lines("Sandbox or Production", "{host}"))
         lines.extend(
             [
-                "- `{host}` is https://apitest.visaacceptance.com (Sandbox) or https://api.visaacceptance.com (Production).",
+                f"- `{{host}}` is {ApiHosts.VAS_CAS} (Sandbox) or {ApiHosts.VAS_PRODUCTION} (Production).",
                 "",
                 "## Next MCP calls",
                 "",

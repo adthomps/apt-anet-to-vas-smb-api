@@ -44,6 +44,6 @@
         "localhost"
       ]
     },
-    "known_gap": "Documentation text should not count as code signals."
+    "known_gap": ""
   }
 }

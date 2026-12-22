@@ -46,6 +46,6 @@
         "localhost"
       ]
     },
-    "known_gap": "An SDK import alone makes the tool say AIM."
+    "known_gap": ""
   }
 }

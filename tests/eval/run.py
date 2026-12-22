@@ -12,7 +12,9 @@ For each case under ``tests/eval/corpus/<case>/`` the runner calls, through
 FastMCP (in process) or an MCP stdio client session:
 
     gather_anet_excerpts(source) -> write_discovery_report(source, audience)
-    -> draft_migration_plan(files, answers)                    (stage plan)
+    -> draft_move_plan(files, answers)                         (stage plan)
+    -> map_anet_concept, get_field_map, get_catalog_endpoint,
+       get_code_template, troubleshoot_integration             (when lookup is set)
     -> propose_file_writes(dry_run) and check_replacement       (when the case supplies a replacement)
 
 Replies carry the opt-in structured block (``ANET_VAS_STRUCTURED=1``). No
@@ -194,7 +196,25 @@ async def run_case(caller: Any, case: dict[str, Any], tmp_root: Path) -> dict[st
     )
     files = excerpts_json(src)
     if case.get("stage") == "plan" and files:
-        await step("plan", "draft_migration_plan", {"files": files, "answers": answers})
+        await step("plan", "draft_move_plan", {"files": files, "answers": answers})
+    lookup = (case.get("expect") or {}).get("lookup") or case.get("lookup")
+    if lookup and files:
+        concept = str(lookup.get("concept") or "SIM")
+        await step("map", "map_anet_concept", {"anet_concept": concept, "files": files, "answers": answers})
+        await step("field_map", "get_field_map", {"anet_concept": concept, "files": files, "answers": answers})
+        endpoint = str(lookup.get("endpoint") or "")
+        if endpoint:
+            await step(
+                "catalog",
+                "get_catalog_endpoint",
+                {"endpoint": endpoint, "answers": answers, "files": files},
+            )
+        await step(
+            "template",
+            "get_code_template",
+            {"template_type": str(lookup.get("template") or "basic_payment"), "files": files, "answers": answers},
+        )
+        await step("troubleshoot", "troubleshoot_integration", {"symptom": str(lookup.get("symptom") or "http_401")})
     rep = case.get("replacement") or {}
     if rep and files:
         items = replacement_files(case)

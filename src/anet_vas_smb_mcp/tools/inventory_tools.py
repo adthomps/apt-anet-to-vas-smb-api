@@ -12,26 +12,30 @@ import re
 from typing import Any
 from urllib.parse import urlparse
 
-from anet_vas_smb_mcp.utils.redact import mask_named_values
 from anet_vas_smb_mcp import __version__
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.services.jwt_auth import detect_jwt_form
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
-from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.constants import ApiHosts, PortalUrls
 from anet_vas_smb_mcp.utils.destination import (
     conflict_reply,
     destination_conflict,
     destination_id,
     destination_lines,
     is_hosted_uc_product,
+)
+from anet_vas_smb_mcp.utils.destination import (
     locked_destination as locked_destination_text,
 )
-from anet_vas_smb_mcp.utils.skill_gates import (
-    AUTH_PARAGRAPH,
-    GATHER_TO_CHECK_TOOLS,
-    identity_gate_lines,
-    start_refusal,
+from anet_vas_smb_mcp.utils.multitenant import multi_tenant_plan_lines
+from anet_vas_smb_mcp.utils.questionnaire import (
+    QUESTIONNAIRE_IDS,
+    claim_conflict,
+    claim_conflict_reply,
+    claim_lines,
+    effective_product,
+    questionnaire_questions,
 )
 from anet_vas_smb_mcp.utils.ready_answers import (
     jwt_claim_flags,
@@ -46,16 +50,14 @@ from anet_vas_smb_mcp.utils.ready_answers import (
     ready_bit,
     ready_lines,
 )
-from anet_vas_smb_mcp.utils.untrusted import UNTRUSTED_SCAN_BANNER, quote_untrusted
+from anet_vas_smb_mcp.utils.redact import mask_named_values
+from anet_vas_smb_mcp.utils.scan import code_blob as scan_code_blob
 from anet_vas_smb_mcp.utils.scan import (
-    base_name,
-    code_blob as scan_code_blob,
     code_items,
     detect_environment,
     detect_languages,
     detect_secret_stores,
     doc_items,
-    fact_blob as scan_fact_blob,
     inside_not_present_list,
     is_doc_path,
     is_expectation_path,
@@ -65,8 +67,16 @@ from anet_vas_smb_mcp.utils.scan import (
     strip_absence_assertions,
     strip_comments,
 )
+from anet_vas_smb_mcp.utils.scan import fact_blob as scan_fact_blob
+from anet_vas_smb_mcp.utils.skill_gates import (
+    AUTH_PARAGRAPH,
+    GATHER_TO_CHECK_TOOLS,
+    identity_gate_lines,
+    start_refusal,
+)
 from anet_vas_smb_mcp.utils.structured import maybe_append, summary_fields
 from anet_vas_smb_mcp.utils.triage import http_signature_answer_lines
+from anet_vas_smb_mcp.utils.untrusted import UNTRUSTED_SCAN_BANNER, quote_untrusted
 from anet_vas_smb_mcp.utils.workstreams import (
     DATA_TRANSFER,
     detect_workstreams,
@@ -76,17 +86,6 @@ from anet_vas_smb_mcp.utils.workstreams import (
     workstream_ids,
     workstream_sections,
 )
-from anet_vas_smb_mcp.utils.multitenant import multi_tenant_plan_lines
-from anet_vas_smb_mcp.utils.questionnaire import (
-    QUESTIONNAIRE_IDS,
-    claim_conflict,
-    claim_conflict_reply,
-    claim_lines,
-    effective_product,
-    needs_questionnaire,
-    questionnaire_questions,
-)
-from anet_vas_smb_mcp.utils.scan import strip_comments
 
 EXCERPT_LIMIT = 12000
 REDACTION = "<redacted>"
@@ -715,7 +714,9 @@ class InventoryToolHandler:
                 lines.append(f"- {quote_untrusted(host)}")
         else:
             lines.append("- (none shown)")
-        from anet_vas_smb_mcp.tools.move_tools import move_sections  # local import: move_tools imports this module
+        from anet_vas_smb_mcp.tools.move_tools import (
+            move_sections,  # local import: move_tools imports this module
+        )
 
         lines.extend(move_sections(facts, dest_product, companions))
         lines.extend(["", "## Open questions", ""])
@@ -757,7 +758,7 @@ class InventoryToolHandler:
         next_calls.extend(
             [
                 "- Ask the open questions. Do not fill them with a sample, a usual option, or silence.",
-                "- `draft_migration_plan` with the same excerpts and the user answers",
+                "- `draft_move_plan` with the same excerpts and the user answers",
             ]
         )
         lines.extend(next_calls)
@@ -1042,7 +1043,7 @@ class InventoryToolHandler:
                 lines.append("- Session created. Checkout mounted.")
             lines.append("- Approval and decline judged with the response-code guide. Decline status is DECLINED.")
             lines.append("- Keep session failure, cancel, DECLINED, INVALID_REQUEST, and held review separate.")
-        lines.append("- Results visible at `https://cte.acceptance.visa.com/` for Sandbox.")
+        lines.append(f"- Results visible at `{PortalUrls.SANDBOX}` for Sandbox.")
         if str(answer_map.get("fulfillment_needs_webhook") or "").lower() in {"webhook", "yes"}:
             lines.append("- Webhook product id `unifiedCheckout` and event `uc.orders.transactionresults`.")
         lines.extend(["", "## Open questions", ""])
@@ -1880,7 +1881,9 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     if language and not ANET_CODE_SIGNAL.search(_without_disabled_modules(facts_text)):
         # No Authorize.Net code: there is no integration language to report, unless a platform
         # (with or without its module) frames the repository.
-        from anet_vas_smb_mcp.tools.move_tools import detect_platforms  # local import: cycle
+        from anet_vas_smb_mcp.tools.move_tools import (
+            detect_platforms,  # local import: cycle
+        )
 
         if not detect_platforms(code_text, paths):
             language = ""
@@ -2241,7 +2244,9 @@ def has_anet_code_signal(facts: dict[str, Any]) -> bool:
 
 
 def _module_product(facts: dict[str, Any]) -> tuple[str, str]:
-    from anet_vas_smb_mcp.tools.move_tools import detect_platforms  # local import: move_tools imports this module
+    from anet_vas_smb_mcp.tools.move_tools import (
+        detect_platforms,  # local import: move_tools imports this module
+    )
 
     for item in detect_platforms(_code_detection_blob(facts), list(facts.get("paths") or [])):
         if item.get("anet_module_shown") and item.get("module_product"):

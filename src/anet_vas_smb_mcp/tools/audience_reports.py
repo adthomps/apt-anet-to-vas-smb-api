@@ -451,7 +451,6 @@ def _stored_data(result: dict[str, Any]) -> list[str]:
 
 
 def _plain_extras(result: dict[str, Any], uses: dict[str, str]) -> list[tuple[str, str]]:
-    from anet_vas_smb_mcp.tools.move_tools import suggest_enhancement_rows  # local import: cycle
 
     # Discovery is the first scan. Extras wait until the core move is mapped.
     return []
@@ -771,7 +770,9 @@ def sales_report(result: dict[str, Any], hint: str = "") -> str:
         lines.append(f"| {risk} | {why} | {mitigation} |")
 
     lines.extend(["", "## Questions to ask the merchant", ""])
-    from anet_vas_smb_mcp.tools.inventory_tools import question_groups  # local import: cycle
+    from anet_vas_smb_mcp.tools.inventory_tools import (
+        question_groups,  # local import: cycle
+    )
 
     start, go_live = question_groups(result["questions"])
     seen_questions: set[str] = set()

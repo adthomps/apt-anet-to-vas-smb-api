@@ -1,5 +1,13 @@
-import os, json, time, base64, hashlib, uuid
-import jwt, requests
+import base64
+import hashlib
+import json
+import os
+import time
+import uuid
+
+import jwt
+import requests
+
 BASE = os.environ["VAS_SMB_RUN_ENVIRONMENT"]  # https://apitest.visaacceptance.com
 
 def _headers(method, path, body):

@@ -1,3 +1,8 @@
 """ANET → VAS SMB Integration/API MCP server."""
 
-__version__ = "0.7.0"
+from importlib.metadata import PackageNotFoundError, version
+
+try:
+    __version__ = version("anet-vas-smb-mcp")
+except PackageNotFoundError:
+    __version__ = "0.7.0"

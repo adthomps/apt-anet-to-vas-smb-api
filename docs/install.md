@@ -1,6 +1,6 @@
 # Install and connect
 
-The server is a Python package with one dependency (`mcp`) and a command, `anet-vas-smb-mcp`. It runs over stdio and needs no credentials for guidance tools.
+The server is a Python package with dependencies `mcp` and `pydantic`, and a command, `anet-vas-smb-mcp`. It runs over stdio and needs no credentials for guidance tools.
 
 ## Install
 
@@ -92,7 +92,7 @@ Current VS Code Copilot reads `%USERPROFILE%\.copilot\mcp-config.json` or a work
 
 ## Network use
 
-Every tool works offline except one. `verify_sandbox_credentials` (alias `ping_environment`) makes a network call only when you ask and pass `confirm="yes"`. It sends one signed, read-only `GET /reporting/v3/report-definitions` to the Sandbox host `https://apitest.visaacceptance.com`, signed with the shared-secret JWT keys in `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, and `VAS_SMB_SECRET_KEY`. It refuses Production and any other host (including a non-Sandbox `VAS_SMB_RUN_ENVIRONMENT`), never sends a payment, and never prints secret values. The P12 and REST Client SDK forms are not supported in this check yet. A 403 usually means the Reporting product is not enabled on the Sandbox account; the keys likely work.
+Guidance tools work offline. `verify_sandbox_credentials` (alias `ping_environment`) is the only tool that calls a VAS host, and only when you ask and pass `confirm="yes"`. It sends one signed, read-only `GET /reporting/v3/report-definitions` to the Sandbox host `https://apitest.visaacceptance.com`, signed with the shared-secret JWT keys in `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, and `VAS_SMB_SECRET_KEY`. It refuses Production and any other host (including a non-Sandbox `VAS_SMB_RUN_ENVIRONMENT`), never sends a payment, and never prints secret values. The P12 and REST Client SDK forms are not supported in this check yet. A 403 usually means the Reporting product is not enabled on the Sandbox account; the keys likely work. `gather_anet_excerpts` and `write_discovery_report` fetch a public GitHub URL when you give one; they do not call VAS.
 
 ## Scanning a folder or repo
 

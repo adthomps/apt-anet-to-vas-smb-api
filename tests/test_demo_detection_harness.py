@@ -29,6 +29,9 @@ if str(SRC) not in sys.path:
 if str(TESTS) not in sys.path:
     sys.path.insert(0, str(TESTS))
 
+from anet_vas_smb_mcp.server import mcp  # noqa: E402
+from anet_vas_smb_mcp.tools import InventoryToolHandler, SupervisedToolHandler  # noqa: E402
+from anet_vas_smb_mcp.tools.migration_tools import MigrationToolHandler  # noqa: E402
 from demo_detection_scoring import (  # noqa: E402
     CaseScore,
     assert_absent,
@@ -38,9 +41,6 @@ from demo_detection_scoring import (  # noqa: E402
     resolve_local_path,
     score_inventory_expect,
 )
-from anet_vas_smb_mcp.server import mcp  # noqa: E402
-from anet_vas_smb_mcp.tools import InventoryToolHandler, SupervisedToolHandler  # noqa: E402
-from anet_vas_smb_mcp.tools.migration_tools import MigrationToolHandler  # noqa: E402
 
 
 class DemoDetectionHarnessTests(unittest.TestCase):

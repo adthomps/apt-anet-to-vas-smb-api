@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
+from tests.start_answers import AIM_START, LINK_START, SIM_START  # noqa: E402
+
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
 from anet_vas_smb_mcp.services.jwt_auth import jwt_code_change_suggestions  # noqa: E402
 from anet_vas_smb_mcp.tools import (  # noqa: E402
@@ -29,7 +31,6 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
 )
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog  # noqa: E402
 from anet_vas_smb_mcp.utils.constants import ApiHosts  # noqa: E402
-from tests.start_answers import AIM_START, LINK_START, SIM_START  # noqa: E402
 from anet_vas_smb_mcp.utils.skill_files import (  # noqa: E402
     REFERENCE_FILES,
     SKILL_RESOURCE_URIS,
@@ -88,13 +89,13 @@ def main() -> int:
         "draft_integration_blueprint",
         "suggest_code_changes",
         "get_auth_guidance",
-        "get_migration_checklist",
+        "get_move_checklist",
         "get_host_inventory",
         "get_response_code_guide",
         "get_guidance_identity",
         "inventory_anet_integration",
         "gather_anet_excerpts",
-        "draft_migration_plan",
+        "draft_move_plan",
         "propose_file_writes",
         "apply_file_writes",
         "check_replacement",
@@ -710,14 +711,14 @@ def main() -> int:
     checklist_mod = m.get_migration_checklist("modify_existing")
     checklist_new = m.get_migration_checklist("build_new")
     check(
-        "get_migration_checklist:modify_existing",
+        "get_move_checklist:modify_existing",
         "modify existing" in checklist_mod.lower()
         and "sandbox-then-production" in checklist_mod.lower()
         and "apitest.visaacceptance.com" in checklist_mod,
         checklist_mod[:200],
     )
     check(
-        "get_migration_checklist:build_new",
+        "get_move_checklist:build_new",
         "build a new" in checklist_new.lower() and "production" in checklist_new.lower(),
         checklist_new[:200],
     )
@@ -894,7 +895,7 @@ def main() -> int:
     )
     plan = inv.draft_migration_plan(files=sim_files, jwt_form="shared_secret")
     check(
-        "draft_migration_plan:shared_secret_unready",
+        "draft_move_plan:shared_secret_unready",
         "shared secret key pair" in plan
         and "Replacement ready: `no`" in plan
         and "JWT only" in plan,

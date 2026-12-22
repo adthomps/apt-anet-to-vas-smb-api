@@ -13,9 +13,11 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from tests.start_answers import AIM_START, LINK_START, SIM_START  # noqa: E402
+
+from anet_vas_smb_mcp.prompts.guidance import WORKFLOW_PROMPT  # noqa: E402
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
 from anet_vas_smb_mcp.services.jwt_auth import jwt_code_change_suggestions  # noqa: E402
-from anet_vas_smb_mcp.prompts.guidance import WORKFLOW_PROMPT  # noqa: E402
 from anet_vas_smb_mcp.tools import (  # noqa: E402
     BlueprintToolHandler,
     CoverageToolHandler,
@@ -23,7 +25,6 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
     MigrationToolHandler,
     SupervisedToolHandler,
 )
-from tests.start_answers import AIM_START, LINK_START, SIM_START  # noqa: E402
 from anet_vas_smb_mcp.utils.catalog import (  # noqa: E402
     load_api_catalog,
     load_catalog_endpoints,
@@ -868,12 +869,14 @@ class GuidanceMcpTests(unittest.TestCase):
         propose_at = required_line.index("`propose_file_writes`")
         check_at = required_line.index("`check_replacement`")
         compile_at = required_line.index("`get_compile_test_commands`")
+        checklist_at = required_line.index("`get_move_checklist`")
+        self.assertLess(plan_at, catalog_at)
         self.assertLess(catalog_at, sample_at)
-        self.assertLess(sample_at, plan_at)
-        self.assertLess(plan_at, template_at)
+        self.assertLess(sample_at, template_at)
         self.assertLess(template_at, propose_at)
         self.assertLess(propose_at, check_at)
         self.assertLess(check_at, compile_at)
+        self.assertLess(compile_at, checklist_at)
         self.assertIn("`gather_anet_excerpts`", required_line)
         self.assertLess(WORKFLOW_PROMPT.index("`get_catalog_endpoint`"), WORKFLOW_PROMPT.index("`get_api_sample`"))
         self.assertLess(WORKFLOW_PROMPT.index("`propose_file_writes`"), WORKFLOW_PROMPT.index("`check_replacement`"))

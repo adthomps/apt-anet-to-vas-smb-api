@@ -5,7 +5,7 @@ charge route, saved cards (CIM), subscriptions (ARB), a Silent Post or webhook
 receiver, a reporting job, and refunds of payments already taken on Authorize.Net.
 Each of those is a workstream with its own changes, files, VAS endpoints, open
 questions, and Sandbox checks. ``detect_workstreams`` finds them from excerpts;
-``workstream_sections`` renders them for ``draft_migration_plan``.
+``workstream_sections`` renders them for ``draft_move_plan``.
 
 Endpoints come from ``catalog_endpoints.json`` and flows from
 ``guidance_catalog.json``; nothing here invents a path. No network, no payment.
@@ -223,7 +223,9 @@ def question_stage(qid: str) -> str:
 
 
 def _active_platforms(facts: dict[str, Any], code: str) -> list[dict[str, Any]]:
-    from anet_vas_smb_mcp.tools.move_tools import detect_platforms  # local import: cycle
+    from anet_vas_smb_mcp.tools.move_tools import (
+        detect_platforms,  # local import: cycle
+    )
 
     return [p for p in detect_platforms(code, list(facts.get("paths") or [])) if p.get("anet_module_shown")]
 

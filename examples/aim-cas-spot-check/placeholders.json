@@ -3,7 +3,7 @@
   "host": "https://apitest.visaacceptance.com",
   "hostname": "apitest.visaacceptance.com",
   "endpoint": "POST /pts/v2/payments",
-  "adam_must_replace": [
+  "must_replace": [
     "<VAS_SMB_MERCHANT_ID>",
     "<VAS_SMB_API_KEY_ID>",
     "<VAS_SMB_SECRET_KEY>",

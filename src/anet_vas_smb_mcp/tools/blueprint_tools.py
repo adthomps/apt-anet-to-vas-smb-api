@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.prompts import errors, guidance
 from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.services.jwt_auth import (
@@ -24,7 +23,8 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     resolve_coding_language,
 )
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
-from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.constants import ApiHosts, PortalUrls
+from anet_vas_smb_mcp.utils.redact import mask_text
 
 
 class BlueprintToolHandler:
@@ -61,10 +61,10 @@ class BlueprintToolHandler:
                 f"- ANET sandbox: `{anet_hosts.get('sandbox') or ApiHosts.ANET_SANDBOX}`",
                 f"- VAS Sandbox: `{vas_hosts.get('sandbox') or ApiHosts.VAS_CAS}`",
                 f"- VAS Production: `{vas_hosts.get('production') or ApiHosts.VAS_PRODUCTION}`",
-                f"- VAS SMB Sandbox portal: `{(hosts.get('portals') or {}).get('vas_smb_sandbox') or 'https://cte.acceptance.visa.com/'}`",
-                f"- VAS SMB Production portal: `{(hosts.get('portals') or {}).get('vas_smb_production') or 'https://acceptance.visa.com/'}`",
+                f"- VAS SMB Sandbox portal: `{(hosts.get('portals') or {}).get('vas_smb_sandbox') or PortalUrls.SANDBOX}`",
+                f"- VAS SMB Production portal: `{(hosts.get('portals') or {}).get('vas_smb_production') or PortalUrls.PRODUCTION}`",
                 "",
-                "The hostname prefix `apitest` is shared. Authorize.Net Sandbox is `apitest.authorize.net`. VAS Sandbox is `apitest.visaacceptance.com`. Call the environments Sandbox and Production.",
+                f"The hostname prefix `apitest` is shared. Authorize.Net Sandbox is `apitest.authorize.net`. VAS Sandbox is `{ApiHosts.VAS_CAS_HOSTNAME}`. Call the environments Sandbox and Production.",
                 "",
             ]
             for env in anet_envs:
@@ -277,7 +277,7 @@ class BlueprintToolHandler:
             "3. `get_integration_flow`",
             "4. `get_auth_guidance` + `get_api_sample`",
             "5. this blueprint, then `suggest_code_changes`",
-            "6. `get_migration_checklist` before production",
+            "6. `get_move_checklist` before production",
             "",
             "## What to change (high level)",
             "",
@@ -354,8 +354,8 @@ class BlueprintToolHandler:
         lines.append(f"- Current draft VAS host: `VAS_SMB_RUN_ENVIRONMENT={env.get('host_example')}`")
         lines.append(f"- VAS Sandbox: `{ApiHosts.VAS_CAS}` with Sandbox keys.")
         lines.append(f"- VAS Production: `{ApiHosts.VAS_PRODUCTION}` with Production keys.")
-        lines.append("- VAS SMB Sandbox portal: `https://cte.acceptance.visa.com/`.")
-        lines.append("- VAS SMB Production portal: `https://acceptance.visa.com/`.")
+        lines.append(f"- VAS SMB Sandbox portal: `{PortalUrls.SANDBOX}`.")
+        lines.append(f"- VAS SMB Production portal: `{PortalUrls.PRODUCTION}`.")
         if path_key == "modify_existing":
             lines.append(
                 f"- ANET Sandbox XML stays on `{ApiHosts.ANET_SANDBOX}` while the old integration is being replaced."
@@ -406,7 +406,7 @@ class BlueprintToolHandler:
                     if not form_key
                     else "- Pass the same language and JWT form into `suggest_code_changes` and `get_code_template`."
                 ),
-                f"- `get_migration_checklist` with path_mode=`{path_key}` before production cutover",
+                f"- `get_move_checklist` with path_mode=`{path_key}` before production cutover",
                 "",
                 "## Out of scope for this MCP",
                 "",
@@ -481,7 +481,10 @@ class BlueprintToolHandler:
         if gate:
             return gate
         if style_key == "custom" and style.strip().lower() in {"", "custom"}:
-            from anet_vas_smb_mcp.utils.destination import files_lock, is_hosted_uc_product
+            from anet_vas_smb_mcp.utils.destination import (
+                files_lock,
+                is_hosted_uc_product,
+            )
             from anet_vas_smb_mcp.utils.questionnaire import lock_for_claim
 
             locked = files_lock(files, answers)

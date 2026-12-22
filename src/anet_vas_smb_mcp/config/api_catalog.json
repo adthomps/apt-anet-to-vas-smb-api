@@ -29,7 +29,7 @@
   "compass_source": {
     "repo": "adthomps/acceptance-journey-compass",
     "content_path": "src/lib/migration/content.ts",
-    "note": "Naming, effort hints, and path detail borrowed from compass mappings; Adam locked product targets take precedence when compass lists alternatives (e.g. Microform / Secure Acceptance)."
+    "note": "Naming, effort hints, and path detail borrowed from compass mappings; Locked product targets take precedence when compass lists alternatives (e.g. Microform / Secure Acceptance)."
   },
   "deadlines": {
     "jwt_and_mle_update": "2027-03",
@@ -139,7 +139,7 @@
       "examples": [
         "Server-side Payments API",
         "TMS vaulting",
-        "ARB\u2192RBS",
+        "ARB→RBS",
         "TSS reporting"
       ],
       "summary": "Your backend builds REST JSON and signs with JWT. Boarding and account setup are separate and are not part of this guide.",
@@ -188,7 +188,7 @@
         "int-checkout"
       ],
       "effort": "Medium",
-      "notes": "Locked: SIM, DPM, Accept Hosted, Accept.js, and Accept UI \u2192 Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. Compass: SIM is a legacy hosted form with fingerprinted fields; DPM posts card fields that must move to hosted/tokenized capture. Integrator path uses POST /uc/v1/sessions + VAS.UnifiedCheckout(sessionJWT). Do not ask the merchant to pick a destination.",
+      "notes": "Locked: SIM, DPM, Accept Hosted, Accept.js, and Accept UI → Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. Compass: SIM is a legacy hosted form with fingerprinted fields; DPM posts card fields that must move to hosted/tokenized capture. Integrator path uses POST /uc/v1/sessions + VAS.UnifiedCheckout(sessionJWT). Do not ask the merchant to pick a destination.",
       "when_to_pick": {
         "unified_checkout": "Locked destination for SIM, DPM, Accept Hosted, Accept.js, and AcceptUI. Newest path: POST /uc/v1/sessions. Session request follows the required-field list and uses https origins. Do not ask the merchant to pick this destination.",
         "flex": "Use Flex only when Unified Checkout cannot do the job shown in the code. Name that code-backed reason in the tool result. Do not start a hosted move on Flex when Unified Checkout can do the job.",
@@ -204,11 +204,11 @@
         "x_receipt_link_url as the only success path"
       ],
       "replacements": [
-        "Server: POST /uc/v1/sessions \u2192 capture context / session JWT (Unified Checkout)",
+        "Server: POST /uc/v1/sessions → capture context / session JWT (Unified Checkout)",
         "Browser: VAS.UnifiedCheckout(sessionJWT). Flex hosted fields only when Unified Checkout cannot do the job shown in the code.",
         "Transient token instead of raw PAN on your server",
         "Optional Webhooks (uc.orders.transactionresults) for server confirmation",
-        "REST auth (JWT) for every server call \u2014 never sign in the browser"
+        "REST auth (JWT) for every server call — never sign in the browser"
       ],
       "auth_notes": {
         "http_signature": "This guide uses JWT only.",
@@ -222,7 +222,7 @@
         "hosted": "Remove SIM form post and DPM card inputs. Add POST /checkout/session that creates the Unified Checkout session. Frontend loads clientLibrary from the session and mounts Unified Checkout. Replace Relay result page with server confirm + optional webhook. Use Flex only when Unified Checkout cannot do the job shown in the code.",
         "custom": "If the same app also charges server-side, keep Payments REST for AIM separately. Do not POST DPM card data to /pts/v2/payments from the browser."
       },
-      "do_not_duplicate": "This MCP drafts the SIM/DPM \u2192 Unified Checkout blueprint only. Do not treat it as a live checkout executor. Invoicing and Pay by Link live tools already exist on @visaacceptance/mcp \u2014 do not rebuild those here.",
+      "do_not_duplicate": "This MCP drafts the SIM/DPM → Unified Checkout blueprint only. Do not treat it as a live checkout executor. Invoicing and Pay by Link live tools already exist on @visaacceptance/mcp — do not rebuild those here.",
       "destination_id": "unified_checkout",
       "vas_heading": "Unified Checkout"
     },
@@ -254,14 +254,14 @@
         "int-multi"
       ],
       "effort": "High",
-      "notes": "Locked: AIM + ANET API (XML or JSON) payments \u2192 direct custom REST. ANET API reporting maps each shown method to the related VAS reporting REST call. SOAP CIM \u2192 TMS REST. SOAP ARB \u2192 Subscriptions REST. SOAP reporting follows the reporting map. SOAP is not the Payment API. If excerpts show SOAP used as a charge API, ask. Credentials move from merchantAuthentication in the body to JWT.",
+      "notes": "Locked: AIM + ANET API (XML or JSON) payments → direct custom REST. ANET API reporting maps each shown method to the related VAS reporting REST call. SOAP CIM → TMS REST. SOAP ARB → Subscriptions REST. SOAP reporting follows the reporting map. SOAP is not the Payment API. If excerpts show SOAP used as a charge API, ask. Credentials move from merchantAuthentication in the body to JWT.",
       "when_to_pick": {
         "unified_checkout": "Do not replace AIM with UC unless you are changing the product to hosted capture. AIM is a server API and stays on custom REST.",
         "flex": "Not the AIM destination. Flex is for browser card fields, not server charge/void/refund.",
         "webhooks_required": "Optional for request/response AIM today. Add Webhooks if you currently rely on Silent Post for settlement or auth-result jobs."
       },
       "anet_retired": [
-        "AIM x_ name-value posts (x_login, x_tran_key, x_type, x_amount, \u2026)",
+        "AIM x_ name-value posts (x_login, x_tran_key, x_type, x_amount, …)",
         "createTransactionRequest XML and JSON envelopes",
         "SOAP transaction / ARB / CIM endpoints",
         "merchantAuthentication.name and transactionKey inside the request body",
@@ -271,11 +271,11 @@
       ],
       "replacements": [
         "POST /pts/v2/payments (processingInformation.capture true = sale, false = auth-only)",
-        "POST /pts/v2/payments/{id}/captures, /refunds, /reversals; POST /pts/v2/captures/{id}/voids",
+        "POST /pts/v2/payments/{id}/captures, /refunds, /reversals; POST /pts/v2/payments/{id}/voids",
         "clientReferenceInformation.code instead of refId (not a duplicate-charge lock by itself)",
         "Response id + status (AUTHORIZED, DECLINED, PENDING) instead of transId + responseCode",
         "JWT. The merchant id is a JWT claim.",
-        "SOAP ARB \u2192 /rbs/v1; SOAP CIM \u2192 TMS REST; SOAP reporting \u2192 related VAS reporting REST"
+        "SOAP ARB → /rbs/v1; SOAP CIM → TMS REST; SOAP reporting → related VAS reporting REST"
       ],
       "auth_notes": {
         "http_signature": "This guide uses JWT only.",
@@ -289,7 +289,7 @@
         "hosted": "Keep hosted capture on Unified Checkout if the shop also uses SIM/DPM. AIM rewrite is the server client, not the checkout widget.",
         "custom": "One gateway adapter: drop XML/SOAP builders, map sale/auth/capture/refund/void, store VAS ids, look up before retry on timeout. Official REST SDK preferred for signing."
       },
-      "do_not_duplicate": "Do not implement live Payments calls in this MCP. @visaacceptance/mcp covers live Invoicing and Pay by Link only \u2014 it is not a substitute for custom REST Payments guidance.",
+      "do_not_duplicate": "Do not implement live Payments calls in this MCP. @visaacceptance/mcp covers live Invoicing and Pay by Link only — it is not a substitute for custom REST Payments guidance.",
       "destination_id": "rest_api"
     },
     {
@@ -309,7 +309,7 @@
         "invoicing"
       ],
       "effort": "Low",
-      "notes": "Locked: Invoicing \u2192 Invoicing (Visa Acceptance for SMB Portal + Invoicing API /invoicing/v2). Compass: on by default in new accounts; main work is moving open invoices, templates, branding, and reminders. Recreate open ANET invoices, then cancel the originals.",
+      "notes": "Locked: Invoicing → Invoicing (Visa Acceptance for SMB Portal + Invoicing API /invoicing/v2). Compass: on by default in new accounts; main work is moving open invoices, templates, branding, and reminders. Recreate open ANET invoices, then cancel the originals.",
       "when_to_pick": {
         "unified_checkout": "Not the invoicing destination. Use UC only if the merchant is abandoning invoices for on-site checkout.",
         "flex": "Not used for invoicing.",
@@ -359,7 +359,7 @@
         "int-paylink"
       ],
       "effort": "Low",
-      "notes": "Locked: Simple Checkout \u2192 Pay by Link (POST /ipl/v2/payment-links). Compass: recreate buttons/links/QR as Pay by Link (fixed or customer-set price); share as URL, QR, or HTML button. UC remains available later if a full cart/wallets checkout is needed \u2014 that is a later product choice, not a change to this lock.",
+      "notes": "Locked: Simple Checkout → Pay by Link (POST /ipl/v2/payment-links). Compass: recreate buttons/links/QR as Pay by Link (fixed or customer-set price); share as URL, QR, or HTML button. UC remains available later if a full cart/wallets checkout is needed — that is a later product choice, not a change to this lock.",
       "when_to_pick": {
         "unified_checkout": "Stay on Pay by Link for button/link/QR collection. Move to Unified Checkout later only if the merchant needs an on-site cart and wallets.",
         "flex": "Not the Simple Checkout destination.",
@@ -415,7 +415,7 @@
         "int-webhooks"
       ],
       "effort": "Medium",
-      "notes": "Locked: Relay Response \u2192 Unified Checkout and/or Webhooks. Flex only when Unified Checkout cannot do the job shown in the code. Replace browser relay return pages with Unified Checkout completion and/or signed webhook subscriptions. Do not keep posting silent form fields to x_relay_url. Official Unified Checkout event: uc.orders.transactionresults.",
+      "notes": "Locked: Relay Response → Unified Checkout and/or Webhooks. Flex only when Unified Checkout cannot do the job shown in the code. Replace browser relay return pages with Unified Checkout completion and/or signed webhook subscriptions. Do not keep posting silent form fields to x_relay_url. Official Unified Checkout event: uc.orders.transactionresults.",
       "when_to_pick": {
         "unified_checkout": "Locked checkout destination when Relay Response was the hosted success page. Unified Checkout gives the browser a completion event and a server-readable result.",
         "flex": "Use Flex only when Unified Checkout cannot do the job shown in the code. Name that code-backed reason. Do not keep a custom card page on Flex when Unified Checkout can do the job.",
@@ -444,7 +444,7 @@
       },
       "code_change_hints": {
         "hosted": "Delete the Relay Response page handler. After Unified Checkout success, confirm on the server. Subscribe to webhooks if orders fulfill without the shopper returning.",
-        "custom": "If Relay was only a redirect after AIM, replace with the Payments REST response plus optional webhooks \u2014 still no x_relay_url."
+        "custom": "If Relay was only a redirect after AIM, replace with the Payments REST response plus optional webhooks — still no x_relay_url."
       },
       "do_not_duplicate": "Do not add a live webhook-delivery product here. @visaacceptance/mcp is for Invoicing and Pay by Link, not a Relay Response emulator. This MCP only drafts the replacement.",
       "destination_id": "unified_checkout"
@@ -468,7 +468,7 @@
         "int-webhooks"
       ],
       "effort": "Medium",
-      "notes": "Locked: Silent Post \u2192 Webhooks (notification subscriptions). Re-subscribe events, verify signatures server-side, use organizationId for routing and webhookId for deduplication. Payment and Unified Checkout events require MLE. Official payment events include payments.authorization.status.accepted, payments.authorization.status.reviewed, payments.authorization.status.rejected, payments.authorization.status.partiallyApproved, payments.capture.status.accepted, payments.capture.status.updated. Unified Checkout event is uc.orders.transactionresults. Recurring success event is rbs.subscriptions.charge.created.",
+      "notes": "Locked: Silent Post → Webhooks (notification subscriptions). Re-subscribe events, verify signatures server-side, use organizationId for routing and webhookId for deduplication. Payment and Unified Checkout events require MLE. Official payment events include payments.authorization.status.accepted, payments.authorization.status.reviewed, payments.authorization.status.rejected, payments.authorization.status.partiallyApproved, payments.capture.status.accepted, payments.capture.status.updated. Unified Checkout event is uc.orders.transactionresults. Recurring success event is rbs.subscriptions.charge.created.",
       "when_to_pick": {
         "unified_checkout": "UC does not replace Silent Post. Checkout widgets still need Webhooks (or polling) for server-side paid events.",
         "flex": "Flex does not replace Silent Post.",
@@ -622,7 +622,7 @@
     {
       "anet": "SIM / Hosted Payment Form (legacy)",
       "vas": "Unified Checkout",
-      "notes": "Locked: SIM \u2192 Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. Compass id=sim: replace fingerprinted hosted form posts with Unified Checkout.",
+      "notes": "Locked: SIM → Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. Compass id=sim: replace fingerprinted hosted form posts with Unified Checkout.",
       "styles": [
         "hosted"
       ],
@@ -633,7 +633,7 @@
     {
       "anet": "DPM / Direct Post Method (legacy)",
       "vas": "Unified Checkout",
-      "notes": "Locked: DPM \u2192 Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. Compass id=dpm notes Microform as a related tokenized-field option; locked MCP target is Unified Checkout.",
+      "notes": "Locked: DPM → Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. Compass id=dpm notes Microform as a related tokenized-field option; locked MCP target is Unified Checkout.",
       "styles": [
         "hosted"
       ],
@@ -644,7 +644,7 @@
     {
       "anet": "AIM (Advanced Integration Method)",
       "vas": "Direct custom API REST (POST /pts/v2/payments)",
-      "notes": "Locked: AIM \u2192 custom REST. Compass id=aim: x_ name-value posts have no VAS equivalent \u2014 rewrite as REST payment calls.",
+      "notes": "Locked: AIM → custom REST. Compass id=aim: x_ name-value posts have no VAS equivalent — rewrite as REST payment calls.",
       "styles": [
         "custom"
       ],
@@ -655,7 +655,7 @@
     {
       "anet": "ANET API (XML/JSON createTransactionRequest)",
       "vas": "Direct custom API REST (POST /pts/v2/payments)",
-      "notes": "Locked: ANET API XML/JSON \u2192 custom REST. Compass id=xml-json: new request shapes, status codes, decline reasons.",
+      "notes": "Locked: ANET API XML/JSON → custom REST. Compass id=xml-json: new request shapes, status codes, decline reasons.",
       "styles": [
         "custom"
       ],
@@ -665,7 +665,7 @@
     {
       "anet": "SOAP API (ARB / CIM SOAP)",
       "vas": "Direct custom API REST (Payments, Recurring Billing, TMS)",
-      "notes": "SOAP is for ARB, CIM, and reporting. SOAP CIM \u2192 TMS REST. SOAP ARB \u2192 Subscriptions REST. SOAP reporting follows the reporting REST map. SOAP is not the Payment API. If excerpts show SOAP used as a charge API, ask. Do not invent a SOAP payment destination.",
+      "notes": "SOAP is for ARB, CIM, and reporting. SOAP CIM → TMS REST. SOAP ARB → Subscriptions REST. SOAP reporting follows the reporting REST map. SOAP is not the Payment API. If excerpts show SOAP used as a charge API, ask. Do not invent a SOAP payment destination.",
       "styles": [
         "custom"
       ],
@@ -675,7 +675,7 @@
     {
       "anet": "Invoicing (Merchant Interface)",
       "vas": "Invoicing (SMB Portal + /invoicing/v2)",
-      "notes": "Locked: Invoicing \u2192 Invoicing. Compass id=invoicing: recreate open invoices/templates; cancel ANET originals after cutover.",
+      "notes": "Locked: Invoicing → Invoicing. Compass id=invoicing: recreate open invoices/templates; cancel ANET originals after cutover.",
       "styles": [
         "hosted"
       ],
@@ -685,7 +685,7 @@
     {
       "anet": "Simple Checkout / Payment Button",
       "vas": "Pay by Link (/ipl/v2)",
-      "notes": "Locked: Simple Checkout \u2192 Pay by Link. Compass id=simple-checkout / int-paylink: recreate buttons, links, QR; store hosted URL.",
+      "notes": "Locked: Simple Checkout → Pay by Link. Compass id=simple-checkout / int-paylink: recreate buttons, links, QR; store hosted URL.",
       "styles": [
         "hosted"
       ],
@@ -696,7 +696,7 @@
     {
       "anet": "Relay Response",
       "vas": "Unified Checkout and/or Webhooks",
-      "notes": "Locked: Relay Response \u2192 Unified Checkout and/or Webhooks. Flex only when Unified Checkout cannot do the job shown in the code. Compass: SIM/hosted stacks used relay return URLs; move browser completion to Unified Checkout and server notifies via webhooks.",
+      "notes": "Locked: Relay Response → Unified Checkout and/or Webhooks. Flex only when Unified Checkout cannot do the job shown in the code. Compass: SIM/hosted stacks used relay return URLs; move browser completion to Unified Checkout and server notifies via webhooks.",
       "styles": [
         "hosted",
         "custom"
@@ -708,7 +708,7 @@
     {
       "anet": "Silent Post",
       "vas": "Webhooks (notification subscriptions)",
-      "notes": "Locked: Silent Post \u2192 Webhooks. Use official event names. Unified Checkout event: uc.orders.transactionresults. Payment events include payments.authorization.status.accepted.",
+      "notes": "Locked: Silent Post → Webhooks. Use official event names. Unified Checkout event: uc.orders.transactionresults. Payment events include payments.authorization.status.accepted.",
       "styles": [
         "custom"
       ],
@@ -718,7 +718,7 @@
     {
       "anet": "Accept Hosted",
       "vas": "Unified Checkout",
-      "notes": "Locked: Accept Hosted \u2192 Unified Checkout. Compass id=accept-hosted: capture context replaces getHostedPaymentPageRequest.",
+      "notes": "Locked: Accept Hosted → Unified Checkout. Compass id=accept-hosted: capture context replaces getHostedPaymentPageRequest.",
       "styles": [
         "hosted"
       ],
@@ -737,7 +737,7 @@
     {
       "anet": "Accept.js / Accept UI",
       "vas": "Unified Checkout",
-      "notes": "Locked: Accept.js / Accept UI hosted or card-on-page path \u2192 Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. A direct nonce stays on the matching REST path when that is the current integration. Sandbox scripts: https://jstest.authorize.net/v1/Accept.js and https://jstest.authorize.net/v3/AcceptUI.js. Production scripts: https://js.authorize.net/v1/Accept.js and https://js.authorize.net/v3/AcceptUI.js.",
+      "notes": "Locked: Accept.js / Accept UI hosted or card-on-page path → Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. A direct nonce stays on the matching REST path when that is the current integration. Sandbox scripts: https://jstest.authorize.net/v1/Accept.js and https://jstest.authorize.net/v3/AcceptUI.js. Production scripts: https://js.authorize.net/v1/Accept.js and https://js.authorize.net/v3/AcceptUI.js.",
       "styles": [
         "hosted"
       ],
@@ -747,7 +747,7 @@
     {
       "anet": "Transaction reporting / unsettled",
       "vas": "Related VAS reporting REST, one confirmed path per shown method",
-      "notes": "getTransactionDetails \u2192 GET /tss/v2/transactions/{id}. getTransactionList, getUnsettledTransactionList, getTransactionListForCustomer \u2192 POST /tss/v2/searches. getSettledBatchList and getBatchStatistics \u2192 GET /reporting/v3/payment-batch-summaries. Do not collapse every reporting call onto Transaction Search. Do not invent a reporting endpoint.",
+      "notes": "getTransactionDetails → GET /tss/v2/transactions/{id}. getTransactionList, getUnsettledTransactionList, getTransactionListForCustomer → POST /tss/v2/searches. getSettledBatchList and getBatchStatistics → GET /reporting/v3/payment-batch-summaries. Do not collapse every reporting call onto Transaction Search. Do not invent a reporting endpoint.",
       "styles": [
         "custom"
       ]
@@ -772,7 +772,7 @@
     {
       "anet": "Reporting",
       "vas": "Related VAS reporting REST, one confirmed path per shown method",
-      "notes": "getTransactionDetails \u2192 GET /tss/v2/transactions/{id}. getTransactionList, getUnsettledTransactionList, getTransactionListForCustomer \u2192 POST /tss/v2/searches. getSettledBatchList and getBatchStatistics \u2192 GET /reporting/v3/payment-batch-summaries. Do not collapse every reporting call onto Transaction Search. Do not invent a reporting endpoint."
+      "notes": "getTransactionDetails → GET /tss/v2/transactions/{id}. getTransactionList, getUnsettledTransactionList, getTransactionListForCustomer → POST /tss/v2/searches. getSettledBatchList and getBatchStatistics → GET /reporting/v3/payment-batch-summaries. Do not collapse every reporting call onto Transaction Search. Do not invent a reporting endpoint."
     },
     {
       "anet": "ACH / eCheck",
@@ -1080,7 +1080,7 @@
     {
       "anet": "Reporting",
       "vas": "Related VAS reporting REST, one confirmed path per shown method",
-      "notes": "getTransactionDetails \u2192 GET /tss/v2/transactions/{id}. getTransactionList, getUnsettledTransactionList, getTransactionListForCustomer \u2192 POST /tss/v2/searches. getSettledBatchList and getBatchStatistics \u2192 GET /reporting/v3/payment-batch-summaries. Do not collapse every reporting call onto Transaction Search. Do not invent a reporting endpoint."
+      "notes": "getTransactionDetails → GET /tss/v2/transactions/{id}. getTransactionList, getUnsettledTransactionList, getTransactionListForCustomer → POST /tss/v2/searches. getSettledBatchList and getBatchStatistics → GET /reporting/v3/payment-batch-summaries. Do not collapse every reporting call onto Transaction Search. Do not invent a reporting endpoint."
     },
     {
       "anet": "ACH / eCheck",
@@ -1304,7 +1304,7 @@
         "http": "201",
         "status": "DECLINED",
         "reason": "PAYMENT_REFUSED",
-        "message": "Decline - (A) Merchant account or payer\u2019s account is not set up to process such transactions. (B) Insufficient\nfunds in the payer\u2019s funding source associated with the account, or transaction declined by bank. (C) A\nparticular action is not permitted, for example: capture refused, or the authorization has already been\ncaptured. (D) Fraud setting for the seller is blocking such payments."
+        "message": "Decline - (A) Merchant account or payer’s account is not set up to process such transactions. (B) Insufficient\nfunds in the payer’s funding source associated with the account, or transaction declined by bank. (C) A\nparticular action is not permitted, for example: capture refused, or the authorization has already been\ncaptured. (D) Fraud setting for the seller is blocking such payments."
       },
       {
         "http": "201",

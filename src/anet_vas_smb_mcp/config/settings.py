@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 
-from anet_vas_smb_mcp.utils.constants import AuthMode, EnvNames
+from anet_vas_smb_mcp.utils.constants import ApiHosts, AuthMode, EnvNames
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,7 @@ def load_settings() -> Settings:
         api_key_id=_empty_to_none(os.getenv(EnvNames.API_KEY_ID)),
         secret_key=_empty_to_none(os.getenv(EnvNames.SECRET_KEY)),
         run_environment=(
-            os.getenv(EnvNames.RUN_ENVIRONMENT) or "https://apitest.visaacceptance.com"
+            os.getenv(EnvNames.RUN_ENVIRONMENT) or ApiHosts.VAS_CAS
         ).rstrip("/"),
         auth_mode=auth_mode,
         p12_path=_empty_to_none(os.getenv(EnvNames.P12_PATH)),

@@ -319,8 +319,10 @@ def answer_status(key: str, value: Any) -> tuple[bool, str]:
             "cardfields": "card_fields",
             "fields": "card_fields",
         }
-        stored = aliases.get(key_text)
-        return (True, stored) if stored else (False, text)
+        layout = aliases.get(key_text)
+        if layout:
+            return True, layout
+        return False, text
     return True, text
 
 

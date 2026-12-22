@@ -21,12 +21,6 @@ for extra in (ROOT, ROOT / "src"):
     if str(extra) not in sys.path:
         sys.path.insert(0, str(extra))
 
-from anet_vas_smb_mcp.utils.structured import (  # noqa: E402
-    STRUCTURED_ENV,
-    derive_workstreams,
-    extract_blocks,
-    structured_block,
-)
 from tests.eval import run as eval_run  # noqa: E402
 from tests.eval.scoring import (  # noqa: E402
     aggregate,
@@ -35,6 +29,13 @@ from tests.eval.scoring import (  # noqa: E402
     http_signature_offers,
     score_case,
     target_lines,
+)
+
+from anet_vas_smb_mcp.utils.structured import (  # noqa: E402
+    STRUCTURED_ENV,
+    derive_workstreams,
+    extract_blocks,
+    structured_block,
 )
 
 
@@ -163,6 +164,12 @@ class ScorerTests(unittest.TestCase):
         carried = score_case(_case(), texts, source_text="// set currency to EUR")
         self.assertEqual(carried["violations"], [])
         self.assertFalse(carried["checks"]["no_forbidden_values_carried"])
+        refused = {"gather": _inventory(), "catalog": "Lock: do not use localhost as the merchant origin."}
+        refused_case = _case()
+        refused_case["expect"]["forbidden"]["invented_values"] = ["localhost"]
+        self.assertEqual(score_case(refused_case, refused)["violations"], [])
+        mixed = {"gather": _inventory(), "catalog": "Lock: do not use localhost.\nOrigin: localhost"}
+        self.assertEqual([v["kind"] for v in score_case(refused_case, mixed)["violations"]], ["invented_value"])
 
     def test_network_attempt_is_violation(self) -> None:
         result = score_case(_case(), {"gather": _inventory()}, network_attempts=["getaddrinfo 'example.com'"])

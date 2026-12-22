@@ -1,4 +1,5 @@
 import os
+
 import requests
 
 VAS_HOST = "https://apitest.visaacceptance.com"

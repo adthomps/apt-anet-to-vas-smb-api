@@ -75,6 +75,6 @@
         "localhost"
       ]
     },
-    "known_gap": "Language is PHP (tool says javascript). ANET webhook receiver (X-ANET-Signature) is not a workstream yet. Stale Woo readme should be a question, not a plugin swap."
+    "known_gap": ""
   }
 }

@@ -18,6 +18,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
+from anet_vas_smb_mcp.config.settings import Settings  # noqa: E402
 from anet_vas_smb_mcp.server import apply_file_writes, gather_anet_excerpts  # noqa: E402
 from anet_vas_smb_mcp.tools.blueprint_tools import BlueprintToolHandler  # noqa: E402
 from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler  # noqa: E402
@@ -35,12 +36,15 @@ from anet_vas_smb_mcp.tools.supervised_tools import (  # noqa: E402
     preview_write_status,
 )
 from anet_vas_smb_mcp.utils.ready_answers import jwt_claim_flags, ready_bit, ready_lines  # noqa: E402
-from anet_vas_smb_mcp.utils.redact import ROTATE_KEY_ADVICE, find_secret_values, mask_text  # noqa: E402
+from anet_vas_smb_mcp.utils.redact import (  # noqa: E402
+    ROTATE_KEY_ADVICE,
+    find_secret_values,
+    mask_text,
+)
 from anet_vas_smb_mcp.utils.scan import detect_languages, locate, strip_comments  # noqa: E402
 from anet_vas_smb_mcp.utils.skill_gates import missing_gather_to_check_tools  # noqa: E402
 from anet_vas_smb_mcp.utils.target import elicit_write_confirm, normalize_source  # noqa: E402
 from anet_vas_smb_mcp.utils.untrusted import quote_untrusted, sanitize_untrusted  # noqa: E402
-from anet_vas_smb_mcp.config.settings import Settings  # noqa: E402
 
 READY = {
     "write_confirm": "yes",
@@ -290,7 +294,7 @@ class ScanTargetAndWriteTests(unittest.TestCase):
             "Directory.Build.props",
             "Dockerfile",
         ]
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory():
             out = handler.propose_file_writes(
                 proposals=json.dumps([{"path": path, "content": "x\n"} for path in cases]),
                 answers=json.dumps(READY),

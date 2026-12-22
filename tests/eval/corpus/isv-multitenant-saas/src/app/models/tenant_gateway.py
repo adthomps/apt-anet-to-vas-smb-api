@@ -1,5 +1,6 @@
-from sqlalchemy import Column, String, LargeBinary
 from app.db import Base
+from sqlalchemy import Column, LargeBinary, String
+
 
 class TenantGatewayCredentials(Base):
     __tablename__ = "tenant_gateway_credentials"

@@ -23,7 +23,8 @@
   },
   "replacement": {
     "dir": "replacement",
-    "proposals": true
+    "proposals": true,
+    "expect_pass": false
   },
   "expect": {
     "product": "ANET API",
@@ -64,6 +65,6 @@
         "localhost"
       ]
     },
-    "known_gap": "Raw PAN reaches the server; the correct move adds a Unified Checkout/Flex capture step (checkout) beside the REST charge."
+    "known_gap": ""
   }
 }

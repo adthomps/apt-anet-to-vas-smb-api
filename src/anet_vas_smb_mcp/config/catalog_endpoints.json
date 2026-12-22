@@ -1137,7 +1137,7 @@
       "method": "POST",
       "path": "/pts/v2/payments/{id}/refunds",
       "sample_ids": [],
-      "locked_destination": "Direct custom API REST follow-on. The VAS refund page confirms POST /pts/v2/payments/{id}/refunds. Catalog cleanup still owns using one path in samples and flows.",
+      "locked_destination": "Direct custom API REST follow-on. The VAS refund page confirms POST /pts/v2/payments/{id}/refunds.",
       "source": {
         "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/ctv/rest/payments/payments-processing-basic-intro/payments-processing-basic-refund-intro.html",
         "confirmed_on": "2026-12-17"
@@ -1200,37 +1200,6 @@
           "placeholder": "<ORDER_CODE_FROM_CODE_OR_ANSWER>"
         }
       ]
-    },
-    {
-      "id": "payment_refund_capture_path",
-      "aliases": [
-        "POST /pts/v2/captures/{captureId}/refunds",
-        "POST /pts/v2/captures/{id}/refunds"
-      ],
-      "title": "Refund path named by the current sample",
-      "method": "POST",
-      "path": "/pts/v2/captures/{captureId}/refunds",
-      "sample_ids": [],
-      "locked_destination": "Direct custom API REST follow-on. This sample path is named by the current catalog sample. Do not treat it as the confirmed refund contract; use POST /pts/v2/payments/{id}/refunds.",
-      "source": {
-        "official_url": "https://developer.visaacceptance.com/docs/vas/en-us/payments/developer/ctv/rest/payments/payments-processing-basic-intro/payments-processing-basic-refund-intro.html",
-        "confirmed_on": "2026-12-17"
-      },
-      "field_status": "unconfirmed",
-      "response_notes": "The official VAS follow-on refund page confirms POST /pts/v2/payments/{id}/refunds. This captures refund path is named by the current sample. Required fields for the captures path stay unconfirmed. Wait. Do not invent a second refund contract.",
-      "path_params": [
-        {
-          "name": "{captureId}",
-          "requirement": "required",
-          "merchant": false,
-          "confirmed": false,
-          "placeholder": "<VAS_CAPTURE_ID_FROM_RESPONSE>"
-        }
-      ],
-      "nested_models": [],
-      "required": [],
-      "optional": [],
-      "unconfirmed_notes": "Required and optional properties for POST /pts/v2/captures/{captureId}/refunds are unconfirmed on the VAS refund page that was read. Wait."
     },
     {
       "id": "payment_void",

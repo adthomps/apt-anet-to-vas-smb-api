@@ -18,6 +18,8 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from tests.start_answers import SIM_START  # noqa: E402
+
 from anet_vas_smb_mcp.tools.inventory_tools import (  # noqa: E402
     InventoryToolHandler,
     _collect_facts,
@@ -28,7 +30,6 @@ from anet_vas_smb_mcp.tools.migration_tools import MigrationToolHandler  # noqa:
 from anet_vas_smb_mcp.tools.move_tools import detect_platforms  # noqa: E402
 from anet_vas_smb_mcp.tools.supervised_tools import SupervisedToolHandler  # noqa: E402
 from anet_vas_smb_mcp.utils.scan import detect_languages, strip_comments  # noqa: E402
-from tests.start_answers import SIM_START  # noqa: E402
 from anet_vas_smb_mcp.utils.structured import STRUCTURED_ENV, extract_blocks  # noqa: E402
 
 CORPUS = ROOT / "tests" / "eval" / "corpus"

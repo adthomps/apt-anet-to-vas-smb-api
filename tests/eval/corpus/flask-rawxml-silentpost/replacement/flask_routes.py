@@ -1,6 +1,11 @@
-import os, hmac, hashlib
-from flask import Blueprint, request, render_template, abort
+import hashlib
+import hmac
+import os
+
+from flask import Blueprint, abort, render_template, request
+
 from . import gateway
+
 bp = Blueprint("shop", __name__)
 
 @bp.route("/checkout", methods=["GET"])

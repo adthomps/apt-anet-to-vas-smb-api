@@ -42,6 +42,6 @@
         "localhost"
       ]
     },
-    "known_gap": "Virtual Terminal use is only in the README; it should still surface as a no-code workstream."
+    "known_gap": ""
   }
 }

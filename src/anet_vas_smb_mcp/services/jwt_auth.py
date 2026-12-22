@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
-from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.constants import ApiHosts, PortalUrls
+from anet_vas_smb_mcp.utils.redact import mask_text
 
 JWT_FORM_ASK = (
     "Which JWT form should the replacement use: P12 certificate, shared secret key pair, "
@@ -51,7 +51,7 @@ def official_sdk_resources(language: str = "") -> str:
         f"- REST API SDKs index: {sdks_page}",
         f"- Install intro (VAS JWT hosts): {install_page}",
         f"- SDK setup tutorial: {tutorial}",
-        "- Configure the locked VAS hosts `apitest.visaacceptance.com` / `api.visaacceptance.com`. "
+        f"- Configure the locked VAS hosts `{ApiHosts.VAS_CAS_HOSTNAME}` / `{ApiHosts.VAS_PRODUCTION_HOSTNAME}`. "
         "Do not copy a host printed only on a GitHub README.",
         "- Live Pay by Link / Invoicing create stays on `@visaacceptance/mcp`. This MCP drafts only.",
     ]
@@ -208,14 +208,14 @@ def _environment_view(environment: str) -> dict[str, str]:
             "label": "Sandbox",
             "host": ApiHosts.VAS_CAS,
             "hostname": ApiHosts.VAS_CAS_HOSTNAME,
-            "portal": "https://cte.acceptance.visa.com/",
+            "portal": PortalUrls.SANDBOX,
         }
     if key in {"production", "live", "prod"}:
         return {
             "label": "Production",
             "host": ApiHosts.VAS_PRODUCTION,
             "hostname": ApiHosts.VAS_PRODUCTION_HOSTNAME,
-            "portal": "https://acceptance.visa.com/",
+            "portal": PortalUrls.PRODUCTION,
         }
     return {}
 
@@ -231,8 +231,8 @@ def shared_jwt_setup_facts(environment: str = "") -> str:
         "- Sandbox Shared Secret signs the JWT. `request-method` is lowercase. Digest matches the exact request body.",
         "- A P12 file is not the PEM the app reads. This MCP does not read secret files.",
         "- Optional request and response MLE stays required ahead of March 1, 2027. A plain Sandbox 201 does not change that lock. Name the response MLE key id when encryption is used.",
-        "- Create Sandbox keys on `https://cte.acceptance.visa.com/`. Create Production keys on `https://acceptance.visa.com/`.",
-        "- VAS Sandbox host `https://apitest.visaacceptance.com`. VAS Production host `https://api.visaacceptance.com`. Credentials match the environment. Do not use an Authorize.Net host.",
+        f"- Create Sandbox keys on `{PortalUrls.SANDBOX}`. Create Production keys on `{PortalUrls.PRODUCTION}`.",
+        f"- VAS Sandbox host `{ApiHosts.VAS_CAS}`. VAS Production host `{ApiHosts.VAS_PRODUCTION}`. Credentials match the environment. Do not use an Authorize.Net host.",
         "- No Authorize.Net credential carries over.",
         "- Create or upload a REST-API Response MLE key. Treat Optional request and response MLE as required. Name `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256.",
         "- Official MLE page: https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-jwt-message-intro/restgs-mle-intro.md",
@@ -252,13 +252,13 @@ def shared_jwt_setup_facts(environment: str = "") -> str:
 
 
 def describe_jwt_plan() -> str:
-    return """### JWT plan
+    return f"""### JWT plan
 
 - This guide uses JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default.
 - JWT request headers are content-type, host, and Authorization Bearer.
 - OAuth is excluded for now.
 - Create JWT keys for the VAS SMB account on the locked SMB portals.
-- Sandbox portal: `https://cte.acceptance.visa.com/`. Production portal: `https://acceptance.visa.com/`.
+- Sandbox portal: `{PortalUrls.SANDBOX}`. Production portal: `{PortalUrls.PRODUCTION}`.
 - P12 form uses `VAS_SMB_P12_PATH` and `VAS_SMB_P12_PASSWORD`.
 - Shared-secret JWT uses `VAS_SMB_SECRET_KEY`. That secret signs the JWT.
 - REST Client SDK constructs the JWT. The SDK still uses a P12 certificate or a shared secret key pair.
@@ -305,7 +305,7 @@ def p12_setup_steps(environment: str = "") -> str:
         "",
         "- Requested form: P12 certificate JWT.",
         f"- Official page: {page}",
-        f"- Create or submit the P12 on {portal}. Sandbox portal `https://cte.acceptance.visa.com/`. Production portal `https://acceptance.visa.com/`.",
+        f"- Create or submit the P12 on {portal}. Sandbox portal `{PortalUrls.SANDBOX}`. Production portal `{PortalUrls.PRODUCTION}`.",
         "- Portal steps: log in, open Payment Configuration > Key Management, click + Generate key, choose REST – Certificate, then Generate key.",
         "- Store the `.p12` outside the repo. Placeholders only: `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, `VAS_SMB_P12_PATH`, `VAS_SMB_P12_PASSWORD`.",
         "- The certificate key id is the JWT `kid`. Do not add certificate-signing steps here.",
@@ -329,7 +329,7 @@ def shared_secret_setup_steps(environment: str = "") -> str:
         "",
         "- Requested form: shared secret key pair JWT.",
         f"- Official page: {page}",
-        f"- Create the shared secret key pair on {portal}. Sandbox portal `https://cte.acceptance.visa.com/`. Production portal `https://acceptance.visa.com/`.",
+        f"- Create the shared secret key pair on {portal}. Sandbox portal `{PortalUrls.SANDBOX}`. Production portal `{PortalUrls.PRODUCTION}`.",
         "- Portal steps: log in, open Payment Configuration > Key Management, click + Generate key, choose REST – Shared Secret, then Generate key.",
         "- Placeholders only: `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, `VAS_SMB_SECRET_KEY`.",
         "- `VAS_SMB_SECRET_KEY` signs the JWT. Do not add shared-secret construction steps here.",
@@ -512,7 +512,7 @@ def jwt_code_change_suggestions(language: str = "", jwt_form: str = "") -> str:
 1. Replace ANET credential settings with the official REST Client SDK. The SDK constructs the JWT.
 2. Keep this MCP's env names as placeholders: `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, and either `VAS_SMB_P12_PATH` plus `VAS_SMB_P12_PASSWORD` or `VAS_SMB_SECRET_KEY`.
 3. Ask which signing key the SDK uses when the code and the answers have not said.
-4. Point the SDK at the locked Sandbox host `https://apitest.visaacceptance.com` or Production host `https://api.visaacceptance.com`. Do not use an Authorize.Net host.
+4. Point the SDK at the locked Sandbox host `{ApiHosts.VAS_CAS}` or Production host `{ApiHosts.VAS_PRODUCTION}`. Do not use an Authorize.Net host.
 5. Treat Optional request and response MLE as required. Name `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256. Do not copy crypto samples.
 6. Do not require a hand-built auth-header helper as the coding path. Use the official client.
 7. The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV. Prefer Unified Checkout when the current integration is hosted capture.
@@ -545,7 +545,7 @@ def jwt_code_change_suggestions(language: str = "", jwt_form: str = "") -> str:
 {env_lines}
 2. {header_helper}
 3. JWT claims include `request-method`, `request-resource-path`, and `v-c-jwt-version` `2`. `exp` is Unix seconds and cannot exceed two minutes after `iat`. Digest is a JWT claim.
-4. Point the VAS base URL at Sandbox first (`VAS_SMB_RUN_ENVIRONMENT=https://apitest.visaacceptance.com`), then swap host and keys for Production `https://api.visaacceptance.com`. Do not use an Authorize.Net host for VAS JWT calls.
+4. Point the VAS base URL at Sandbox first (`VAS_SMB_RUN_ENVIRONMENT={ApiHosts.VAS_CAS}`), then swap host and keys for Production `{ApiHosts.VAS_PRODUCTION}`. Do not use an Authorize.Net host for VAS JWT calls.
 5. The developer may keep status and error text. Do not log the capture-context JWT, the complete-result JWT, a PAN, or a CVV. Prefer Unified Checkout when the current integration is hosted capture.
 6. Treat Optional MLE endpoints as required. Name the shapes `encryptedRequest` and `encryptedResponse`. Do not copy crypto samples from this MCP.
 7. Ask whether this is a partner or technology-partner integration when the code and the answers do not show one. Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists. OAuth stays out.

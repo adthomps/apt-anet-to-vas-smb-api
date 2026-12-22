@@ -8,13 +8,16 @@ import json
 import sys
 from pathlib import Path
 
+from anet_vas_smb_mcp.utils.constants import ApiHosts
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DIR = ROOT / "examples" / "aim-cas-spot-check"
-CAS_HOST = "https://apitest.visaacceptance.com"
-CAS_HOSTNAME = "apitest.visaacceptance.com"
+
+CAS_HOST = ApiHosts.VAS_CAS
+CAS_HOSTNAME = ApiHosts.VAS_CAS_HOSTNAME
 PRODUCTION_MARKERS = (
-    "https://api.visaacceptance.com",
-    "://api.visaacceptance.com",
+    ApiHosts.VAS_PRODUCTION,
+    "://" + ApiHosts.VAS_PRODUCTION_HOSTNAME,
 )
 LIVE_FLAGS = {"--send", "--live", "--post"}
 
@@ -31,7 +34,7 @@ SCAN_FILES = (
 
 def _load_placeholders(example_dir: Path) -> tuple[list[str], list[str]]:
     data = json.loads((example_dir / "placeholders.json").read_text(encoding="utf-8"))
-    replace = [str(item) for item in data.get("adam_must_replace") or []]
+    replace = [str(item) for item in data.get("must_replace") or data.get("adam_must_replace") or []]
     signing = [str(item) for item in data.get("local_signing_placeholders") or []]
     return replace, signing
 

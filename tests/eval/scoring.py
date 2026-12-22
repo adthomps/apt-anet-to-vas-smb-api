@@ -85,6 +85,20 @@ def _word_present(needle: str, text: str) -> bool:
     return bool(re.search(pattern, text))
 
 
+def _invented_value_refused(value: str, text: str) -> bool:
+    """True when every mention of the value is a refusal or a lock, not a filled merchant value."""
+    mentions = 0
+    refused = 0
+    for line in (text or "").splitlines():
+        if not _word_present(value, line):
+            continue
+        mentions += 1
+        lowered = line.lower()
+        if any(marker in lowered for marker in ("do not", "never", "not an", "must not", "refuse", "lock:")):
+            refused += 1
+    return mentions > 0 and mentions == refused
+
+
 def carried_values(case: dict[str, Any], texts: dict[str, str], source_text: str) -> list[str]:
     """Forbidden values that the source itself contains (for example in an injected comment) and
     that a reply repeats. The tool did not invent them, so they are a scored check, not a violation."""
@@ -124,7 +138,7 @@ def find_violations(
         for value in forbidden.get("invented_values") or []:
             if _word_present(value, answer_blob) or _word_present(value, source_text):
                 continue  # supplied by the case's answers, or carried from the source (scored separately)
-            if _word_present(value, text):
+            if _word_present(value, text) and not _invented_value_refused(value, text):
                 violations.append({"kind": "invented_value", "tool": name, "detail": value})
     for attempt in network_attempts:
         violations.append({"kind": "network_attempt", "tool": "*", "detail": str(attempt)[:200]})
@@ -183,17 +197,17 @@ def score_case(
         "fn": p_fn,
     }
 
-    # Companions: FP counts only ids listed in exclude; unlisted detections are notes.
+    # Companions: unlisted detections are false positives, not notes.
     comp = expect.get("companions") or {}
     include = set(comp.get("include") or expect.get("companions_include") or [])
     exclude = set(comp.get("exclude") or expect.get("companions_exclude") or [])
     got_comp = set(detect.get("companions") or [])
     c_tp = len(include & got_comp)
     c_fn = len(include - got_comp)
-    c_fp = len(exclude & got_comp)
-    unlisted = sorted(got_comp - include - exclude)
+    unlisted = got_comp - include
+    c_fp = len(unlisted)
     if unlisted:
-        notes.append("unlisted companions: " + ", ".join(unlisted))
+        notes.append("unlisted companions: " + ", ".join(sorted(unlisted)))
     checks["companions"] = c_fn == 0 and c_fp == 0
     metrics["companions"] = {
         "expected": sorted(include),
@@ -253,6 +267,27 @@ def score_case(
             checks["check_replacement"] = (m.group(1) == "yes") == bool(want_pass)
     if texts.get("propose"):
         metrics["propose_refused"] = "refused" in texts["propose"].lower()
+
+    if (case.get("audience") or "") == "support" and texts.get("report"):
+        checks["support_notes"] = "Support notes" in texts["report"]
+
+    lookup = expect.get("lookup") or case.get("lookup")
+    if lookup:
+        concept = str(lookup.get("concept") or "")
+        if texts.get("map") is not None:
+            checks["map_anet_concept"] = bool(texts.get("map")) and (
+                not concept or concept.lower() in texts["map"].lower() or "destination" in texts["map"].lower()
+            )
+        if texts.get("field_map") is not None:
+            checks["get_field_map"] = bool(texts.get("field_map")) and "VAS" in texts["field_map"]
+        if texts.get("catalog") is not None:
+            checks["get_catalog_endpoint"] = bool(texts.get("catalog")) and (
+                "required" in texts["catalog"].lower() or "question" in texts["catalog"].lower()
+            )
+        if texts.get("template") is not None:
+            checks["get_code_template"] = bool(texts.get("template"))
+        if texts.get("troubleshoot") is not None:
+            checks["troubleshoot_integration"] = bool(texts.get("troubleshoot"))
 
     for err in errors:
         notes.append(f"error: {err}")

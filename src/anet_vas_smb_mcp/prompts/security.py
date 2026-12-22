@@ -1,6 +1,8 @@
 """Security guidance surfaced to assistants."""
 
-SECURITY_GUIDELINES = """
+from anet_vas_smb_mcp.utils.constants import PortalUrls
+
+SECURITY_GUIDELINES = f"""
 ## Security guidelines (ANET → VAS SMB)
 
 - Never log, print, or commit shared secrets, P12 passwords, or raw `.p12` contents.
@@ -9,7 +11,7 @@ SECURITY_GUIDELINES = """
 - Finish the February 2026 JWT construction and MLE update by March 2027.
 - Treat Optional request and response MLE as required. GET and DELETE request MLE stays N/A.
 - Use separate keys for Sandbox and Production.
-- Create JWT keys for the VAS SMB account. Sandbox portal: `https://cte.acceptance.visa.com/`. Production portal: `https://acceptance.visa.com/`.
+- Create JWT keys for the VAS SMB account. Sandbox portal: `{PortalUrls.SANDBOX}`. Production portal: `{PortalUrls.PRODUCTION}`.
 - Ask whether this is a partner or technology-partner integration when the code and the answers do not show one. Do not add `clientReferenceInformation.partner.solutionId` because a usual partner option exists. OAuth stays out.
 - When a partner integration is shown or answered, send `clientReferenceInformation.partner.solutionId` as a placeholder and set merchant claims to the transacting MID.
 """.strip()

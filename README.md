@@ -2,7 +2,7 @@
 
 Local **Model Context Protocol** server that helps AI assistants **draft blueprints/guides** and **concrete code-change suggestions** for moving integrations from **Authorize.Net (ANET)** to **Visa Acceptance Solutions for SMB**.
 
-Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersource-developer-mcp): Python **FastMCP**, **stdio**, one dependency (`mcp`), env-based config (no secrets in repo).
+Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersource-developer-mcp): Python **FastMCP**, **stdio**, dependencies `mcp` and `pydantic`, env-based config (no secrets in repo).
 
 **Primary product:** guidance — not live transaction execution. There is no dual run.
 
@@ -42,7 +42,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `check_credential_status` | Optional env presence helper (no network) |
 | `verify_sandbox_credentials` | Opt-in Sandbox credential check. With `confirm="yes"` only, sends one signed, read-only `GET /reporting/v3/report-definitions` to `https://apitest.visaacceptance.com` using shared-secret JWT keys from env vars, and reports pass/fail with the reason (wrong kid/iss/secret, clock skew, product not enabled, network). Production and host overrides are refused. Never sends a payment, never prints secrets. `ping_environment` is an alias |
 
-Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `write_discovery_report` → ask open questions → `draft_move_plan` (or `draft_migration_plan`) → lookup tools the destination needs (`map_anet_concept`, `get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, `get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`) → `get_code_template` → `suggest_code_changes` → optional dry-run `propose_file_writes` → optional opt-in `apply_file_writes` → `check_replacement` → `get_compile_test_commands`. `get_move_checklist` (or `get_migration_checklist`) is only before production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
+Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `write_discovery_report` → questionnaire when unidentified, then `map_anet_concept` → ask open questions → `draft_move_plan` → lookup tools the destination needs (`get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, `get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`) → `get_code_template` → `draft_integration_blueprint` and `suggest_code_changes` → optional dry-run `propose_file_writes` → optional opt-in `apply_file_writes` → `check_replacement` → `get_compile_test_commands` → `get_move_checklist` only before Production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
 
 Load the router skill at `skills/anet-to-vas-smb-move/SKILL.md`, or from `.agents/skills/anet-to-vas-smb-move/`, `.claude/skills/anet-to-vas-smb-move/`, or `.github/skills/anet-to-vas-smb-move/`. After inventory names the product, open the matching reference. A client that only has the MCP connection can read the same text from resources `skill://anet-to-vas-smb-move` and one resource per destination reference. Catalog facts stay in the tools. An installed package (pipx, uvx, pip) serves the same skill text from a copy bundled into the wheel.
 
@@ -112,9 +112,20 @@ After the first PyPI release: `pipx install anet-vas-smb-mcp` or `uvx anet-vas-s
 
 From the repository root:
 
+Windows:
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
+pip install -e .
+anet-vas-smb-mcp --help
+```
+
+Linux or macOS:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
 pip install -e .
 anet-vas-smb-mcp --help
 ```
@@ -127,7 +138,9 @@ Guidance tools need **no credentials**. Copy `.env.example` only when documentin
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Optional broader smoke: `.\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py`
+Linux or macOS: `.venv/bin/python -m unittest discover -s tests -v`
+
+Optional broader smoke: `.\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py` (Linux/macOS: `.venv/bin/python scripts/smoke_mcp_tools.py`)
 
 AIM Sandbox spot-check example (placeholders only, no live POST): `examples/aim-cas-spot-check/README.md`
 

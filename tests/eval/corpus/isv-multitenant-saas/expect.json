@@ -47,6 +47,6 @@
         "localhost"
       ]
     },
-    "known_gap": "Covered: per-tenant Authorize.Net credentials set multi_tenant; partner_onboarding carries the per-tenant move (pilot tenant first, per-tenant refund-only keys, Authorize.Net solution id is not the VAS solutionId). Amount, currency, and country are per transaction, not asked."
+    "known_gap": ""
   }
 }
