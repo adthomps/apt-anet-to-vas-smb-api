@@ -102,6 +102,10 @@ from anet_vas_smb_mcp.domain.facts import (
 from anet_vas_smb_mcp.domain.facts import (
     resolve_coding_language as resolve_coding_language,
 )
+from anet_vas_smb_mcp.domain.manifest_audit import (
+    audit_manifests,
+    render_manifest_audit,
+)
 from anet_vas_smb_mcp.domain.parsing import EXCERPT_LIMIT as EXCERPT_LIMIT
 from anet_vas_smb_mcp.domain.parsing import REDACTION as REDACTION
 from anet_vas_smb_mcp.domain.parsing import SECRET_ASSIGN as SECRET_ASSIGN
@@ -342,7 +346,7 @@ class InventoryToolHandler:
         mixed = mixed_tree_products(facts)
         if mixed:
             return maybe_append(
-                mixed_tree_reply(mixed),
+                mixed_tree_reply(mixed, facts),
                 "inventory",
                 summary_fields("unidentified", facts, [], [], []),
             )
@@ -395,6 +399,9 @@ class InventoryToolHandler:
             lines.append("- One or more excerpts were truncated.")
         if facts.get("redacted"):
             lines.append("- Secret-looking values were redacted and are not printed.")
+        audit_text = render_manifest_audit(audit_manifests(usable))
+        if audit_text:
+            lines.extend(["", audit_text.rstrip(), ""])
         lines.extend(["", "## Evidence", ""])
         for line in evidence:
             lines.append(f"- {line}")
@@ -614,7 +621,7 @@ class InventoryToolHandler:
             _mark_plugin_method(facts)
             mixed = mixed_tree_products(facts)
             if mixed:
-                return mixed_tree_reply(mixed)
+                return mixed_tree_reply(mixed, facts)
             product, evidence, _missing = _detect_product(facts, "")
             facts["companions"] = _detect_companions(facts, "")
             facts["code_product"] = product
@@ -910,7 +917,7 @@ class InventoryToolHandler:
                 source_facts = _collect_facts(source_usable)
                 mixed = mixed_tree_products(source_facts)
                 if mixed:
-                    return mixed_tree_reply(mixed)
+                    return mixed_tree_reply(mixed, source_facts)
                 detected, _evidence, _missing = _detect_product(source_facts, "")
                 companions = _detect_companions(source_facts, "")
                 source_facts["companions"] = companions

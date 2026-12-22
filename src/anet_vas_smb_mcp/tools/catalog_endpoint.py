@@ -80,7 +80,7 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
         facts = _collect_facts(usable)
         mixed = mixed_tree_products(facts)
         if mixed:
-            return mixed_tree_reply(mixed)
+            return mixed_tree_reply(mixed, facts)
         product, _evidence, _missing = _detect_product(facts, "")
         facts["code_product"] = product
         claimed_conflict = claim_conflict(product, answer_map)

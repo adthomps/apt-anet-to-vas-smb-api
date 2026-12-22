@@ -19,6 +19,7 @@ from anet_vas_smb_mcp.domain.scan_limits import (
     TEXT_FILE_NAMES,
     TEXT_SUFFIXES,
 )
+from anet_vas_smb_mcp.domain.scan_rank import candidate_score, select_ranked_paths
 from anet_vas_smb_mcp.domain.secret_paths import is_secret_path_name
 from anet_vas_smb_mcp.utils.redact import mask_named_values, mask_text
 from anet_vas_smb_mcp.utils.target import path_within_any_root
@@ -91,11 +92,11 @@ def _gather_local(
     # stay the same as the path that was passed in.
     walk_root = expanded
     real_root = resolved
-    items: list[dict[str, Any]] = []
     notes: list[str] = []
-    usable = 0
+    refused: list[dict[str, Any]] = []
+    candidates: list[dict[str, Any]] = []
     escaped = 0
-    stopped = False
+    # Pass 1: walk every eligible path. Do not stop at the file cap.
     # os.walk with in-place pruning: vendored/build trees are never walked, and directory
     # symlinks are never followed (followlinks=False).
     for dirpath, dirnames, filenames in os.walk(walk_root, followlinks=False):
@@ -105,27 +106,53 @@ def _gather_local(
             if name not in SKIP_DIR_NAMES and not os.path.islink(os.path.join(dirpath, name))
         )
         for filename in sorted(filenames):
-            if usable >= limit:
-                stopped = True
-                break
             path = Path(dirpath) / filename
             if not _within_root(path, real_root):
                 escaped += 1
                 continue
-            item = _read_local_file(path, walk_root, notes)
-            if item is None:
+            try:
+                rel = path.relative_to(walk_root).as_posix()
+            except ValueError:
+                rel = path.name
+            if is_secret_path_name(str(path)) or is_secret_path_name(rel):
+                refused.append({"path": rel, "refused": True})
                 continue
-            items.append(item)
-            if not item.get("refused"):
-                usable += 1
+            if path.suffix.lower() not in TEXT_SUFFIXES and path.name.lower() not in TEXT_FILE_NAMES:
+                continue
+            try:
+                if not path.is_file():
+                    continue
+                size = path.stat().st_size
+            except OSError:
+                continue
+            if size > MAX_SCAN_FILE_BYTES:
+                notes.append(f"Skipped large file `{rel}` ({size} bytes).")
+                continue
+            peek = _peek_local_text(path)
+            if peek is None:
+                continue
+            candidates.append({"path": rel, "abs": path, "score": candidate_score(rel, peek)})
             if on_progress is not None:
-                on_progress(float(usable), float(limit), str(item.get("path") or filename))
-        if stopped:
-            break
+                on_progress(float(len(candidates)), None, rel)
+    selected = select_ranked_paths(candidates, limit)
+    items: list[dict[str, Any]] = list(refused)
+    usable = 0
+    # Pass 2: read full excerpts for the ranked files and manifests.
+    for row in selected:
+        item = _read_local_file(row["abs"], walk_root, notes)
+        if item is None:
+            continue
+        items.append(item)
+        if not item.get("refused"):
+            usable += 1
+        if on_progress is not None:
+            on_progress(float(usable), float(limit), str(item.get("path") or row["path"]))
     if escaped:
         notes.append(f"Skipped {escaped} link(s) that resolve outside the folder.")
-    if stopped or usable >= limit:
-        notes.append(f"Stopped after {limit} usable files.")
+    if len(candidates) > limit:
+        notes.append(
+            f"Ranked {len(candidates)} eligible files and kept the top {limit} payment-signal files plus manifests."
+        )
     return items, {"source": str(walk_root), "mode": "local_dir", "note": " ".join(notes)}
 
 
@@ -140,6 +167,18 @@ def _within_root(path: Path, real_root: Path) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _peek_local_text(path: Path) -> str | None:
+    """Read a short prefix for ranking. Binary files return None."""
+    try:
+        with path.open("rb") as handle:
+            data = handle.read(8192)
+    except OSError:
+        return None
+    if b"\0" in data[:4096]:
+        return None
+    return data.decode("utf-8", errors="replace")
 
 
 def _read_local_file(path: Path, root: Path, notes: list[str] | None = None) -> dict[str, Any] | None:

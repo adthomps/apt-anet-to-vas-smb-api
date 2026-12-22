@@ -76,4 +76,4 @@ TEXT_SUFFIXES = {
     ".mts",
     ".cts",
 }
-TEXT_FILE_NAMES = {"dockerfile", "makefile", "gemfile", "pipfile", "procfile"}
+TEXT_FILE_NAMES = {"dockerfile", "makefile", "gemfile", "pipfile", "procfile", "go.mod"}
