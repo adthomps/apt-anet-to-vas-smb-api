@@ -22,7 +22,7 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
     MoveToolHandler,
 )
 from anet_vas_smb_mcp.tools.catalog_endpoint import get_catalog_endpoint  # noqa: E402
-from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts, _open_questions  # noqa: E402
+from anet_vas_smb_mcp.tools.inventory_tools import _collect_facts  # noqa: E402
 from anet_vas_smb_mcp.tools.move_tools import suggest_enhancement_rows  # noqa: E402
 from anet_vas_smb_mcp.tools.supervised_tools import SupervisedToolHandler  # noqa: E402
 from anet_vas_smb_mcp.utils.destination import destination_conflict  # noqa: E402
@@ -355,7 +355,6 @@ class GoalWorkbackTests(unittest.TestCase):
                     "follow_on": "none",
                     "currency": "USD",
                     "amount": "4.50",
-                    "bill_to": "no",
                 }
             ),
             files=AIM_FILES,

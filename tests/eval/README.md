@@ -22,8 +22,9 @@ must never appear in a reply.
 
 1. `gather_anet_excerpts(source=<case src>)`
 2. `write_discovery_report(source=<case src>, audience=<case audience>)`
-3. `draft_migration_plan(files=<excerpts>, answers=<case answers>)` when `stage` is `plan`
-4. `propose_file_writes(mode=dry_run)` and `check_replacement` when the case has a `replacement/` folder
+3. `draft_move_plan(files=<excerpts>, answers=<case answers>)` when `stage` is `plan`
+4. `map_anet_concept`, `get_field_map`, `get_catalog_endpoint`, `get_code_template`, and `troubleshoot_integration` when the case sets `lookup`
+5. `propose_file_writes(mode=dry_run)` and `check_replacement` when the case has a `replacement/` folder
 
 Calls go through FastMCP's own `call_tool` (in process) or a real MCP stdio
 `ClientSession` (`--stdio`). Results are read from the opt-in structured block

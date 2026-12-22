@@ -119,7 +119,7 @@ If inventory names more than one of those, open each matching reference. The com
 
 After the client writes the replacement, call `check_replacement` with the replacement excerpts, the same answers, and `source_files`. Without `source_files`, the check cannot pass when CIM or ARB may be present. When CIM or ARB was detected, include `cim_arb_manual_move_ack`. Call `get_compile_test_commands` for host commands only. Produce a Sandbox checklist for the developer. Do not loop a live call.
 
-When a symptom appears, use the prompt `troubleshoot_vas_smb` and `troubleshoot_integration` (support triage: `references/support.md`). Call `get_migration_checklist` only before Production.
+When a symptom appears, use the prompt `troubleshoot_vas_smb` and `troubleshoot_integration` (support triage: `references/support.md`). Call `get_move_checklist` only before Production.
 
 ## Demo material
 

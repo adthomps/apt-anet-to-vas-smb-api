@@ -29,6 +29,13 @@ class ApiHosts:
     ANET_SANDBOX_HOSTNAME = "apitest.authorize.net"
 
 
+class PortalUrls:
+    """VAS SMB merchant portals. Distinct from the API hosts."""
+
+    SANDBOX = "https://cte.acceptance.visa.com/"
+    PRODUCTION = "https://acceptance.visa.com/"
+
+
 class EnvNames:
     MERCHANT_ID = "VAS_SMB_MERCHANT_ID"
     API_KEY_ID = "VAS_SMB_API_KEY_ID"

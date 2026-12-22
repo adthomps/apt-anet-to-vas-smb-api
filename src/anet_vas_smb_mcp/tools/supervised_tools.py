@@ -18,7 +18,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.services.jwt_auth import (
     jwt_form_unanswered_reply,
     normalize_jwt_form,
@@ -26,9 +25,8 @@ from anet_vas_smb_mcp.services.jwt_auth import (
 )
 from anet_vas_smb_mcp.tools.inventory_tools import (
     EXCERPT_LIMIT,
-    InventoryToolHandler,
-    SECRET_PATH_NAMES,
     YES_ANSWERS,
+    InventoryToolHandler,
     _collect_facts,
     _detect_companions,
     _detect_product,
@@ -41,11 +39,20 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     language_unanswered_reply,
     resolve_coding_language,
 )
-from anet_vas_smb_mcp.utils.constants import ApiHosts, EnvNames
-from anet_vas_smb_mcp.utils.redact import find_named_secrets, find_pans, mask_named_values, mask_text
+from anet_vas_smb_mcp.utils.constants import ApiHosts, EnvNames, PortalUrls
+from anet_vas_smb_mcp.utils.redact import (
+    find_named_secrets,
+    find_pans,
+    mask_named_values,
+    mask_text,
+)
 from anet_vas_smb_mcp.utils.structured import maybe_append
 from anet_vas_smb_mcp.utils.target import path_within_any_root
-from anet_vas_smb_mcp.utils.untrusted import UNTRUSTED_SCAN_BANNER, quote_untrusted, sanitize_untrusted
+from anet_vas_smb_mcp.utils.untrusted import (
+    UNTRUSTED_SCAN_BANNER,
+    quote_untrusted,
+    sanitize_untrusted,
+)
 
 MAX_GATHER_FILES = 40
 MAX_FILE_BYTES = 100_000
@@ -369,7 +376,12 @@ class SupervisedToolHandler:
 
         facts: dict[str, Any] = {"code_product": "unidentified", "companions": []}
         product = "unidentified"
-        from anet_vas_smb_mcp.utils.questionnaire import claim_conflict, claim_conflict_reply, questionnaire_complete, walk_product
+        from anet_vas_smb_mcp.utils.questionnaire import (
+            claim_conflict,
+            claim_conflict_reply,
+            questionnaire_complete,
+            walk_product,
+        )
         from anet_vas_smb_mcp.utils.ready_answers import normalize_origin
 
         origin = str(answer_map.get("origin") or answer_map.get("targetOrigins") or "")
@@ -699,7 +711,7 @@ class SupervisedToolHandler:
                 "- Unified Checkout: session created; checkout mounts; approval and decline stay separate.",
                 "- Payment decline status is `DECLINED` on the official response-code page.",
                 "- Keep session failure, shopper cancel, `DECLINED`, `INVALID_REQUEST`, and held-for-review labels separate.",
-                "- Sandbox results are visible at `https://cte.acceptance.visa.com/`. Production portal is `https://acceptance.visa.com/`.",
+                f"- Sandbox results are visible at `{PortalUrls.SANDBOX}`. Production portal is `{PortalUrls.PRODUCTION}`.",
                 "- Call `get_response_code_guide` for outcome wording. Call `check_replacement` on excerpts after the host writes files.",
                 "",
                 "## Out of scope for this MCP",
@@ -762,12 +774,12 @@ def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, d
                 f"Local file {quote_untrusted(root)} resolves outside its folder.",
                 {"source": str(resolved), "mode": "local_file"},
             )
-        notes: list[str] = []
-        item = _read_local_file(resolved, resolved.parent, notes)
+        file_notes: list[str] = []
+        item = _read_local_file(resolved, resolved.parent, file_notes)
         if item is None:
             return (
                 f"# Gather refused\n\nLocal file {quote_untrusted(resolved)} is not a usable text excerpt."
-                + (f" {' '.join(notes)}" if notes else ""),
+                + (f" {' '.join(file_notes)}" if file_notes else ""),
                 {"source": str(resolved), "mode": "local_file"},
             )
         return [item], {"source": str(resolved), "mode": "local_file"}

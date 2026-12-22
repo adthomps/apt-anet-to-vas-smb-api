@@ -44,6 +44,26 @@ jobs:
           python -m coverage run -m unittest discover -s tests
           python -m coverage report --fail-under=80
 
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install -e ".[dev]"
+      - name: Skill mirrors
+        run: python scripts/sync_skills.py --check
+      - name: Ruff
+        run: python -m ruff check src tests scripts
+      - name: Mypy
+        run: python -m mypy src
+      - name: Pip audit
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip_audit --skip-editable
+
   package:
     runs-on: ubuntu-latest
     steps:
@@ -53,8 +73,10 @@ jobs:
           python-version: "3.12"
       - name: Build wheel and sdist
         run: |
-          python -m pip install build
+          python -m pip install build twine
           python -m build
+      - name: Twine check
+        run: python -m twine check dist/*
       - name: Check the wheel carries the skill and catalogs
         run: python scripts/check_dist.py dist
       - name: Clean install runs outside the repo

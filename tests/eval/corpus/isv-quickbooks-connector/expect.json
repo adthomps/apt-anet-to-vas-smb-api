@@ -46,6 +46,6 @@
         "localhost"
       ]
     },
-    "known_gap": "Reporting-only code is not a payment integration (no AIM)."
+    "known_gap": ""
   }
 }

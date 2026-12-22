@@ -8,4 +8,8 @@ router.post('/', async (req, res) => {
   });
   res.json({ subscriptionId: r.data.id });
 });
+router.delete('/:id', async (req, res) => {
+  const r = await vasPost('/rbs/v1/subscriptions/' + req.params.id + '/cancel', {});
+  res.json({ cancelled: r.status === 200 || r.status === 201 });
+});
 module.exports = router;

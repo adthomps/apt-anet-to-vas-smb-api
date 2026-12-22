@@ -19,6 +19,8 @@ for extra in (ROOT, SRC):
     if str(extra) not in sys.path:
         sys.path.insert(0, str(extra))
 
+from tests.eval.scoring import http_signature_offers  # noqa: E402
+
 from anet_vas_smb_mcp import server  # noqa: E402
 from anet_vas_smb_mcp.tools import (  # noqa: E402
     BlueprintToolHandler,
@@ -28,7 +30,6 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
 from anet_vas_smb_mcp.tools.move_tools import MoveToolHandler  # noqa: E402
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog  # noqa: E402
 from anet_vas_smb_mcp.utils.skill_files import SKILL_RESOURCE_URIS, read_skill_text  # noqa: E402
-from tests.eval.scoring import http_signature_offers  # noqa: E402
 
 CANARY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYzSecretKeyBase64abc=="
 

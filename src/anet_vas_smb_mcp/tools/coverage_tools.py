@@ -5,17 +5,25 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
+from anet_vas_smb_mcp.tools.catalog_endpoint import (
+    get_catalog_endpoint as render_catalog_endpoint,
+)
 from anet_vas_smb_mcp.tools.inventory_tools import is_http_signature
-from anet_vas_smb_mcp.tools.catalog_endpoint import get_catalog_endpoint as render_catalog_endpoint
 from anet_vas_smb_mcp.utils.catalog import (
     known_catalog_endpoints,
     load_guidance_catalog,
     looks_like_catalog_endpoint,
 )
 from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.redact import mask_text
+from anet_vas_smb_mcp.utils.skill_gates import (
+    conflict_stop_for_product,
+    hosted_catalog_conflict,
+    product_from_concept,
+    start_refusal,
+)
 from anet_vas_smb_mcp.utils.triage import (
     OVERVIEW_KEYS,
     closest_names,
@@ -23,12 +31,6 @@ from anet_vas_smb_mcp.utils.triage import (
     rank_topics,
     refund_branch_lines,
     topic_line,
-)
-from anet_vas_smb_mcp.utils.skill_gates import (
-    conflict_stop_for_product,
-    hosted_catalog_conflict,
-    product_from_concept,
-    start_refusal,
 )
 
 
@@ -226,9 +228,9 @@ class CoverageToolHandler:
         for row in hits:
             lines.append(f"## {row.get('title')} (`{row.get('id')}`)")
             lines.append(f"- Style: `{row.get('style')}`")
-            locked = row.get("locked_for") or []
-            if locked:
-                lines.append("- Locked for: " + ", ".join(locked))
+            locked_for = row.get("locked_for") or []
+            if locked_for:
+                lines.append("- Locked for: " + ", ".join(str(item) for item in locked_for))
             if row.get("destination_id"):
                 lines.append(f"- Destination id: `{row.get('destination_id')}`")
             if row.get("pointer_only"):
@@ -543,10 +545,10 @@ def _render_env_text(
     production_host = ApiHosts.VAS_PRODUCTION
     if env == "production":
         rendered = rendered.replace(sandbox_host, production_host)
-        rendered = rendered.replace("apitest.visaacceptance.com", "api.visaacceptance.com")
+        rendered = rendered.replace(ApiHosts.VAS_CAS_HOSTNAME, ApiHosts.VAS_PRODUCTION_HOSTNAME)
     else:
         rendered = rendered.replace(production_host, sandbox_host)
-        rendered = rendered.replace("api.visaacceptance.com", "apitest.visaacceptance.com")
+        rendered = rendered.replace(ApiHosts.VAS_PRODUCTION_HOSTNAME, ApiHosts.VAS_CAS_HOSTNAME)
     return rendered
 
 

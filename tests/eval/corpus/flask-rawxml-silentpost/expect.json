@@ -28,11 +28,13 @@
     "amount": "from order total",
     "partner_integration": "no",
     "capture": "authorize only, capture at ship",
-    "language": "python"
+    "language": "python",
+    "cim_arb_manual_move_ack": "yes"
   },
   "replacement": {
     "dir": "replacement",
-    "proposals": true
+    "proposals": true,
+    "expect_pass": true
   },
   "expect": {
     "product": "Accept.js",
@@ -71,6 +73,6 @@
         "localhost"
       ]
     },
-    "known_gap": "Silent Post receiver and ARB results (x_subscription_id) are secondary flows the plan should cover."
+    "known_gap": ""
   }
 }

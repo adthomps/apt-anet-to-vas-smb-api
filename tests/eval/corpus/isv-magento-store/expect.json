@@ -43,6 +43,6 @@
         "localhost"
       ]
     },
-    "known_gap": "Magento_AuthorizenetCardinal means 3DS is in use. A plugin swap should not ask Unified Checkout build questions."
+    "known_gap": ""
   }
 }

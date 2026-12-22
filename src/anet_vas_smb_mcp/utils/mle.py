@@ -5,8 +5,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
+from anet_vas_smb_mcp.utils.constants import PortalUrls
+from anet_vas_smb_mcp.utils.redact import mask_text
 
 OFFICIAL_VALUES = ("Mandatory", "Optional", "N/A", "Not Enabled", "unconfirmed")
 REQUEST_NA_METHODS = {"GET", "DELETE"}
@@ -243,7 +244,7 @@ def render_mle_reply(endpoint: str) -> str:
         f"- REST MLE setup: {source.get('setup_url')}",
         f"- VAS hub: {source.get('vas_hub')}",
         f"- VAS SMB hub: {source.get('smb_hub')}",
-        "- Create Sandbox keys on `https://cte.acceptance.visa.com/`. Create Production keys on `https://acceptance.visa.com/`.",
+        f"- Create Sandbox keys on `{PortalUrls.SANDBOX}`. Create Production keys on `{PortalUrls.PRODUCTION}`.",
         "- Do not send SMB users to a Business Center URL, even when an official page still prints one.",
     ]
     if info.get("webhook_event_mle") or str(info.get("path") or "").startswith(

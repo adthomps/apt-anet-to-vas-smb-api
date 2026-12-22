@@ -21,6 +21,8 @@ import json
 import re
 from typing import Any, Callable, Iterable
 
+from anet_vas_smb_mcp.utils.constants import PortalUrls
+
 REDACTED = "<redacted>"
 KIND_KEY = "key"
 KIND_BLOB = "blob"
@@ -69,8 +71,8 @@ _ENV_NAME_RE = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")
 
 ROTATE_KEY_ADVICE = (
     "- A secret-looking value in your input was masked. Treat it as exposed and rotate that key: "
-    "VAS SMB keys in the VAS SMB portal (Sandbox https://cte.acceptance.visa.com/ or Production "
-    "https://acceptance.visa.com/); Authorize.Net keys in the Authorize.Net Merchant Interface. "
+    f"VAS SMB keys in the VAS SMB portal (Sandbox {PortalUrls.SANDBOX} or Production "
+    f"{PortalUrls.PRODUCTION}); Authorize.Net keys in the Authorize.Net Merchant Interface. "
     "Keep keys in the secret store, not in chat."
 )
 PAN_ADVICE = (

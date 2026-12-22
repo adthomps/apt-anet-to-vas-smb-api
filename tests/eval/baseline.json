@@ -1,21 +1,21 @@
 {
   "schema": 1,
   "aggregate": {
-    "cases": 34,
-    "mean_score": 0.9963,
+    "cases": 36,
+    "mean_score": 1.0,
     "product_accuracy": 1.0,
     "product_precision": 1.0,
     "product_recall": 1.0,
     "language_accuracy": 1.0,
     "platform_precision": 1.0,
     "platform_recall": 1.0,
-    "companion_precision": 0.95,
+    "companion_precision": 1.0,
     "companion_recall": 1.0,
-    "companion_f1": 0.9744,
+    "companion_f1": 1.0,
     "workstream_completeness": 1.0,
     "core_workstream_completeness": 1.0,
-    "mean_open_questions": 2.7059,
-    "mean_open_questions_after_answers": 0.8333,
+    "mean_open_questions": 3.9722,
+    "mean_open_questions_after_answers": 1.5833,
     "open_question_budget_pass_rate": 1.0,
     "violations": 0
   },
@@ -47,6 +47,7 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "check_replacement": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -62,6 +63,11 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "map_anet_concept": true,
+        "get_field_map": true,
+        "get_catalog_endpoint": true,
+        "get_code_template": true,
+        "troubleshoot_integration": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -91,17 +97,22 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "map_anet_concept": true,
+        "get_field_map": true,
+        "get_catalog_endpoint": true,
+        "get_code_template": true,
+        "troubleshoot_integration": true,
         "no_forbidden_values_carried": true
       }
     },
     {
       "id": "fixture-arb",
-      "score": 0.875,
+      "score": 1.0,
       "checks": {
         "product": true,
         "language": true,
         "platform": true,
-        "companions": false,
+        "companions": true,
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
@@ -148,6 +159,11 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "map_anet_concept": true,
+        "get_field_map": true,
+        "get_catalog_endpoint": true,
+        "get_code_template": true,
+        "troubleshoot_integration": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -191,6 +207,7 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "check_replacement": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -406,6 +423,7 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "check_replacement": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -507,6 +525,36 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "support-aim-python",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "support_notes": true,
+        "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "support-silent-post",
+      "score": 1.0,
+      "checks": {
+        "product": true,
+        "language": true,
+        "platform": true,
+        "companions": true,
+        "workstreams_complete": true,
+        "workstreams_no_forbidden": true,
+        "open_questions_budget": true,
+        "support_notes": true,
         "no_forbidden_values_carried": true
       }
     }

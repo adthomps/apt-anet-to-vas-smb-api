@@ -1,6 +1,6 @@
 # Cutover notices
 
-Open this reference before `draft_migration_plan` and again before `get_migration_checklist`. These notices go into every plan, flow, and discovery report the user receives.
+Open this reference before `draft_move_plan` and again before `get_move_checklist`. These notices go into every plan, flow, and discovery report the user receives.
 
 ## Stored card data (CIM and ARB)
 

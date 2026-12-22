@@ -45,6 +45,12 @@
         "localhost"
       ]
     },
-    "known_gap": ""
+    "known_gap": "",
+    "lookup": {
+      "concept": "DPM",
+      "endpoint": "uc_session",
+      "template": "uc_session",
+      "symptom": "http_401"
+    }
   }
 }

@@ -28,9 +28,11 @@ from anet_vas_smb_mcp.tools import (
     MoveToolHandler,
     SupervisedToolHandler,
 )
+from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import EnvNames, PathConstants
 from anet_vas_smb_mcp.utils.path_utils import ensure_app_directories, get_logs_dir
 from anet_vas_smb_mcp.utils.redact import echo_safe, mask_text
+from anet_vas_smb_mcp.utils.skill_files import SKILL_RESOURCE_URIS, resource_text
 from anet_vas_smb_mcp.utils.target import (
     context_providers,
     elicit_write_confirm,
@@ -39,8 +41,6 @@ from anet_vas_smb_mcp.utils.target import (
     target_line,
     write_confirm_message,
 )
-from anet_vas_smb_mcp.utils.skill_files import SKILL_RESOURCE_URIS, resource_text
-from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
 from anet_vas_smb_mcp.utils.triage import best_topic_id
 
 logger = logging.getLogger(__name__)
@@ -649,8 +649,8 @@ def get_product_mapping_table() -> str:
 def map_anet_concept(anet_concept: str, files: str = "", answers: str = "") -> str:
     """Map a legacy Authorize.Net concept to VAS, including pick rules and replacements.
 
-    Call this first. Then get_field_map → get_integration_flow → draft_integration_blueprint
-    → suggest_code_changes.
+    Call after inventory and the questionnaire when the product was unidentified.
+    Then draft_move_plan, lookup tools, get_code_template, and the coding tools.
 
     Locked destinations: SIM/DPM/Accept Hosted → Unified Checkout; AIM/ANET API → custom REST;
     Relay Response → Unified Checkout and/or Webhooks; Silent Post → Webhooks;
@@ -734,7 +734,7 @@ def get_code_template(
 ) -> str:
     """Return a placeholder code/template sketch (env names only — never invent secrets).
 
-    Templates: basic_payment | jwt_auth | uc_session | uc_browser | payment_token | partner_solution_id | environment_switch.
+    Templates: basic_payment | jwt_auth | uc_session | uc_browser | flex_session | payment_token | partner_solution_id | environment_switch.
     A SIM coding start uses uc_session, not basic_payment.
     An omitted language asks. Inventory excerpts that show one language can supply it.
     Placeholders are not merchant facts. jwt still means JWT only.
@@ -777,7 +777,8 @@ def get_integration_flow(flow: str, environment: str = "sandbox", files: str = "
     """Return a step flow for a locked destination on Sandbox or Production.
 
     Flows: uc_capture_complete | flex_token_payment | custom_rest_payment_refund_void |
-    webhook_subscribe_verify | pay_by_link_pointer | invoicing_pointer.
+    cim_to_tms | arb_to_rbs | webhook_subscribe_verify | pay_by_link_pointer |
+    invoicing_pointer | reporting_transaction_search | echeck_debit.
     Pay by Link and Invoicing flows are pointers — do not duplicate @visaacceptance/mcp.
 
     Args:
@@ -812,9 +813,10 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
 def get_api_sample(sample_id: str, environment: str = "sandbox") -> str:
     """Return a minimal request/response sample with placeholders only (no secrets).
 
-    Samples: uc_session | flex_session | payment_sale | payment_token | payment_capture |
-    payment_refund | payment_void |     webhook_subscribe | jwt_headers | tss_search |
-    pay_by_link_pointer | invoice_pointer.
+    Samples: uc_session | flex_session | payment_sale | echeck_debit | payment_token |
+    payment_capture | payment_refund | payment_void | tms_customer | tms_payment_instrument |
+    rbs_plan | rbs_subscription | webhook_subscribe | jwt_headers | pay_by_link_pointer |
+    invoice_pointer | tss_search.
 
     Args:
         sample_id: Sample id or alias.
@@ -990,10 +992,11 @@ def check_credential_status() -> str:
 
 @_tool()
 def verify_sandbox_credentials(confirm: str = "", environment: str = "sandbox") -> str:
-    """Opt-in Sandbox credential check: the only tool that makes a network call.
+    """Opt-in Sandbox credential check: the only tool that calls a VAS host.
 
-    Sends one read-only, non-payment `GET /reporting/v3/report-definitions` to the locked
-    Sandbox host `https://apitest.visaacceptance.com`, signed with a shared-secret JWT built
+    `gather_anet_excerpts` and `write_discovery_report` fetch GitHub URLs when given one.
+    This tool sends one read-only, non-payment `GET /reporting/v3/report-definitions` to the locked
+    Sandbox host, signed with a shared-secret JWT built
     from `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, and `VAS_SMB_SECRET_KEY`. Reports pass
     or fail with a reason (wrong kid/iss/secret, clock skew, product not enabled, network).
     Use after Sandbox keys are created and before writing code. Never sends a payment,

@@ -17,7 +17,10 @@ from anet_vas_smb_mcp.tools import (  # noqa: E402
     InventoryToolHandler,
     MigrationToolHandler,
 )
-from anet_vas_smb_mcp.tools.audience_reports import OWNER_CHANGES, WORKSTREAM_CAPABILITIES  # noqa: E402
+from anet_vas_smb_mcp.tools.audience_reports import (  # noqa: E402
+    OWNER_CHANGES,
+    WORKSTREAM_CAPABILITIES,
+)
 from anet_vas_smb_mcp.tools.move_tools import package_fit  # noqa: E402
 from anet_vas_smb_mcp.utils.catalog import (  # noqa: E402
     load_api_catalog,

@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import json
 import re
 from typing import Any
 
-from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.tools.inventory_tools import (
     _collect_facts,
@@ -15,8 +13,12 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     _parse_files,
 )
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_catalog_endpoints
-from anet_vas_smb_mcp.utils.skill_gates import conflict_stop_for_product, hosted_catalog_conflict, start_refusal
-from anet_vas_smb_mcp.utils.mle import applicability_for_row, mle_catalog, resolve_endpoint
+from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.mle import (
+    applicability_for_row,
+    mle_catalog,
+    resolve_endpoint,
+)
 from anet_vas_smb_mcp.utils.ready_answers import (
     answer_status,
     normalize_answer_set,
@@ -24,6 +26,12 @@ from anet_vas_smb_mcp.utils.ready_answers import (
     normalize_locale,
     normalize_origin,
     ready_lines,
+)
+from anet_vas_smb_mcp.utils.redact import mask_text
+from anet_vas_smb_mcp.utils.skill_gates import (
+    conflict_stop_for_product,
+    hosted_catalog_conflict,
+    start_refusal,
 )
 
 PATH_TEMPLATE = re.compile(r"\{[^}]+\}")
@@ -63,7 +71,10 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
                 "The MCP does not read secret files. Pass source excerpts.\n"
             )
         facts = _collect_facts(usable)
-        from anet_vas_smb_mcp.tools.inventory_tools import mixed_tree_products, mixed_tree_reply
+        from anet_vas_smb_mcp.tools.inventory_tools import (
+            mixed_tree_products,
+            mixed_tree_reply,
+        )
 
         mixed = mixed_tree_products(facts)
         if mixed:
@@ -71,7 +82,11 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
         product, _evidence, _missing = _detect_product(facts, "")
         facts["code_product"] = product
         from anet_vas_smb_mcp.utils.destination import destination_id
-        from anet_vas_smb_mcp.utils.questionnaire import claim_conflict, claim_conflict_reply, walk_product
+        from anet_vas_smb_mcp.utils.questionnaire import (
+            claim_conflict,
+            claim_conflict_reply,
+            walk_product,
+        )
 
         claimed_conflict = claim_conflict(product, answer_map)
         if claimed_conflict:
@@ -195,9 +210,7 @@ def _unknown(topic: str, known: list[str], extra: str = "") -> str:
 
 def _normalize(value: str) -> str:
     text = value.strip().strip("`").lower()
-    text = text.replace("https://apitest.visaacceptance.com", "").replace(
-        "https://api.visaacceptance.com", ""
-    )
+    text = text.replace(ApiHosts.VAS_CAS, "").replace(ApiHosts.VAS_PRODUCTION, "")
     text = re.sub(r"\s+", " ", text)
     return text
 

@@ -7,8 +7,6 @@ and open questions.
 
 from __future__ import annotations
 
-from typing import Any
-
 AUTH_PARAGRAPH = (
     "This guide uses JWT only. "
     "shared_secret is accepted as a JWT form. "
@@ -17,9 +15,11 @@ AUTH_PARAGRAPH = (
 
 GATHER_TO_CHECK_TOOLS = (
     "get_guidance_identity",
-    "gather_anet_excerpts",
     "inventory_anet_integration",
+    "gather_anet_excerpts",
+    "write_discovery_report",
     "map_anet_concept",
+    "draft_move_plan",
     "get_field_map",
     "get_integration_flow",
     "get_auth_guidance",
@@ -27,7 +27,6 @@ GATHER_TO_CHECK_TOOLS = (
     "get_response_code_guide",
     "get_catalog_endpoint",
     "get_api_sample",
-    "draft_move_plan",
     "get_code_template",
     "draft_integration_blueprint",
     "suggest_code_changes",
@@ -35,6 +34,7 @@ GATHER_TO_CHECK_TOOLS = (
     "apply_file_writes",
     "check_replacement",
     "get_compile_test_commands",
+    "get_move_checklist",
 )
 
 STALE_AUTH_MARKERS = (
@@ -90,6 +90,8 @@ def missing_gather_to_check_tools(registered: list[str] | None = None) -> list[s
     names = set(registered if registered is not None else registered_tool_names())
     if "draft_migration_plan" in names:
         names.add("draft_move_plan")
+    if "get_migration_checklist" in names:
+        names.add("get_move_checklist")
     if not names:
         return list(GATHER_TO_CHECK_TOOLS)
     return [name for name in GATHER_TO_CHECK_TOOLS if name not in names]
@@ -164,7 +166,9 @@ def conflict_stop_for_product(product: str) -> str:
 
 def hosted_catalog_conflict() -> str:
     """Refuse UC catalog or sample work when hosted destination surfaces disagree."""
-    from anet_vas_smb_mcp.utils.destination import HOSTED_UC_PRODUCTS, destination_conflict
+    from anet_vas_smb_mcp.utils.destination import (
+        HOSTED_UC_PRODUCTS,
+    )
 
     for product in sorted(HOSTED_UC_PRODUCTS):
         reply = conflict_stop_for_product(product)

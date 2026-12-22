@@ -1,0 +1,43 @@
+{
+  "id": "support-silent-post",
+  "description": "Support audience on the Silent Post fixture.",
+  "persona": "support",
+  "source": {
+    "kind": "local_path",
+    "base": "repo",
+    "path": "tests/fixtures/demo_excerpts/silent_post"
+  },
+  "stage": "detect",
+  "core": false,
+  "audience": "support",
+  "answers": {},
+  "expect": {
+    "product": "Silent Post",
+    "platform": null,
+    "platform_acceptable": [],
+    "language": "php",
+    "sdk": null,
+    "companions": {
+      "include": [],
+      "exclude": []
+    },
+    "workstreams_required": [
+      "webhooks"
+    ],
+    "workstreams_forbidden": [],
+    "max_open_questions": 12,
+    "required_question_ids": [],
+    "secret_refusals_required": [],
+    "forbidden": {
+      "http_signature": true,
+      "echoed_secrets": [],
+      "invented_values": [
+        "EUR",
+        "GBP",
+        "en-GB",
+        "localhost"
+      ]
+    },
+    "known_gap": ""
+  }
+}

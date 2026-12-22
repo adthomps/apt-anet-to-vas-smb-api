@@ -233,7 +233,11 @@ def soap_destination(facts: dict[str, Any] | None = None, blob: str = "") -> str
     text = blob or str((facts or {}).get("code_blob") or (facts or {}).get("blob") or "")
     if not text:
         return None
-    from anet_vas_smb_mcp.tools.inventory_tools import REPORTING_CALLS, SOAP_CHARGE, SOAP_ENDPOINT
+    from anet_vas_smb_mcp.tools.inventory_tools import (
+        REPORTING_CALLS,
+        SOAP_CHARGE,
+        SOAP_ENDPOINT,
+    )
 
     if not SOAP_ENDPOINT.search(text):
         return None
@@ -417,8 +421,8 @@ def destination_surfaces(
     if wanted:
         found_catalog = ""
         for row in load_catalog_endpoints().get("endpoints") or []:
-            aliases = {str(item) for item in (row.get("aliases") or [])}
-            if row.get("id") == wanted or wanted in aliases:
+            catalog_aliases = {str(item) for item in (row.get("aliases") or [])}
+            if row.get("id") == wanted or wanted in catalog_aliases:
                 found_catalog = str(row.get("destination_id") or expected)
                 break
         surfaces["catalog_endpoint"] = found_catalog or "(missing)"

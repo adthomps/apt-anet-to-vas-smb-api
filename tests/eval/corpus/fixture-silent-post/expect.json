@@ -41,6 +41,12 @@
         "localhost"
       ]
     },
-    "known_gap": ""
+    "known_gap": "",
+    "lookup": {
+      "concept": "Silent Post",
+      "endpoint": "webhook_subscribe",
+      "template": "basic_payment",
+      "symptom": "webhook_signature"
+    }
   }
 }

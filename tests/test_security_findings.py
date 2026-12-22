@@ -12,7 +12,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 from urllib.request import Request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,7 +21,10 @@ if str(SRC) not in sys.path:
 
 from anet_vas_smb_mcp.config.settings import Settings  # noqa: E402
 from anet_vas_smb_mcp.tools.inventory_tools import InventoryToolHandler  # noqa: E402
-from anet_vas_smb_mcp.tools.supervised_tools import SupervisedToolHandler, _parse_github_url  # noqa: E402
+from anet_vas_smb_mcp.tools.supervised_tools import (  # noqa: E402
+    SupervisedToolHandler,
+    _parse_github_url,
+)
 from anet_vas_smb_mcp.utils.destination import destination_id  # noqa: E402
 from anet_vas_smb_mcp.utils.skill_files import read_skill_text, skill_dir  # noqa: E402
 from anet_vas_smb_mcp.utils.untrusted import UNTRUSTED_SCAN_BANNER  # noqa: E402

@@ -1,20 +1,20 @@
 # Run and test `anet-vas-smb-mcp`
 
-Practical Windows steps. This MCP is guidance only: it drafts maps, flows, samples, and code-change notes. It does not send charges.
+Practical Windows, Linux, and macOS steps. This MCP is guidance only: it drafts maps, flows, samples, and code-change notes. It does not send charges.
 
 Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are CI fixtures. They are not that demo set.
 
-PRs #1–#3 are merged on `main`. Install packaging and a public release stay last. Do not publish a package or create a GitHub release from this guide.
+Install from a checkout or from the packaged command. See `docs/install.md`.
 
-## 1. Prerequisites (Windows)
+## 1. Prerequisites
 
 You need:
 
-- Windows with PowerShell
-- Python **3.10 or newer** (`python --version`)
+- Windows with PowerShell, or Linux/macOS with a shell
+- Python **3.10 or newer** (`python --version` or `python3 --version`)
 - This checkout at the repository root.
 
-Open **the repository root** in Cursor (`File → Open Folder…`). Do not open a parent folder. The project MCP config is `.cursor\mcp.json` in the repo root.
+Open **the repository root** in Cursor (`File → Open Folder…`). Do not open a parent folder. The project MCP config is `.cursor/mcp.json` in the repo root.
 
 The same checkout can be tested in Claude Desktop, Claude Code, or GitHub Copilot in Visual Studio Code. Those client steps are in [`docs/client-test-windows.md`](client-test-windows.md). Use one client for a session.
 
@@ -22,7 +22,9 @@ Guidance tools need no credentials. Copy `.env.example` only when you later want
 
 ## 2. Install the editable venv
 
-From the repository root:
+From the repository root.
+
+Windows:
 
 ```powershell
 python -m venv .venv
@@ -31,18 +33,22 @@ python -m pip install -e .
 .\.venv\Scripts\python.exe -m anet_vas_smb_mcp.server --help
 ```
 
+Linux or macOS:
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+.venv/bin/python -m anet_vas_smb_mcp.server --help
+```
+
 Pass: `--help` prints `anet-vas-smb-mcp — ANET → VAS SMB guidance/blueprint MCP`.
 
-If `.venv` already exists, skip `python -m venv .venv` and reinstall with:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -e .
-```
+If `.venv` already exists, skip the venv create step and reinstall with the venv Python `-m pip install -e .`.
 
 ## 3. Wire Cursor MCP
 
-1. Confirm the venv from step 2 exists. Project config starts the server with  
-   `${workspaceFolder}/.venv/Scripts/python.exe -m anet_vas_smb_mcp.server start`.
+1. Confirm the venv from step 2 exists. Project config starts the server with the installed `anet-vas-smb-mcp` command, or with the checkout venv Python: Windows `${workspaceFolder}/.venv/Scripts/python.exe`, Linux/macOS `${workspaceFolder}/.venv/bin/python`, plus `-m anet_vas_smb_mcp.server start`. `.cursor/mcp.json.example` uses `anet-vas-smb-mcp`.
 2. In Cursor: **Customize → MCPs** (search **MCP**, not `mpc`).
 3. Find **`anet-vas-smb-mcp`** and turn it **On**.
 4. After a pull, catalog change, or venv reinstall: toggle the server off/on, or fully quit Cursor (including the tray) and reopen this folder so the process reloads.
@@ -131,9 +137,18 @@ Optional extra Cursor checks:
 
 These commands do not use the network and do not need secrets. Run them from the repository root.
 
+Windows:
+
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py
+```
+
+Linux or macOS:
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python scripts/smoke_mcp_tools.py
 ```
 
 `tests/test_demo_detection_harness.py` scores gather/inventory (and related gates) against `tests/fixtures/demo_expectations/`. It uses in-repo examples and committed synthetics so CI does not fetch the sample-demo repository. Optional override: set `ANET_DEMO_SIM_HOST_PATH` to a checkout of https://github.com/adthomps/anet-demo-samples/tree/main/sim-sandbox-demo when scoring that sample. No folder named `ANET Demos` is assumed. In-repo `examples/` folders are not the sample-demo set. Green harness is a CI scorecard only — it does not finish the sample-demo ladder. Follow `docs/sample-demo-ladder-runbook.md` for the per-fixture stages 0–6 checklist. After the MCP ladder and tests look green, optional Sandbox payment spot-checks are listed in `docs/sandbox-payment-spot-check.md` (not automated).
@@ -220,20 +235,16 @@ Pass: exit 0, `PASS:`, and still **No live request was sent.**
 | Cursor Sandbox AIM flow | VAS Sandbox host + `/pts/v2/payments` | VAS Production host or an Authorize.Net host in Sandbox flow text |
 | Cursor environment guide | four API hosts: ANET Production/Sandbox and VAS Sandbox/Production, plus SMB portals | ANET host on visaacceptance.com, or VAS host on authorize.net |
 | Cursor `apitest` alias | both ANET Sandbox and VAS Sandbox hosts | alias treated as belonging to only one system |
-| unittest | 26/26 OK | any failing test |
-| smoke | 95/95 PASS | any FAIL |
+| unittest | all tests OK, exit 0 | any failing test |
+| smoke | every check PASS, exit 0 | any FAIL |
 | Sandbox gate on committed example | exit 1, placeholders listed, no POST | exit 0 while placeholders remain, or any network send |
 | Sandbox gate on filled uncommitted copy | exit 0, no POST | leftover placeholders, or Production host in the copy |
 | Live Sandbox payment | not part of this guide | any POST unless you later authorize it |
 
-## 8. What is not published yet
+## 8. What this guide does not do
 
-Still unpublished / not done:
-
-- PyPI / pipx / uvx package
-- GitHub Release or installer
 - Live charge, invoice, or Pay by Link execution in this MCP (`@visaacceptance/mcp` owns live invoice/link tools)
 - Live Sandbox POST from `scripts/spot_check_aim_cas.py`
-- Review items 6–8 (deadline wording, workflow-order unification, credential-helper defaults)
+- Treating a green unittest or smoke run as sample-demo or Sandbox proof
 
-Editable checkout install is the supported run path until packaging is explicitly requested. Cursor uses `.cursor/mcp.json`. Claude and GitHub Copilot steps are in `docs/client-test-windows.md`.
+Install steps, including pipx and uvx, are in `docs/install.md`. Cursor uses `.cursor/mcp.json`. Claude and GitHub Copilot steps are in `docs/client-test-windows.md`.

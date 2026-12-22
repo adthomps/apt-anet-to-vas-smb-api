@@ -19,14 +19,14 @@
     "sdk": null,
     "companions": {
       "include": [
-        "ARB"
-      ],
-      "exclude": [
+        "ARB",
         "CIM"
-      ]
+      ],
+      "exclude": []
     },
     "workstreams_required": [
-      "arb_to_subscriptions"
+      "arb_to_subscriptions",
+      "cim_to_tms"
     ],
     "workstreams_forbidden": [],
     "max_open_questions": 9,

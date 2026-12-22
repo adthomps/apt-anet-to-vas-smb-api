@@ -19,11 +19,13 @@
     "partner_integration": "no",
     "cim_arb_manual_move_ack": "yes",
     "secret_store": "process environment variables via dotenv",
-    "language": "javascript"
+    "language": "javascript",
+    "currency": "USD"
   },
   "replacement": {
     "dir": "replacement",
-    "proposals": true
+    "proposals": true,
+    "expect_pass": true
   },
   "expect": {
     "product": "ANET API",
@@ -64,6 +66,6 @@
         "localhost"
       ]
     },
-    "known_gap": "Raw PAN reaches the server; the correct move adds a Unified Checkout/Flex capture step (checkout) beside the REST charge."
+    "known_gap": ""
   }
 }

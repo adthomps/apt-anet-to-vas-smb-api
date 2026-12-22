@@ -1,5 +1,9 @@
 # Send monthly wholesale invoices through Authorize.Net
-import os, csv, requests
+import csv
+import os
+
+import requests
+
 API = "https://api.authorize.net/xml/v1/request.api"
 auth = {"name": os.environ["ANET_API_LOGIN_ID"], "transactionKey": os.environ["ANET_TRANSACTION_KEY"]}
 for row in csv.DictReader(open("customers.csv")):

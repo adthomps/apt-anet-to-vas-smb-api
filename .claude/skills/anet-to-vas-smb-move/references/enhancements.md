@@ -1,6 +1,6 @@
 # Enhancement opportunities
 
-Open this reference after the core move is mapped, before `draft_migration_plan`.
+Open this reference after the core move is mapped, before `draft_move_plan`.
 
 A move from Authorize.Net to VAS SMB is a chance to use VAS SMB features the merchant does not use today. Enhancements are optional and stay separate from the core move. Optional MLE is required ahead of March 1, 2027 and is not an enhancement. Keep layout as a required core ask, not an enhancement. Payment types beyond the current page, 3-D Secure, saved cards, receipt email, and a webhook only when fulfillment cannot wait stay optional extras after the core move.
 

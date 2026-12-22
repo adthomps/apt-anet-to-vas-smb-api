@@ -14,19 +14,25 @@
   "workflow": [
     "get_guidance_identity",
     "inventory_anet_integration",
+    "gather_anet_excerpts",
+    "write_discovery_report",
     "map_anet_concept",
+    "draft_move_plan",
     "get_field_map",
     "get_integration_flow",
     "get_auth_guidance",
     "get_host_inventory",
     "get_response_code_guide",
+    "get_catalog_endpoint",
     "get_api_sample",
-    "ask open questions",
-    "draft_migration_plan",
     "get_code_template",
+    "draft_integration_blueprint",
     "suggest_code_changes",
+    "propose_file_writes",
+    "apply_file_writes",
     "check_replacement",
-    "get_migration_checklist"
+    "get_compile_test_commands",
+    "get_move_checklist"
   ],
   "demo_material": {
     "in_catalog": false,
@@ -175,7 +181,7 @@
         "accept_js",
         "accept_hosted"
       ],
-      "locked": "SIM, DPM, Accept Hosted \u2192 Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code.",
+      "locked": "SIM, DPM, Accept Hosted → Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code.",
       "rows": [
         {
           "anet": "x_login",
@@ -204,7 +210,7 @@
         },
         {
           "anet": "x_card_num / x_exp_date (DPM)",
-          "vas": "Unified Checkout widget \u2192 transient token; never post PAN to your origin",
+          "vas": "Unified Checkout widget → transient token; never post PAN to your origin",
           "notes": "Card fields stay on the Unified Checkout widget path. Flex only when Unified Checkout cannot do the job shown in the code."
         },
         {
@@ -219,7 +225,7 @@
         },
         {
           "anet": "DPM card inputs",
-          "vas": "POST /uc/v1/sessions \u2192 Unified Checkout widget \u2192 transient token",
+          "vas": "POST /uc/v1/sessions → Unified Checkout widget → transient token",
           "notes": "Keep page chrome on Unified Checkout. Flex Microform only when Unified Checkout cannot do the job shown in the code."
         },
         {
@@ -340,7 +346,7 @@
         "createtransactionrequest",
         "advanced integration method"
       ],
-      "locked": "AIM, ANET API (XML or JSON) \u2192 Direct custom API REST. SOAP is for ARB and CIM",
+      "locked": "AIM, ANET API (XML or JSON) → Direct custom API REST. SOAP is for ARB and CIM",
       "rows": [
         {
           "anet": "merchantAuthentication.name / transactionKey",
@@ -369,7 +375,7 @@
         },
         {
           "anet": "VOID",
-          "vas": "POST /pts/v2/payments/{id}/reversals or /pts/v2/captures/{id}/voids",
+          "vas": "POST /pts/v2/payments/{id}/reversals or /pts/v2/payments/{id}/voids",
           "notes": "Void unsettled; refund settled"
         },
         {
@@ -428,7 +434,7 @@
         "x_relay_url",
         "relay url"
       ],
-      "locked": "Relay Response \u2192 Unified Checkout and/or Webhooks. Flex only when Unified Checkout cannot do the job shown in the code.",
+      "locked": "Relay Response → Unified Checkout and/or Webhooks. Flex only when Unified Checkout cannot do the job shown in the code.",
       "rows": [
         {
           "anet": "x_relay_url",
@@ -460,7 +466,7 @@
         "silent post url",
         "x_silent_post_url"
       ],
-      "locked": "Silent Post \u2192 Webhooks",
+      "locked": "Silent Post → Webhooks",
       "rows": [
         {
           "anet": "x_silent_post_url / Silent Post URL",
@@ -501,7 +507,7 @@
         "invoice",
         "merchant interface invoice"
       ],
-      "locked": "Invoicing \u2192 Invoicing",
+      "locked": "Invoicing → Invoicing",
       "pointer_only": true,
       "rows": [
         {
@@ -533,7 +539,7 @@
         "payment button",
         "authorize.net payment button"
       ],
-      "locked": "Simple Checkout \u2192 Pay by Link",
+      "locked": "Simple Checkout → Pay by Link",
       "destination_id": "pay_by_link",
       "pointer_only": true,
       "rows": [
@@ -571,7 +577,7 @@
         "accept_customer",
         "hosted profile"
       ],
-      "locked": "CIM / customer profiles and Accept Customer \u2192 TMS REST manage. Best fit is customer-scoped payment instruments. Add, edit, change, and delete. No payment action unless a payment product is also shown. Warning: existing CIM profiles need the official PCI-compliant data transfer. This guide does not invent those steps.",
+      "locked": "CIM / customer profiles and Accept Customer → TMS REST manage. Best fit is customer-scoped payment instruments. Add, edit, change, and delete. No payment action unless a payment product is also shown. Warning: existing CIM profiles need the official PCI-compliant data transfer. This guide does not invent those steps.",
       "rows": [
         {
           "anet": "customerProfileId",
@@ -636,7 +642,7 @@
         "rbs",
         "subscription billing"
       ],
-      "locked": "ARB / recurring billing \u2192 Recurring Billing (/rbs/v1). Warning: existing ARB subscriptions need the official PCI-compliant data transfer. This guide does not invent those steps. Do not teach ARB numeric limits.",
+      "locked": "ARB / recurring billing → Recurring Billing (/rbs/v1). Warning: existing ARB subscriptions need the official PCI-compliant data transfer. This guide does not invent those steps. Do not teach ARB numeric limits.",
       "rows": [
         {
           "anet": "ARBCreateSubscriptionRequest / name",
@@ -671,7 +677,7 @@
         {
           "anet": "merchantAuthentication on ARB SOAP/XML",
           "vas": "JWT on /rbs/v1",
-          "notes": "JSON only \u2014 no SOAP ARB port"
+          "notes": "JSON only — no SOAP ARB port"
         },
         {
           "anet": "interval unit days or months; interval cannot be updated after create",
@@ -865,7 +871,7 @@
         "checkout",
         "unified checkout session"
       ],
-      "title": "Unified Checkout capture context \u2192 complete",
+      "title": "Unified Checkout capture context → complete",
       "style": "hosted",
       "locked_for": [
         "SIM",
@@ -900,7 +906,7 @@
         "microform",
         "flex fields"
       ],
-      "title": "Flex fields \u2192 token \u2192 payment",
+      "title": "Flex fields → token → payment",
       "style": "hosted",
       "locked_for": [
         "Hosted or card-on-page checkout only when Unified Checkout cannot do the job shown in the code"
@@ -931,7 +937,7 @@
         "refund_void",
         "voids"
       ],
-      "title": "Custom REST auth \u2192 payment / refund / void",
+      "title": "Custom REST auth → payment / refund / void",
       "style": "custom",
       "locked_for": [
         "AIM",
@@ -939,7 +945,7 @@
       ],
       "steps": [
         "Set VAS_SMB_RUN_ENVIRONMENT to {host} ({env_label}). Use JWT and matching REST keys. Request host is `{hostname}`.",
-        "Authenticate every REST call with JWT. JSON body only \u2014 no XML envelope, no merchantAuthentication block.",
+        "Authenticate every REST call with JWT. JSON body only — no XML envelope, no merchantAuthentication block.",
         "Sale or auth: POST /pts/v2/payments. processingInformation.capture true = sale, false = auth-only. Amounts are strings.",
         "Capture: POST /pts/v2/payments/{id}/captures. Refund: POST /pts/v2/payments/{id}/refunds. {id} is the transaction ID returned in the capture or sale response. Void/reversal: /voids or /reversals.",
         "On timeout, look up the payment before retrying. clientReferenceInformation.code is a correlation id, not a lock.",
@@ -960,7 +966,7 @@
         "accept customer",
         "accept_customer"
       ],
-      "title": "CIM profiles \u2192 TMS vault",
+      "title": "CIM profiles → TMS vault",
       "style": "custom",
       "locked_for": [
         "CIM / Customer Information Manager",
@@ -991,7 +997,7 @@
         "recurring",
         "recurring_billing"
       ],
-      "title": "ARB subscriptions \u2192 Recurring Billing (RBS)",
+      "title": "ARB subscriptions → Recurring Billing (RBS)",
       "style": "custom",
       "locked_for": [
         "ARB / Automatic Recurring Billing (companion to custom REST)"
@@ -1087,7 +1093,7 @@
         "transaction search",
         "tss"
       ],
-      "title": "Reporting \u2192 related VAS reporting REST",
+      "title": "Reporting → related VAS reporting REST",
       "style": "custom",
       "locked_for": [
         "Reporting"
@@ -1380,7 +1386,7 @@
           "email": "<BILL_TO_EMAIL_FROM_CODE_OR_ANSWER>"
         }
       },
-      "response_notes": "Success shape: id (TMS customer id). Persist ANET customerProfileId \u2192 this id during move. Placeholders only."
+      "response_notes": "Success shape: id (TMS customer id). Persist ANET customerProfileId → this id during move. Placeholders only."
     },
     {
       "id": "tms_payment_instrument",
@@ -1468,7 +1474,7 @@
           }
         }
       },
-      "response_notes": "Success shape: id (subscription id), subscriptionInformation.status. Persist ANET ARB subscriptionId \u2192 this id. This MCP does not send the request."
+      "response_notes": "Success shape: id (subscription id), subscriptionInformation.status. Persist ANET ARB subscriptionId → this id. This MCP does not send the request."
     },
     {
       "id": "webhook_subscribe",
@@ -2235,14 +2241,6 @@
       {
         "product": "Payments",
         "method": "POST",
-        "path": "/pts/v2/captures/{id}/refunds",
-        "official_request": "Optional",
-        "official_response": "Optional",
-        "aliases": []
-      },
-      {
-        "product": "Payments",
-        "method": "POST",
         "path": "/pts/v2/payments/{id}/reversals",
         "official_request": "Optional",
         "official_response": "Optional",
@@ -2255,14 +2253,6 @@
         "product": "Payments",
         "method": "POST",
         "path": "/pts/v2/payments/{id}/voids",
-        "official_request": "Optional",
-        "official_response": "Optional",
-        "aliases": []
-      },
-      {
-        "product": "Payments",
-        "method": "POST",
-        "path": "/pts/v2/captures/{id}/voids",
         "official_request": "Optional",
         "official_response": "Optional",
         "aliases": []
@@ -2302,14 +2292,6 @@
         "path": "/tms/v2/paymentinstruments",
         "official_request": "unconfirmed",
         "official_response": "unconfirmed",
-        "aliases": []
-      },
-      {
-        "product": "Token Management",
-        "method": "POST",
-        "path": "/tms/v1/paymentinstruments",
-        "official_request": "Optional",
-        "official_response": "Optional",
         "aliases": []
       },
       {

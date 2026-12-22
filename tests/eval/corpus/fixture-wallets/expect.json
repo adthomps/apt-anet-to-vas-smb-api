@@ -19,7 +19,8 @@
     "sdk": null,
     "companions": {
       "include": [
-        "wallets"
+        "wallets",
+        "CVV"
       ],
       "exclude": [
         "CIM",

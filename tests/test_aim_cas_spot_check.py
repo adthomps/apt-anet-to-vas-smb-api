@@ -44,7 +44,7 @@ class AimCasSpotCheckTests(unittest.TestCase):
     def test_committed_example_is_placeholder_only(self) -> None:
         catalog = json.loads((EXAMPLE / "placeholders.json").read_text(encoding="utf-8"))
         blob = _example_blob()
-        for token in catalog["adam_must_replace"] + catalog["local_signing_placeholders"]:
+        for token in catalog["must_replace"] + catalog["local_signing_placeholders"]:
             self.assertIn(token, blob, token)
         lowered = blob.lower()
         for marker in SECRETISH:
@@ -121,7 +121,7 @@ class AimCasSpotCheckTests(unittest.TestCase):
         catalog = json.loads((EXAMPLE / "placeholders.json").read_text(encoding="utf-8"))
         replacements = {
             token: "LOCAL-" + token.strip("<>")
-            for token in catalog["adam_must_replace"] + catalog["local_signing_placeholders"]
+            for token in catalog["must_replace"] + catalog["local_signing_placeholders"]
         }
         with tempfile.TemporaryDirectory() as tmp:
             dest = Path(tmp)

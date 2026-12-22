@@ -10,16 +10,6 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from anet_vas_smb_mcp.utils.redact import mask_text
-from anet_vas_smb_mcp.tools.inventory_tools import (
-    _collect_facts,
-    _detect_companions,
-    _detect_product,
-    _open_questions,
-    grouped_question_lines,
-    platform_blob,
-    _parse_files,
-)
 from anet_vas_smb_mcp.tools import audience_reports
 from anet_vas_smb_mcp.tools.audience_reports import (
     DEVELOPER_AUDIENCES,
@@ -29,9 +19,24 @@ from anet_vas_smb_mcp.tools.audience_reports import (
     strip_assistant_rules,
     unknown_audience_reply,
 )
+from anet_vas_smb_mcp.tools.inventory_tools import (
+    _collect_facts,
+    _detect_companions,
+    _detect_product,
+    _open_questions,
+    _parse_files,
+    grouped_question_lines,
+    platform_blob,
+)
 from anet_vas_smb_mcp.utils.catalog import load_move_catalog
+from anet_vas_smb_mcp.utils.constants import ApiHosts, PortalUrls
 from anet_vas_smb_mcp.utils.multitenant import multi_tenant_plan_lines
-from anet_vas_smb_mcp.utils.structured import maybe_append, structured_enabled, summary_fields
+from anet_vas_smb_mcp.utils.redact import mask_text
+from anet_vas_smb_mcp.utils.structured import (
+    maybe_append,
+    structured_enabled,
+    summary_fields,
+)
 
 SIZE_BY_PRODUCT = {
     "SIM": "medium",
@@ -313,7 +318,6 @@ def move_sections(facts: dict[str, Any], product: str, companions: list[dict[str
     if notices:
         lines.extend(["", "## Move notices", ""])
         lines.extend(notices)
-    uses = detect_portal_uses(facts, product)
     from anet_vas_smb_mcp.utils.destination import destination_id as dest_id_for
 
     dest = dest_id_for(product, facts)
@@ -366,8 +370,8 @@ def support_note_lines(files: str, facts: dict[str, Any], companions: list[dict[
         "- Refunds of old payments: a payment taken on Authorize.Net before cutover is refunded or voided on "
         "Authorize.Net (Merchant Interface or the Authorize.Net API `refundTransaction`), never through VAS "
         "`/refunds`. A payment taken on VAS is refunded with `POST /pts/v2/payments/{id}/refunds`.",
-        "- Hosts by environment: VAS Sandbox `https://apitest.visaacceptance.com` (portal https://cte.acceptance.visa.com/); "
-        "VAS Production `https://api.visaacceptance.com` (portal https://acceptance.visa.com/). "
+        f"- Hosts by environment: VAS Sandbox `{ApiHosts.VAS_CAS}` (portal {PortalUrls.SANDBOX}); "
+        f"VAS Production `{ApiHosts.VAS_PRODUCTION}` (portal {PortalUrls.PRODUCTION}). "
         "Authorize.Net used `apitest.authorize.net` (sandbox) and `api.authorize.net` (production).",
     ]
     env = str(facts.get("environment") or "").strip()
@@ -533,16 +537,15 @@ class MoveToolHandler:
         audiences = load_move_catalog().get("audiences") or {}
         if not key:
             return unknown_audience_reply(mask_text(audience))
-        if result is None:
-            result = self.analyze(files, hint)
-        if isinstance(result, str):
-            return result
-        product = result["product"]
-        companions = result["companions"]
-        platforms = result["platforms"]
-        facts = result["facts"]
-        uses = result.get("uses") or {}
-        size = audience_reports.size_text(result, uses, audience_reports.report_workstreams(result, uses))
+        analysis = result if result is not None else self.analyze(files, hint)
+        if isinstance(analysis, str):
+            return analysis
+        product = analysis["product"]
+        companions = analysis["companions"]
+        platforms = analysis["platforms"]
+        facts = analysis["facts"]
+        uses = analysis.get("uses") or {}
+        size = audience_reports.size_text(analysis, uses, audience_reports.report_workstreams(analysis, uses))
 
         lines = [
             "# ANET_DISCOVERY.md",
@@ -565,18 +568,18 @@ class MoveToolHandler:
         lines.append("")
 
         lines.extend(["## Evidence", ""])
-        lines.extend(f"- {line}" for line in result["evidence"] or ["(none)"])
+        lines.extend(f"- {line}" for line in analysis["evidence"] or ["(none)"])
         lines.append("")
         lines.append("Files read: " + (", ".join(f"`{p}`" for p in facts.get("paths") or []) or "(none)"))
-        if result["refused"]:
-            lines.append("Refused secret paths: " + ", ".join(f"`{p}`" for p in result["refused"]))
+        if analysis["refused"]:
+            lines.append("Refused secret paths: " + ", ".join(f"`{p}`" for p in analysis["refused"]))
         if facts.get("redacted"):
             lines.append("Secret-looking values were redacted.")
 
         lines.extend(["", "## Platform plugins", ""])
         lines.extend(platform_lines(platforms))
         lines.extend(["", "## VAS SMB package fit", ""])
-        lines.extend(package_lines(result["fit"]))
+        lines.extend(package_lines(analysis["fit"]))
         notices = notice_lines(product, companions)
         if notices:
             lines.extend(["", "## Move notices", ""])
@@ -612,8 +615,8 @@ class MoveToolHandler:
             lines.extend(support_note_lines(files, facts, companions))
 
         questions = ["", "## Open questions", ""]
-        if result["questions"]:
-            questions.extend(grouped_question_lines(result["questions"]))
+        if analysis["questions"]:
+            questions.extend(grouped_question_lines(analysis["questions"]))
         else:
             questions.append("- None from this inventory.")
         if key not in DEVELOPER_AUDIENCES:
@@ -628,7 +631,7 @@ class MoveToolHandler:
                     "",
                     "- `inventory_anet_integration` with the same excerpts for full checkout facts",
                     "- Ask the open questions; wait for the answers",
-                    "- `draft_move_plan` (same as `draft_migration_plan`) with the answers",
+                    "- `draft_move_plan` with the answers",
                     "- `check_replacement` after the client writes the replacement",
                 ]
             )

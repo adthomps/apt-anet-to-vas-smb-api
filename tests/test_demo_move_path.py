@@ -54,7 +54,10 @@ def plan(payload: str, answers: dict | None = None) -> str:
 def question_ids(payload: str, answers: dict | None = None) -> set[str]:
     parsed = json.loads(payload)
     facts = _collect_facts(parsed)
-    from anet_vas_smb_mcp.tools.inventory_tools import _detect_companions, _detect_product
+    from anet_vas_smb_mcp.tools.inventory_tools import (
+        _detect_companions,
+        _detect_product,
+    )
 
     product, _, _ = _detect_product(facts, "")
     facts["companions"] = _detect_companions(facts, "")

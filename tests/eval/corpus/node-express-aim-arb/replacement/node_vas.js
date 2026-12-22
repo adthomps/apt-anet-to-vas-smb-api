@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const BASE = process.env.VAS_SMB_RUN_ENVIRONMENT; // https://apitest.visaacceptance.com
+// MLE shapes: encryptedRequest and encryptedResponse. RSA-OAEP-256. Do not copy crypto samples.
 async function vasPost(path, body) {
   const payload = JSON.stringify(body);
   const digest = crypto.createHash('sha256').update(payload).digest('base64');

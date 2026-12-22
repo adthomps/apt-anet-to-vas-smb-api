@@ -179,8 +179,10 @@ def http_signature_answer_lines() -> list[str]:
 
     setup = load_guidance_catalog().get("jwt_setup") or {}
     portals = setup.get("portals") or {}
-    sandbox = portals.get("sandbox") or "https://cte.acceptance.visa.com/"
-    production = portals.get("production") or "https://acceptance.visa.com/"
+    from anet_vas_smb_mcp.utils.constants import PortalUrls
+
+    sandbox = portals.get("sandbox") or PortalUrls.SANDBOX
+    production = portals.get("production") or PortalUrls.PRODUCTION
     pages = [str(setup.get(key)) for key in ("p12_page", "shared_secret_page") if setup.get(key)]
     lines = [
         "## JWT only",

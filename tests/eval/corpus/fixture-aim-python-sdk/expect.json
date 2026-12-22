@@ -41,6 +41,12 @@
         "localhost"
       ]
     },
-    "known_gap": ""
+    "known_gap": "",
+    "lookup": {
+      "concept": "AIM",
+      "endpoint": "payment_sale",
+      "template": "basic_payment",
+      "symptom": "http_401"
+    }
   }
 }

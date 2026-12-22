@@ -2,46 +2,149 @@
   "version": "2026-12-17",
   "wording": "This MCP guides a move from Authorize.Net (ANET) to Visa Acceptance Solutions SMB (VAS SMB). VAS SMB runs on the Cybersource (CYBS) platform. Say move, not migration.",
   "vas_smb_package": {
-    "confirmed_by": "Adam, 2026-12-17",
+    "confirmed_by": "VAS SMB package lock, 2026-12-17",
     "rule": "Build only on capabilities in the VAS SMB package. A need outside the package is marked confirm entitlement, not assumed.",
     "capabilities": [
-      {"id": "virtual_terminal", "name": "Virtual Terminal (VT)", "replaces": "Merchant Interface virtual terminal for keyed payments"},
-      {"id": "reports", "name": "Reports", "replaces": "Authorize.Net transaction and settlement reports"},
-      {"id": "search", "name": "Search (Transaction Search)", "replaces": "Authorize.Net transaction list, unsettled transaction list, and customer transaction list calls"},
-      {"id": "rest_api", "name": "REST API", "replaces": "AIM and the Authorize.Net XML or JSON Payment API. ANET API reporting maps each shown method to the related VAS reporting REST call. SOAP CIM maps to TMS REST. SOAP ARB maps to Subscriptions REST. SOAP reporting maps to reporting REST"},
-      {"id": "unified_checkout", "name": "Unified Checkout", "replaces": "SIM, DPM, Accept Hosted, Accept.js, and Accept UI"},
-      {"id": "flex", "name": "Flex (Microform)", "replaces": "Hosted or card-on-page checkout only when Unified Checkout cannot do the job shown in the code"},
-      {"id": "tms", "name": "TMS (Token Management)", "replaces": "CIM customer and payment profiles"},
-      {"id": "subscriptions", "name": "Subscriptions (Recurring Billing)", "replaces": "ARB"},
-      {"id": "invoicing", "name": "Invoicing", "replaces": "Authorize.Net Invoicing"},
-      {"id": "pay_by_link", "name": "Pay by Link", "replaces": "Simple Checkout"},
-      {"id": "fme", "name": "FME (Fraud Management Essentials)", "replaces": "Advanced Fraud Detection Suite (AFDS)"},
-      {"id": "payer_authentication", "name": "3DS / Payer Authentication", "replaces": "Authorize.Net 3-D Secure"},
-      {"id": "webhooks", "name": "Webhooks", "replaces": "Silent Post, Authorize.Net webhooks, and server-side Relay Response handling"},
-      {"id": "mle", "name": "MLE (Message Level Encryption)", "replaces": "nothing; required with JWT where CYBS mandates it"}
+      {
+        "id": "virtual_terminal",
+        "name": "Virtual Terminal (VT)",
+        "replaces": "Merchant Interface virtual terminal for keyed payments"
+      },
+      {
+        "id": "reports",
+        "name": "Reports",
+        "replaces": "Authorize.Net transaction and settlement reports"
+      },
+      {
+        "id": "search",
+        "name": "Search (Transaction Search)",
+        "replaces": "Authorize.Net transaction list, unsettled transaction list, and customer transaction list calls"
+      },
+      {
+        "id": "rest_api",
+        "name": "REST API",
+        "replaces": "AIM and the Authorize.Net XML or JSON Payment API. ANET API reporting maps each shown method to the related VAS reporting REST call. SOAP CIM maps to TMS REST. SOAP ARB maps to Subscriptions REST. SOAP reporting maps to reporting REST"
+      },
+      {
+        "id": "unified_checkout",
+        "name": "Unified Checkout",
+        "replaces": "SIM, DPM, Accept Hosted, Accept.js, and Accept UI"
+      },
+      {
+        "id": "flex",
+        "name": "Flex (Microform)",
+        "replaces": "Hosted or card-on-page checkout only when Unified Checkout cannot do the job shown in the code"
+      },
+      {
+        "id": "tms",
+        "name": "TMS (Token Management)",
+        "replaces": "CIM customer and payment profiles"
+      },
+      {
+        "id": "subscriptions",
+        "name": "Subscriptions (Recurring Billing)",
+        "replaces": "ARB"
+      },
+      {
+        "id": "invoicing",
+        "name": "Invoicing",
+        "replaces": "Authorize.Net Invoicing"
+      },
+      {
+        "id": "pay_by_link",
+        "name": "Pay by Link",
+        "replaces": "Simple Checkout"
+      },
+      {
+        "id": "fme",
+        "name": "FME (Fraud Management Essentials)",
+        "replaces": "Advanced Fraud Detection Suite (AFDS)"
+      },
+      {
+        "id": "payer_authentication",
+        "name": "3DS / Payer Authentication",
+        "replaces": "Authorize.Net 3-D Secure"
+      },
+      {
+        "id": "webhooks",
+        "name": "Webhooks",
+        "replaces": "Silent Post, Authorize.Net webhooks, and server-side Relay Response handling"
+      },
+      {
+        "id": "mle",
+        "name": "MLE (Message Level Encryption)",
+        "replaces": "nothing; required with JWT where CYBS mandates it"
+      }
     ],
     "product_fit": {
-      "SIM": ["unified_checkout"],
-      "DPM": ["unified_checkout"],
-      "SIM and DPM": ["unified_checkout"],
-      "Accept Hosted": ["unified_checkout"],
-      "Accept.js": ["unified_checkout"],
-      "AIM": ["rest_api"],
-      "ANET API": ["rest_api"],
-      "Simple Checkout": ["pay_by_link"],
-      "Invoicing": ["invoicing", "pay_by_link"],
-      "Virtual Terminal": ["virtual_terminal"],
-      "Silent Post": ["webhooks"],
-      "Relay Response": ["unified_checkout", "webhooks"],
-      "CIM": ["tms"],
-      "Accept Customer": ["tms"],
-      "ARB": ["subscriptions"],
-      "reporting": ["rest_api"],
-      "Reporting": ["rest_api"],
-      "wallets": ["unified_checkout", "rest_api"],
-      "payer_authentication": ["payer_authentication"],
-      "AVS": ["unified_checkout", "rest_api"],
-      "CVV": ["unified_checkout", "rest_api"],
+      "SIM": [
+        "unified_checkout"
+      ],
+      "DPM": [
+        "unified_checkout"
+      ],
+      "SIM and DPM": [
+        "unified_checkout"
+      ],
+      "Accept Hosted": [
+        "unified_checkout"
+      ],
+      "Accept.js": [
+        "unified_checkout"
+      ],
+      "AIM": [
+        "rest_api"
+      ],
+      "ANET API": [
+        "rest_api"
+      ],
+      "Simple Checkout": [
+        "pay_by_link"
+      ],
+      "Invoicing": [
+        "invoicing",
+        "pay_by_link"
+      ],
+      "Virtual Terminal": [
+        "virtual_terminal"
+      ],
+      "Silent Post": [
+        "webhooks"
+      ],
+      "Relay Response": [
+        "unified_checkout",
+        "webhooks"
+      ],
+      "CIM": [
+        "tms"
+      ],
+      "Accept Customer": [
+        "tms"
+      ],
+      "ARB": [
+        "subscriptions"
+      ],
+      "reporting": [
+        "rest_api"
+      ],
+      "Reporting": [
+        "rest_api"
+      ],
+      "wallets": [
+        "unified_checkout",
+        "rest_api"
+      ],
+      "payer_authentication": [
+        "payer_authentication"
+      ],
+      "AVS": [
+        "unified_checkout",
+        "rest_api"
+      ],
+      "CVV": [
+        "unified_checkout",
+        "rest_api"
+      ],
       "PayPal": []
     }
   },
@@ -61,9 +164,32 @@
       {
         "id": "adobe_commerce",
         "name": "Adobe Commerce (Magento)",
-        "platform_signals": ["Magento\\Framework", "Magento_Checkout", "magento/framework", "magento/product-community-edition", "magento/product-enterprise-edition", "app/etc/env.php"],
-        "anet_module_signals": ["Magento_AuthorizenetAcceptjs", "Magento\\AuthorizenetAcceptjs", "Magento_Authorizenet", "authorizenet_acceptjs", "payment/authorizenet_acceptjs", "magento/module-authorizenet-acceptjs", "magento/module-authorizenet"],
-        "module_products": {"Magento_AuthorizenetAcceptjs": "Accept.js", "Magento\\AuthorizenetAcceptjs": "Accept.js", "authorizenet_acceptjs": "Accept.js", "payment/authorizenet_acceptjs": "Accept.js", "magento/module-authorizenet-acceptjs": "Accept.js", "Magento_Authorizenet": "AIM", "magento/module-authorizenet": "AIM"},
+        "platform_signals": [
+          "Magento\\Framework",
+          "Magento_Checkout",
+          "magento/framework",
+          "magento/product-community-edition",
+          "magento/product-enterprise-edition",
+          "app/etc/env.php"
+        ],
+        "anet_module_signals": [
+          "Magento_AuthorizenetAcceptjs",
+          "Magento\\AuthorizenetAcceptjs",
+          "Magento_Authorizenet",
+          "authorizenet_acceptjs",
+          "payment/authorizenet_acceptjs",
+          "magento/module-authorizenet-acceptjs",
+          "magento/module-authorizenet"
+        ],
+        "module_products": {
+          "Magento_AuthorizenetAcceptjs": "Accept.js",
+          "Magento\\AuthorizenetAcceptjs": "Accept.js",
+          "authorizenet_acceptjs": "Accept.js",
+          "payment/authorizenet_acceptjs": "Accept.js",
+          "magento/module-authorizenet-acceptjs": "Accept.js",
+          "Magento_Authorizenet": "AIM",
+          "magento/module-authorizenet": "AIM"
+        },
         "module_note": "The core Magento Authorize.Net modules were removed in Magento 2.4. A store still running them is on 2.3 or a third-party copy; plan the platform upgrade with the plugin swap.",
         "replacement": "Cybersource module, Visa Acceptance SMB",
         "url": "https://commercemarketplace.adobe.com/cybersource-module-visa-acceptance-smb.html",
@@ -72,9 +198,22 @@
       {
         "id": "opencart",
         "name": "OpenCart",
-        "platform_signals": ["OpenCart", "extension/payment", "catalog/controller"],
-        "anet_module_signals": ["authorizenet_aim", "authorizenet_sim", "payment_authorizenet", "payment_authorizenet_aim"],
-        "module_products": {"authorizenet_aim": "AIM", "payment_authorizenet_aim": "AIM", "authorizenet_sim": "SIM"},
+        "platform_signals": [
+          "OpenCart",
+          "extension/payment",
+          "catalog/controller"
+        ],
+        "anet_module_signals": [
+          "authorizenet_aim",
+          "authorizenet_sim",
+          "payment_authorizenet",
+          "payment_authorizenet_aim"
+        ],
+        "module_products": {
+          "authorizenet_aim": "AIM",
+          "payment_authorizenet_aim": "AIM",
+          "authorizenet_sim": "SIM"
+        },
         "replacement": "Visa Acceptance extension",
         "url": "https://www.opencart.com/index.php?route=marketplace/extension/info&extension_id=49665&filter_member=Visa%20Acceptance",
         "status": "available"
@@ -82,9 +221,19 @@
       {
         "id": "prestashop",
         "name": "PrestaShop",
-        "platform_signals": ["PrestaShop", "_PS_VERSION_", "PaymentModule"],
-        "anet_module_signals": ["authorizeaim", "AuthorizeAIM"],
-        "module_products": {"authorizeaim": "AIM", "AuthorizeAIM": "AIM"},
+        "platform_signals": [
+          "PrestaShop",
+          "_PS_VERSION_",
+          "PaymentModule"
+        ],
+        "anet_module_signals": [
+          "authorizeaim",
+          "AuthorizeAIM"
+        ],
+        "module_products": {
+          "authorizeaim": "AIM",
+          "AuthorizeAIM": "AIM"
+        },
         "replacement": "Visa Acceptance Solutions SMB",
         "url": "https://addons.prestashop.com/en/payment-card-wallet/98860-visa-acceptance-solutions-smb.html",
         "status": "available"
@@ -92,8 +241,14 @@
       {
         "id": "shopify",
         "name": "Shopify",
-        "platform_signals": ["myshopify.com", "shopify.app.toml", "Shopify.theme"],
-        "anet_module_signals": ["Authorize.Net gateway"],
+        "platform_signals": [
+          "myshopify.com",
+          "shopify.app.toml",
+          "Shopify.theme"
+        ],
+        "anet_module_signals": [
+          "Authorize.Net gateway"
+        ],
         "module_note": "The Authorize.Net gateway is configured in Shopify admin, not in app code. Swap it there. Custom app code that reads the gateway name must accept the replacement gateway's name; that part is code.",
         "replacement": "Visa Acceptance Solutions SMB",
         "url": "https://apps.shopify.com/visa-acceptance-solutions-smb",
@@ -102,9 +257,27 @@
       {
         "id": "woocommerce",
         "name": "WooCommerce",
-        "platform_signals": ["WooCommerce", "WC_Payment_Gateway", "woocommerce_payment_gateways"],
-        "anet_module_signals": ["WC_Gateway_Authorize_Net", "WC_Gateway_Authorize_Net_CIM", "woocommerce-gateway-authorize-net", "woocommerce-gateway-authorize-net-cim", "authorize_net_cim", "authorize_net_cim_credit_card", "authorize_net_aim", "authorize_net_sim", "authorize_net_dpm"],
-        "module_products": {"authorize_net_aim": "AIM", "authorize_net_sim": "SIM", "authorize_net_dpm": "DPM"},
+        "platform_signals": [
+          "WooCommerce",
+          "WC_Payment_Gateway",
+          "woocommerce_payment_gateways"
+        ],
+        "anet_module_signals": [
+          "WC_Gateway_Authorize_Net",
+          "WC_Gateway_Authorize_Net_CIM",
+          "woocommerce-gateway-authorize-net",
+          "woocommerce-gateway-authorize-net-cim",
+          "authorize_net_cim",
+          "authorize_net_cim_credit_card",
+          "authorize_net_aim",
+          "authorize_net_sim",
+          "authorize_net_dpm"
+        ],
+        "module_products": {
+          "authorize_net_aim": "AIM",
+          "authorize_net_sim": "SIM",
+          "authorize_net_dpm": "DPM"
+        },
         "replacement": "Visa Acceptance Solutions SMB",
         "url": "https://wordpress.org/plugins/visa-acceptance-solutions-smb/",
         "status": "available"
@@ -112,20 +285,36 @@
       {
         "id": "netsuite",
         "name": "NetSuite ERP",
-        "platform_signals": ["@NApiVersion", "N/record", "SuiteScript"],
+        "platform_signals": [
+          "@NApiVersion",
+          "N/record",
+          "SuiteScript"
+        ],
         "anet_module_signals": [],
-        "custom_connector_signals": ["authorize.net", "authorizenet", "AuthorizeNet"],
+        "custom_connector_signals": [
+          "authorize.net",
+          "authorizenet",
+          "AuthorizeNet"
+        ],
         "custom_connector_note": "Custom SuiteScript that calls Authorize.Net is code, not a plugin swap. Rewrite it against the VAS SMB REST APIs, or move to the Visa Acceptance NetSuite technology partner.",
         "replacement": "Visa Acceptance NetSuite technology partner",
-        "url": "https://developer.cas.visaacceptance.com/technology-partners/NetSuite.html",
+        "url": "https://developer.visaacceptance.com/technology-partners/NetSuite.html",
         "status": "available"
       },
       {
         "id": "quickbooks",
         "name": "QuickBooks Accounting",
-        "platform_signals": ["QuickBooks", "intuit-oauth", "quickbooks.api.intuit.com"],
+        "platform_signals": [
+          "QuickBooks",
+          "intuit-oauth",
+          "quickbooks.api.intuit.com"
+        ],
         "anet_module_signals": [],
-        "custom_connector_signals": ["authorize.net", "authorizenet", "AuthorizeNet"],
+        "custom_connector_signals": [
+          "authorize.net",
+          "authorizenet",
+          "AuthorizeNet"
+        ],
         "custom_connector_note": "A custom connector that calls Authorize.Net is code, not a plugin swap. Rewrite its Authorize.Net calls against the VAS SMB REST APIs. The Visa-built connector is coming soon; that status applies only to the Visa-built connector.",
         "replacement": "Coming soon",
         "url": "",
@@ -134,9 +323,17 @@
       {
         "id": "sage",
         "name": "Sage Accounting",
-        "platform_signals": ["Sage Accounting", "api.accounting.sage.com", "Sage Intacct"],
+        "platform_signals": [
+          "Sage Accounting",
+          "api.accounting.sage.com",
+          "Sage Intacct"
+        ],
         "anet_module_signals": [],
-        "custom_connector_signals": ["authorize.net", "authorizenet", "AuthorizeNet"],
+        "custom_connector_signals": [
+          "authorize.net",
+          "authorizenet",
+          "AuthorizeNet"
+        ],
         "custom_connector_note": "A custom connector that calls Authorize.Net is code, not a plugin swap. Rewrite its Authorize.Net calls against the VAS SMB REST APIs. The Visa-built connector is coming soon; that status applies only to the Visa-built connector.",
         "replacement": "Coming soon",
         "url": "",
@@ -151,7 +348,13 @@
         "id": "checkout_layout",
         "plain_title": "Choose how checkout looks",
         "plain_gain": "An embedded checkout, a Pay button, or card fields on your page: your choice.",
-        "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
+        "when_products": [
+          "SIM",
+          "DPM",
+          "SIM and DPM",
+          "Accept Hosted",
+          "Accept.js"
+        ],
         "title": "Checkout layout",
         "capability": "unified_checkout",
         "effort": "config",
@@ -161,8 +364,16 @@
         "id": "wallets_in_uc",
         "plain_title": "Apple Pay, Google Pay, and Click to Pay",
         "plain_gain": "More ways for customers to pay at checkout, with little extra work.",
-        "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
-        "unless_companions": ["wallets"],
+        "when_products": [
+          "SIM",
+          "DPM",
+          "SIM and DPM",
+          "Accept Hosted",
+          "Accept.js"
+        ],
+        "unless_companions": [
+          "wallets"
+        ],
         "title": "Apple Pay, Google Pay, and Click to Pay",
         "capability": "unified_checkout",
         "effort": "config",
@@ -172,7 +383,9 @@
         "id": "network_tokens",
         "plain_title": "Automatic card updates for saved cards",
         "plain_gain": "Saved cards update themselves when a bank reissues a card, so fewer repeat payments fail.",
-        "when_companions": ["CIM"],
+        "when_companions": [
+          "CIM"
+        ],
         "title": "Network tokens through TMS",
         "capability": "tms",
         "effort": "config",
@@ -182,8 +395,16 @@
         "id": "stored_card_prefill",
         "plain_title": "Saved card shown at checkout",
         "plain_gain": "Returning customers see their saved card without typing it again.",
-        "when_companions": ["CIM"],
-        "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
+        "when_companions": [
+          "CIM"
+        ],
+        "when_products": [
+          "SIM",
+          "DPM",
+          "SIM and DPM",
+          "Accept Hosted",
+          "Accept.js"
+        ],
         "title": "Stored card pre-fill in Unified Checkout",
         "capability": "unified_checkout",
         "effort": "code",
@@ -193,7 +414,9 @@
         "id": "payer_auth",
         "plain_title": "Extra cardholder checks (3-D Secure)",
         "plain_gain": "Banks can verify the cardholder during online payments, which can move fraud liability away from you.",
-        "unless_companions": ["payer_authentication"],
+        "unless_companions": [
+          "payer_authentication"
+        ],
         "title": "3DS / Payer Authentication",
         "capability": "payer_authentication",
         "effort": "code",
@@ -212,7 +435,17 @@
         "id": "webhooks",
         "plain_title": "Automatic payment updates to your systems",
         "plain_gain": "Useful only when orders must be fulfilled the moment a payment is approved.",
-        "when_products": ["Silent Post", "Relay Response", "SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js", "AIM", "ANET API"],
+        "when_products": [
+          "Silent Post",
+          "Relay Response",
+          "SIM",
+          "DPM",
+          "SIM and DPM",
+          "Accept Hosted",
+          "Accept.js",
+          "AIM",
+          "ANET API"
+        ],
         "title": "Webhooks for payment, subscription, and invoice events",
         "capability": "webhooks",
         "effort": "code",
@@ -222,7 +455,13 @@
         "id": "receipt_email",
         "plain_title": "Your own receipt emails",
         "plain_gain": "The Authorize.Net automatic receipt email does not carry over. You can choose to send your own.",
-        "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
+        "when_products": [
+          "SIM",
+          "DPM",
+          "SIM and DPM",
+          "Accept Hosted",
+          "Accept.js"
+        ],
         "title": "Merchant receipt email",
         "capability": "unified_checkout",
         "effort": "code",
@@ -232,8 +471,16 @@
         "id": "saved_cards",
         "plain_title": "Let customers save a card",
         "plain_gain": "Customers can save a card for next time, if you want to offer it.",
-        "when_products": ["SIM", "DPM", "SIM and DPM", "Accept Hosted", "Accept.js"],
-        "unless_companions": ["CIM"],
+        "when_products": [
+          "SIM",
+          "DPM",
+          "SIM and DPM",
+          "Accept Hosted",
+          "Accept.js"
+        ],
+        "unless_companions": [
+          "CIM"
+        ],
         "title": "Saved payment method",
         "capability": "unified_checkout",
         "effort": "code",
@@ -243,7 +490,10 @@
         "id": "pay_by_link_invoicing",
         "plain_title": "Payment links and email invoices",
         "plain_gain": "Ask for payment by email or text without building a checkout page.",
-        "unless_products": ["Simple Checkout", "Invoicing"],
+        "unless_products": [
+          "Simple Checkout",
+          "Invoicing"
+        ],
         "title": "Pay by Link and Invoicing",
         "capability": "pay_by_link",
         "effort": "none",
@@ -262,7 +512,9 @@
         "id": "subscriptions",
         "plain_title": "Reusable subscription plans",
         "plain_gain": "Set up plans once and reuse them for new subscribers.",
-        "when_companions": ["ARB"],
+        "when_companions": [
+          "ARB"
+        ],
         "title": "Subscriptions with plan management",
         "capability": "subscriptions",
         "effort": "code",
@@ -272,7 +524,9 @@
         "id": "reports_search",
         "plain_title": "Built-in reports and transaction search",
         "plain_gain": "Find payments and run reports in the portal instead of custom report jobs.",
-        "unless_companions": ["reporting"],
+        "unless_companions": [
+          "reporting"
+        ],
         "title": "Reports and Transaction Search",
         "capability": "search",
         "effort": "none",
@@ -304,17 +558,51 @@
       "partner_onboarding": "L",
       "anet_refund_only": "S"
     },
-    "no_code_workstreams": ["virtual_terminal", "plugin_swap"]
+    "no_code_workstreams": [
+      "virtual_terminal",
+      "plugin_swap"
+    ]
   },
   "timeline": {
     "note": "Rough ranges, not dates. Your developer and your Visa Acceptance contact set the real dates.",
     "phases": [
-      {"id": "setup", "title": "Setup and Sandbox (test) access", "small": "1-2 weeks", "medium": "1-2 weeks", "large": "2-3 weeks"},
-      {"id": "build", "title": "Build and test", "portal_only": "a few days of portal setup and staff training", "plugin": "a few days to 1 week (install the plugin, enter settings, place test orders)", "small": "1-2 weeks", "medium": "2-4 weeks", "large": "4-8 weeks"},
-      {"id": "data_transfer", "title": "Official card-data transfer", "when": "stored_data", "all": "requested early and scheduled with your Visa Acceptance contact; ask them for the lead time"},
-      {"id": "go_live", "title": "Go-live day", "all": "1 day"},
-      {"id": "refund_only", "title": "Authorize.Net refund-only period", "all": "until the refund window for your last Authorize.Net payment closes"},
-      {"id": "retire", "title": "Retire Authorize.Net", "all": "after that last refund window closes"}
+      {
+        "id": "setup",
+        "title": "Setup and Sandbox (test) access",
+        "small": "1-2 weeks",
+        "medium": "1-2 weeks",
+        "large": "2-3 weeks"
+      },
+      {
+        "id": "build",
+        "title": "Build and test",
+        "portal_only": "a few days of portal setup and staff training",
+        "plugin": "a few days to 1 week (install the plugin, enter settings, place test orders)",
+        "small": "1-2 weeks",
+        "medium": "2-4 weeks",
+        "large": "4-8 weeks"
+      },
+      {
+        "id": "data_transfer",
+        "title": "Official card-data transfer",
+        "when": "stored_data",
+        "all": "requested early and scheduled with your Visa Acceptance contact; ask them for the lead time"
+      },
+      {
+        "id": "go_live",
+        "title": "Go-live day",
+        "all": "1 day"
+      },
+      {
+        "id": "refund_only",
+        "title": "Authorize.Net refund-only period",
+        "all": "until the refund window for your last Authorize.Net payment closes"
+      },
+      {
+        "id": "retire",
+        "title": "Retire Authorize.Net",
+        "all": "after that last refund window closes"
+      }
     ]
   },
   "audiences": {

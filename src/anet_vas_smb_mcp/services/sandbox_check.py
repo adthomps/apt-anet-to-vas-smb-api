@@ -7,7 +7,7 @@ and reports pass or fail with a reason.
 
 Hard rules (do not relax):
 
-- Host is fixed to ``https://apitest.visaacceptance.com``. Production, other
+- Host is fixed to the VAS Sandbox host. Production, other
   hosts, and host overrides from env or arguments are refused before any
   network call.
 - Method is GET with no body. Payment paths (``/pts/...``) are never called.
@@ -51,7 +51,7 @@ from typing import Any, Callable
 
 from anet_vas_smb_mcp import __version__
 from anet_vas_smb_mcp.config.settings import Settings
-from anet_vas_smb_mcp.utils.constants import ApiHosts, AuthMode, EnvNames
+from anet_vas_smb_mcp.utils.constants import ApiHosts, AuthMode, EnvNames, PortalUrls
 
 SANDBOX_HOST = ApiHosts.VAS_CAS  # https://apitest.visaacceptance.com
 SANDBOX_HOSTNAME = ApiHosts.VAS_CAS_HOSTNAME
@@ -269,7 +269,7 @@ def run_sandbox_check(
         return _refusal(
             'Pass `confirm="yes"` to send one signed GET to the Sandbox host.',
             [
-                "Use this after creating Sandbox keys on https://cte.acceptance.visa.com/ and before writing code.",
+                f"Use this after creating Sandbox keys on {PortalUrls.SANDBOX} and before writing code.",
                 "Credentials are read from environment variables only. Never pass secrets as arguments.",
             ],
         )
@@ -373,7 +373,7 @@ def run_sandbox_check(
         if skew is not None and abs(skew) > CLOCK_SKEW_WARN_SECONDS:
             lines.append(f"- Warning: local clock differs from the server by about {int(skew)}s. Sync NTP.")
         lines += [
-            "- Next: these keys are Sandbox keys. Production needs separate keys from https://acceptance.visa.com/.",
+            f"- Next: these keys are Sandbox keys. Production needs separate keys from {PortalUrls.PRODUCTION}.",
             "- Optional request and response MLE stays required ahead of March 1, 2027. This check does not test MLE.",
         ]
         return "\n".join(lines)

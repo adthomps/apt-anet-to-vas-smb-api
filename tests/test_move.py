@@ -19,7 +19,11 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
-from anet_vas_smb_mcp.tools import InventoryToolHandler, MoveToolHandler, SupervisedToolHandler  # noqa: E402
+from anet_vas_smb_mcp.tools import (  # noqa: E402
+    InventoryToolHandler,
+    MoveToolHandler,
+    SupervisedToolHandler,
+)
 from anet_vas_smb_mcp.utils.catalog import load_move_catalog  # noqa: E402
 from anet_vas_smb_mcp.utils.target import (  # noqa: E402
     TARGET_QUESTION,

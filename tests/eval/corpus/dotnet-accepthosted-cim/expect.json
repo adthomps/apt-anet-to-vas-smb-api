@@ -31,7 +31,8 @@
   },
   "replacement": {
     "dir": "replacement",
-    "proposals": true
+    "proposals": true,
+    "expect_pass": true
   },
   "expect": {
     "product": "Accept Hosted",
@@ -70,6 +71,6 @@
         "localhost"
       ]
     },
-    "known_gap": ".cshtml/.csproj are not gathered; language detection has no csharp."
+    "known_gap": ""
   }
 }

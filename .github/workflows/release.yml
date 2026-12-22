@@ -28,10 +28,13 @@ jobs:
         run: |
           python -m pip install -e .
           python -m unittest discover -s tests
+          python scripts/smoke_mcp_tools.py
+          python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json
       - name: Build
         run: |
-          python -m pip install build
+          python -m pip install build twine
           python -m build
+          python -m twine check dist/*
           python scripts/check_dist.py dist
       - uses: actions/upload-artifact@v4
         with:

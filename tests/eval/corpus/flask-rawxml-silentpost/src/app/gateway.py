@@ -1,5 +1,6 @@
 """Hand-rolled Authorize.Net XML client (no SDK)."""
 import os
+
 import requests
 from lxml import etree
 

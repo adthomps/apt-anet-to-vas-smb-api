@@ -16,7 +16,11 @@ from unittest import mock
 from urllib.error import HTTPError
 
 from anet_vas_smb_mcp.tools import supervised_tools as st
-from anet_vas_smb_mcp.tools.inventory_tools import InventoryToolHandler, _collect_facts, _open_questions
+from anet_vas_smb_mcp.tools.inventory_tools import (
+    InventoryToolHandler,
+    _collect_facts,
+    _open_questions,
+)
 from anet_vas_smb_mcp.tools.move_tools import MoveToolHandler
 from anet_vas_smb_mcp.utils.multitenant import detect_multi_tenant
 from anet_vas_smb_mcp.utils.workstreams import workstream_ids

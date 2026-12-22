@@ -1,7 +1,9 @@
 import hashlib
 import hmac
 import os
-from flask import Blueprint, request, render_template, abort
+
+from flask import Blueprint, abort, render_template, request
+
 from . import gateway
 
 bp = Blueprint("shop", __name__)
