@@ -300,6 +300,23 @@ def redact_echo(output: Any, inputs: Iterable[str]) -> Any:
     Non-string outputs pass through.
     """
     if not isinstance(output, str):
+        content = getattr(output, "content", None)
+        if content:
+            texts = []
+            changed = False
+            for block in content:
+                text = getattr(block, "text", None)
+                if isinstance(text, str):
+                    masked = redact_echo(text, inputs)
+                    texts.append(masked)
+                    if masked != text:
+                        changed = True
+                        try:
+                            block.text = masked
+                        except Exception:  # noqa: BLE001
+                            pass
+            if changed:
+                return output
         return output
     values: list[tuple[str, str]] = []
     pasted_kinds: set[str] = set()

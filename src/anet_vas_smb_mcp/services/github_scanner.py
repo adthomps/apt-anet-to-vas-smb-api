@@ -12,7 +12,7 @@ import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -36,6 +36,8 @@ from anet_vas_smb_mcp.utils.constants import EnvNames
 from anet_vas_smb_mcp.utils.redact import mask_named_values, mask_text
 from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
 
+ProgressFn = Callable[[float, float | None, str], None]
+
 
 class _AllowlistRedirectHandler(HTTPRedirectHandler):
     """Follow a redirect only to an https GitHub host, and never forward Authorization."""
@@ -55,7 +57,9 @@ class _AllowlistRedirectHandler(HTTPRedirectHandler):
 _OPENER = build_opener(_AllowlistRedirectHandler)
 
 
-def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, dict[str, Any]]:
+def _gather_github(
+    url: str, limit: int, on_progress: ProgressFn | None = None
+) -> tuple[list[dict[str, Any]] | str, dict[str, Any]]:
     parsed = urlparse(url)
     host = (parsed.hostname or "").lower()
     if host not in GITHUB_HOSTS or parsed.port not in {None, 443} or parsed.username or parsed.password:
@@ -173,6 +177,8 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
         text, _changed = mask_named_values(text[:EXCERPT_LIMIT])
         items.append({"path": path, "excerpt": text})
         usable += 1
+        if on_progress is not None:
+            on_progress(float(usable), float(limit), path)
     if usable >= limit:
         notes.append(f"Stopped after {limit} usable files.")
     note = " ".join(notes)

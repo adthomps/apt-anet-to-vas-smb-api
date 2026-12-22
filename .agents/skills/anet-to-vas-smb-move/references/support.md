@@ -27,4 +27,4 @@ Open this reference when a merchant, developer, or support person reports a prob
 - `map_anet_concept` resolves `refund`, `refundTransaction`, `void`, and customer profiles. A non-JWT auth request is answered with JWT only.
 - `get_response_code_guide` puts the rows asked about first and gives a next step per status.
 - `write_discovery_report` with audience `support` adds support notes: where old refunds go, the host for each environment, hardcoded credentials by file and line (never the value), and Authorize.Net hosts still in code.
-- `get_host_inventory` lists the Sandbox and Production hosts and portals.
+- `get_environment_guide` with `topic=hosts` lists the Sandbox and Production hosts and portals.

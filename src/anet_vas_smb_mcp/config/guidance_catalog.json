@@ -21,7 +21,7 @@
     "get_field_map",
     "get_integration_flow",
     "get_auth_guidance",
-    "get_host_inventory",
+    "get_environment_guide",
     "get_response_code_guide",
     "get_catalog_endpoint",
     "get_api_sample",
@@ -1030,7 +1030,7 @@
       ],
       "steps": [
         "Move Silent Post, Relay Response, and existing Authorize.Net webhooks to VAS Webhooks. There is no dual run.",
-        "Retired Authorize.Net webhook management URLs are in get_host_inventory. Those Authorize.Net URLs are not VAS subscription URLs.",
+        "Retired Authorize.Net webhook management URLs are in get_environment_guide with topic hosts. Those Authorize.Net URLs are not VAS subscription URLs.",
         "Expose an HTTPS webhook URL for this {env_label} environment. Subscription APIs use {host}.",
         "Create a digital signature key with POST /kms/egress/v2/keys-sym and keyType sharedSecret. This key is separate from the REST key used to call the API.",
         "Sign the subscription request with JWT. Use official product ids and event types only.",

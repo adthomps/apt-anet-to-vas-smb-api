@@ -248,7 +248,7 @@ class MigrationToolHandler:
                 f"- `get_field_map` with anet_concept=`{mask_text(anet_concept)}`",
                 "- `get_integration_flow` for the locked destination (UC, Flex, custom REST, CIM→TMS, ARB→RBS, webhooks, or pointers)",
                 "- `get_auth_guidance` for JWT",
-                "- `get_host_inventory`",
+                "- `get_environment_guide` with topic=`hosts`",
                 "- `get_response_code_guide`",
                 "- `get_api_sample` for placeholder request/response shapes",
                 "- `draft_integration_blueprint` then `suggest_code_changes`",

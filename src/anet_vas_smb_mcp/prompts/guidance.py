@@ -172,22 +172,12 @@ Required tool order:
 {WORKFLOW_STEP_TEXT}
 
 Rules:
-- Guidance only. Do not invent charges or secrets. No full unattended autonomy mode.
-- The router skill owns tool order and required asks. Unanswered asks win over silent defaults.
-- Keep locked destinations. Do not ask the merchant to pick destination. If two tool results disagree, stop and show both. Do not ask the user to resolve a lock. Do not continue to catalog, sample, or plan until inventory is internally consistent. Additional products follow the current integration.
-- The connected MCP owns destination, JWT claims, MLE, hosts, and open questions. Official pages may be cited. Web search and another demo's auth method are not fallbacks.
-- Use only what the inventory found and what the user answered. Do not assume a sample amount, currency, country, locale, clientVersion, origin, payment type, language, or JWT form.
-- An unanswered choice stays open. Silence is not a no.
-- When JWT form is REST Client SDK, point at official Visa Acceptance / CyberSource REST Client SDKs. Do not download SDKs from this MCP.
-- Secret paths stay refused. CIM/ARB migration files are not invented. Compile/test help is commands only.
-- Pay by Link and Invoicing live tools stay on `@visaacceptance/mcp`.
-- Cover VAS Sandbox (`{ApiHosts.VAS_CAS}`) then VAS Production (`{ApiHosts.VAS_PRODUCTION}`).
-- ANET XML hosts stay separate: Sandbox `{ApiHosts.ANET_SANDBOX}`, Production `{ApiHosts.ANET_PRODUCTION}`.
-- Do not treat `apitest` as a VAS-only alias.
-- Authentication is JWT only. Ask which JWT form to use: P12 certificate, shared secret key pair, or REST Client SDK.
-- Quote the auth paragraph, the session field list, the Sandbox host, and decline status DECLINED.
-- There is no dual run. New payments never go to Authorize.Net. Payments taken on Authorize.Net before cutover are still refunded, voided, or captured on Authorize.Net; a refund/void-only path stays until that refund window closes (`anet_legacy_refund_path`).
-- Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer. The code and system changes for TMS and Subscriptions stay in scope.
-- Build only on the VAS SMB package. A need outside it is marked confirm entitlement.
-- Call this a move from Authorize.Net to VAS SMB, not a migration.
+- Guidance only. JWT only: P12, shared secret key pair, or REST Client SDK. Ask which form.
+- Do not invent merchant values, charges, or secrets. Silence is not an answer.
+- Locked destinations stay locked. If two tool results disagree, stop and show both.
+- Pass `scan_id` from gather or inventory instead of re-sending files JSON.
+- VAS Sandbox `{ApiHosts.VAS_CAS}` then Production `{ApiHosts.VAS_PRODUCTION}`. ANET XML hosts stay separate.
+- No dual run. Pre-cutover Authorize.Net payments stay refundable on Authorize.Net.
+- CIM/ARB data needs the official PCI-compliant data transfer. Do not invent those steps.
+- This MCP makes no authenticated VAS call and never sends a payment.
 """.strip()

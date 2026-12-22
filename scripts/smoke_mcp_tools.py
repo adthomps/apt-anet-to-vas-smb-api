@@ -90,7 +90,7 @@ def main() -> int:
         "suggest_code_changes",
         "get_auth_guidance",
         "get_move_checklist",
-        "get_host_inventory",
+        "get_environment_guide",
         "get_response_code_guide",
         "get_guidance_identity",
         "inventory_anet_integration",
@@ -149,7 +149,13 @@ def main() -> int:
 
     resource_texts = asyncio.run(_resource_texts())
     listed = set(resource_texts.get("_listed", "").split(",")) if resource_texts.get("_listed") else set()
-    resource_ok = listed == set(SKILL_RESOURCE_URIS) and all(
+    catalog_uris = {
+        "catalog://blueprints",
+        "catalog://product_mapping_table",
+        "catalog://vas_smb_apis",
+        "catalog://host_inventory",
+    }
+    resource_ok = listed == set(SKILL_RESOURCE_URIS) | catalog_uris and all(
         resource_texts.get(f"{uri}:match") == "yes" for uri in SKILL_RESOURCE_URIS
     )
     check(

@@ -36,7 +36,6 @@ from anet_vas_smb_mcp.utils.multitenant import multi_tenant_plan_lines
 from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.utils.structured import (
     maybe_append,
-    structured_enabled,
     summary_fields,
 )
 
@@ -410,8 +409,6 @@ class MoveToolHandler:
             text = audience_reports.sales_report(result, hint)
         else:
             text = self._write_discovery_report(files=files, audience=key, hint=hint, target=target, result=result)
-        if not structured_enabled():
-            return text
         fields = summary_fields(
             result["product"], result["facts"], result["companions"], result["questions"], result["refused"]
         )

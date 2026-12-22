@@ -42,6 +42,7 @@ from anet_vas_smb_mcp.utils.redact import (  # noqa: E402
 from anet_vas_smb_mcp.utils.scan import detect_languages, locate, strip_comments  # noqa: E402
 from anet_vas_smb_mcp.utils.skill_gates import missing_gather_to_check_tools  # noqa: E402
 from anet_vas_smb_mcp.utils.target import elicit_write_confirm, normalize_source  # noqa: E402
+from anet_vas_smb_mcp.utils.tool_result import tool_text  # noqa: E402
 from anet_vas_smb_mcp.utils.untrusted import quote_untrusted, sanitize_untrusted  # noqa: E402
 
 READY = {
@@ -150,7 +151,7 @@ class GitHubGatherTests(unittest.TestCase):
                     Path(tmp, "charge.js").write_text("createTransactionRequest AUTH_CAPTURE\n", encoding="utf-8")
                     reply = await gather_anet_excerpts(source=tmp)
                 self.assertTrue(threaded.called)
-                return reply
+                return tool_text(reply)
 
         reply = asyncio.run(run())
         self.assertIn("Gathered excerpts", reply)
@@ -232,17 +233,19 @@ class ScanTargetAndWriteTests(unittest.TestCase):
             with mock.patch("anet_vas_smb_mcp.server.elicit_write_confirm") as elicit:
                 reply = await apply_file_writes(proposals="{not json", answers=json.dumps(READY), root="/tmp")
                 elicit.assert_not_called()
-                return reply
+                return tool_text(reply)
 
         reply = asyncio.run(run())
         self.assertIn("Could not parse", reply)
 
     def test_unsupported_elicitation_does_not_loop(self) -> None:
         async def run() -> str:
-            return await apply_file_writes(
-                proposals=json.dumps([{"path": "session.js", "content": "const ok = true;\n"}]),
-                answers=json.dumps(READY),
-                root=str(ROOT),
+            return tool_text(
+                await apply_file_writes(
+                    proposals=json.dumps([{"path": "session.js", "content": "const ok = true;\n"}]),
+                    answers=json.dumps(READY),
+                    root=str(ROOT),
+                )
             )
 
         reply = asyncio.run(run())
@@ -255,11 +258,13 @@ class ScanTargetAndWriteTests(unittest.TestCase):
 
         async def run() -> str:
             with mock.patch("anet_vas_smb_mcp.server.elicit_write_confirm", side_effect=fake_confirm):
-                return await apply_file_writes(
-                    proposals=json.dumps([{"path": "session.js", "content": "const ok = true;\n"}]),
-                    answers=json.dumps(READY),
-                    files=AIM_SOURCE,
-                    root=str(ROOT),
+                return tool_text(
+                    await apply_file_writes(
+                        proposals=json.dumps([{"path": "session.js", "content": "const ok = true;\n"}]),
+                        answers=json.dumps(READY),
+                        files=AIM_SOURCE,
+                        root=str(ROOT),
+                    )
                 )
 
         reply = asyncio.run(run())

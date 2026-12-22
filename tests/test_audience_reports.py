@@ -354,23 +354,21 @@ class AliasTests(unittest.TestCase):
 
     def test_registered(self) -> None:
         tools = set(self.server.mcp._tool_manager._tools)  # noqa: SLF001
-        for name in ("draft_move_plan", "draft_migration_plan", "get_move_checklist", "get_migration_checklist"):
+        for name in ("draft_move_plan", "get_move_checklist"):
             self.assertIn(name, tools)
-        old = self.server.mcp._tool_manager._tools["draft_migration_plan"].description  # noqa: SLF001
-        self.assertIn("draft_move_plan", old)
-        self.assertIn("Deprecated", old)
+        for name in ("draft_migration_plan", "get_migration_checklist", "get_host_inventory", "list_blueprints"):
+            self.assertNotIn(name, tools)
 
     def test_draft_move_plan_matches_old_name(self) -> None:
+        from anet_vas_smb_mcp.utils.tool_result import tool_text
+
         files = excerpts(SIM)
         answers = json.dumps({"environment": "sandbox", "jwt_form": "shared_secret"})
-        new = self.server.draft_move_plan(files=files, answers=answers)
-        old = self.server.draft_migration_plan(files=files, answers=answers)
-        self.assertEqual(new, old)
+        new = tool_text(self.server.draft_move_plan(files=files, answers=answers))
         self.assertIn("# Move build plan", new)
 
     def test_move_checklist(self) -> None:
         new = self.server.get_move_checklist()
-        self.assertEqual(new, self.server.get_migration_checklist())
         self.assertTrue(new.startswith("# Move checklist"))
         self.assertNotIn("# Migration checklist", new)
 

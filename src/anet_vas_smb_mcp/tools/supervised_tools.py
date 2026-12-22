@@ -37,10 +37,10 @@ from anet_vas_smb_mcp.domain.write_policy import (
 from anet_vas_smb_mcp.services.github_scanner import (
     _OPENER as _OPENER,
 )
+from anet_vas_smb_mcp.services.github_scanner import ProgressFn, _gather_github
 from anet_vas_smb_mcp.services.github_scanner import (
     _AllowlistRedirectHandler as _AllowlistRedirectHandler,
 )
-from anet_vas_smb_mcp.services.github_scanner import _gather_github
 from anet_vas_smb_mcp.services.github_scanner import (
     _github_auth_header as _github_auth_header,
 )
@@ -66,6 +66,7 @@ from anet_vas_smb_mcp.services.local_scanner import (
 from anet_vas_smb_mcp.services.local_scanner import (
     _read_local_file as _read_local_file,
 )
+from anet_vas_smb_mcp.services.session_store import remember_scan
 from anet_vas_smb_mcp.tools.inventory_tools import (
     YES_ANSWERS,
     InventoryToolHandler,
@@ -91,7 +92,7 @@ from anet_vas_smb_mcp.utils.questionnaire import (
 from anet_vas_smb_mcp.utils.ready_answers import normalize_origin
 from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.utils.skill_gates import start_refusal
-from anet_vas_smb_mcp.utils.structured import maybe_append
+from anet_vas_smb_mcp.utils.structured import maybe_append, remember_structured
 from anet_vas_smb_mcp.utils.target import path_within_any_root
 from anet_vas_smb_mcp.utils.untrusted import (
     UNTRUSTED_SCAN_BANNER,
@@ -116,6 +117,7 @@ class SupervisedToolHandler:
         hint: str = "",
         max_files: int = MAX_GATHER_FILES,
         workspace_roots: list[str] | None = None,
+        on_progress: ProgressFn | None = None,
     ) -> str:
         refusal = start_refusal()
         if refusal:
@@ -131,12 +133,12 @@ class SupervisedToolHandler:
         limit = max(1, min(int(max_files or MAX_GATHER_FILES), MAX_GATHER_FILES))
         if _looks_like_url(raw):
             self.last_scan_target = ""
-            items, meta = _gather_github(raw, limit)
+            items, meta = _gather_github(raw, limit, on_progress=on_progress)
         else:
             bound = _bound_local_source(raw, workspace_roots)
             if isinstance(bound, str):
                 return bound
-            items, meta = _gather_local(bound, limit)
+            items, meta = _gather_local(bound, limit, on_progress=on_progress)
             if not isinstance(items, str):
                 self.last_scan_target = str(bound if bound.is_dir() else bound.parent)
         if isinstance(items, str):
@@ -175,33 +177,45 @@ class SupervisedToolHandler:
                     "- No usable source excerpts were gathered. Pass source excerpts, or choose a path/URL that includes page, route, and payment fields.",
                 ]
             )
-            return maybe_append("\n".join(lines), "gather", _gather_fields(usable, refused))
+            fields = _gather_fields(usable, refused)
+            return maybe_append("\n".join(lines), "gather", fields)
         files_json = json.dumps(
             [{"path": item["path"], "excerpt": item["excerpt"]} for item in usable],
             ensure_ascii=True,
         )
+        scan_id = remember_scan(
+            files_json=files_json,
+            facts={},
+            target=str(meta.get("source") or raw),
+            mode=str(meta.get("mode") or ""),
+            refused=[str(item.get("path") or "") for item in refused],
+        )
+        lines.append(f"- scan_id: `{scan_id}`")
         inventory = self.inventory.inventory_anet_integration(files=files_json, hint=hint)
         lines.extend(["", "## Inventory from gathered excerpts", "", inventory])
-        return maybe_append("\n".join(lines), "gather", _gather_fields(usable, refused))
+        fields = _gather_fields(usable, refused)
+        fields["scan_id"] = scan_id
+        return maybe_append("\n".join(lines), "gather", fields)
 
     def collect_excerpts(
         self,
         source: str,
         max_files: int = MAX_GATHER_FILES,
         workspace_roots: list[str] | None = None,
+        on_progress: ProgressFn | None = None,
     ) -> tuple[str, dict[str, Any]]:
         """Return (files JSON, meta) for a local path or GitHub URL, or (error text, meta)."""
         raw = (source or "").strip()
         limit = max(1, min(int(max_files or MAX_GATHER_FILES), MAX_GATHER_FILES))
         if _looks_like_url(raw):
             self.last_scan_target = ""
-            items, meta = _gather_github(raw, limit)
+            items, meta = _gather_github(raw, limit, on_progress=on_progress)
         else:
             bound = _bound_local_source(raw, workspace_roots)
             if isinstance(bound, str):
                 meta = {"source": sanitize_untrusted(raw), "mode": "local", "error": True}
                 return bound, meta
-            items, meta = _gather_local(bound, limit)
+            items, meta = _gather_local(bound, limit, on_progress=on_progress)
             if not isinstance(items, str):
                 self.last_scan_target = str(bound if bound.is_dir() else bound.parent)
         if isinstance(items, str):
@@ -215,6 +229,13 @@ class SupervisedToolHandler:
         files_json = json.dumps(
             [{"path": item["path"], "excerpt": item["excerpt"]} for item in usable],
             ensure_ascii=True,
+        )
+        meta["scan_id"] = remember_scan(
+            files_json=files_json,
+            facts={},
+            target=str(meta.get("source") or raw),
+            mode=str(meta.get("mode") or ""),
+            refused=[str(path) for path in (meta.get("refused") or [])],
         )
         return files_json, meta
 
@@ -377,6 +398,14 @@ class SupervisedToolHandler:
                 + "."
             )
         self.last_validation = ProposalValidation(status="ready", accepted=accepted, refused=refused)
+        remember_structured(
+            "propose",
+            {
+                "accepted": [item["path"] for item in accepted],
+                "refused": refused,
+                "mode": mode_key,
+            },
+        )
         return "\n".join(lines)
 
     def apply_file_writes(
@@ -512,6 +541,10 @@ class SupervisedToolHandler:
                 lines.append(f"  - {row}")
         lines.append(
             "- Reminder: existing CIM profiles and ARB subscriptions still need the official PCI-compliant data transfer. This guide does not invent those steps."
+        )
+        remember_structured(
+            "apply",
+            {"written": written, "refused": apply_refused},
         )
         return "\n".join(lines)
 

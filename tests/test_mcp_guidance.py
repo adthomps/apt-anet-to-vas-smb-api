@@ -49,13 +49,13 @@ REQUIRED_TOOLS = (
     "draft_integration_blueprint",
     "suggest_code_changes",
     "get_auth_guidance",
-    "get_migration_checklist",
-    "get_host_inventory",
+    "get_move_checklist",
+    "get_environment_guide",
     "get_response_code_guide",
     "get_guidance_identity",
     "inventory_anet_integration",
     "gather_anet_excerpts",
-    "draft_migration_plan",
+    "draft_move_plan",
     "propose_file_writes",
     "apply_file_writes",
     "check_replacement",
@@ -1820,7 +1820,13 @@ class GuidanceMcpTests(unittest.TestCase):
 
         async def _read_resources() -> dict[str, str]:
             listed = {str(item.uri) for item in await mcp.list_resources()}
-            self.assertEqual(listed, set(SKILL_RESOURCE_URIS))
+            catalog_uris = {
+                "catalog://blueprints",
+                "catalog://product_mapping_table",
+                "catalog://vas_smb_apis",
+                "catalog://host_inventory",
+            }
+            self.assertEqual(listed, set(SKILL_RESOURCE_URIS) | catalog_uris)
             out: dict[str, str] = {}
             for uri, relative in SKILL_RESOURCE_URIS.items():
                 contents = await mcp.read_resource(uri)

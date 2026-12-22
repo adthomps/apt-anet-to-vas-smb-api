@@ -17,9 +17,21 @@ from pathlib import Path
 from typing import Optional
 
 from mcp.server.fastmcp import Context, FastMCP
+from mcp.types import CallToolResult
 
+from anet_vas_smb_mcp.domain.tool_args import (
+    AuthModeName,
+    EnvironmentName,
+    JsonText,
+    PathModeName,
+    StyleName,
+    TopicName,
+    coerce_json_text,
+)
 from anet_vas_smb_mcp.prompts import guidance
 from anet_vas_smb_mcp.prompts.guidance import WORKFLOW_PROMPT
+from anet_vas_smb_mcp.services.move_state import load_move_state, save_move_state
+from anet_vas_smb_mcp.services.scan_bind import bind_failed, bind_files
 from anet_vas_smb_mcp.tools.blueprint_tools import BlueprintToolHandler
 from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
 from anet_vas_smb_mcp.tools.inventory_tools import InventoryToolHandler
@@ -45,6 +57,7 @@ from anet_vas_smb_mcp.utils.target import (
     target_line,
     write_confirm_message,
 )
+from anet_vas_smb_mcp.utils.tool_result import STRUCTURED_TOOLS, maybe_structure
 from anet_vas_smb_mcp.utils.triage import best_topic_id
 
 logger = logging.getLogger(__name__)
@@ -59,6 +72,39 @@ coverage_handler = CoverageToolHandler()
 inventory_handler = InventoryToolHandler()
 supervised_handler = SupervisedToolHandler(inventory_handler)
 move_handler = MoveToolHandler()
+
+
+def _files_arg(files: str = "", scan_id: str = "") -> str:
+    return bind_files(coerce_json_text(files), scan_id)
+
+
+async def _report_progress(ctx: Context | None, progress: float, total: float | None, message: str) -> None:
+    if ctx is None:
+        return
+    try:
+        await ctx.report_progress(progress, total, message)
+    except Exception:  # noqa: BLE001
+        return
+
+
+def _progress_bridge(ctx: Context | None):
+    if ctx is None:
+        return None
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+
+    def on_progress(progress: float, total: float | None, message: str) -> None:
+        try:
+            fut = asyncio.run_coroutine_threadsafe(
+                _report_progress(ctx, progress, total, message), loop
+            )
+            fut.result(timeout=2)
+        except Exception:  # noqa: BLE001
+            return
+
+    return on_progress
 
 
 # Tools that can change files on the developer's machine. Every other tool only reads.
@@ -84,7 +130,7 @@ def _tool_annotations(name: str):
 
 MIGRATION_PATH_TOOLS = frozenset(
     name for name in GATHER_TO_CHECK_TOOLS if name != "get_guidance_identity"
-) | {"draft_migration_plan", "get_migration_checklist"}
+)
 
 
 def _load_registered_tools() -> list[str]:
@@ -119,7 +165,27 @@ def _tool():
                     if refusal:
                         return refusal
                     return fn(*args, **kwargs)
-        safe = echo_safe(gated)
+
+        structured_name = fn.__name__
+        if asyncio.iscoroutinefunction(gated):
+
+            @functools.wraps(gated)
+            async def structured(*args, **kwargs):  # type: ignore[no-redef]
+                result = await gated(*args, **kwargs)
+                return maybe_structure(structured_name, result)
+
+        else:
+
+            @functools.wraps(gated)
+            def structured(*args, **kwargs):  # type: ignore[no-redef]
+                result = gated(*args, **kwargs)
+                return maybe_structure(structured_name, result)
+
+        if structured_name in STRUCTURED_TOOLS:
+            structured.__annotations__ = dict(getattr(structured, "__annotations__", {}))
+            structured.__annotations__["return"] = CallToolResult
+
+        safe = echo_safe(structured)
         note_registered_tool(fn.__name__)
         annotations = _tool_annotations(fn.__name__)
         if annotations is not None:
@@ -186,23 +252,14 @@ def list_vas_smb_apis(detailed: bool = False) -> str:
 
 
 @_tool()
-def list_blueprints() -> str:
-    """List curated integration blueprints (hosted + custom) as compact JSON.
-
-    Call before `draft_integration_blueprint` when the user needs to pick a starting pattern.
-    """
-    return blueprint_handler.list_blueprints()
-
-
-@_tool()
 def draft_integration_blueprint(
-    style: str = "custom",
-    environment: str = "sandbox",
-    auth_mode: str = "jwt",
+    style: StyleName = "custom",
+    environment: EnvironmentName = "sandbox",
+    auth_mode: AuthModeName = "jwt",
     focus: str = "payments",
     blueprint_id: str = "",
-    path_mode: str = "modify_existing",
-    answers: str = "",
+    path_mode: PathModeName = "modify_existing",
+    answers: JsonText = "",
 ) -> str:
     """Draft a markdown blueprint/guide for modifying or building a VAS SMB integration.
 
@@ -215,7 +272,7 @@ def draft_integration_blueprint(
         environment: sandbox | production | live
         auth_mode: jwt | p12 | shared_secret | rest_sdk
         focus: payments | cim | arb | invoicing | tms | etc.
-        blueprint_id: Optional curated id from list_blueprints
+        blueprint_id: Optional curated id from the catalog://blueprints resource
         path_mode: modify_existing | build_new
     """
     return blueprint_handler.draft_integration_blueprint(
@@ -225,20 +282,21 @@ def draft_integration_blueprint(
         focus=focus,
         blueprint_id=blueprint_id,
         path_mode=path_mode,
-        answers=answers,
+        answers=coerce_json_text(answers),
     )
 
 
 @_tool()
 def suggest_code_changes(
-    style: str = "custom",
-    auth_mode: str = "jwt",
+    style: StyleName = "custom",
+    auth_mode: AuthModeName = "jwt",
     focus: str = "payments",
     language: str = "",
     current_stack: str = "anet_xml",
-    path_mode: str = "modify_existing",
-    answers: str = "",
-    files: str = "",
+    path_mode: PathModeName = "modify_existing",
+    answers: JsonText = "",
+    files: JsonText = "",
+    scan_id: str = "",
 ) -> str:
     """Return concrete code-change suggestions for ANET → VAS SMB (what to change in the repo).
 
@@ -254,7 +312,11 @@ def suggest_code_changes(
         path_mode: modify_existing | build_new
         answers: JSON object of question ids to answers, including language when answered.
         files: Same JSON excerpts passed to inventory_anet_integration, when the language should come from the source.
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
     return blueprint_handler.suggest_code_changes(
         style=style,
         auth_mode=auth_mode,
@@ -262,23 +324,26 @@ def suggest_code_changes(
         language=language,
         current_stack=current_stack,
         path_mode=path_mode,
-        answers=answers,
-        files=files,
+        answers=coerce_json_text(answers),
+        files=bound,
     )
 
 
 @_tool()
-def get_environment_guide(environment: str = "overview") -> str:
+def get_environment_guide(environment: EnvironmentName = "overview", topic: TopicName = "overview") -> str:
     """Explain ANET XML hosts and VAS Sandbox vs Production hosts, portals, keys, and cutover practices.
 
     Args:
         environment: overview | sandbox | production | live | anet_sandbox | anet_production | apitest
+        topic: overview, or hosts for the Production and Sandbox host and portal inventory.
     """
+    if str(topic or "").strip().lower() == "hosts" or str(environment or "").strip().lower() == "hosts":
+        return migration_handler.get_host_inventory()
     return blueprint_handler.get_environment_guide(environment=environment)
 
 
 @_tool()
-def get_integration_style_guide(style: str = "overview") -> str:
+def get_integration_style_guide(style: StyleName = "overview") -> str:
     """Explain hosted vs custom integration styles and which APIs each typically uses.
 
     Args:
@@ -300,7 +365,7 @@ def get_guidance_identity() -> str:
 
 
 @_tool()
-def inventory_anet_integration(files: str, hint: str = "", answers: str = "") -> str:
+def inventory_anet_integration(files: JsonText = "", hint: str = "", answers: JsonText = "", scan_id: str = "") -> str:
     """Identify an Authorize.Net integration from source excerpts.
 
     Pass files as a JSON list of path and excerpt. Do not pass .dev.vars, .env, or .p12 paths.
@@ -313,8 +378,14 @@ def inventory_anet_integration(files: str, hint: str = "", answers: str = "") ->
         files: JSON list of objects with path and excerpt.
         hint: Optional product name the client already suspects.
         answers: Optional JSON object of user claims. Answers are not code signals.
+        scan_id: Session scan id from a previous gather or inventory. Used when files is omitted.
     """
-    return inventory_handler.inventory_anet_integration(files=files, hint=hint, answers=answers)
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
+    return inventory_handler.inventory_anet_integration(
+        files=bound, hint=hint, answers=coerce_json_text(answers)
+    )
 
 
 @_tool()
@@ -345,23 +416,27 @@ async def gather_anet_excerpts(source: str = "", hint: str = "", max_files: int 
             workspace_roots = await roots()
         except Exception:  # noqa: BLE001
             workspace_roots = []
+    await _report_progress(ctx, 0, 1, "Starting gather")
     reply = await asyncio.to_thread(
         supervised_handler.gather_anet_excerpts,
         source=resolution.source,
         hint=hint,
         max_files=max_files,
         workspace_roots=workspace_roots,
+        on_progress=_progress_bridge(ctx),
     )
+    await _report_progress(ctx, 1, 1, "Gather complete")
     return target_line(resolution) + "\n\n" + reply
 
 
 @_tool()
 async def write_discovery_report(
-    files: str = "",
+    files: JsonText = "",
     source: str = "",
     audience: str = "merchant_developer",
     hint: str = "",
     max_files: int = 40,
+    scan_id: str = "",
     ctx: Context | None = None,
 ) -> str:
     """Write a discovery report for the move from Authorize.Net to VAS SMB, shaped for one audience.
@@ -384,9 +459,13 @@ async def write_discovery_report(
         hint: Optional product name the client already suspects, for example
             "Virtual Terminal" or "Invoicing" for a merchant with little or no code.
         max_files: Cap on usable text files when gathering (max 40).
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
     target = ""
-    if not files.strip():
+    files = _files_arg(files, scan_id)
+    if bind_failed(files):
+        return files
+    if not str(files).strip():
         roots, elicitor = context_providers(ctx)
         resolution = await resolve_target(source, roots, elicitor)
         if not resolution.resolved:
@@ -397,20 +476,25 @@ async def write_discovery_report(
                 workspace_roots = await roots()
             except Exception:  # noqa: BLE001
                 workspace_roots = []
+        await _report_progress(ctx, 0, 1, "Starting discovery scan")
         files, meta = await asyncio.to_thread(
             supervised_handler.collect_excerpts,
             resolution.source,
             max_files,
             workspace_roots=workspace_roots,
+            on_progress=_progress_bridge(ctx),
         )
         if meta.get("error"):
             return files
         target = resolution.source
-    return move_handler.write_discovery_report(files=files, audience=audience, hint=hint, target=target)
+        await _report_progress(ctx, 1, 1, "Discovery scan complete")
+    return move_handler.write_discovery_report(
+        files=coerce_json_text(files), audience=audience, hint=hint, target=target
+    )
 
 
 @_tool()
-def suggest_enhancements(files: str = "", product: str = "", companions: str = "") -> str:
+def suggest_enhancements(files: JsonText = "", product: str = "", companions: str = "", scan_id: str = "") -> str:
     """List optional VAS SMB enhancements the merchant does not use on Authorize.Net today.
 
     Each item names the VAS SMB capability, a rough effort (none, config, code), and what it
@@ -420,70 +504,27 @@ def suggest_enhancements(files: str = "", product: str = "", companions: str = "
         files: JSON list of path and excerpt. Optional when product is given.
         product: Current Authorize.Net integration, for example SIM, AIM, or Accept.js.
         companions: Comma-separated companions, for example CIM,ARB.
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
-    return move_handler.suggest_enhancements(files=files, product=product, companions=companions)
-
-
-def _draft_plan(
-    files: str = "",
-    environment: str = "",
-    jwt_form: str = "",
-    language: str = "",
-    path_mode: str = "modify_existing",
-    answers: str = "",
-    destination: str = "",
-) -> str:
-    return inventory_handler.draft_migration_plan(
-        files=files,
-        environment=environment,
-        jwt_form=jwt_form,
-        language=language,
-        path_mode=path_mode,
-        answers=answers,
-        destination=destination,
-    )
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
+    return move_handler.suggest_enhancements(files=bound, product=product, companions=companions)
 
 
 @_tool()
 def draft_move_plan(
-    files: str = "",
+    files: JsonText = "",
     environment: str = "",
     jwt_form: str = "",
     language: str = "",
-    path_mode: str = "modify_existing",
-    answers: str = "",
+    path_mode: PathModeName = "modify_existing",
+    answers: JsonText = "",
     destination: str = "",
+    scan_id: str = "",
 ) -> str:
     """Return the scoped move plan from inventory findings and user answers.
 
-    Same tool as `draft_migration_plan` under the move wording. Unanswered choices stay
-    open. Sample values are not answers. Authentication is JWT only.
-
-    Args:
-        files: Same JSON excerpts passed to inventory_anet_integration.
-        environment: sandbox or production, when answered or found.
-        jwt_form: p12, shared_secret, or rest_sdk, when the user chose one.
-        language: Implementation language, when found or answered.
-        path_mode: modify_existing or build_new.
-        answers: JSON object of question ids to answers.
-        destination: Confirmed destination, when the user chose it.
-    """
-    return _draft_plan(files, environment, jwt_form, language, path_mode, answers, destination)
-
-
-@_tool()
-def draft_migration_plan(
-    files: str = "",
-    environment: str = "",
-    jwt_form: str = "",
-    language: str = "",
-    path_mode: str = "modify_existing",
-    answers: str = "",
-    destination: str = "",
-) -> str:
-    """Return the scoped move plan from inventory findings and user answers.
-
-    Deprecated name, kept for one release: use `draft_move_plan` (same arguments and reply).
     Unanswered choices stay open. Sample values are not answers. Authentication is JWT only.
 
     Args:
@@ -494,17 +535,30 @@ def draft_migration_plan(
         path_mode: modify_existing or build_new.
         answers: JSON object of question ids to answers.
         destination: Confirmed destination, when the user chose it.
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
-    return _draft_plan(files, environment, jwt_form, language, path_mode, answers, destination)
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
+    return inventory_handler.draft_migration_plan(
+        files=bound,
+        environment=environment,
+        jwt_form=jwt_form,
+        language=language,
+        path_mode=path_mode,
+        answers=coerce_json_text(answers),
+        destination=destination,
+    )
 
 
 @_tool()
 def propose_file_writes(
-    proposals: str,
-    answers: str = "",
-    files: str = "",
+    proposals: JsonText,
+    answers: JsonText = "",
+    files: JsonText = "",
     mode: str = "dry_run",
     root: str = "",
+    scan_id: str = "",
 ) -> str:
     """Propose replacement file writes after required answers are present.
 
@@ -518,11 +572,15 @@ def propose_file_writes(
         files: Optional source excerpts used to judge required answers.
         mode: dry_run only. Apply is a separate tool.
         root: Optional existing directory used only to show diffs.
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
     return supervised_handler.propose_file_writes(
-        proposals=proposals,
-        answers=answers,
-        files=files,
+        proposals=coerce_json_text(proposals),
+        answers=coerce_json_text(answers),
+        files=bound,
         mode=mode,
         root=root,
     )
@@ -530,10 +588,11 @@ def propose_file_writes(
 
 @_tool()
 async def apply_file_writes(
-    proposals: str,
-    answers: str = "",
-    files: str = "",
+    proposals: JsonText,
+    answers: JsonText = "",
+    files: JsonText = "",
     root: str = "",
+    scan_id: str = "",
     ctx: Context | None = None,
 ) -> str:
     """Write previously proposed replacement files after the developer opts in.
@@ -547,7 +606,13 @@ async def apply_file_writes(
         answers: JSON object of answered inventory questions, including write_confirm=yes.
         files: Optional source excerpts used to judge required answers.
         root: Existing destination directory inside the workspace or scan target.
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
+    files = _files_arg(files, scan_id)
+    if bind_failed(files):
+        return files
+    proposals = coerce_json_text(proposals)
+    answers = coerce_json_text(answers)
     preview = supervised_handler.propose_file_writes(
         proposals=proposals,
         answers=answers,
@@ -605,11 +670,12 @@ async def apply_file_writes(
 
 @_tool()
 def check_replacement(
-    files: str,
-    answers: str = "",
+    files: JsonText,
+    answers: JsonText = "",
     product: str = "",
-    source_files: str = "",
+    source_files: JsonText = "",
     destination: str = "",
+    scan_id: str = "",
 ) -> str:
     """Compare replacement excerpts with the inventory and the answers.
 
@@ -628,12 +694,16 @@ def check_replacement(
         product: Inventoried product, when inventory already named it.
         source_files: Same JSON excerpts passed to inventory_anet_integration.
         destination: Confirmed destination, when the user chose it.
+        scan_id: Session scan id from gather or inventory. Used when source_files is omitted.
     """
+    source = _files_arg(source_files, scan_id)
+    if bind_failed(source):
+        return source
     return inventory_handler.check_replacement(
-        files=files,
-        answers=answers,
+        files=coerce_json_text(files),
+        answers=coerce_json_text(answers),
         product=product,
-        source_files=source_files,
+        source_files=source,
         destination=destination,
     )
 
@@ -641,9 +711,10 @@ def check_replacement(
 @_tool()
 def get_compile_test_commands(
     language: str = "",
-    files: str = "",
-    answers: str = "",
+    files: JsonText = "",
+    answers: JsonText = "",
     product: str = "",
+    scan_id: str = "",
 ) -> str:
     """Return language-aware compile and test commands with expected outcomes.
 
@@ -655,11 +726,15 @@ def get_compile_test_commands(
         files: Optional inventory excerpts that show one language.
         answers: Optional JSON answers that include language or environment.
         product: Optional inventoried product label for context.
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
     return supervised_handler.get_compile_test_commands(
         language=language,
-        files=files,
-        answers=answers,
+        files=bound,
+        answers=coerce_json_text(answers),
         product=product,
     )
 
@@ -677,7 +752,7 @@ def get_product_mapping_table() -> str:
 
 
 @_tool()
-def map_anet_concept(anet_concept: str, files: str = "", answers: str = "") -> str:
+def map_anet_concept(anet_concept: str, files: JsonText = "", answers: JsonText = "", scan_id: str = "") -> str:
     """Map a legacy Authorize.Net concept to VAS, including pick rules and replacements.
 
     Call after inventory and the questionnaire when the product was unidentified.
@@ -692,16 +767,22 @@ def map_anet_concept(anet_concept: str, files: str = "", answers: str = "") -> s
         anet_concept: Legacy ANET feature, API name, or keyword (e.g. SIM, Relay Response).
         files: Optional inventory excerpts. Flex stays locked when those excerpts show Unified Checkout cannot.
         answers: Optional JSON answers. Claims stay user claims, not code signals.
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
-    return migration_handler.map_anet_concept(anet_concept, files=files, answers=answers)
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
+    return migration_handler.map_anet_concept(
+        anet_concept, files=bound, answers=coerce_json_text(answers)
+    )
 
 
 @_tool()
 def get_auth_guidance(
-    mode: str = "overview",
+    mode: AuthModeName = "overview",
     language: str = "",
     environment: str = "",
-    answers: str = "",
+    answers: JsonText = "",
     sdk_signing_key: str = "",
 ) -> str:
     """Explain VAS SMB JWT authentication: P12, shared secret key pair, or REST Client SDK.
@@ -724,13 +805,13 @@ def get_auth_guidance(
         mode=mode,
         language=language,
         environment=environment,
-        answers=answers,
+        answers=coerce_json_text(answers),
         sdk_signing_key=sdk_signing_key,
     )
 
 
 @_tool()
-def get_move_checklist(path_mode: str = "modify_existing", audience: str = "developer") -> str:
+def get_move_checklist(path_mode: PathModeName = "modify_existing", audience: str = "developer") -> str:
     """Return a practical Authorize.Net → VAS SMB move checklist (Sandbox then Production).
 
     Args:
@@ -743,25 +824,13 @@ def get_move_checklist(path_mode: str = "modify_existing", audience: str = "deve
 
 
 @_tool()
-def get_migration_checklist(path_mode: str = "modify_existing", audience: str = "developer") -> str:
-    """Return a practical Authorize.Net → VAS SMB move checklist (Sandbox then Production).
-
-    Deprecated name, kept for one release: use `get_move_checklist` (same arguments and reply).
-
-    Args:
-        path_mode: modify_existing | build_new (developer checklist).
-        audience: developer (default), merchant_owner, or sales_engineer.
-    """
-    return migration_handler.get_migration_checklist(path_mode=path_mode, audience=audience)
-
-
-@_tool()
 def get_code_template(
     template_type: str = "basic_payment",
     language: str = "",
-    files: str = "",
-    answers: str = "",
+    files: JsonText = "",
+    answers: JsonText = "",
     jwt_form: str = "",
+    scan_id: str = "",
 ) -> str:
     """Return a placeholder code/template sketch (env names only — never invent secrets).
 
@@ -777,18 +846,22 @@ def get_code_template(
         files: Same JSON excerpts passed to inventory_anet_integration, when the language should come from the source.
         answers: JSON object of question ids to answers, including language when answered.
         jwt_form: p12, shared_secret, or rest_sdk, when answered. Omitted means ask.
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
     return migration_handler.get_code_template(
         template_type=template_type,
         language=language,
-        files=files,
-        answers=answers,
+        files=bound,
+        answers=coerce_json_text(answers),
         jwt_form=jwt_form,
     )
 
 
 @_tool()
-def get_field_map(anet_concept: str, files: str = "", answers: str = "") -> str:
+def get_field_map(anet_concept: str, files: JsonText = "", answers: JsonText = "", scan_id: str = "") -> str:
     """Map ANET fields/concepts to VAS fields for a locked product path.
 
     Covers SIM/DPM, AIM and ANET API (XML or JSON), SOAP for ARB or CIM, Relay Response, Silent Post,
@@ -799,12 +872,24 @@ def get_field_map(anet_concept: str, files: str = "", answers: str = "") -> str:
         anet_concept: Product or field concept (e.g. SIM, AIM, CIM, Silent Post).
         files: Optional inventory excerpts. Flex stays locked when those excerpts show Unified Checkout cannot.
         answers: Optional JSON answers. Claims stay user claims, not code signals.
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
-    return coverage_handler.get_field_map(anet_concept, files=files, answers=answers)
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
+    return coverage_handler.get_field_map(
+        anet_concept, files=bound, answers=coerce_json_text(answers)
+    )
 
 
 @_tool()
-def get_integration_flow(flow: str, environment: str = "sandbox", files: str = "", answers: str = "") -> str:
+def get_integration_flow(
+    flow: str,
+    environment: EnvironmentName = "sandbox",
+    files: JsonText = "",
+    answers: JsonText = "",
+    scan_id: str = "",
+) -> str:
     """Return a step flow for a locked destination on Sandbox or Production.
 
     Flows: uc_capture_complete | flex_token_payment | custom_rest_payment_refund_void |
@@ -818,12 +903,23 @@ def get_integration_flow(flow: str, environment: str = "sandbox", files: str = "
         environment: sandbox | production | live
         files: Optional inventory excerpts. Flex stays locked when those excerpts show Unified Checkout cannot.
         answers: Optional JSON answers. Claims stay user claims, not code signals.
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
-    return coverage_handler.get_integration_flow(flow=flow, environment=environment, files=files, answers=answers)
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
+    return coverage_handler.get_integration_flow(
+        flow=flow,
+        environment=environment,
+        files=bound,
+        answers=coerce_json_text(answers),
+    )
 
 
 @_tool()
-def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> str:
+def get_catalog_endpoint(
+    endpoint: str, answers: JsonText = "", files: JsonText = "", scan_id: str = ""
+) -> str:
     """Return required and optional properties for a catalog path this MCP already names.
 
     Call after get_field_map and before the coding start. Resolves only paths and sample ids
@@ -836,12 +932,18 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
             payment_sale, POST /tms/v2/customers, or webhook_subscribe.
         answers: Optional JSON object of question ids to answers.
         files: Optional inventory excerpts. Values found there are from inventory.
+        scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
-    return coverage_handler.get_catalog_endpoint(endpoint=endpoint, answers=answers, files=files)
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
+    return coverage_handler.get_catalog_endpoint(
+        endpoint=endpoint, answers=coerce_json_text(answers), files=bound
+    )
 
 
 @_tool()
-def get_api_sample(sample_id: str, environment: str = "sandbox") -> str:
+def get_api_sample(sample_id: str, environment: EnvironmentName = "sandbox") -> str:
     """Return a minimal request/response sample with placeholders only (no secrets).
 
     Samples: uc_session | flex_session | payment_sale | echeck_debit | payment_token |
@@ -859,8 +961,8 @@ def get_api_sample(sample_id: str, environment: str = "sandbox") -> str:
 @_tool()
 def troubleshoot_integration(
     symptom: str,
-    environment: str = "sandbox",
-    auth_mode: str = "jwt",
+    environment: EnvironmentName = "sandbox",
+    auth_mode: AuthModeName = "jwt",
 ) -> str:
     """Route a symptom (free text or topic id) to the best troubleshooting topic.
 
@@ -883,13 +985,43 @@ def troubleshoot_integration(
 
 
 @_tool()
-def get_host_inventory() -> str:
-    """Return the Production and Sandbox host and portal inventory for humans and AI readers.
+def move_state(
+    action: str = "load",
+    root: str = "",
+    answers: JsonText = "",
+    code_answers: JsonText = "",
+    enhancements: JsonText = "",
+    workstreams: JsonText = "",
+    confirm: str = "",
+) -> str:
+    """Load or save the optional opt-in workspace move-state ledger.
 
-    Includes Authorize.Net API hosts, VAS API hosts, VAS SMB portals, and Authorize.Net
-    form and script URLs. API hosts and portal URLs are different.
+    Writes `ANET_MOVE_STATE.json` only when `action=save` and `confirm=yes`.
+    Confirmed answers stay labeled code-derived or user claim. Secret-looking keys
+    are not stored. This tool does not send a payment.
+
+    Args:
+        action: load or save.
+        root: Existing directory inside the workspace or the resolved scan target.
+        answers: JSON object of user-claim answers.
+        code_answers: JSON object of answers the inventory already showed.
+        enhancements: JSON object of enhancement choices.
+        workstreams: JSON object of per-workstream completion status.
+        confirm: Must be yes to write.
     """
-    return migration_handler.get_host_inventory()
+    scan_target = supervised_handler.last_scan_target
+    if str(action or "").strip().lower() == "save":
+        return save_move_state(
+            root=root,
+            answers=coerce_json_text(answers),
+            code_answers=coerce_json_text(code_answers),
+            enhancements=coerce_json_text(enhancements),
+            workstreams=coerce_json_text(workstreams),
+            confirm=confirm,
+            workspace_roots=None,
+            scan_target=scan_target,
+        )
+    return load_move_state(root=root, workspace_roots=None, scan_target=scan_target)
 
 
 @_tool()
@@ -963,6 +1095,50 @@ def _register_skill_resources() -> None:
 _register_skill_resources()
 
 
+def _register_catalog_resources() -> None:
+    """Expose static catalog tables as MCP resources."""
+
+    def _blueprints() -> str:
+        return blueprint_handler.list_blueprints()
+
+    def _mapping() -> str:
+        return migration_handler.get_product_mapping_table()
+
+    def _apis() -> str:
+        return migration_handler.list_vas_smb_apis(detailed=False)
+
+    def _hosts() -> str:
+        return migration_handler.get_host_inventory()
+
+    mcp.resource(
+        "catalog://blueprints",
+        name="blueprints",
+        description="Curated hosted and custom integration blueprints.",
+        mime_type="application/json",
+    )(_blueprints)
+    mcp.resource(
+        "catalog://product_mapping_table",
+        name="product_mapping_table",
+        description="Locked Authorize.Net to VAS SMB product mappings.",
+        mime_type="text/markdown",
+    )(_mapping)
+    mcp.resource(
+        "catalog://vas_smb_apis",
+        name="vas_smb_apis",
+        description="Visa Acceptance SMB API product surfaces from the curated catalog.",
+        mime_type="text/markdown",
+    )(_apis)
+    mcp.resource(
+        "catalog://host_inventory",
+        name="host_inventory",
+        description="Production and Sandbox API hosts, portals, and Authorize.Net form URLs.",
+        mime_type="text/markdown",
+    )(_hosts)
+
+
+_register_catalog_resources()
+
+
 @_prompt()
 def anet_to_vas_workflow(focus: str = "", path_mode: str = "modify_existing") -> str:
     """Force the identity → inventory → questions → plan → coding-start workflow."""
@@ -980,8 +1156,11 @@ TRIAGE_FOLLOW_UPS = {
     "jwt_auth_requested": (
         "get_auth_guidance with the chosen JWT form (p12, shared_secret, or rest_sdk)",
     ),
-    "wrong_host": ("get_host_inventory", "get_environment_guide"),
-    "anet_host_still_in_use": ("get_host_inventory", "write_discovery_report with audience support"),
+    "wrong_host": ("get_environment_guide with topic hosts",),
+    "anet_host_still_in_use": (
+        "get_environment_guide with topic hosts",
+        "write_discovery_report with audience support",
+    ),
     "anet_refund_after_cutover": ("get_integration_flow with flow `refund`",),
     "recurring_not_charging": ("get_integration_flow with flow `arb_to_rbs`", "get_field_map for ARB"),
     "webhook_signature": ("get_integration_flow with flow `webhook_subscribe_verify`",),
@@ -1005,7 +1184,7 @@ def troubleshoot_vas_smb(symptom: str = "http_401") -> str:
             "1. The symptom did not match a topic. Call troubleshoot_integration with symptom=`overview` "
             "and ask the user which topic fits."
         )
-        follow = ("get_host_inventory or get_environment_guide if the host may be wrong",)
+        follow = ("get_environment_guide with topic hosts if the host may be wrong",)
     for index, step in enumerate(follow, start=2):
         lines.append(f"{index}. Call {step}.")
     lines.append("Do not repeat secret values from the user's message. Do not invent secrets or execute live charges.")

@@ -384,7 +384,7 @@ class BlueprintToolHandler:
                         else "- `get_auth_guidance` with mode=`jwt`. Ask which JWT form to use."
                     )
                 ),
-                "- `get_host_inventory` and `get_response_code_guide`",
+                "- `get_environment_guide` with topic=`hosts` and `get_response_code_guide`",
                 "- `troubleshoot_integration` if host/auth/webhook/session issues appear",
                 (
                     "- `get_code_template` for `uc_session` then `uc_browser` after language and JWT form are answered. Do not start a SIM replacement from `basic_payment`."
