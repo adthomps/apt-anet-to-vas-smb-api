@@ -12,6 +12,7 @@ Order, and the server never guesses:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Awaitable, Callable, Optional
 from urllib.parse import unquote, urlparse
 
@@ -36,6 +37,14 @@ class TargetForm(BaseModel):
             "Local folder path, or GitHub URL / owner/repo, to scan for Authorize.Net code. "
             "Include a subfolder or /tree/<branch>/<path> to narrow the scan."
         )
+    )
+
+
+class WriteConfirmForm(BaseModel):
+    """Form shown before apply_file_writes writes the merchant tree."""
+
+    confirm: str = Field(
+        description="Type yes to write the listed files under the listed root. Silence is not opt-in."
     )
 
 
@@ -218,3 +227,59 @@ def context_providers(ctx: Any) -> tuple[Optional[RootsProvider], Optional[Elici
 
         elicitor = _elicit
     return roots_provider, elicitor
+
+
+def write_confirm_message(root: str, files: list[str]) -> str:
+    listed = ", ".join(f"`{path}`" for path in files) or "(none)"
+    return (
+        f"Write these files under root `{root}`? {listed}. "
+        "Type yes to write. Silence is not opt-in. Nothing is written until you confirm."
+    )
+
+
+async def elicit_write_confirm(ctx: Any, root: str, files: list[str]) -> bool:
+    """Ask the user to confirm the write. False when elicitation is missing or declined."""
+    if ctx is None:
+        return False
+    try:
+        from mcp import types
+
+        session = ctx.session
+        has_elicit = session.check_client_capability(
+            types.ClientCapabilities(elicitation=types.ElicitationCapability())
+        )
+    except Exception:  # noqa: BLE001
+        return False
+    if not has_elicit:
+        return False
+    try:
+        result = await ctx.elicit(message=write_confirm_message(root, files), schema=WriteConfirmForm)
+    except Exception:  # noqa: BLE001
+        return False
+    if getattr(result, "action", "") != "accept" or result.data is None:
+        return False
+    chosen = str(getattr(result.data, "confirm", "") or "").strip().lower()
+    return chosen in {"yes", "y", "true"}
+
+
+def path_within_any_root(path: Path | str, roots: list[str]) -> bool:
+    """True when ``path`` resolves inside one of ``roots``."""
+    try:
+        resolved = Path(path).expanduser().resolve()
+    except (OSError, RuntimeError):
+        return False
+    for raw in roots:
+        if not str(raw or "").strip():
+            continue
+        try:
+            root = Path(raw).expanduser().resolve()
+        except (OSError, RuntimeError):
+            continue
+        if resolved == root:
+            return True
+        try:
+            resolved.relative_to(root)
+            return True
+        except ValueError:
+            continue
+    return False

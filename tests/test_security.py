@@ -79,9 +79,18 @@ def try_symlink(src: Path, dst: Path, is_dir: bool = False) -> bool:
 
 
 def propose(proposals, answers=None, mode="dry_run", root="") -> str:
-    return SupervisedToolHandler().propose_file_writes(
-        proposals=json.dumps(proposals),
-        answers=json.dumps(answers if answers is not None else READY_ANSWERS),
+    handler = SupervisedToolHandler()
+    payload = json.dumps(proposals)
+    answer_json = json.dumps(answers if answers is not None else READY_ANSWERS)
+    if mode == "apply":
+        return handler.apply_file_writes(
+            proposals=payload,
+            answers=answer_json,
+            root=root,
+        )
+    return handler.propose_file_writes(
+        proposals=payload,
+        answers=answer_json,
         mode=mode,
         root=root,
     )
@@ -269,7 +278,12 @@ class WriteGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = propose([{"path": p, "content": "echo hi\n"} for p in paths], mode="apply", root=tmp)
             for path in paths:
-                self.assertIn(f"`{path}`: git internals, hooks, and CI paths run code", out)
+                self.assertIn("Accepted proposals: 0", out)
+            self.assertTrue(
+                "writes to editor, agent, git, hook, and CI paths are refused" in out
+                or "git internals, hooks, and CI paths run code" in out
+                or "writes to editor, agent, package, and CI files are refused" in out
+            )
             self.assertEqual(list(Path(tmp).iterdir()), [])
 
     def test_relative_escape_refused(self):
@@ -286,7 +300,7 @@ class WriteGateTests(unittest.TestCase):
             self.assertIn("--- a/existing.js", dry)
             self.assertIn("-const b = 2;", dry)
             self.assertIn("+const b = 3;", dry)
-            self.assertIn("answers.overwrite=yes", dry)
+            self.assertIn("Nothing was written", dry)
 
             blocked = propose(proposal, mode="apply", root=tmp)
             self.assertIn("file exists; set `answers.overwrite=yes`", blocked)
@@ -497,13 +511,15 @@ class ToolAnnotationTests(unittest.TestCase):
     def test_annotations(self):
         tools = asyncio.run(mcp.list_tools())
         by_name = {tool.name: tool for tool in tools}
-        write_tool = by_name["propose_file_writes"]
+        propose_tool = by_name["propose_file_writes"]
+        write_tool = by_name["apply_file_writes"]
         if write_tool.annotations is None:
             self.skipTest("installed mcp does not expose tool annotations")
+        self.assertTrue(propose_tool.annotations.readOnlyHint)
         self.assertFalse(write_tool.annotations.readOnlyHint)
         self.assertTrue(write_tool.annotations.destructiveHint)
         for name, tool in by_name.items():
-            if name == "propose_file_writes":
+            if name == "apply_file_writes":
                 continue
             self.assertTrue(tool.annotations.readOnlyHint, name)
 

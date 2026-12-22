@@ -142,7 +142,7 @@ class StructureEvidenceTests(unittest.TestCase):
 
         carried = self.inventory.inventory_anet_integration(self.dpm_carried)
         self.assertIn("12.50", carried)
-        self.assertIn("- country: US", carried)
+        self.assertIn("- country: `US`", carried)
         self.assertIn("billing/AVS: shown", carried)
         self.assertNotIn("`amount`", carried)
         self.assertNotIn("`country`", carried)

@@ -76,7 +76,7 @@ Call `get_product_mapping_table` or `map_anet_concept` for destination plus pick
 6. Call lookup tools when the destination needs them: `get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, `get_response_code_guide`, `get_catalog_endpoint`, and `get_api_sample`.
 7. Call `get_code_template` for the coding start only after the required start answers are known. A hosted or card-on-page start uses `uc_session`, not `basic_payment`. A Flex lock uses `flex_session`. When JWT form is `rest_sdk`, follow official REST Client SDK pointers from `get_auth_guidance`.
 8. Call `draft_integration_blueprint` and `suggest_code_changes` with the same answers. Those tools ask or refuse while language or JWT form stay open.
-9. Optionally call `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
+9. Optionally call `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree. `apply_file_writes` writes only after the developer opts in and confirms the listed files and root.
 10. Call `check_replacement` after the client writes the replacement. CIM/ARB acknowledgment is required before that check can pass when those companions were detected.
 11. Call `get_compile_test_commands` for host-run compile/test commands and expected outcomes only. This MCP does not run them and does not send a payment.
 12. Call `troubleshoot_integration` when a symptom is known.
@@ -194,7 +194,7 @@ Required tool order:
 13. `get_api_sample` for the destination sample, and `payment_token` when the server must complete the sale
 14. `get_code_template` for the coding start only after the required start answers are known. A Flex lock uses `flex_session`. When JWT form is `rest_sdk`, use official REST Client SDK pointers from `get_auth_guidance`
 15. `suggest_code_changes` for that scope, using the same answers. Coding tools ask or refuse while required start answers stay open
-16. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree.
+16. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree. `apply_file_writes` writes only after the developer opts in.
 17. `check_replacement` after the client writes the replacement
 18. `get_compile_test_commands` for host-run commands and expected outcomes only
 19. `get_migration_checklist` only before production

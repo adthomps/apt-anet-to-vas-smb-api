@@ -313,7 +313,7 @@ class ConsistencyTests(StructuredTestCase):
         for qid in ("receipt_url", "cancel_url", "amount", "language", "environment", "secret_store"):
             self.assertNotIn(qid, asked)
         inventory = self.inventory.inventory_anet_integration(files)
-        self.assertIn("receipt/return URL: https://shop.example.com/checkout/complete", inventory)
+        self.assertIn("receipt/return URL: `https://shop.example.com/checkout/complete`", inventory)
         self.assertIn("amount: dynamic", inventory)
 
     def test_answered_values_are_carried(self) -> None:

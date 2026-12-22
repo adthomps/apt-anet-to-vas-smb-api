@@ -134,17 +134,18 @@ class Pr46BlockerTests(unittest.TestCase):
         return answers
 
     def test_flex_lock_stays_flex_after_inventory(self) -> None:
-        inv = self.inventory.inventory_anet_integration(FLEX_SIM)
+        answers = {"uc_cannot": "yes"}
+        inv = self.inventory.inventory_anet_integration(SIM_FILES, answers=json.dumps(answers))
         self.assertIn("Destination id: `flex`", inv)
-        mapped = self.migration.map_anet_concept("SIM", files=FLEX_SIM)
-        fields = self.coverage.get_field_map("SIM", files=FLEX_SIM)
-        plan = self.inventory.draft_migration_plan(files=FLEX_SIM)
+        mapped = self.migration.map_anet_concept("SIM", files=SIM_FILES, answers=json.dumps(answers))
+        fields = self.coverage.get_field_map("SIM", files=SIM_FILES, answers=json.dumps(answers))
+        plan = self.inventory.draft_migration_plan(files=SIM_FILES, answers=json.dumps(answers))
         start = self.migration.get_code_template(
             "basic_payment",
-            files=FLEX_SIM,
+            files=SIM_FILES,
             language="javascript",
             jwt_form="shared_secret",
-            answers=json.dumps(self._complete_answers(FLEX_SIM)),
+            answers=json.dumps({**self._complete_answers(SIM_FILES), **answers}),
         )
         for blob in (mapped, fields, plan, start):
             self.assertIn("flex", blob.lower())

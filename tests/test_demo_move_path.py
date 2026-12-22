@@ -163,7 +163,7 @@ class SimpleCheckoutMovePathTests(unittest.TestCase):
         self.assertNotIn("link_shape", asked)
         out = inventory(payload)
         self.assertIn("Detected product: `Simple Checkout`", out)
-        self.assertIn("environment: sandbox", out)
+        self.assertIn("environment: `sandbox`", out)
 
     def test_payment_link_shape_is_shown(self) -> None:
         payload = files(

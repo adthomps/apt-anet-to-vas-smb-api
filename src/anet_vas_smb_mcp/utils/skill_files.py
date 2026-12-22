@@ -1,8 +1,17 @@
-"""Load the router skill and destination references from the checkout."""
+"""Load the router skill and destination references.
+
+The bundled copy wins. A checkout or the working directory is searched only
+when this process is running from a source tree, or when
+``ANET_VAS_SMB_DEV_SKILL`` is set. A skill file dropped into the working
+directory is not served otherwise.
+"""
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
+
+from anet_vas_smb_mcp.utils.constants import EnvNames
 
 SKILL_NAME = "anet-to-vas-smb-move"
 ROUTER_RELATIVE = "SKILL.md"
@@ -31,14 +40,23 @@ SKILL_RESOURCE_URIS = {
 }
 
 
-def skill_dir() -> Path:
-    """Return skills/anet-to-vas-smb-move.
+def _bundled_skill_dir() -> Path:
+    return Path(__file__).resolve().parents[1] / "bundled_skills" / SKILL_NAME
 
-    A checkout wins: the loader looks beside the source tree and the current
-    working directory first. An installed package (pipx, uvx, pip) falls back
-    to the copy bundled into the wheel at build time.
-    """
-    starts = [Path(__file__).resolve(), Path.cwd().resolve()]
+
+def _dev_skill_search() -> bool:
+    return os.environ.get(EnvNames.DEV_SKILL, "").strip().lower() in {"1", "true", "yes"}
+
+
+def _source_tree_root() -> Path | None:
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        if (parent / "pyproject.toml").is_file() and (parent / "src" / "anet_vas_smb_mcp").is_dir():
+            return parent
+    return None
+
+
+def _search_skill(starts: list[Path]) -> Path | None:
     seen: set[Path] = set()
     for start in starts:
         for parent in (start, *start.parents):
@@ -54,8 +72,31 @@ def skill_dir() -> Path:
                 candidate = parent / relative
                 if (candidate / ROUTER_RELATIVE).is_file():
                     return candidate
-    bundled = Path(__file__).resolve().parents[1] / "bundled_skills" / SKILL_NAME
-    if (bundled / ROUTER_RELATIVE).is_file():
+    return None
+
+
+def skill_dir() -> Path:
+    """Return the skill folder. Prefer the bundled copy.
+
+    Search the checkout, and the working directory, only when running from a
+    source tree or when ``ANET_VAS_SMB_DEV_SKILL`` is set.
+    """
+    bundled = _bundled_skill_dir()
+    bundled_ok = (bundled / ROUTER_RELATIVE).is_file()
+    source_root = _source_tree_root()
+    dev = _dev_skill_search()
+    if bundled_ok and not dev:
+        return bundled
+    starts: list[Path] = []
+    if source_root is not None:
+        starts.append(source_root)
+        starts.append(Path(__file__).resolve())
+    if dev:
+        starts.append(Path.cwd().resolve())
+    found = _search_skill(starts)
+    if found is not None:
+        return found
+    if bundled_ok:
         return bundled
     raise FileNotFoundError(
         "Skill folder skills/anet-to-vas-smb-move was not found in a checkout or in the installed package. "

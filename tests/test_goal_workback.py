@@ -216,7 +216,7 @@ class GoalWorkbackTests(unittest.TestCase):
 
     def test_html_amount_carried_and_lockfile_origin_refused(self) -> None:
         out = self.inventory.inventory_anet_integration(SIM_HTML_AMOUNT)
-        self.assertIn("amount: 19.99", out)
+        self.assertIn("amount: `19.99`", out)
         self.assertNotIn("`amount`", out.split("## Open questions", 1)[-1])
         self.assertIn("origin: (not shown)", out)
         self.assertIn("`origin`", out)

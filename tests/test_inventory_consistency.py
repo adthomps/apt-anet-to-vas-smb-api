@@ -93,7 +93,7 @@ class InventoryConsistencyTests(unittest.TestCase):
         self.assertIn("Detected product: `DPM`", inventory)
         self.assertIn("12.50", inventory)
         self.assertIn("USD", inventory)
-        self.assertIn("- country: US", inventory)
+        self.assertIn("- country: `US`", inventory)
         self.assertIn("billing/AVS: shown", inventory)
         self.assertIn("CVV: shown", inventory)
         self.assertIn("process environment variables", inventory)

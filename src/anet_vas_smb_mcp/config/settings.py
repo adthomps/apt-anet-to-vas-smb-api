@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from anet_vas_smb_mcp.utils.constants import AuthMode, EnvNames
 
@@ -12,11 +12,11 @@ from anet_vas_smb_mcp.utils.constants import AuthMode, EnvNames
 class Settings:
     merchant_id: str | None
     api_key_id: str | None
-    secret_key: str | None
+    secret_key: str | None = field(repr=False)
     run_environment: str
     auth_mode: str
     p12_path: str | None
-    p12_password: str | None
+    p12_password: str | None = field(repr=False)
     solution_id: str | None
 
     def credentials_present(self) -> bool:

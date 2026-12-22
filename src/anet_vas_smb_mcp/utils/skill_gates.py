@@ -32,6 +32,7 @@ GATHER_TO_CHECK_TOOLS = (
     "draft_integration_blueprint",
     "suggest_code_changes",
     "propose_file_writes",
+    "apply_file_writes",
     "check_replacement",
     "get_compile_test_commands",
 )

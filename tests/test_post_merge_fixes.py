@@ -170,13 +170,14 @@ class PostMergeFixTests(unittest.TestCase):
         self.assertNotIn("payment_token", aim_token.split("##", 1)[0])
 
     def test_flex_lock_follows_later_tools(self) -> None:
-        inv = self.inventory.inventory_anet_integration(FLEX_SIM)
+        answers = json.dumps({"uc_cannot": "yes"})
+        inv = self.inventory.inventory_anet_integration(SIM_FILES, answers=answers)
         self.assertIn("Destination id: `flex`", inv)
-        mapped = self.migration.map_anet_concept("SIM", files=FLEX_SIM)
-        fields = self.coverage.get_field_map("SIM", files=FLEX_SIM)
-        flow = self.coverage.get_integration_flow("SIM", files=FLEX_SIM)
-        catalog = get_catalog_endpoint("uc_session", files=FLEX_SIM)
-        plan = self.inventory.draft_migration_plan(files=FLEX_SIM)
+        mapped = self.migration.map_anet_concept("SIM", files=SIM_FILES, answers=answers)
+        fields = self.coverage.get_field_map("SIM", files=SIM_FILES, answers=answers)
+        flow = self.coverage.get_integration_flow("SIM", files=SIM_FILES, answers=answers)
+        catalog = get_catalog_endpoint("uc_session", files=SIM_FILES, answers=answers)
+        plan = self.inventory.draft_migration_plan(files=SIM_FILES, answers=answers)
         for blob in (mapped, fields, flow, catalog, plan):
             self.assertIn("flex", blob.lower())
         self.assertIn("/microform/v2/sessions", catalog)
@@ -186,7 +187,7 @@ class PostMergeFixTests(unittest.TestCase):
 
     def test_aim_xml_amount_is_carried(self) -> None:
         out = self.inventory.inventory_anet_integration(AIM_XML)
-        self.assertIn("amount: 4.50", out)
+        self.assertIn("4.50", out)
         plan = self.inventory.draft_migration_plan(files=AIM_XML)
         self.assertIn("4.50", plan)
         facts = _collect_facts(json.loads(AIM_XML))

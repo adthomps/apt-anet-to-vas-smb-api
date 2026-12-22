@@ -253,7 +253,7 @@ class SampleProductDetectionTests(unittest.TestCase):
             ]
         )
         self.assertIn("Detected product: `ANET API`", out)
-        self.assertIn("jwt_form: shared_secret", out)
+        self.assertIn("jwt_form: `shared_secret`", out)
 
     def test_absence_assertion_on_the_same_line_keeps_a_real_aim_signal(self) -> None:
         out = inventory(

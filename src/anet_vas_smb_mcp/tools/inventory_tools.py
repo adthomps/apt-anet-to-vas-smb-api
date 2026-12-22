@@ -46,6 +46,7 @@ from anet_vas_smb_mcp.utils.ready_answers import (
     ready_bit,
     ready_lines,
 )
+from anet_vas_smb_mcp.utils.untrusted import UNTRUSTED_SCAN_BANNER, quote_untrusted
 from anet_vas_smb_mcp.utils.scan import (
     base_name,
     code_blob as scan_code_blob,
@@ -509,7 +510,7 @@ class InventoryToolHandler:
                 "# Inventory refused\n\n"
                 "The MCP does not read secret files. Pass source excerpts. "
                 "Do not pass `.dev.vars`, `.env`, or `.p12` paths.\n\n"
-                + "\n".join(f"- `{item.get('path')}`" for item in refused),
+                + "\n".join(f"- {quote_untrusted(item.get('path'))}" for item in refused),
                 "inventory",
                 summary_fields("unidentified", {}, [], [], [str(item.get("path")) for item in refused]),
             )
@@ -539,28 +540,34 @@ class InventoryToolHandler:
                 f"User claim names `{walk}`. This is a user claim, not a code signal."
             ]
         dest_product = walk if product_source == "claim" else code_product
-        conflict = destination_conflict(dest_product, facts) if dest_product not in {"unidentified", ""} else []
+        conflict = (
+            destination_conflict(dest_product, facts, answer_map)
+            if dest_product not in {"unidentified", ""}
+            else []
+        )
         if conflict:
-            return conflict_reply(dest_product, conflict, facts)
+            return conflict_reply(dest_product, conflict, facts, answer_map)
         questions = _open_questions(dest_product, facts, answer_map)
         product = dest_product if dest_product not in {"unidentified", ""} else code_product
         lines = [
             "# Authorize.Net inventory",
+            "",
+            UNTRUSTED_SCAN_BANNER,
             "",
             "The client passed excerpts. This tool did not open a folder and did not call the network.",
             "Demo material stays outside the catalog. Excerpts may come from a demo folder the user supplies. "
             "The catalog holds products and methods. It does not absorb demo setup, demo secrets, or demo sample values. "
             "No folder named ANET Demos is assumed.",
             "",
-            f"- Detected product: `{product}`",
+            f"- Detected product: {quote_untrusted(product)}",
         ]
         lines.extend(destination_lines(dest_product, facts, answer_map))
         lines.extend(claim_lines(code_product, answer_map))
         lines.append("")
         if hint.strip():
-            lines.append(f"- Client hint: `{hint.strip()}`")
+            lines.append(f"- Client hint: {quote_untrusted(hint)}")
         if refused:
-            lines.append("- Refused secret paths: " + ", ".join(f"`{item.get('path')}`" for item in refused))
+            lines.append("- Refused secret paths: " + ", ".join(quote_untrusted(item.get("path")) for item in refused))
         if facts.get("truncated"):
             lines.append("- One or more excerpts were truncated.")
         if facts.get("redacted"):
@@ -574,7 +581,7 @@ class InventoryToolHandler:
                 lines.append(f"- {line}")
         lines.extend(["", "## Checkout facts", ""])
         if facts.get("amount"):
-            lines.append(f"- amount: {facts.get('amount')}")
+            lines.append(f"- amount: {quote_untrusted(facts.get('amount'))}")
         elif facts.get("amount_mode") == "dynamic":
             from anet_vas_smb_mcp.utils.scan import format_locations
 
@@ -595,15 +602,19 @@ class InventoryToolHandler:
             "jwt_form",
         ):
             value = facts.get(key)
-            lines.append(f"- {key}: {value if value else '(not shown)'}")
+            lines.append(f"- {key}: {quote_untrusted(value) if value else '(not shown)'}")
         lines.append(f"- billing/AVS: {'shown' if facts.get('billing_shown') else '(not shown)'}")
-        lines.append(f"- email: {facts.get('email') or ('shown' if facts.get('email_shown') else '(not shown)')}")
+        lines.append(
+            f"- email: {quote_untrusted(facts.get('email')) if facts.get('email') else ('shown' if facts.get('email_shown') else '(not shown)')}"
+        )
         lines.append(f"- CVV: {'shown' if facts.get('cvv_shown') else '(not shown)'}")
         lines.append(f"- card inputs: {'shown' if facts.get('card_inputs') else '(not shown)'}")
-        lines.append(f"- locale: {facts.get('locale') or '(not shown)'}")
-        lines.append(f"- origin: {facts.get('origin') or '(not shown)'}")
-        lines.append(f"- receipt/return URL: {facts.get('receipt_url') or '(not shown)'}")
-        lines.append(f"- cancel URL: {facts.get('cancel_url') or '(not shown)'}")
+        lines.append(f"- locale: {quote_untrusted(facts.get('locale')) if facts.get('locale') else '(not shown)'}")
+        lines.append(f"- origin: {quote_untrusted(facts.get('origin')) if facts.get('origin') else '(not shown)'}")
+        lines.append(
+            f"- receipt/return URL: {quote_untrusted(facts.get('receipt_url')) if facts.get('receipt_url') else '(not shown)'}"
+        )
+        lines.append(f"- cancel URL: {quote_untrusted(facts.get('cancel_url')) if facts.get('cancel_url') else '(not shown)'}")
         if facts.get("browser_language"):
             lines.append(f"- browser language: {facts.get('browser_language')} (server language above)")
         routes = facts.get("server_routes") or []
@@ -627,7 +638,7 @@ class InventoryToolHandler:
         lines.extend(["", "## Secret store", ""])
         stores = facts.get("secret_stores") or []
         if stores:
-            lines.append("- Inventory showed: " + ", ".join(f"`{name}`" for name in stores))
+            lines.append("- Inventory showed: " + ", ".join(quote_untrusted(name) for name in stores))
             lines.append("- Place `VAS_SMB_*` names in that store. Do not write a new secret-file layout.")
         else:
             lines.append("- (not shown)")
@@ -668,7 +679,7 @@ class InventoryToolHandler:
         hosts = facts.get("hosts") or []
         if hosts:
             for host in hosts:
-                lines.append(f"- `{host}`")
+                lines.append(f"- {quote_untrusted(host)}")
         else:
             lines.append("- (none shown)")
         from anet_vas_smb_mcp.tools.move_tools import move_sections  # local import: move_tools imports this module
@@ -802,9 +813,13 @@ class InventoryToolHandler:
         shown_form = str(facts.get("jwt_form") or "").strip().lower()
         if shown_form and "jwt_form" not in answer_map:
             answer_map["jwt_form"] = shown_form
-        conflict = destination_conflict(dest_product, facts) if files.strip() and dest_product not in {"unidentified", ""} else []
+        conflict = (
+            destination_conflict(dest_product, facts, answer_map)
+            if files.strip() and dest_product not in {"unidentified", ""}
+            else []
+        )
         if conflict:
-            return conflict_reply(dest_product, conflict, facts)
+            return conflict_reply(dest_product, conflict, facts, answer_map)
         questions = _open_questions(dest_product, facts, answer_map)
         ready = ready_bit(dest_product, facts, answer_map, questions)
         locked = _locked_destination(dest_product, facts, answer_map)
@@ -1102,9 +1117,9 @@ class InventoryToolHandler:
         usable = [item for item in parsed if not item.get("refused")]
         blob = "\n".join(str(item.get("excerpt") or "") for item in usable)
         lowered = blob.lower()
-        conflict = destination_conflict(inventoried, source_facts) if inventoried else []
+        conflict = destination_conflict(inventoried, source_facts, answer_map) if inventoried else []
         if conflict:
-            return conflict_reply(inventoried, conflict, source_facts)
+            return conflict_reply(inventoried, conflict, source_facts, answer_map)
         locked = _locked_destination(inventoried, source_facts, answer_map) if inventoried else "Unidentified. Do not invent a destination."
         resolved = _plan_destination(answer_map.get("destination"), locked, inventoried, source_facts, answer_map)
         kind = _destination_kind(resolved, inventoried)
@@ -2227,7 +2242,7 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
         if ANET_DOC_MENTION.search(doc_text):
             evidence.append(
                 "Mentioned in docs (not a code signal; does not decide the product): "
-                + ", ".join(f"`{p}`" for p in doc_paths[:4])
+                + ", ".join(quote_untrusted(p) for p in doc_paths[:4])
             )
     sim_bits = {
         "fingerprint": bool(re.search(r"fingerprint|x_fp_hash", blob, re.I)),
@@ -2359,7 +2374,7 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     if gateway_hits and not evidence:
         evidence.append(
             "App code reads an Authorize.Net gateway name at "
-            + ", ".join(f"`{path}`" for path in gateway_hits[:4])
+            + ", ".join(quote_untrusted(path) for path in gateway_hits[:4])
             + ". That is not the platform module. The payment method is unnamed."
         )
     return "unidentified", evidence, missing or ["Excerpts are too thin to identify the product."]
