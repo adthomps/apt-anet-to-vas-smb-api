@@ -642,6 +642,8 @@ def _capture_flag(value: str) -> str:
 
 
 def _stringify(value: Any) -> str:
+    if value is None:
+        return ""
     if isinstance(value, list):
         return ", ".join(str(item) for item in value)
     return str(value).strip()

@@ -468,7 +468,7 @@ class GitHubUrlTests(unittest.TestCase):
         }
         calls: list[str] = []
 
-        def fake_get(url, accept="text/plain"):
+        def fake_get(url, accept="text/plain", max_bytes=0):
             calls.append(url)
             if "api.github.com" in url:
                 return json.dumps(tree), ""
@@ -486,7 +486,7 @@ class GitHubUrlTests(unittest.TestCase):
     def test_truncated_note_with_usable_files(self):
         tree = {"truncated": True, "tree": [{"type": "blob", "path": "charge.py", "size": 10}]}
 
-        def fake_get(url, accept="text/plain"):
+        def fake_get(url, accept="text/plain", max_bytes=0):
             if "api.github.com" in url:
                 return json.dumps(tree), ""
             return f"transactionKey = '{FAKE_TK}'\n", ""

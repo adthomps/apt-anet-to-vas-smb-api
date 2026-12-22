@@ -98,8 +98,12 @@ def normalize_audience(value: str) -> str:
 
 
 def unknown_audience_reply(value: str) -> str:
+    from anet_vas_smb_mcp.utils.redact import mask_text
+    from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
+
+    shown = quote_untrusted(mask_text(value))
     return (
-        f"Unknown audience `{value}`. Valid audiences: "
+        f"Unknown audience {shown}. Valid audiences: "
         + ", ".join(f"`{a}`" for a in AUDIENCE_IDS)
         + ". Everyday names work too: developer, ISV, sales engineer, owner, support."
     )

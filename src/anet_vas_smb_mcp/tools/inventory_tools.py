@@ -63,6 +63,7 @@ from anet_vas_smb_mcp.utils.scan import (
     live_items,
     locate,
     strip_absence_assertions,
+    strip_comments,
 )
 from anet_vas_smb_mcp.utils.structured import maybe_append, summary_fields
 from anet_vas_smb_mcp.utils.triage import http_signature_answer_lines
@@ -265,7 +266,6 @@ FIELD_PATTERNS = {
     "x_email_customer": r"\bx_email_customer\b",
     "x_receipt_link_url": r"\bx_receipt_link_url\b",
     "x_cancel_url": r"\bx_cancel_url\b",
-    "x_email_customer": r"\bx_email_customer\b",
     "x_logo_url": r"\bx_logo_url\b",
     "x_tax": r"\bx_tax\b",
     "x_freight": r"\bx_freight\b",
@@ -450,6 +450,39 @@ def http_signature_refusal() -> str:
         "No one form is assumed. `shared_secret` is a JWT form.\n\n"
         + "\n".join(http_signature_answer_lines())
     )
+
+
+_HTTP_SIGNATURE_ARTIFACT_RE = re.compile(
+    r"(?i)(?:v-c-date|signature\s*:\s*keyid\s*=|keyid\s*=|"
+    r"host\s+date\s+request-target\s+digest|"
+    r"signature\s+keyid)"
+)
+_HTTP_SIGNATURE_PHRASE_RE = re.compile(r"(?i)\bhttp\s+signature\b")
+_HTTP_SIGNATURE_NEGATION_RE = re.compile(
+    r"(?i)\b(no|not|never|don't|do not|out of|instead of|without|refuse[ds]?)\b"
+)
+
+
+def _leftover_http_signature(items: list[dict[str, Any]]) -> bool:
+    """True when replacement excerpts still build HTTP Signature request headers.
+
+    Standalone HS256 JWT ``HmacSHA256`` and webhook ``v-c-signature`` HMAC checks
+    are not leftover HTTP Signature. Comments that negate HTTP Signature are ignored.
+    """
+    for item in items:
+        cleaned = strip_comments(str(item.get("excerpt") or ""), str(item.get("path") or ""))
+        lowered = cleaned.lower()
+        compact = lowered.replace("-", "").replace("_", "").replace(" ", "")
+        has_hmac = "hmacsha256" in compact
+        has_artifact = bool(_HTTP_SIGNATURE_ARTIFACT_RE.search(cleaned))
+        if has_artifact:
+            return True
+        if has_hmac and re.search(r"(?i)\bsignature\b", cleaned) and re.search(r"(?i)\bkeyid\b", cleaned):
+            return True
+        for line in cleaned.splitlines():
+            if _HTTP_SIGNATURE_PHRASE_RE.search(line) and not _HTTP_SIGNATURE_NEGATION_RE.search(line):
+                return True
+    return False
 
 
 def is_http_signature(value: str) -> bool:
@@ -765,6 +798,8 @@ class InventoryToolHandler:
             answer_map.setdefault("environment", environment.strip())
         if language.strip():
             answer_map.setdefault("language", language.strip())
+        if destination.strip() and files.strip():
+            answer_map.setdefault("destination", destination.strip())
         chosen_form = str(answer_map.get("jwt_form") or "")
         if chosen_form and is_http_signature(chosen_form):
             return http_signature_refusal()
@@ -821,12 +856,17 @@ class InventoryToolHandler:
         if conflict:
             return conflict_reply(dest_product, conflict, facts, answer_map)
         questions = _open_questions(dest_product, facts, answer_map)
-        ready = ready_bit(dest_product, facts, answer_map, questions)
         locked = _locked_destination(dest_product, facts, answer_map)
         confirmed = _plan_destination(answer_map.get("destination"), locked, dest_product, facts, answer_map)
         env_label, host = _environment(answer_map.get("environment") or facts.get("environment"))
         form_key = str(answer_map.get("jwt_form") or "").strip().lower()
         form_label = JWT_FORMS.get(form_key, "")
+        origin = str(answer_map.get("origin") or "")
+        origin_blocks_ready = False
+        if origin:
+            origin_status, _origin_stored = normalize_origin(origin)
+            origin_blocks_ready = origin_status == "invalid" or bool(_origin_error(origin))
+        ready = ready_bit(dest_product, facts, answer_map, questions) and not origin_blocks_ready
         lines = [
             "# Move build plan",
             "",
@@ -956,7 +996,6 @@ class InventoryToolHandler:
             lines.append("- JWT form: unanswered. Do not choose P12, shared secret, or REST Client SDK.")
             lines.append("- Coding tools must ask and wait for `jwt_form` before a coding sketch.")
         lines.append("- MLE shapes: encryptedRequest and encryptedResponse. RSA is RSA-OAEP-256. Do not copy crypto samples.")
-        origin = str(answer_map.get("origin") or "")
         if origin:
             origin_status, origin_stored = normalize_origin(origin)
             origin_error = _origin_error(origin)
@@ -964,7 +1003,6 @@ class InventoryToolHandler:
                 lines.append(
                     f"- Origin check: {origin_error or 'Stop. A package-registry or other non-page host is not a Unified Checkout origin.'}"
                 )
-                ready = False
             else:
                 lines.append(f"- Origin: `{origin_stored or origin}`")
         lines.extend(workstream_sections(workstreams, questions, facts, dest=dest))
@@ -1134,13 +1172,7 @@ class InventoryToolHandler:
             manual_move = list(manual_move or []) + ["CIM"]
         ack_ok = cim_arb_ack_answered(answer_map)
 
-        compact_sig = lowered.replace("-", "").replace("_", "").replace(" ", "")
-        if (
-            "v-c-date" in lowered
-            or "http signature" in lowered
-            or "signature keyid" in lowered
-            or "hmacsha256" in compact_sig
-        ):
+        if _leftover_http_signature(usable):
             flags.append("Leftover request-signature headers are present. Sign the request with JWT.")
         if "x_fp_sequence" in lowered or "x_fp_timestamp" in lowered:
             flags.append("Authorize.Net SIM fingerprint fields are still present.")
@@ -1593,24 +1625,12 @@ def language_unanswered_reply() -> str:
 
 
 def _unique_inventory_language(facts: dict[str, Any]) -> str:
-    paths = " ".join(str(path).lower() for path in facts.get("paths") or [])
-    blob = str(facts.get("blob") or "").lower()
-    javascript = (
-        ".js" in paths
-        or ".mjs" in paths
-        or ".cjs" in paths
-        or ".ts" in paths
-        or "javascript" in blob
-        or "typescript" in blob
-        or "node" in blob
-    )
-    python = ".py" in paths or "python" in blob
-    if javascript and python:
-        return ""
-    if javascript:
-        return "javascript"
-    if python:
-        return "python"
+    items = list(facts.get("items") or [])
+    if items:
+        detected = detect_languages(items)
+        language = str(detected.get("language") or "").strip().lower()
+        if language:
+            return language
     return str(facts.get("language") or "").strip().lower()
 
 

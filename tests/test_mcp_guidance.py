@@ -863,7 +863,7 @@ class GuidanceMcpTests(unittest.TestCase):
         required_line = next(line for line in identity.splitlines() if line.startswith("- Required tools:"))
         catalog_at = required_line.index("`get_catalog_endpoint`")
         sample_at = required_line.index("`get_api_sample`")
-        plan_at = required_line.index("`draft_migration_plan`")
+        plan_at = required_line.index("`draft_move_plan`")
         template_at = required_line.index("`get_code_template`")
         propose_at = required_line.index("`propose_file_writes`")
         check_at = required_line.index("`check_replacement`")

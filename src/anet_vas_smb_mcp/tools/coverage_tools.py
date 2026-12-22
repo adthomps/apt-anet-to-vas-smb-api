@@ -349,16 +349,16 @@ class CoverageToolHandler:
             lines.append(json.dumps(hit.get("request"), indent=2))
             lines.append("```")
             lines.append("")
-            lines.append("## Response notes")
-            lines.append(
-                _render_env_text(
-                    str(hit.get("response_notes") or ""),
-                    env,
-                    str(host),
-                    hostname,
-                    env_label,
-                )
+        lines.append("## Response notes")
+        lines.append(
+            _render_env_text(
+                str(hit.get("response_notes") or ""),
+                env,
+                str(host),
+                hostname,
+                env_label,
             )
+        )
         if "pointer" in str(hit.get("id")):
             lines.append("")
             lines.append(

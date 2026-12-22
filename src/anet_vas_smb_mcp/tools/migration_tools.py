@@ -178,7 +178,7 @@ class MigrationToolHandler:
         if not product_hits and not hits:
             token = next((t for t in re.split(r"[^a-z0-9.]+", needle) if t in _TOKEN_REDIRECTS), "")
             if token and token != needle:
-                return self.map_anet_concept(_TOKEN_REDIRECTS[token])
+                return self.map_anet_concept(_TOKEN_REDIRECTS[token], files=files, answers=answers)
             known = [str(m.get("anet", "")) for m in mappings]
             locked: list[str] = []
             for row in catalog.get("product_mappings", []):
@@ -259,6 +259,15 @@ class MigrationToolHandler:
         if not sdk_signing_key.strip():
             sdk_signing_key = str(answer_map.get("sdk_signing_key") or "")
         if mode_key in {"http_signature", "signature", "shared_secret_headers", "both"}:
+            jwt_body = self.get_auth_guidance(
+                "jwt",
+                language=language,
+                environment=environment,
+                answers=answers,
+                sdk_signing_key=sdk_signing_key,
+            )
+            if jwt_body.startswith("# Authentication guidance"):
+                jwt_body = jwt_body.split("\n", 1)[-1].lstrip("\n")
             return (
                 "# Authentication guidance\n\n"
                 "This guide uses JWT only. Ask which JWT form to use.\n\n"
@@ -266,13 +275,7 @@ class MigrationToolHandler:
                 + "\n\n"
                 "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. "
                 "No one form is the only default.\n\n"
-                + self.get_auth_guidance(
-                    "jwt",
-                    language=language,
-                    environment=environment,
-                    answers=answers,
-                    sdk_signing_key=sdk_signing_key,
-                )
+                + jwt_body
             )
         if mode_key in {"oauth"}:
             return (
@@ -510,7 +513,7 @@ class MigrationToolHandler:
 
         who = normalize_audience(audience)
         if not who:
-            return unknown_audience_reply(audience)
+            return unknown_audience_reply(mask_text(audience))
         if who in BUSINESS_AUDIENCES:
             return business_checklist()
         key = path_mode.strip().lower() or "modify_existing"

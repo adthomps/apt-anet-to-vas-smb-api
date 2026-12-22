@@ -45,7 +45,7 @@ class MoveEnhancementTests(unittest.TestCase):
                         "path": "checkout.js",
                         "excerpt": (
                             "x_fp_sequence x_fp_timestamp "
-                            'algorithm="HmacSHA256" POST /uc/v1/sessions'
+                            'Signature: keyid="merchant", algorithm="HmacSHA256" POST /uc/v1/sessions'
                         ),
                     }
                 ]

@@ -599,7 +599,10 @@ def workstream_sections(
                 lines.append(f"  - {step}")
         own = [q for q in questions if QUESTION_WORKSTREAM.get(str(q.get("id"))) == ws_id]
         if ws_id == "arb_to_subscriptions":
-            own = [q for q in questions if str(q.get("id")) == "cim_arb_manual_move_ack"] or own
+            ack = [q for q in questions if str(q.get("id")) == "cim_arb_manual_move_ack"]
+            for item in ack:
+                if item not in own:
+                    own.append(item)
         if own:
             lines.append("- Open questions: " + ", ".join(f"`{q['id']}`" for q in own))
         elif ws_id != "plugin_swap":

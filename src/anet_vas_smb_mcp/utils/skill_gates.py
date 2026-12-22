@@ -27,7 +27,7 @@ GATHER_TO_CHECK_TOOLS = (
     "get_response_code_guide",
     "get_catalog_endpoint",
     "get_api_sample",
-    "draft_migration_plan",
+    "draft_move_plan",
     "get_code_template",
     "draft_integration_blueprint",
     "suggest_code_changes",
@@ -63,8 +63,20 @@ def auth_paragraph_stale(text: str) -> bool:
     return any(marker in blob for marker in STALE_AUTH_MARKERS)
 
 
+_REGISTERED_TOOL_NAMES: list[str] = []
+
+
+def note_registered_tool(name: str) -> None:
+    """Record a tool name from the server ``_tool`` decorator."""
+    text = str(name or "").strip()
+    if text and text not in _REGISTERED_TOOL_NAMES:
+        _REGISTERED_TOOL_NAMES.append(text)
+
+
 def registered_tool_names() -> list[str]:
-    """Return tool names from the connected server registry, or empty if unavailable."""
+    """Return tool names recorded at registration. Empty means inspection failed."""
+    if _REGISTERED_TOOL_NAMES:
+        return sorted(_REGISTERED_TOOL_NAMES)
     try:
         from anet_vas_smb_mcp.server import mcp
     except Exception:
@@ -76,8 +88,10 @@ def registered_tool_names() -> list[str]:
 
 def missing_gather_to_check_tools(registered: list[str] | None = None) -> list[str]:
     names = set(registered if registered is not None else registered_tool_names())
+    if "draft_migration_plan" in names:
+        names.add("draft_move_plan")
     if not names:
-        return []
+        return list(GATHER_TO_CHECK_TOOLS)
     return [name for name in GATHER_TO_CHECK_TOOLS if name not in names]
 
 
@@ -156,8 +170,6 @@ def hosted_catalog_conflict() -> str:
         reply = conflict_stop_for_product(product)
         if reply:
             return reply
-        if destination_conflict(product):
-            return conflict_stop_for_product(product)
     return ""
 
 
@@ -168,10 +180,8 @@ def product_from_concept(concept: str) -> str:
         "dpm": "DPM",
         "sim and dpm": "SIM and DPM",
         "accept hosted": "Accept Hosted",
-        "accept_hosted": "Accept Hosted",
         "accept.js": "Accept.js",
         "acceptjs": "Accept.js",
-        "accept_js": "Accept.js",
         "accept ui": "Accept.js",
         "acceptui": "Accept.js",
         "accept customer": "Accept Customer",

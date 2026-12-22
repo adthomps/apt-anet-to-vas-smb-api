@@ -197,7 +197,7 @@ def render_mle_reply(endpoint: str) -> str:
     if resolved.get("ambiguous"):
         methods = ", ".join(f"`{item}`" for item in (resolved.get("methods") or []))
         return (
-            f"`{endpoint}` matches more than one catalog method. "
+            f"`{mask_text(endpoint)}` matches more than one catalog method. "
             f"Pass the method with the path. Methods: {methods}."
         )
     info = applicability_for_row(resolved)

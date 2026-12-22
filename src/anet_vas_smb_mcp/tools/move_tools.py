@@ -78,7 +78,13 @@ def detect_platforms(blob: str, paths: list[str] | None = None) -> list[dict[str
     """
     from anet_vas_smb_mcp.utils.scan import strip_comments
 
-    haystack = strip_comments(blob, "module.js") + "\n" + "\n".join(paths or [])
+    if paths:
+        cleaned = blob
+        for path in paths:
+            cleaned = strip_comments(cleaned, str(path))
+        haystack = cleaned + "\n" + "\n".join(paths)
+    else:
+        haystack = strip_comments(blob, "")
     found: list[dict[str, Any]] = []
     for row in (load_move_catalog().get("platforms") or {}).get("rows") or []:
         platform_hits = [s for s in row.get("platform_signals") or [] if _match(haystack, str(s))]
@@ -495,7 +501,7 @@ class MoveToolHandler:
     ) -> str:
         key = normalize_audience(audience)
         if not key:
-            return unknown_audience_reply(audience)
+            return unknown_audience_reply(mask_text(audience))
         result = self.analyze(files, hint)
         if isinstance(result, str):
             return result

@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from anet_vas_smb_mcp.utils.redact import mask_text
@@ -49,6 +49,7 @@ from anet_vas_smb_mcp.utils.untrusted import UNTRUSTED_SCAN_BANNER, quote_untrus
 
 MAX_GATHER_FILES = 40
 MAX_FILE_BYTES = 100_000
+MAX_TREE_BYTES = 5_000_000
 # Files larger than this are skipped with a note instead of being opened.
 MAX_SCAN_FILE_BYTES = 2_000_000
 # GitHub gather limits: stop after this many failed raw fetches or this many seconds.
@@ -156,7 +157,17 @@ CODE_EXECUTION_FILES = {
     "bitbucket-pipelines.yml",
     ".pre-commit-config.yaml",
 }
-WRITE_REFUSED_DIRS = {".vscode", ".cursor", ".claude", ".devcontainer"}
+WRITE_REFUSED_DIRS = {
+    ".vscode",
+    ".cursor",
+    ".claude",
+    ".devcontainer",
+    ".agents",
+    ".codex",
+    ".grok",
+    ".idea",
+    ".github",
+}
 WRITE_REFUSED_FILES = {
     ".mcp.json",
     "agents.md",
@@ -166,7 +177,26 @@ WRITE_REFUSED_FILES = {
     "conftest.py",
     "makefile",
     ".envrc",
+    "pyproject.toml",
+    "setup.cfg",
+    "composer.json",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "gemfile",
+    "go.mod",
+    "pipfile",
+    "dockerfile",
+    "sitecustomize.py",
+    "usercustomize.py",
+    ".cursorrules",
+    ".windsurfrules",
+    "copilot-instructions.md",
+    ".bashrc",
+    ".profile",
+    ".zshrc",
 }
+WRITE_REFUSED_SUFFIXES = {".csproj", ".vbproj", ".fsproj", ".targets", ".props"}
 # Secret names whose literal values must never appear in a proposed file.
 PROPOSAL_SECRET_NAME_RE = re.compile(
     r"(?i)(transaction[_-]?key|trans[_-]?key|tran[_-]?key|shared[_-]?secret|secret(?:[_-]?key)?|secretKey|api[_-]?key"
@@ -219,6 +249,7 @@ class SupervisedToolHandler:
             )
         limit = max(1, min(int(max_files or MAX_GATHER_FILES), MAX_GATHER_FILES))
         if _looks_like_url(raw):
+            self.last_scan_target = ""
             items, meta = _gather_github(raw, limit)
         else:
             bound = _bound_local_source(raw, workspace_roots)
@@ -282,6 +313,7 @@ class SupervisedToolHandler:
         raw = (source or "").strip()
         limit = max(1, min(int(max_files or MAX_GATHER_FILES), MAX_GATHER_FILES))
         if _looks_like_url(raw):
+            self.last_scan_target = ""
             items, meta = _gather_github(raw, limit)
         else:
             bound = _bound_local_source(raw, workspace_roots)
@@ -561,6 +593,10 @@ class SupervisedToolHandler:
             target = _target_in_root(root_path, item["path"])
             if target is None:
                 apply_refused.append(f"{quote_untrusted(item['path'])}: path escapes root.")
+                continue
+            unresolved = root_path / _normalize_write_path(item["path"])
+            if _path_has_symlink(root_path, unresolved):
+                apply_refused.append(f"{quote_untrusted(item['path'])}: symlink write targets are refused.")
                 continue
             rel = target.relative_to(root_path).as_posix()
             if is_secret_path_name(str(target)):
@@ -949,7 +985,11 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
         if time.monotonic() - started > MAX_GITHUB_SECONDS:
             notes.append(f"Stopped after {int(MAX_GITHUB_SECONDS)} seconds of fetching.")
             break
-        raw_url = f"https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{path}"
+        raw_url = (
+            "https://raw.githubusercontent.com/"
+            f"{quote(owner, safe='')}/{quote(repo, safe='')}/"
+            f"{quote(ref, safe='/')}/{quote(path, safe='/')}"
+        )
         text, file_err = _http_get_text(raw_url)
         if file_err:
             failed += 1
@@ -957,12 +997,6 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
         text, _changed = mask_named_values(text[:EXCERPT_LIMIT])
         items.append({"path": path, "excerpt": text})
         usable += 1
-    notes.insert(
-        0,
-        "GitHub fetch with the opt-in ANET_VAS_SMB_GITHUB_TOKEN (authenticated: yes)."
-        if _github_token()
-        else "Public GitHub fetch only. No opt-in token was used (authenticated: no).",
-    )
     if usable >= limit:
         notes.append(f"Stopped after {limit} usable files.")
     note = " ".join(notes)
@@ -1002,7 +1036,7 @@ def _parse_github_url(path: str) -> tuple[str, str, str, str]:
     return owner, repo, ref, subpath
 
 
-def _http_get_text(url: str, accept: str = "text/plain") -> tuple[str, str]:
+def _http_get_text(url: str, accept: str = "text/plain", max_bytes: int = MAX_FILE_BYTES) -> tuple[str, str]:
     parsed = urlparse(url)
     if parsed.scheme != "https" or (parsed.hostname or "").lower() not in GITHUB_FETCH_HOSTS:
         return "", "only https GitHub hosts are fetched"
@@ -1017,15 +1051,17 @@ def _http_get_text(url: str, accept: str = "text/plain") -> tuple[str, str]:
     )
     try:
         with _OPENER.open(request, timeout=20) as response:  # noqa: S310 — https GitHub hosts only
-            data = response.read(MAX_FILE_BYTES + 1)
+            data = response.read(max_bytes + 1)
     except HTTPError as exc:
         return "", _http_error_text(exc)
     except URLError as exc:
         return "", str(exc.reason or exc)
     except (TimeoutError, OSError) as exc:
         return "", "timeout" if isinstance(exc, TimeoutError) else "network error"
-    if len(data) > MAX_FILE_BYTES:
-        data = data[:MAX_FILE_BYTES]
+    if len(data) > max_bytes:
+        if max_bytes > MAX_FILE_BYTES:
+            return "", "response exceeded size cap"
+        data = data[:max_bytes]
     if b"\0" in data[:4096]:
         return "", "binary"
     return data.decode("utf-8", errors="replace"), ""
@@ -1090,8 +1126,11 @@ def _github_tree(owner: str, repo: str, ref: str) -> tuple[str, str, str]:
         candidates = [branch] if branch else ["main", "master"]
     last_err = ""
     for candidate in candidates:
-        api_url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/{candidate}?recursive=1"
-        body, err = _http_get_text(api_url, accept="application/vnd.github+json")
+        api_url = (
+            f"https://api.github.com/repos/{quote(owner, safe='')}/{quote(repo, safe='')}"
+            f"/git/trees/{quote(candidate, safe='')}?recursive=1"
+        )
+        body, err = _http_get_text(api_url, accept="application/vnd.github+json", max_bytes=MAX_TREE_BYTES)
         if not err:
             return candidate, body, ""
         last_err = err
@@ -1105,7 +1144,7 @@ def _github_access_message(url: str, err: str) -> str:
     if "rate limit" in err:
         return (
             "# Gather refused\n\n"
-            f"GitHub rate limit reached reading `{url}` ({err}). "
+            f"GitHub rate limit reached reading {quote_untrusted(mask_text(url))} ({err}). "
             "Wait for the reset, set `ANET_VAS_SMB_GITHUB_TOKEN` in the MCP server environment for a higher limit, "
             "or clone the repository locally and scan the folder. "
             f"authenticated: {authenticated}. This MCP does not send a payment."
@@ -1118,18 +1157,28 @@ def _github_access_message(url: str, err: str) -> str:
         )
         return (
             "# Gather refused\n\n"
-            f"Could not read `{url}` ({err}). The repository, branch, or path was not found, or it is private. "
+            f"Could not read {quote_untrusted(mask_text(url))} ({err}). The repository, branch, or path was not found, or it is private. "
             + hint
             + "Or clone the repository locally and pass the folder path to scan. "
             f"authenticated: {authenticated}. This MCP does not send a payment."
         )
     return (
         "# Gather refused\n\n"
-        f"Could not read `{mask_text(url)}` ({err}). "
+        f"Could not read {quote_untrusted(mask_text(url))} ({err}). "
         "Pass public excerpts, or have the host supply text from a path it can already open safely. "
         "This MCP does not use ambient `GITHUB_TOKEN` or `GH_TOKEN` and does not send a payment. "
         f"authenticated: {authenticated}."
     )
+
+
+def preview_write_status(preview: str) -> str:
+    """Classify a propose_file_writes reply before elicitation."""
+    text = preview or ""
+    if text.startswith("Could not parse") or text.startswith("Pass `proposals`") or text.startswith("Pass `answers`"):
+        return "parse_error"
+    if text.startswith("# Propose writes refused") or "Accepted proposals: 0" in text:
+        return "none_accepted"
+    return "ready"
 
 
 def _parse_proposals(proposals: str) -> list[dict[str, str]] | str:
@@ -1220,6 +1269,8 @@ def _write_path_reason(rel_path: str) -> str:
     if parts[-1] in CODE_EXECUTION_FILES or parts[-1] in WRITE_REFUSED_FILES:
         return "writes to editor, agent, package, and CI files are refused"
     suffix = Path(parts[-1]).suffix.lower()
+    if suffix in WRITE_REFUSED_SUFFIXES:
+        return "writes to MSBuild project and target files are refused"
     if suffix not in TEXT_SUFFIXES:
         return "writes are limited to source-file extensions"
     return ""
@@ -1251,6 +1302,27 @@ def _content_refusal(content: str) -> str:
     ):
         return "content builds request-signature auth (v-c-merchant-id + Digest + Signature); this guide is JWT only"
     return ""
+
+
+def _path_has_symlink(root_path: Path, target: Path) -> bool:
+    """True when the write target or a parent under root is a symlink."""
+    cursor = target
+    try:
+        root_resolved = root_path.resolve()
+    except (OSError, RuntimeError):
+        return True
+    while True:
+        try:
+            if cursor.is_symlink():
+                return True
+        except OSError:
+            return True
+        if cursor == root_path or cursor == root_resolved:
+            return False
+        parent = cursor.parent
+        if parent == cursor:
+            return False
+        cursor = parent
 
 
 def _target_in_root(root_path: Path | None, rel: str) -> Path | None:

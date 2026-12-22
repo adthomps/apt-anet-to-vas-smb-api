@@ -13,6 +13,7 @@ from anet_vas_smb_mcp.services.sandbox_check import run_sandbox_check
 
 class LiveApiToolHandler:
     def __init__(self, settings: Settings | None = None) -> None:
+        self._injected_settings = settings
         self._settings = settings
 
     @property
@@ -22,6 +23,9 @@ class LiveApiToolHandler:
         return self._settings
 
     def refresh_settings(self) -> Settings:
+        if self._injected_settings is not None:
+            self._settings = self._injected_settings
+            return self._settings
         self._settings = load_settings()
         return self._settings
 
