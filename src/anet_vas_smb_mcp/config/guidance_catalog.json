@@ -2599,5 +2599,54 @@
       "vas_smb": "https://docs.visaacceptance.com/smb/experience/"
     },
     "note": "Catalog endpoint facts carry an official URL and the date they were confirmed. Compass stays a naming aid."
+  },
+  "anet_response_map": {
+    "note": "Authorize.Net responseCode 4 stays a held-for-review label. There is no 1:1 numeric map for every reasonCode.",
+    "response_code": {
+      "1": "Approved. VAS payment status AUTHORIZED, or a completed sale status the catalog names for that call.",
+      "2": "Declined. VAS payment status DECLINED.",
+      "3": "Error. VAS INVALID_REQUEST or the errorInformation the catalog names for that call.",
+      "4": "Held for review. VAS PENDING_REVIEW. Do not treat this as a decline."
+    },
+    "avs": {
+      "A": "Street match, postal mismatch. Store processorInformation.avs.code.",
+      "Z": "Postal match, street mismatch. Store processorInformation.avs.code.",
+      "Y": "Street and postal match. Store processorInformation.avs.code.",
+      "N": "No match. Store processorInformation.avs.code.",
+      "U": "Unavailable. Store processorInformation.avs.code.",
+      "R": "Retry. Store processorInformation.avs.code.",
+      "S": "AVS not supported. Store processorInformation.avs.code.",
+      "E": "AVS error. Store processorInformation.avs.code.",
+      "G": "Non-U.S. issuer does not participate. Store processorInformation.avs.code.",
+      "B": "Street match, postal not verified. Store processorInformation.avs.code.",
+      "C": "Street and postal not verified. Store processorInformation.avs.code.",
+      "D": "Street and postal match (international). Store processorInformation.avs.code.",
+      "F": "Street and postal match (UK). Store processorInformation.avs.code.",
+      "I": "Address not verified. Store processorInformation.avs.code.",
+      "M": "Street and postal match (international). Store processorInformation.avs.code.",
+      "P": "Postal match, street not verified. Store processorInformation.avs.code.",
+      "W": "Nine-digit postal match, street mismatch. Store processorInformation.avs.code.",
+      "X": "Street and nine-digit postal match. Store processorInformation.avs.code.",
+      "L": "Partial match. Store processorInformation.avs.code.",
+      "O": "Partial match. Store processorInformation.avs.code.",
+      "K": "Name matches. Store processorInformation.avs.code."
+    },
+    "cvv": {
+      "M": "Match. Store processorInformation.cardVerification.resultCode.",
+      "N": "No match. Store processorInformation.cardVerification.resultCode.",
+      "P": "Not processed. Store processorInformation.cardVerification.resultCode.",
+      "S": "Should have been present. Store processorInformation.cardVerification.resultCode.",
+      "U": "Issuer unable to process. Store processorInformation.cardVerification.resultCode."
+    },
+    "echeck": {
+      "R01": "Insufficient funds. Map to the VAS eCheck decline the catalog names. Do not invent a retry.",
+      "R02": "Account closed.",
+      "R03": "No account.",
+      "R04": "Invalid account number.",
+      "R07": "Authorization revoked.",
+      "R08": "Payment stopped.",
+      "R10": "Customer advises not authorized.",
+      "R29": "Corporate customer advises not authorized."
+    }
   }
 }

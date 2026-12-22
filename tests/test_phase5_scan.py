@@ -20,6 +20,7 @@ from anet_vas_smb_mcp.domain.manifest_audit import (  # noqa: E402
 )
 from anet_vas_smb_mcp.domain.scan_limits import MAX_FILE_BYTES  # noqa: E402
 from anet_vas_smb_mcp.domain.scan_rank import select_ranked_paths  # noqa: E402
+from anet_vas_smb_mcp.server import mcp as _mcp  # noqa: E402, F401
 from anet_vas_smb_mcp.services.local_scanner import _gather_local  # noqa: E402
 from anet_vas_smb_mcp.tools.inventory_tools import InventoryToolHandler  # noqa: E402
 from anet_vas_smb_mcp.tools.supervised_tools import SupervisedToolHandler  # noqa: E402
