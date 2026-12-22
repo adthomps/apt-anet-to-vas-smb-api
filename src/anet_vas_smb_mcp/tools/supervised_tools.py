@@ -10,6 +10,10 @@ import json
 from pathlib import Path
 from typing import Any
 
+from anet_vas_smb_mcp.domain.manifest_audit import (
+    audit_manifests,
+    render_manifest_audit,
+)
 from anet_vas_smb_mcp.domain.scan_limits import (
     MAX_FILE_BYTES as MAX_FILE_BYTES,
 )
@@ -168,6 +172,9 @@ class SupervisedToolHandler:
             lines.append(f"- Note: {sanitize_untrusted(meta['note'])}")
         if refused:
             lines.append("- Refused: " + ", ".join(quote_untrusted(item.get("path")) for item in refused[:20]))
+        audit_text = render_manifest_audit(audit_manifests(usable))
+        if audit_text:
+            lines.extend(["", audit_text.rstrip()])
         if not usable:
             lines.extend(
                 [

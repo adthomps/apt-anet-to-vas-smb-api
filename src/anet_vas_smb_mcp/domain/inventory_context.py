@@ -74,7 +74,7 @@ def build_inventory_context(files: str = "", answers: str = "") -> InventoryCont
     facts = _collect_facts(usable)
     mixed = mixed_tree_products(facts)
     if mixed:
-        ctx.mixed_reply = mixed_tree_reply(mixed)
+        ctx.mixed_reply = mixed_tree_reply(mixed, facts)
         ctx.facts = facts
         return ctx
     code_product, _evidence, _missing = _detect_product(facts, "")

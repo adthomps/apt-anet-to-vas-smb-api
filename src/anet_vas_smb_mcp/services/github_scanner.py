@@ -31,6 +31,7 @@ from anet_vas_smb_mcp.domain.scan_limits import (
     TEXT_FILE_NAMES,
     TEXT_SUFFIXES,
 )
+from anet_vas_smb_mcp.domain.scan_rank import candidate_score, select_ranked_paths
 from anet_vas_smb_mcp.domain.secret_paths import is_secret_path_name
 from anet_vas_smb_mcp.utils.constants import EnvNames
 from anet_vas_smb_mcp.utils.redact import mask_named_values, mask_text
@@ -133,12 +134,10 @@ def _gather_github(
             "GitHub truncated the tree listing for this repository, so some files were not seen. "
             "Pass a sub-folder URL or excerpts for the payment code."
         )
-    failed = 0
-    started = time.monotonic()
-    usable = 0
+    candidates: list[dict[str, Any]] = []
+    # Pass 1: score every eligible tree path. GitHub ranking uses path and manifest
+    # signals because fetching every blob would burn the rate limit.
     for node in tree:
-        if usable >= limit:
-            break
         if not isinstance(node, dict) or node.get("type") != "blob":
             continue
         path = str(node.get("path") or "")
@@ -159,6 +158,16 @@ def _gather_github(
         if isinstance(size, int) and size > MAX_SCAN_FILE_BYTES:
             notes.append(f"Skipped large file `{path}` ({size} bytes).")
             continue
+        candidates.append({"path": path, "score": candidate_score(path)})
+        if on_progress is not None:
+            on_progress(float(len(candidates)), None, path)
+    selected = select_ranked_paths(candidates, limit)
+    failed = 0
+    started = time.monotonic()
+    usable = 0
+    # Pass 2: fetch the ranked files and manifests.
+    for row in selected:
+        path = str(row.get("path") or "")
         if failed >= MAX_GITHUB_FAILED_FETCHES:
             notes.append(f"Stopped after {failed} failed raw fetches.")
             break
@@ -179,8 +188,10 @@ def _gather_github(
         usable += 1
         if on_progress is not None:
             on_progress(float(usable), float(limit), path)
-    if usable >= limit:
-        notes.append(f"Stopped after {limit} usable files.")
+    if len(candidates) > limit:
+        notes.append(
+            f"Ranked {len(candidates)} eligible files and kept the top {limit} payment-signal files plus manifests."
+        )
     note = " ".join(notes)
     if not items:
         return (

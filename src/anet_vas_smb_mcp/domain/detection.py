@@ -14,6 +14,7 @@ from anet_vas_smb_mcp.domain.destination import (
 from anet_vas_smb_mcp.domain.facts import (
     ANET_CODE_SIGNAL,
     _code_detection_blob,
+    _collect_facts,
     _detection_blob,
     _without_disabled_modules,
 )
@@ -433,13 +434,49 @@ def mixed_tree_products(facts: dict[str, Any]) -> list[str]:
     return unique if len(unique) > 1 else []
 
 
-def mixed_tree_reply(products: list[str]) -> str:
+def mixed_tree_reply(products: list[str], facts: dict[str, Any] | None = None) -> str:
     named = ", ".join(f"`{name}`" for name in products)
-    return (
-        "# Mixed tree\n\n"
+    lines = [
+        "# Mixed tree",
+        "",
         "The excerpts show more than one Authorize.Net payment product: "
-        f"{named}. Do not pick one product. Scan one integration folder at a time.\n"
-    )
+        f"{named}. Do not pick one product. Scan one integration folder at a time.",
+    ]
+    suggestions = mixed_tree_folder_suggestions(facts or {}, products)
+    if suggestions:
+        lines.extend(["", "Suggested sources:", ""])
+        lines.extend(suggestions)
+    lines.append("")
+    return "\n".join(lines)
+
+
+def mixed_tree_folder_suggestions(facts: dict[str, Any], products: list[str]) -> list[str]:
+    """Group mixed-tree files by top-level folder and name a source to scan."""
+    items = [item for item in (facts.get("items") or []) if not item.get("refused")]
+    if not items:
+        return []
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for item in items:
+        path = str(item.get("path") or "").replace("\\", "/")
+        if not path:
+            continue
+        folder = path.split("/", 1)[0] if "/" in path else "."
+        groups.setdefault(folder, []).append(item)
+    if len(groups) <= 1 and "." in groups:
+        return []
+    wanted = set(products)
+    lines: list[str] = []
+    for folder in sorted(groups):
+        folder_facts = _collect_facts(groups[folder])
+        shown = [name for name in _shown_primary_products(folder_facts) if name in wanted or name in products]
+        if not shown:
+            shown = _shown_primary_products(folder_facts)
+        if not shown:
+            continue
+        named = ", ".join(f"`{name}`" for name in shown)
+        source = folder if folder != "." else "the repository root files"
+        lines.append(f"- `{source}` shows {named}. Pass that folder as `source`.")
+    return lines
 
 
 REPORTING_PRODUCT = "Reporting"
