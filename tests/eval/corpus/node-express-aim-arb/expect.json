@@ -19,12 +19,13 @@
     "partner_integration": "no",
     "cim_arb_manual_move_ack": "yes",
     "secret_store": "process environment variables via dotenv",
-    "language": "javascript"
+    "language": "javascript",
+    "currency": "USD"
   },
   "replacement": {
     "dir": "replacement",
     "proposals": true,
-    "expect_pass": false
+    "expect_pass": true
   },
   "expect": {
     "product": "ANET API",

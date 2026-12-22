@@ -441,19 +441,61 @@ class ReportingAndReplacementTests(StructuredTestCase):
         )
 
     def test_arb_cancel_without_replacement_is_flagged(self) -> None:
-        out = self._check("node-express-aim-arb")
+        answers = json.loads(corpus_answers("node-express-aim-arb"))
+        out = self.inventory.check_replacement(
+            files=json.dumps(
+                [
+                    {
+                        "path": "charge.js",
+                        "excerpt": (
+                            "POST https://apitest.visaacceptance.com/pts/v2/payments "
+                            "processingInformation.capture true encryptedRequest encryptedResponse RSA-OAEP-256 "
+                            "POST https://apitest.visaacceptance.com/rbs/v1/subscriptions"
+                        ),
+                    }
+                ]
+            ),
+            answers=json.dumps(answers),
+            source_files=corpus_files("node-express-aim-arb"),
+        )
         self.assertIn("ARB cancel route (ARBCancelSubscriptionRequest) has no Subscriptions replacement", out)
 
     def test_silent_post_left_on_anet_is_flagged(self) -> None:
-        out = self._check("flask-rawxml-silentpost")
+        answers = json.loads(corpus_answers("flask-rawxml-silentpost"))
+        out = self.inventory.check_replacement(
+            files=json.dumps(
+                [
+                    {
+                        "path": "routes.py",
+                        "excerpt": (
+                            "POST https://apitest.visaacceptance.com/uc/v1/sessions "
+                            "allowedPaymentTypes PANENTRY targetOrigins https://shop.example.com "
+                            "encryptedRequest encryptedResponse RSA-OAEP-256 "
+                            "https://shop.example.com/thanks https://shop.example.com/cart "
+                            "completeMandate AUTH /pts/v2/payments "
+                            "x_SHA2_Hash silent-post"
+                        ),
+                    }
+                ]
+            ),
+            answers=json.dumps(answers),
+            source_files=corpus_files("flask-rawxml-silentpost"),
+        )
         self.assertIn("Silent Post or Authorize.Net webhook handler is still in the replacement", out)
         self.assertIn("Detected workstream `arb_to_subscriptions` has no replacement", out)
 
     def test_answered_locale_and_payment_types_are_not_samples(self) -> None:
         out = self._check("dotnet-accepthosted-cim")
+        self.assertIn("Pass: `yes`", out)
         self.assertNotIn("sample locale", out)
         self.assertNotIn("sample payment type", out)
         self.assertNotIn("Amount changed or dropped", out)
+
+    def test_completed_replacement_fixtures_pass(self) -> None:
+        for case in ("dotnet-accepthosted-cim", "flask-rawxml-silentpost", "node-express-aim-arb"):
+            out = self._check(case)
+            self.assertIn("Pass: `yes`", out, case)
+            self.assertIn("No replacement flags", out, case)
 
 
 class PlatformTests(StructuredTestCase):

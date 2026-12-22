@@ -28,12 +28,13 @@
     "amount": "from order total",
     "partner_integration": "no",
     "capture": "authorize only, capture at ship",
-    "language": "python"
+    "language": "python",
+    "cim_arb_manual_move_ack": "yes"
   },
   "replacement": {
     "dir": "replacement",
     "proposals": true,
-    "expect_pass": false
+    "expect_pass": true
   },
   "expect": {
     "product": "Accept.js",
