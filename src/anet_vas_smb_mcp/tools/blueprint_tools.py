@@ -147,12 +147,29 @@ class BlueprintToolHandler:
     ) -> str:
         """Compose a markdown blueprint for modifying or building an integration."""
         catalog = load_api_catalog()
+        answer_map: dict[str, Any] = {}
+        if str(answers or "").strip():
+            try:
+                parsed_answers = json.loads(answers)
+            except json.JSONDecodeError:
+                return "Could not parse `answers` as JSON. Pass an object of question ids to answers."
+            if not isinstance(parsed_answers, dict):
+                return "Pass `answers` as a JSON object."
+            answer_map = {str(key): parsed_answers[key] for key in parsed_answers}
+        answered_form = str(answer_map.get("jwt_form") or "").strip()
+        if answered_form and (not auth_mode.strip() or auth_mode.strip().lower() in {"jwt", "overview"}):
+            auth_mode = answered_form
+        answered_env = str(answer_map.get("environment") or "").strip()
+        if answered_env and (not environment.strip() or environment.strip().lower() == "sandbox"):
+            environment = answered_env
+        answered_language = str(answer_map.get("language") or "").strip()
+        answered_partner = str(answer_map.get("partner_integration") or "").strip()
         style_key = style.strip().lower() or "custom"
         env_key = environment.strip().lower() or "sandbox"
         auth_key = auth_mode.strip().lower() or "jwt"
         focus_key = focus.strip().lower() or "payments"
         path_key = path_mode.strip().lower() or "modify_existing"
-        if is_http_signature(auth_key):
+        if is_http_signature(auth_key) or is_http_signature(str(answer_map.get("jwt_form") or "")):
             return http_signature_refusal()
         if path_key in {"modify", "existing", "migrate"}:
             path_key = "modify_existing"
@@ -237,6 +254,16 @@ class BlueprintToolHandler:
             ),
             f"- Focus: `{focus_key}`",
             f"- Path: `{path_key}`",
+            (
+                f"- Language: `{answered_language}`"
+                if answered_language
+                else "- Language: unanswered. Do not assume Python."
+            ),
+            (
+                f"- Partner integration: `{answered_partner}`"
+                if answered_partner
+                else "- Partner integration: unanswered. Do not add a solutionId from a usual partner option."
+            ),
             f"- Goal: {goal}",
             "",
             "## Product intent",

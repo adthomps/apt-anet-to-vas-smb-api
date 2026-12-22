@@ -98,6 +98,9 @@ def normalize_source(raw: str) -> str:
         or "\\" in text
     )
     if not looks_like_path and len(parts) == 2 and all(parts) and " " not in text:
+        local = Path(text)
+        if local.exists():
+            return text
         return f"https://github.com/{parts[0]}/{parts[1]}"
     return text
 
@@ -237,10 +240,13 @@ def write_confirm_message(root: str, files: list[str]) -> str:
     )
 
 
-async def elicit_write_confirm(ctx: Any, root: str, files: list[str]) -> bool:
-    """Ask the user to confirm the write. False when elicitation is missing or declined."""
+async def elicit_write_confirm(ctx: Any, root: str, files: list[str]) -> str:
+    """Ask the user to confirm the write.
+
+    Returns ``confirmed``, ``declined``, or ``unsupported``.
+    """
     if ctx is None:
-        return False
+        return "unsupported"
     try:
         from mcp import types
 
@@ -249,17 +255,17 @@ async def elicit_write_confirm(ctx: Any, root: str, files: list[str]) -> bool:
             types.ClientCapabilities(elicitation=types.ElicitationCapability())
         )
     except Exception:  # noqa: BLE001
-        return False
+        return "unsupported"
     if not has_elicit:
-        return False
+        return "unsupported"
     try:
         result = await ctx.elicit(message=write_confirm_message(root, files), schema=WriteConfirmForm)
     except Exception:  # noqa: BLE001
-        return False
+        return "unsupported"
     if getattr(result, "action", "") != "accept" or result.data is None:
-        return False
+        return "declined"
     chosen = str(getattr(result.data, "confirm", "") or "").strip().lower()
-    return chosen in {"yes", "y", "true"}
+    return "confirmed" if chosen in {"yes", "y", "true"} else "declined"
 
 
 def path_within_any_root(path: Path | str, roots: list[str]) -> bool:

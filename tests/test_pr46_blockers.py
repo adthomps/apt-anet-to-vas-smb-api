@@ -301,7 +301,7 @@ class Pr46BlockerTests(unittest.TestCase):
         self.assertIn("Destination id: `flex`", flex_map)
         self.assertNotIn("POST /uc/v1/sessions", flex_map)
         leftover = self.inventory.check_replacement(
-            json.dumps([{"path": "pay.js", "excerpt": "Authorization HMAC-SHA256 leftover"}]),
+            json.dumps([{"path": "pay.js", "excerpt": 'Signature: keyid="abc", algorithm="HmacSHA256" leftover'}]),
             source_files=SIM_FILES,
             answers=json.dumps({"partner_integration": "no"}),
         )

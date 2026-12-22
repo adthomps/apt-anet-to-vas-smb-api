@@ -52,6 +52,10 @@ _URL_RE = re.compile(r"https?://[^\s`'\"<>]+", re.IGNORECASE)
 _B64_RE = re.compile(r"(?<![A-Za-z0-9+/=_.-])[A-Za-z0-9+/]{24,}={0,2}(?![A-Za-z0-9+/=_-])")
 _HEX_RE = re.compile(r"(?<![A-Za-z0-9_])[0-9a-fA-F]{32,}(?![A-Za-z0-9_])")
 _PAN_RE = re.compile(r"(?<![0-9])(?:[0-9][ -]?){12,18}[0-9](?![0-9])")
+_PEM_RE = re.compile(
+    r"-----BEGIN [A-Z ]*(?:PRIVATE KEY|CERTIFICATE)-----[\s\S]*?-----END [A-Z ]*(?:PRIVATE KEY|CERTIFICATE)-----",
+    re.IGNORECASE,
+)
 
 _LOOKUP_RE = re.compile(
     r"(?i)^(?:process\.env|import\.meta\.env|os\.environ|os\.getenv|getenv|system\.getenv|environment\."
@@ -65,7 +69,7 @@ _ENV_NAME_RE = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")
 
 ROTATE_KEY_ADVICE = (
     "- A secret-looking value in your input was masked. Treat it as exposed and rotate that key: "
-    "VAS SMB keys in the Business Center (Sandbox https://cte.acceptance.visa.com/ or Production "
+    "VAS SMB keys in the VAS SMB portal (Sandbox https://cte.acceptance.visa.com/ or Production "
     "https://acceptance.visa.com/); Authorize.Net keys in the Authorize.Net Merchant Interface. "
     "Keep keys in the secret store, not in chat."
 )
@@ -159,6 +163,8 @@ def find_secret_values(text: str) -> list[tuple[str, str]]:
             found.append((match.group(0), KIND_BLOB))
     for pan in find_pans(text):
         found.append((pan, KIND_PAN))
+    for match in _PEM_RE.finditer(text):
+        found.append((match.group(0), KIND_KEY))
     return found
 
 

@@ -24,5 +24,4 @@ def get_cache_dir(base_dir: Path | None = None) -> Path:
 def ensure_app_directories(base_dir: Path | None = None) -> Path:
     home = get_app_home(base_dir)
     get_logs_dir(base_dir).mkdir(parents=True, exist_ok=True)
-    get_cache_dir(base_dir).mkdir(parents=True, exist_ok=True)
     return home

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -244,7 +245,12 @@ class IgnoreFileTests(unittest.TestCase):
         gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
         for needle in (".env.*", "*.pfx", "*.p12", "*.cer", "*.crt", ".mcp.json", ".claude/settings.local.json"):
             self.assertIn(needle, gitignore)
-        tracked = os.popen(f'git -C "{ROOT}" ls-files ".cursor/*"').read().split()
+        tracked = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files", ".cursor/*"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.split()
         self.assertEqual(tracked, [".cursor/mcp.json.example"])
 
 

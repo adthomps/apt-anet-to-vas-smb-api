@@ -213,8 +213,9 @@ def jwt_claim_flags(blob: str) -> list[str]:
                 "JWT claims are inverted. Sandbox Org ID is `iss`. Sandbox Key ID is `kid`."
             )
             break
+    digest_flag = "JWT digest does not match the exact request body."
     if DIGEST_MISMATCH.search(text):
-        flags.append("JWT digest does not match the exact request body.")
+        flags.append(digest_flag)
     digest = re.search(r"""["']digest["']\s*[:=]\s*["']([^"']+)["']""", text)
     body = re.search(r"""(?:request body|body)\s*[:=]\s*(\{.*\})""", text, re.S)
     if digest and body:
@@ -222,8 +223,8 @@ def jwt_claim_flags(blob: str) -> list[str]:
         import base64
 
         encoded = base64.b64encode(expected).decode("ascii")
-        if digest.group(1) not in {encoded, expected.hex()}:
-            flags.append("JWT digest does not match the exact request body.")
+        if digest.group(1) not in {encoded, expected.hex()} and digest_flag not in flags:
+            flags.append(digest_flag)
     return flags
 
 
@@ -365,7 +366,10 @@ def ready_bit(
         return False
     if product == "unidentified":
         return False
-    if any(item.get("required") or not item.get("required") for item in open_questions):
+    if any(
+        item.get("required") or str(item.get("stage") or "start") == "start"
+        for item in open_questions
+    ):
         return False
     return True
 
@@ -380,15 +384,17 @@ def ready_lines(answers: dict[str, Any], facts: dict[str, Any] | None = None) ->
         "- Optional MLE stays required ahead of March 1, 2027. A plain Sandbox 201 does not change that lock.",
         "- JWT claims: Sandbox Org ID is `iss`. Sandbox Key ID is `kid`. `request-method` is lowercase. Digest matches the exact body.",
     ]
-    locale = state["stored"].get("locale")
+    stored = {str(key).strip().lower(): value for key, value in state["stored"].items()}
+    invalid = {str(key).strip().lower() for key in state["invalid"]}
+    locale = stored.get("locale")
     if locale:
         lines.append(f"- Locale tag: `{locale}`.")
-    elif "locale" in state["invalid"]:
+    elif "locale" in invalid:
         lines.append("- Locale is not a tag. Confirm a locale tag such as `en_US`. Do not store the language word.")
-    origin = state["stored"].get("origin") or state["stored"].get("targetOrigins")
+    origin = stored.get("origin") or stored.get("targetorigins") or stored.get("https_origin")
     if origin:
         lines.append(f"- Origin: `{origin}`.")
-    elif any(key in state["invalid"] for key in ("origin", "targetOrigins", "https_origin")):
+    elif any(key in invalid for key in ("origin", "targetorigins", "https_origin")):
         lines.append("- Origin is not ready. Use https, a hostname, https://localhost, or a runtime rule.")
     country = facts.get("country") or state["stored"].get("country")
     if country:

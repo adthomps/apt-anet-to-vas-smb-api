@@ -8,6 +8,7 @@ only. Not a live transaction executor.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import sys
@@ -83,6 +84,9 @@ def _tool():
 
     def decorator(fn):
         safe = echo_safe(fn)
+        from anet_vas_smb_mcp.utils.skill_gates import note_registered_tool
+
+        note_registered_tool(fn.__name__)
         annotations = _tool_annotations(fn.__name__)
         if annotations is not None:
             try:
@@ -307,7 +311,8 @@ async def gather_anet_excerpts(source: str = "", hint: str = "", max_files: int 
             workspace_roots = await roots()
         except Exception:  # noqa: BLE001
             workspace_roots = []
-    reply = supervised_handler.gather_anet_excerpts(
+    reply = await asyncio.to_thread(
+        supervised_handler.gather_anet_excerpts,
         source=resolution.source,
         hint=hint,
         max_files=max_files,
@@ -358,8 +363,11 @@ async def write_discovery_report(
                 workspace_roots = await roots()
             except Exception:  # noqa: BLE001
                 workspace_roots = []
-        files, meta = supervised_handler.collect_excerpts(
-            resolution.source, max_files, workspace_roots=workspace_roots
+        files, meta = await asyncio.to_thread(
+            supervised_handler.collect_excerpts,
+            resolution.source,
+            max_files,
+            workspace_roots=workspace_roots,
         )
         if meta.get("error"):
             return files
@@ -512,7 +520,13 @@ async def apply_file_writes(
         files=files,
         root=root,
     )
-    if "Accepted proposals: 0" in preview or preview.startswith("# Propose writes refused"):
+    if (
+        preview.startswith("Could not parse")
+        or preview.startswith("Pass `proposals`")
+        or preview.startswith("Pass `answers`")
+        or "Accepted proposals: 0" in preview
+        or preview.startswith("# Propose writes refused")
+    ):
         return preview.replace("# Propose file writes", "# Apply file writes", 1)
     parsed_paths: list[str] = []
     try:
@@ -524,7 +538,9 @@ async def apply_file_writes(
         if isinstance(data, list):
             parsed_paths = [str(item.get("path") or "") for item in data if isinstance(item, dict)]
     except Exception:  # noqa: BLE001
-        parsed_paths = []
+        return "Could not parse `proposals` as JSON."
+    if not parsed_paths:
+        return "Pass `proposals` as a non-empty JSON list of path and content."
     roots_provider, _elicitor = context_providers(ctx)
     workspace_roots: list[str] = []
     if roots_provider is not None:
@@ -532,12 +548,19 @@ async def apply_file_writes(
             workspace_roots = await roots_provider()
         except Exception:  # noqa: BLE001
             workspace_roots = []
-    confirmed = await elicit_write_confirm(ctx, root, parsed_paths)
-    if not confirmed:
+    decision = await elicit_write_confirm(ctx, root, parsed_paths)
+    if decision == "unsupported":
+        return (
+            "# Apply writes refused\n\n"
+            "This MCP client does not support interactive write-confirmation dialogs. "
+            "Review the dry-run diffs from `propose_file_writes` and apply them in your editor. "
+            "Nothing was written."
+        )
+    if decision != "confirmed":
         return (
             "# Apply writes refused\n\n"
             + write_confirm_message(root, parsed_paths)
-            + "\n\nNothing was written. Confirm the files and the root, then call `apply_file_writes` again."
+            + "\n\nNothing was written."
         )
     return supervised_handler.apply_file_writes(
         proposals=proposals,
@@ -990,7 +1013,8 @@ def ping_environment(confirm: str = "", environment: str = "sandbox") -> str:
 
 
 def start_server() -> None:
-    ensure_app_directories(BASE_DIR)
+    if LOGGING_ENABLED:
+        ensure_app_directories(BASE_DIR)
     _configure_logging(LOGGING_ENABLED, BASE_DIR)
     logger.info("Starting anet-vas-smb-mcp (stdio)")
     mcp.run()

@@ -183,7 +183,7 @@ _BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 _TWIG_COMMENT = re.compile(r"\{#.*?#\}", re.S)
 _RAZOR_COMMENT = re.compile(r"@\*.*?\*@", re.S)
-_PY_DOCSTRING = re.compile(r'^[ \t]*("""|\'\'\')(?:.|\n)*?\1', re.M)
+_PY_DOCSTRING = re.compile(r'^[ \t]*("""|\'\'\')[\s\S]*?\1', re.M)
 # `//` comment that is not part of a URL (`https://`) or a string protocol-relative URL.
 _LINE_SLASH = re.compile(r"(?<![:\"'\\/])//(?!/?[A-Za-z0-9.-]+\.[A-Za-z]{2,}/).*$", re.M)
 _LINE_HASH = re.compile(r"(?:^|(?<=\s))#(?![!{\[]).*$", re.M)
@@ -260,15 +260,16 @@ def locate(
         else:
             text = strip_absence_assertions(text)
         offset = 0
-        for number, line in enumerate(text.splitlines(), start=1):
+        for number, raw_line in enumerate(text.splitlines(keepends=True), start=1):
+            line = raw_line.rstrip("\r\n")
             match = regex.search(line)
             if not match:
-                offset += len(line) + 1
+                offset += len(raw_line)
                 continue
             if inside_not_present_list(text, offset + match.start()):
-                offset += len(line) + 1
+                offset += len(raw_line)
                 continue
-            offset += len(line) + 1
+            offset += len(raw_line)
             tail = re.match(r"[\w.$>\-\[\]]*", line[match.end():])
             signal = (match.group(0) + (tail.group(0) if tail else "")).strip().strip("([{").strip()
             found.append({"path": path, "line": number, "signal": signal[:60]})
@@ -356,7 +357,14 @@ def detect_languages(items: Iterable[dict[str, Any]]) -> dict[str, Any]:
             language = top
         else:
             # Tie: prefer the language with real source files over a manifest.
-            language = top
+            source_langs = {
+                lang
+                for lang, votes in server.items()
+                if votes >= 3
+            }
+            tied = [lang for lang, votes in ranked if votes == count]
+            sourced = [lang for lang in tied if lang in source_langs]
+            language = sourced[0] if sourced else top
     if browser and browser == language:
         browser = ""
     return {"language": language, "browser_language": browser, "language_votes": dict(server)}
