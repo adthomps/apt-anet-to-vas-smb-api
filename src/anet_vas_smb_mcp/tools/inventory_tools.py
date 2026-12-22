@@ -221,6 +221,7 @@ from anet_vas_smb_mcp.domain.soap_signals import SOAP_CHARGE as SOAP_CHARGE
 from anet_vas_smb_mcp.domain.soap_signals import SOAP_ENDPOINT as SOAP_ENDPOINT
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
+from anet_vas_smb_mcp.services.session_store import remember_scan
 from anet_vas_smb_mcp.tools.move_tools import move_sections
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
 from anet_vas_smb_mcp.utils.constants import PortalUrls
@@ -259,7 +260,11 @@ from anet_vas_smb_mcp.utils.skill_gates import (
     identity_gate_lines,
     start_refusal,
 )
-from anet_vas_smb_mcp.utils.structured import maybe_append, summary_fields
+from anet_vas_smb_mcp.utils.structured import (
+    maybe_append,
+    remember_structured,
+    summary_fields,
+)
 from anet_vas_smb_mcp.utils.untrusted import UNTRUSTED_SCAN_BANNER, quote_untrusted
 from anet_vas_smb_mcp.utils.workstreams import (
     DATA_TRANSFER,
@@ -532,22 +537,29 @@ class InventoryToolHandler:
         next_calls.extend(
             [
                 "- Ask the open questions. Do not fill them with a sample, a usual option, or silence.",
-                "- `draft_move_plan` with the same excerpts and the user answers",
+                "- `draft_move_plan` with the same excerpts, or with `scan_id`, and the user answers",
             ]
         )
         lines.extend(next_calls)
-        return maybe_append(
-            "\n".join(lines),
-            "inventory",
-            summary_fields(
-                product,
-                facts,
-                companions,
-                questions,
-                [str(item.get("path")) for item in refused],
-                answers=answer_map,
-            ),
+        files_json = files if isinstance(files, str) else ""
+        scan_id = remember_scan(
+            files_json=files_json,
+            facts={"product": product, "language": facts.get("language")},
+            target="",
+            mode="inventory",
+            refused=[str(item.get("path") or "") for item in refused],
         )
+        lines.append(f"- scan_id: `{scan_id}`")
+        fields = summary_fields(
+            product,
+            facts,
+            companions,
+            questions,
+            [str(item.get("path")) for item in refused],
+            answers=answer_map,
+        )
+        fields["scan_id"] = scan_id
+        return maybe_append("\n".join(lines), "inventory", fields)
 
     def draft_migration_plan(
         self,
@@ -1226,4 +1238,16 @@ class InventoryToolHandler:
                 lines.append(f"- {flag}")
         else:
             lines.append("No replacement flags from these excerpts.")
-        return "\n".join(lines)
+        remember_structured(
+            "check",
+            {
+                "passed": passed,
+                "flags": flags,
+                "product": inventoried or product,
+            },
+        )
+        return maybe_append(
+            "\n".join(lines),
+            "check",
+            {"passed": passed, "flags": flags, "product": inventoried or product},
+        )

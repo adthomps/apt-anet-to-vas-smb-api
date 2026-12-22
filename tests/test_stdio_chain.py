@@ -1,6 +1,6 @@
 """End-to-end stdio chain: start the installed console script and drive it as an MCP client.
 
-gather_anet_excerpts -> write_discovery_report -> draft_migration_plan on the PHP
+gather_anet_excerpts -> write_discovery_report -> draft_move_plan on the PHP
 merchant eval case, over a real stdio ClientSession. Skips when the
 `anet-vas-smb-mcp` console script is not on PATH (set ANET_STDIO_ALLOW_MODULE=1
 to fall back to `python -m anet_vas_smb_mcp.server`). No network, no payment.
@@ -58,7 +58,7 @@ class StdioChainTests(unittest.TestCase):
                 async with ClientSession(read, write) as session:
                     await session.initialize()
                     tools = {tool.name for tool in (await session.list_tools()).tools}
-                    for needed in ("gather_anet_excerpts", "write_discovery_report", "draft_migration_plan"):
+                    for needed in ("gather_anet_excerpts", "write_discovery_report", "draft_move_plan"):
                         self.assertIn(needed, tools)
 
                     async def call(name: str, args: dict) -> str:
@@ -76,7 +76,7 @@ class StdioChainTests(unittest.TestCase):
                             rel = path.relative_to(source).as_posix()
                             files.append({"path": rel, "excerpt": path.read_text(encoding="utf-8")})
                     out["plan"] = await call(
-                        "draft_migration_plan", {"files": json.dumps(files), "answers": json.dumps(answers)}
+                        "draft_move_plan", {"files": json.dumps(files), "answers": json.dumps(answers)}
                     )
             return out
 

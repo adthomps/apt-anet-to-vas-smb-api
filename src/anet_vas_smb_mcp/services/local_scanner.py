@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlparse
 
 from anet_vas_smb_mcp.domain.parsing import EXCERPT_LIMIT
@@ -23,6 +23,8 @@ from anet_vas_smb_mcp.domain.secret_paths import is_secret_path_name
 from anet_vas_smb_mcp.utils.redact import mask_named_values, mask_text
 from anet_vas_smb_mcp.utils.target import path_within_any_root
 from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
+
+ProgressFn = Callable[[float, float | None, str], None]
 
 
 def _looks_like_url(value: str) -> bool:
@@ -44,7 +46,9 @@ def _bound_local_source(raw: str, workspace_roots: list[str] | None) -> Path | s
     return Path(raw).expanduser()
 
 
-def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, dict[str, Any]]:
+def _gather_local(
+    root: Path, limit: int, on_progress: ProgressFn | None = None
+) -> tuple[list[dict[str, Any]] | str, dict[str, Any]]:
     try:
         expanded = root.expanduser()
         resolved = expanded.resolve()
@@ -75,6 +79,8 @@ def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, d
                 + (f" {' '.join(file_notes)}" if file_notes else ""),
                 {"source": str(resolved), "mode": "local_file"},
             )
+        if on_progress is not None:
+            on_progress(1, 1, str(item.get("path") or resolved.name))
         return [item], {"source": str(resolved), "mode": "local_file"}
     if not resolved.is_dir():
         return (
@@ -112,6 +118,8 @@ def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, d
             items.append(item)
             if not item.get("refused"):
                 usable += 1
+            if on_progress is not None:
+                on_progress(float(usable), float(limit), str(item.get("path") or filename))
         if stopped:
             break
     if escaped:

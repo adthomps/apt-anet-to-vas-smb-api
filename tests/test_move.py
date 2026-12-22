@@ -100,7 +100,10 @@ class TargetResolutionTests(unittest.TestCase):
             return result
 
         result = self.run_async(call())
-        text = json.dumps([getattr(item, "text", "") for item in result[0]] if isinstance(result, tuple) else str(result))
+        if hasattr(result, "content"):
+            text = json.dumps([getattr(item, "text", "") for item in (result.content or [])])
+        else:
+            text = json.dumps([getattr(item, "text", "") for item in result[0]] if isinstance(result, tuple) else str(result))
         self.assertIn("needs_target", text)
 
 

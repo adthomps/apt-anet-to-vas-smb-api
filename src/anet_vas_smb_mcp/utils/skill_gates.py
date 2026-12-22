@@ -25,7 +25,7 @@ GATHER_TO_CHECK_TOOLS = (
     "get_field_map",
     "get_integration_flow",
     "get_auth_guidance",
-    "get_host_inventory",
+    "get_environment_guide",
     "get_response_code_guide",
     "get_catalog_endpoint",
     "get_api_sample",
@@ -97,10 +97,8 @@ def registered_tool_names() -> list[str]:
 
 def missing_gather_to_check_tools(registered: list[str] | None = None) -> list[str]:
     names = set(registered if registered is not None else registered_tool_names())
-    if "draft_migration_plan" in names:
-        names.add("draft_move_plan")
-    if "get_migration_checklist" in names:
-        names.add("get_move_checklist")
+    if "get_host_inventory" in names:
+        names.add("get_environment_guide")
     if not names:
         return list(GATHER_TO_CHECK_TOOLS)
     return [name for name in GATHER_TO_CHECK_TOOLS if name not in names]

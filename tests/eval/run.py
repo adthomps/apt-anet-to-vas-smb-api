@@ -119,6 +119,8 @@ class InProcessCaller:
 
     async def call(self, name: str, args: dict[str, Any]) -> str:
         result = await self.mcp.call_tool(name, args)
+        if hasattr(result, "content"):
+            return "\n".join(getattr(block, "text", "") for block in (result.content or []))
         content = result[0] if isinstance(result, tuple) else result
         if isinstance(content, dict):
             return str(content.get("result") or "")

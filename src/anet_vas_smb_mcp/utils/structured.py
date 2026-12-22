@@ -14,6 +14,7 @@ listed by path name only.
 
 from __future__ import annotations
 
+import contextvars
 import json
 import os
 from typing import Any, Iterable
@@ -27,6 +28,9 @@ from anet_vas_smb_mcp.utils.workstreams import workstream_ids
 STRUCTURED_ENV = "ANET_VAS_STRUCTURED"
 STRUCTURED_MARKER = "anet_vas_structured"
 STRUCTURED_VERSION = 1
+_LAST_STRUCTURED: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
+    "anet_vas_structured_fields", default=None
+)
 
 # Primary product -> the workstream that replaces it.
 PRODUCT_WORKSTREAMS = {
@@ -137,7 +141,20 @@ def structured_block(kind: str, fields: dict[str, Any]) -> str:
     return "\n\n```json\n" + json.dumps(payload, sort_keys=False, ensure_ascii=True) + "\n```\n"
 
 
+def remember_structured(kind: str, fields: dict[str, Any]) -> None:
+    payload = {STRUCTURED_MARKER: STRUCTURED_VERSION, "kind": kind}
+    payload.update(fields)
+    _LAST_STRUCTURED.set(payload)
+
+
+def take_structured() -> dict[str, Any] | None:
+    payload = _LAST_STRUCTURED.get()
+    _LAST_STRUCTURED.set(None)
+    return payload
+
+
 def maybe_append(text: str, kind: str, fields: dict[str, Any]) -> str:
+    remember_structured(kind, fields)
     if not structured_enabled():
         return text
     return text + structured_block(kind, fields)

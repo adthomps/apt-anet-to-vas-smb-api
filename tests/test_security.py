@@ -61,6 +61,8 @@ READY_ANSWERS = {
 
 
 def tool_text(result) -> str:
+    if hasattr(result, "content"):
+        return "\n".join(getattr(item, "text", "") for item in (result.content or []))
     content = result[0] if isinstance(result, tuple) else result
     return "\n".join(getattr(item, "text", "") for item in content)
 

@@ -6,7 +6,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 
 **Primary product:** guidance — not live transaction execution. There is no dual run.
 
-## What it does (0.7.0)
+## What it does (0.8.0)
 
 | Tool | Purpose |
 |------|---------|
@@ -15,18 +15,16 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `gather_anet_excerpts` | Accept a local path, GitHub URL, or owner/repo, refuse secret files (`.env*`, keys and certs, `secrets.*`, `.npmrc`, `credentials*`; `appsettings*.json` is read with secret values masked), skip links that leave the folder, huge, binary, and vendored files, build excerpts, then inventory them. A local `source` must stay inside the client's workspace roots when those roots are known. With no source it checks the client's workspace roots and asks the user (MCP elicitation), or returns a `needs_target` question. It never guesses a target. A GitHub URL without a branch uses the default branch. Without `ANET_VAS_SMB_GITHUB_TOKEN`, only public repositories are read. Set that opt-in variable for private repos (see `docs/install.md`; the token is never printed). Ambient `GITHUB_TOKEN` and `GH_TOKEN` are not used |
 | `write_discovery_report` | Discovery report for one audience: `merchant_developer`, `isv_developer`, `sales_engineer`, `merchant_owner`, or `support` (everyday names such as "Sales Engineer", "owner", "dev", "ISV", "support agent" also work). Developers get `ANET_DISCOVERY.md` content with file evidence and open questions; `merchant_owner` gets a plain-language summary with a to-do list and rough timeline; `sales_engineer` gets a scoping sheet (effort per workstream, phases, risk register, business questions, entitlement checks). Pass `hint` ("Virtual Terminal", "Invoicing") for a merchant with little or no code |
 | `suggest_enhancements` | Optional VAS SMB features the merchant does not use on Authorize.Net today, with rough effort and what each improves |
-| `draft_move_plan` (old name `draft_migration_plan`, kept for one release) | Full move plan from inventory findings and user answers: one section per workstream found in the code (checkout, server charge, CIM to TMS, ARB to Subscriptions, webhooks, reporting, Authorize.Net refund-only path, plugin swap), each with files and lines, catalog endpoints, its own open questions, and Sandbox checks; questions grouped "needed to start" and "needed before go-live" |
+| `draft_move_plan` | Full move plan from inventory findings and user answers: one section per workstream found in the code (checkout, server charge, CIM to TMS, ARB to Subscriptions, webhooks, reporting, Authorize.Net refund-only path, plugin swap), each with files and lines, catalog endpoints, its own open questions, and Sandbox checks; questions grouped "needed to start" and "needed before go-live". Pass `scan_id` from gather or inventory instead of re-sending files JSON |
 | `propose_file_writes` | Read-only dry-run file proposals after required answers. Never writes the merchant tree. Refuses secret paths, editor and agent config, package manifests, git hook and CI paths, card numbers, literal keys, and leftover request-signature code. Writes are limited to source-file extensions. Replacing an existing file needs `answers.overwrite=yes`; the dry run shows a diff |
 | `apply_file_writes` | Opt-in write of accepted proposals. Lists the files and the root, asks the user to confirm, and refuses a `root` outside the workspace or the resolved scan target. Never auto-writes the merchant tree |
 | `check_replacement` | Compare replacement excerpts with the inventoried destination, inventory findings, and the answers. CIM/ARB acknowledgment required before pass when those companions were detected |
 | `get_compile_test_commands` | Language-aware compile/test commands and expected outcomes only. Does not run them or send a payment |
 | `get_integration_overview` | Platform briefing + workflow |
 | `get_product_mapping_table` | Locked destinations plus products that follow the current integration |
-| `list_blueprints` | Curated hosted/custom blueprints |
-| `draft_integration_blueprint` | Markdown blueprint for a style/env/JWT form/focus |
+| `draft_integration_blueprint` | Markdown blueprint for a style/env/JWT form/focus. Blueprint ids are on resource `catalog://blueprints` |
 | `suggest_code_changes` | File-level change suggestions |
-| `get_environment_guide` | ANET XML hosts and VAS Sandbox vs Production hosts and portals |
-| `get_host_inventory` | One Production/Sandbox inventory of API hosts, portals, Accept.js URLs, and Authorize.Net webhook management URLs |
+| `get_environment_guide` | ANET XML hosts and VAS Sandbox vs Production hosts and portals. `topic=hosts` returns the Production/Sandbox host and portal inventory |
 | `get_response_code_guide` | Testing outcomes from the official response-code page. Payment decline status is `DECLINED`. Points the developer at the official Sandbox test-data pages. Does not paste a test-card table or fill a test card into a replacement. Held-for-review labels are described separately and are not an official pairing |
 | `get_integration_style_guide` | Hosted vs custom |
 | `list_vas_smb_apis` | Curated API catalog |
@@ -37,12 +35,13 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_api_sample` | Minimal request/response samples with placeholders only |
 | `get_auth_guidance` | **JWT only**: setup steps for P12, shared secret key pair, or REST Client SDK after that form is answered. Unanswered `jwt` asks. REST Client SDK install and config wait for `rest_sdk`. MLE shapes without crypto samples |
 | `troubleshoot_integration` | Wrong host, auth mismatch, webhook signature, capture-context expiry, Flex vs UC |
-| `get_move_checklist` (old name `get_migration_checklist`, kept for one release) | Modify-existing vs build-new, Sandbox-then-Production cutover; `audience=merchant_owner` or `sales_engineer` gives a plain-language checklist |
+| `get_move_checklist` | Modify-existing vs build-new, Sandbox-then-Production cutover; `audience=merchant_owner` or `sales_engineer` gives a plain-language checklist |
+| `move_state` | Optional opt-in workspace ledger `ANET_MOVE_STATE.json`. Writes only when `confirm=yes` |
 | `get_code_template` | Placeholder sketches (env names only). Omitted language asks. |
 
 This MCP makes no authenticated VAS call. After Sandbox keys exist, the developer proves them with their own code, the official REST Client SDK, or `python scripts/verify_sandbox_credentials.py --confirm yes`. That script is not an MCP tool. It sends one signed, read-only GET to the Sandbox host, never sends a payment, and never prints secrets.
 
-Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `write_discovery_report` → questionnaire when unidentified, then `map_anet_concept` → ask open questions → `draft_move_plan` → lookup tools the destination needs (`get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_host_inventory`, `get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`) → `get_code_template` → `draft_integration_blueprint` and `suggest_code_changes` → optional dry-run `propose_file_writes` → optional opt-in `apply_file_writes` → `check_replacement` → `get_compile_test_commands` → `get_move_checklist` only before Production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
+Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `write_discovery_report` → questionnaire when unidentified, then `map_anet_concept` → ask open questions → `draft_move_plan` → lookup tools the destination needs (`get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_environment_guide`, `get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`) → `get_code_template` → `draft_integration_blueprint` and `suggest_code_changes` → optional dry-run `propose_file_writes` → optional opt-in `apply_file_writes` → `check_replacement` → `get_compile_test_commands` → `get_move_checklist` only before Production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
 
 Load the router skill at `skills/anet-to-vas-smb-move/SKILL.md`, or from `.agents/skills/anet-to-vas-smb-move/`, `.claude/skills/anet-to-vas-smb-move/`, or `.github/skills/anet-to-vas-smb-move/`. After inventory names the product, open the matching reference. A client that only has the MCP connection can read the same text from resources `skill://anet-to-vas-smb-move` and one resource per destination reference. Catalog facts stay in the tools. An installed package (pipx, uvx, pip) serves the same skill text from a copy bundled into the wheel.
 

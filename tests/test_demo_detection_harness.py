@@ -115,9 +115,12 @@ class DemoDetectionHarnessTests(unittest.TestCase):
 
         if "needs_target" in stages:
             result = asyncio.run(mcp.call_tool("gather_anet_excerpts", {}))
-            text = json.dumps(
-                [getattr(item, "text", "") for item in result[0]] if isinstance(result, tuple) else str(result)
-            )
+            if hasattr(result, "content"):
+                text = json.dumps([getattr(item, "text", "") for item in (result.content or [])])
+            else:
+                text = json.dumps(
+                    [getattr(item, "text", "") for item in result[0]] if isinstance(result, tuple) else str(result)
+                )
             assert_substrings(score, text, expect.get("must_contain"), kind="must_contain")
             assert_absent(score, text, expect.get("must_not_contain"))
             # Hint alone must not invent a path
