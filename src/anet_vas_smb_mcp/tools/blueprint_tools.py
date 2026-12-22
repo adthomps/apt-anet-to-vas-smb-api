@@ -5,6 +5,13 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from anet_vas_smb_mcp.domain.common import (
+    JWT_AUTH_ALIASES,
+    JWT_FORMS,
+    normalize_path_mode,
+)
+from anet_vas_smb_mcp.domain.destination import is_hosted_uc_product
+from anet_vas_smb_mcp.domain.inventory_context import build_inventory_context
 from anet_vas_smb_mcp.prompts import errors, guidance
 from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.services.jwt_auth import (
@@ -16,14 +23,14 @@ from anet_vas_smb_mcp.services.jwt_auth import (
     parse_auth_answers,
 )
 from anet_vas_smb_mcp.tools.inventory_tools import (
-    JWT_FORMS,
     http_signature_refusal,
     is_http_signature,
-    replacement_constraint_lines,
     resolve_coding_language,
 )
+from anet_vas_smb_mcp.tools.migration_tools import _coding_start_gate
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts, PortalUrls
+from anet_vas_smb_mcp.utils.questionnaire import lock_for_claim
 from anet_vas_smb_mcp.utils.redact import mask_text
 
 
@@ -168,32 +175,15 @@ class BlueprintToolHandler:
         env_key = environment.strip().lower() or "sandbox"
         auth_key = auth_mode.strip().lower() or "jwt"
         focus_key = focus.strip().lower() or "payments"
-        path_key = path_mode.strip().lower() or "modify_existing"
+        path_key = normalize_path_mode(path_mode)
         if is_http_signature(auth_key) or is_http_signature(str(answer_map.get("jwt_form") or "")):
             return http_signature_refusal()
-        if path_key in {"modify", "existing", "migrate"}:
-            path_key = "modify_existing"
-        if path_key in {"new", "greenfield", "build"}:
-            path_key = "build_new"
         if path_key not in {"modify_existing", "build_new"}:
             return errors.unknown_topic(path_mode, ["modify_existing", "build_new"])
 
         if style_key not in {"hosted", "custom"}:
             return errors.unknown_topic(style, ["hosted", "custom"])
-        jwt_aliases = {
-            "jwt",
-            "p12",
-            "certificate",
-            "shared_secret",
-            "shared secret",
-            "rest_sdk",
-            "rest client sdk",
-            "sdk",
-            "both",
-            "overview",
-            "",
-        }
-        if auth_key not in jwt_aliases:
+        if auth_key not in JWT_AUTH_ALIASES:
             return errors.unknown_topic(
                 auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
             )
@@ -431,36 +421,24 @@ class BlueprintToolHandler:
         auth_key = auth_mode.strip().lower() or "jwt"
         focus_key = focus.strip().lower() or "payments"
         stack = current_stack.strip().lower() or "anet_xml"
-        path_key = path_mode.strip().lower() or "modify_existing"
+        path_key = normalize_path_mode(path_mode)
         if is_http_signature(auth_key):
             return http_signature_refusal()
-        lang, language_error = resolve_coding_language(language, files, answers)
+        ctx = build_inventory_context(files, answers)
+        if ctx.error:
+            return ctx.error
+        if ctx.mixed_reply:
+            return ctx.mixed_reply
+        lang, language_error = resolve_coding_language(language, files, answers, facts=ctx.facts)
         if language_error:
             return language_error
-        if path_key in {"modify", "existing", "migrate"}:
-            path_key = "modify_existing"
-        if path_key in {"new", "greenfield", "build"}:
-            path_key = "build_new"
         if path_key not in {"modify_existing", "build_new"}:
             return errors.unknown_topic(path_mode, ["modify_existing", "build_new"])
 
         if style_key not in {"hosted", "custom"}:
             return errors.unknown_topic(style, ["hosted", "custom"])
 
-        jwt_aliases = {
-            "jwt",
-            "p12",
-            "certificate",
-            "shared_secret",
-            "shared secret",
-            "rest_sdk",
-            "rest client sdk",
-            "sdk",
-            "both",
-            "overview",
-            "",
-        }
-        if auth_key not in jwt_aliases:
+        if auth_key not in JWT_AUTH_ALIASES:
             return errors.unknown_topic(
                 auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
             )
@@ -472,22 +450,12 @@ class BlueprintToolHandler:
             return jwt_form_unanswered_reply()
         form_label = JWT_FORMS.get(form_key, form_key)
 
-        constraints = replacement_constraint_lines(files, answers)
-        if isinstance(constraints, str):
-            return constraints
-        from anet_vas_smb_mcp.tools.migration_tools import _coding_start_gate
-
-        gate = _coding_start_gate(files, answers, jwt_form=form_key, language=lang)
+        constraints = ctx.constraints
+        gate = _coding_start_gate(files, answers, jwt_form=form_key, language=lang, context=ctx)
         if gate:
             return gate
         if style_key == "custom" and style.strip().lower() in {"", "custom"}:
-            from anet_vas_smb_mcp.utils.destination import (
-                files_lock,
-                is_hosted_uc_product,
-            )
-            from anet_vas_smb_mcp.utils.questionnaire import lock_for_claim
-
-            locked = files_lock(files, answers)
+            locked = ctx.as_lock()
             if isinstance(locked, str):
                 return locked
             detected = str(locked.get("product") or "unidentified")
@@ -518,10 +486,7 @@ class BlueprintToolHandler:
         ]
 
         if style_key == "hosted":
-            from anet_vas_smb_mcp.utils.destination import files_lock
-
-            locked = files_lock(files, answers)
-            dest = "" if isinstance(locked, str) else str(locked.get("dest") or "")
+            dest = ctx.dest
             if dest == "flex":
                 lines.extend(_flex_code_changes(lang))
             else:

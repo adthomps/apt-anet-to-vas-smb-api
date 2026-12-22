@@ -12,6 +12,8 @@ import re
 from typing import Any
 from urllib.parse import urlparse
 
+from anet_vas_smb_mcp.domain.common import normalize_jwt_form
+
 CLIENT_VERSION_OMIT = "omit"
 CLIENT_VERSION_PIN = re.compile(r"^[0-9]+(?:\.[0-9]+)?$")
 CLIENT_VERSION_REJECT = {
@@ -281,8 +283,6 @@ def answer_status(key: str, value: Any) -> tuple[bool, str]:
         status, stored = normalize_payment_types(value)
         return status == "ok", stored
     if lowered in {"jwt_form", "auth_mode"}:
-        from anet_vas_smb_mcp.services.jwt_auth import normalize_jwt_form
-
         form = normalize_jwt_form(text)
         return (True, form) if form else (False, text)
     if lowered in {"country"}:

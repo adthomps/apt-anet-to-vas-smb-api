@@ -16,12 +16,13 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from anet_vas_smb_mcp.domain.destination import HOSTED_UC_PRODUCTS
+from anet_vas_smb_mcp.domain.platforms import detect_platforms
 from anet_vas_smb_mcp.utils.catalog import load_catalog_endpoints, load_guidance_catalog
+from anet_vas_smb_mcp.utils.constants import DATA_TRANSFER
 from anet_vas_smb_mcp.utils.scan import format_locations, locate
 
-DATA_TRANSFER = "official PCI-compliant data transfer"
-
-HOSTED_PRODUCTS = {"SIM", "DPM", "SIM and DPM", "Accept.js", "Accept Hosted", "Relay Response"}
+HOSTED_PRODUCTS = set(HOSTED_UC_PRODUCTS) | {"Relay Response"}
 PAYMENT_PRODUCTS = HOSTED_PRODUCTS | {"AIM", "ANET API", "Simple Checkout", "Invoicing", "Silent Post"}
 
 GATEWAY_NAME_NOTE = (
@@ -223,10 +224,6 @@ def question_stage(qid: str) -> str:
 
 
 def _active_platforms(facts: dict[str, Any], code: str) -> list[dict[str, Any]]:
-    from anet_vas_smb_mcp.tools.move_tools import (
-        detect_platforms,  # local import: cycle
-    )
-
     return [p for p in detect_platforms(code, list(facts.get("paths") or [])) if p.get("anet_module_shown")]
 
 

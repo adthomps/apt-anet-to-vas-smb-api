@@ -10,7 +10,18 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from anet_vas_smb_mcp.tools import audience_reports
+from anet_vas_smb_mcp.domain.destination import destination_id
+from anet_vas_smb_mcp.domain.detection import _detect_companions, _detect_product
+from anet_vas_smb_mcp.domain.facts import _collect_facts
+from anet_vas_smb_mcp.domain.notices import notice_lines, product_size
+from anet_vas_smb_mcp.domain.parsing import _parse_files
+from anet_vas_smb_mcp.domain.platforms import (
+    _mark_plugin_method,
+    detect_platforms,
+    platform_blob,
+)
+from anet_vas_smb_mcp.domain.questions import _open_questions, grouped_question_lines
+from anet_vas_smb_mcp.tools import audience_reports as audience_reports
 from anet_vas_smb_mcp.tools.audience_reports import (
     DEVELOPER_AUDIENCES,
     assistant_notes_block,
@@ -18,15 +29,6 @@ from anet_vas_smb_mcp.tools.audience_reports import (
     mle_note,
     strip_assistant_rules,
     unknown_audience_reply,
-)
-from anet_vas_smb_mcp.tools.inventory_tools import (
-    _collect_facts,
-    _detect_companions,
-    _detect_product,
-    _open_questions,
-    _parse_files,
-    grouped_question_lines,
-    platform_blob,
 )
 from anet_vas_smb_mcp.utils.catalog import load_move_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts, PortalUrls
@@ -38,88 +40,10 @@ from anet_vas_smb_mcp.utils.structured import (
     summary_fields,
 )
 
-SIZE_BY_PRODUCT = {
-    "SIM": "medium",
-    "DPM": "medium",
-    "SIM and DPM": "medium",
-    "Accept Hosted": "medium",
-    "Accept.js": "medium",
-    "AIM": "medium",
-    "ANET API": "medium",
-    "Simple Checkout": "small",
-    "Invoicing": "small",
-    "Silent Post": "small",
-    "Relay Response": "small",
-}
-
-
-def _match(blob: str, signal: str) -> bool:
-    """Whole-identifier match. A signal that contains `_` also matches a longer
-    identifier of the same family (WC_Gateway_Authorize_Net matches WC_Gateway_Authorize_Net_CIM)."""
-    if not signal:
-        return False
-    tail = r"(?![A-Za-z0-9])" if "_" in signal or "-" in signal else r"(?![A-Za-z0-9_])"
-    return bool(re.search(rf"(?i)(?<![A-Za-z0-9_]){re.escape(signal)}{tail}", blob))
-
-
-def _disabled(blob: str, signal: str) -> bool:
-    """True when the module shows only as disabled (`'Magento_X' => 0` / `"Magento_X": 0`)."""
-    off = re.search(rf"""['"]{re.escape(signal)}['"]\s*(?:=>|:)\s*(?:0|false)\b""", blob, re.I)
-    on = re.search(rf"""['"]{re.escape(signal)}['"]\s*(?:=>|:)\s*(?:1|true)\b""", blob, re.I)
-    return bool(off) and not on
-
 
 def normalize_audience(value: str) -> str:
     """Map "Sales Engineer", "owner", "dev", "ISV", "support agent", ... to one of the five ids."""
     return audience_reports.normalize_audience(value)
-
-
-def detect_platforms(blob: str, paths: list[str] | None = None) -> list[dict[str, Any]]:
-    """Find e-commerce or accounting platforms and whether their Authorize.Net module shows.
-
-    A plugin swap needs the platform AND its Authorize.Net module, active. A module listed as
-    disabled (`=> 0`) is "installed but disabled". A custom accounting connector that calls
-    Authorize.Net is code, not a plugin swap.
-    """
-    from anet_vas_smb_mcp.utils.scan import strip_comments
-
-    if paths:
-        cleaned = blob
-        for path in paths:
-            cleaned = strip_comments(cleaned, str(path))
-        haystack = cleaned + "\n" + "\n".join(paths)
-    else:
-        haystack = strip_comments(blob, "")
-    found: list[dict[str, Any]] = []
-    for row in (load_move_catalog().get("platforms") or {}).get("rows") or []:
-        platform_hits = [s for s in row.get("platform_signals") or [] if _match(haystack, str(s))]
-        if not platform_hits:
-            continue
-        module_hits = [s for s in row.get("anet_module_signals") or [] if _match(haystack, str(s))]
-        active = [s for s in module_hits if not _disabled(haystack, str(s))]
-        disabled = [s for s in module_hits if s not in active]
-        connector_hits = [s for s in row.get("custom_connector_signals") or [] if _match(haystack, str(s))]
-        products = row.get("module_products") or {}
-        module_product = next((products[s] for s in active if s in products), "")
-        found.append(
-            {
-                "id": row.get("id"),
-                "name": row.get("name"),
-                "platform_signals": platform_hits,
-                "anet_module_signals": active,
-                "anet_module_shown": bool(active),
-                "anet_module_disabled": bool(disabled) and not active,
-                "disabled_module_signals": disabled,
-                "custom_connector": bool(connector_hits),
-                "custom_connector_note": row.get("custom_connector_note") or "",
-                "module_product": module_product,
-                "module_note": row.get("module_note") or "",
-                "replacement": row.get("replacement"),
-                "url": row.get("url") or "",
-                "status": row.get("status"),
-            }
-        )
-    return found
 
 
 def package_fit(
@@ -180,8 +104,6 @@ def suggest_enhancement_rows(
     answers = answers or {}
     webhook_needed = str(answers.get("fulfillment_needs_webhook") or "").strip().lower() in {"webhook", "yes"}
     rows: list[dict[str, Any]] = []
-    from anet_vas_smb_mcp.utils.destination import destination_id
-
     dest = destination_id(product, facts) if product and product not in {"unidentified", ""} else ""
     if not dest:
         return []
@@ -296,17 +218,6 @@ def enhancement_lines(rows: list[dict[str, Any]]) -> list[str]:
     return lines
 
 
-def notice_lines(product: str, companions: list[dict[str, Any]]) -> list[str]:
-    catalog = load_move_catalog()
-    lines: list[str] = []
-    companion_ids = {str(item.get("id") or "") for item in companions or []}
-    if companion_ids.intersection({"CIM", "ARB"}):
-        lines.append(f"- Stored card data: {catalog['stored_data_notice']}")
-    if product != "unidentified" or companion_ids:
-        lines.append(f"- Authorize.Net payments after cutover: {catalog['legacy_refund_notice']}")
-    return lines
-
-
 def move_sections(facts: dict[str, Any], product: str, companions: list[dict[str, Any]]) -> list[str]:
     """Extra inventory sections: platform, package fit, move notices, enhancements."""
     platforms = detect_platforms(platform_blob(facts), list(facts.get("paths") or []))
@@ -318,9 +229,7 @@ def move_sections(facts: dict[str, Any], product: str, companions: list[dict[str
     if notices:
         lines.extend(["", "## Move notices", ""])
         lines.extend(notices)
-    from anet_vas_smb_mcp.utils.destination import destination_id as dest_id_for
-
-    dest = dest_id_for(product, facts)
+    dest = destination_id(product, facts)
     if dest:
         lines.extend(["", "## Enhancement opportunities (optional)", ""])
         lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
@@ -405,17 +314,7 @@ def support_note_lines(files: str, facts: dict[str, Any], companions: list[dict[
 
 
 def _size(product: str, companions: list[dict[str, Any]], platforms: list[dict[str, Any]]) -> str:
-    if any(item["anet_module_shown"] for item in platforms):
-        return "small (plugin swap)"
-    size = SIZE_BY_PRODUCT.get(product, "unknown until the product is identified")
-    ids = {str(item.get("id") or "") for item in companions or []}
-    if ids.intersection({"CIM", "ARB"}):
-        what = {
-            frozenset({"CIM"}): "stored-card changes",
-            frozenset({"ARB"}): "subscription changes",
-        }.get(frozenset(ids.intersection({"CIM", "ARB"})), "stored-card and subscription changes")
-        size = f"large ({what}, plus the separate data transfer)"
-    return size
+    return product_size(product, companions, platforms)
 
 
 class MoveToolHandler:
@@ -427,8 +326,6 @@ class MoveToolHandler:
         if not usable:
             return "No usable excerpts. Secret files are refused. Pass source excerpts."
         facts = _collect_facts(usable)
-        from anet_vas_smb_mcp.tools.inventory_tools import _mark_plugin_method
-
         _mark_plugin_method(facts)
         product, evidence, missing = _detect_product(facts, hint)
         companions = _detect_companions(facts, hint)
@@ -481,9 +378,7 @@ class MoveToolHandler:
         if uses:
             names = {"virtual_terminal": "Virtual Terminal", "invoicing": "Invoicing"}
             lines.insert(4, "- Already in use (not offered as extras): " + ", ".join(names[u] for u in uses))
-        from anet_vas_smb_mcp.utils.destination import destination_id as dest_id_for
-
-        dest = dest_id_for(prod, facts)
+        dest = destination_id(prod, facts)
         rows = suggest_enhancement_rows(prod, comps, facts=facts, uses=uses) if dest else []
         if not dest:
             lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
@@ -585,9 +480,7 @@ class MoveToolHandler:
             lines.extend(["", "## Move notices", ""])
             lines.extend(notices)
         lines.extend(["", "## Enhancement opportunities (optional)", ""])
-        from anet_vas_smb_mcp.utils.destination import destination_id as dest_id_for
-
-        if dest_id_for(product, facts):
+        if destination_id(product, facts):
             lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
         else:
             lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")

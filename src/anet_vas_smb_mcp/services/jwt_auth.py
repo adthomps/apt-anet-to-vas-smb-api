@@ -5,6 +5,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from anet_vas_smb_mcp.domain.common import detect_jwt_form as detect_jwt_form
+from anet_vas_smb_mcp.domain.common import normalize_environment
+from anet_vas_smb_mcp.domain.common import normalize_jwt_form as normalize_jwt_form
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts, PortalUrls
 from anet_vas_smb_mcp.utils.redact import mask_text
@@ -91,17 +94,6 @@ def official_sdk_resources(language: str = "") -> str:
         lines.append(f"- {row.get('retired_note')}")
     return "\n".join(lines)
 
-FORM_ALIASES = {
-    "p12": "p12",
-    "certificate": "p12",
-    "shared_secret": "shared_secret",
-    "shared secret": "shared_secret",
-    "shared_secret_key_pair": "shared_secret",
-    "rest_sdk": "rest_sdk",
-    "rest client sdk": "rest_sdk",
-    "sdk": "rest_sdk",
-}
-
 LANGUAGE_ALIASES = {
     "python": "python",
     "py": "python",
@@ -134,17 +126,6 @@ SIGNING_KEY_ALIASES = {
 }
 
 
-def normalize_jwt_form(value: str) -> str:
-    """Return p12, shared_secret, rest_sdk, or empty when unanswered.
-
-    `jwt` and overview stay unanswered. They do not choose a form.
-    """
-    key = (value or "").strip().lower()
-    if key in {"", "jwt", "overview", "all"}:
-        return ""
-    return FORM_ALIASES.get(key, "")
-
-
 def normalize_language(value: str) -> str:
     return LANGUAGE_ALIASES.get((value or "").strip().lower(), "")
 
@@ -165,34 +146,6 @@ def parse_auth_answers(answers: str) -> dict[str, str]:
     return {str(key): str(value) for key, value in parsed.items() if str(value).strip()}
 
 
-def detect_jwt_form(blob: str) -> str:
-    """Return one form only when the excerpts show exactly one form."""
-    text = (blob or "").lower()
-    found: list[str] = []
-    if any(
-        needle in text
-        for needle in (
-            "rest client sdk",
-            "rest_sdk",
-            "cybersource-rest-client",
-            "cybersource_rest_client",
-            "cybersource.rest.client",
-        )
-    ):
-        found.append("rest_sdk")
-    if any(needle in text for needle in (".p12", "vas_smb_p12", "p12 certificate", "pkcs12")):
-        found.append("p12")
-    if any(
-        needle in text
-        for needle in ("vas_smb_secret_key", "shared secret", "shared_secret", "merchant_secretkey", "merchantsecretkey")
-    ):
-        found.append("shared_secret")
-    unique = list(dict.fromkeys(found))
-    if len(unique) == 1:
-        return unique[0]
-    return ""
-
-
 def _setup_catalog() -> dict[str, Any]:
     return load_guidance_catalog().get("jwt_setup") or {}
 
@@ -202,15 +155,17 @@ def _rest_sdk_catalog() -> dict[str, Any]:
 
 
 def _environment_view(environment: str) -> dict[str, str]:
-    key = (environment or "").strip().lower()
-    if key in {"sandbox", "cas", "test"}:
+    if not (environment or "").strip():
+        return {}
+    env = normalize_environment(environment)
+    if env == "sandbox":
         return {
             "label": "Sandbox",
             "host": ApiHosts.VAS_CAS,
             "hostname": ApiHosts.VAS_CAS_HOSTNAME,
             "portal": PortalUrls.SANDBOX,
         }
-    if key in {"production", "live", "prod"}:
+    if env == "production":
         return {
             "label": "Production",
             "host": ApiHosts.VAS_PRODUCTION,

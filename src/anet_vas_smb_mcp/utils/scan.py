@@ -18,6 +18,8 @@ import re
 from collections import Counter
 from typing import Any, Iterable
 
+from anet_vas_smb_mcp.utils.untrusted import sanitize_untrusted
+
 DOC_SUFFIXES = (".md", ".markdown", ".txt", ".rst", ".adoc")
 DOC_NAMES = {"readme", "license", "licence", "changelog", "notice", "authors", "contributing"}
 # Scoring and expectation files name products that must be absent. They are not merchant code.
@@ -279,8 +281,6 @@ def locate(
 
 
 def format_locations(locations: list[dict[str, Any]], limit: int = 6) -> str:
-    from anet_vas_smb_mcp.utils.untrusted import sanitize_untrusted
-
     seen: list[str] = []
     for loc in locations:
         text = f"`{sanitize_untrusted(loc['path'])}:{sanitize_untrusted(loc['line'])}` ({sanitize_untrusted(loc['signal'])})"

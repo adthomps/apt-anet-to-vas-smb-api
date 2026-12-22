@@ -11,6 +11,9 @@ import difflib
 import re
 from typing import Any, Iterable
 
+from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_guidance_catalog
+from anet_vas_smb_mcp.utils.constants import PortalUrls
+
 # Phrases a support person or merchant may use, mapped to words the topic keywords use.
 # The canonical form is appended to the text, so both spellings can score.
 SYNONYMS: dict[str, str] = {
@@ -175,12 +178,8 @@ def closest_names(needle: str, names: Iterable[str], limit: int = 5) -> list[str
 
 def http_signature_answer_lines() -> list[str]:
     """Explicit refusal for an HTTP Signature request, with where JWT keys come from."""
-    from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
-
     setup = load_guidance_catalog().get("jwt_setup") or {}
     portals = setup.get("portals") or {}
-    from anet_vas_smb_mcp.utils.constants import PortalUrls
-
     sandbox = portals.get("sandbox") or PortalUrls.SANDBOX
     production = portals.get("production") or PortalUrls.PRODUCTION
     pages = [str(setup.get(key)) for key in ("p12_page", "shared_secret_page") if setup.get(key)]
@@ -199,8 +198,6 @@ def http_signature_answer_lines() -> list[str]:
 
 def refund_branch_lines(env_label: str, host: str) -> list[str]:
     """Where a refund goes depends on which system took the payment."""
-    from anet_vas_smb_mcp.utils.catalog import load_api_catalog
-
     refund = load_api_catalog().get("refund_path") or {}
     path = refund.get("path") or "/pts/v2/payments/{id}/refunds"
     method = refund.get("method") or "POST"
