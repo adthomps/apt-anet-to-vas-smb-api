@@ -30,6 +30,7 @@ from anet_vas_smb_mcp.tools.audience_reports import (
     strip_assistant_rules,
     unknown_audience_reply,
 )
+from anet_vas_smb_mcp.tools.ops_deliverables import pci_transfer_packet, pointer_handoff
 from anet_vas_smb_mcp.utils.catalog import load_move_catalog
 from anet_vas_smb_mcp.utils.constants import ApiHosts, PortalUrls
 from anet_vas_smb_mcp.utils.multitenant import multi_tenant_plan_lines
@@ -546,4 +547,11 @@ class MoveToolHandler:
                     "into a ticket, a document, or an email.",
                 ]
             )
+        packet = pci_transfer_packet(companions)
+        if packet:
+            lines.extend(["", packet.rstrip()])
+        if key in DEVELOPER_AUDIENCES:
+            handoff = pointer_handoff(product)
+            if handoff:
+                lines.extend(["", handoff.rstrip()])
         return "\n".join(lines)

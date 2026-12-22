@@ -511,12 +511,23 @@ class MigrationToolHandler:
                 lines.append(f"- {name}: `{value}`")
         return "\n".join(lines).strip()
 
-    def get_migration_checklist(self, path_mode: str = "modify_existing", audience: str = "developer") -> str:
+    def get_migration_checklist(
+        self,
+        path_mode: str = "modify_existing",
+        audience: str = "developer",
+        refund_window_days: str = "",
+    ) -> str:
         who = normalize_audience(audience)
         if not who:
             return unknown_audience_reply(mask_text(audience))
         if who in BUSINESS_AUDIENCES:
-            return business_checklist()
+            window = str(refund_window_days or "").strip()
+            extra = (
+                f"\n\nRefund window named for this move: {window} days."
+                if window.isdigit()
+                else "\n\nRefund window: still open. Name how many days pre-cutover Authorize.Net payments stay refundable."
+            )
+            return business_checklist() + extra
         key = normalize_path_mode(path_mode)
         if key not in {"modify_existing", "build_new"}:
             return errors.unknown_topic(path_mode, ["modify_existing", "build_new"])
@@ -525,12 +536,16 @@ class MigrationToolHandler:
             if key == "modify_existing"
             else guidance.CHECKLIST_BUILD_NEW
         )
+        from anet_vas_smb_mcp.tools.ops_deliverables import cutover_runbook
+
         return (
             guidance.MIGRATION_CHECKLIST
             + "\n\n"
             + extra
             + "\n\n"
             + guidance.CHECKLIST_CUTOVER
+            + "\n\n"
+            + cutover_runbook(refund_window_days)
         )
 
     def get_code_template(
