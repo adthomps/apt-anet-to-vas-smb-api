@@ -7,6 +7,7 @@ values, and do not invent CIM/ARB migration steps. Default write mode is dry-run
 from __future__ import annotations
 
 import json
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -112,8 +113,25 @@ def _yes(value: Any) -> bool:
 class SupervisedToolHandler:
     def __init__(self, inventory: InventoryToolHandler | None = None) -> None:
         self.inventory = inventory or InventoryToolHandler()
-        self.last_scan_target = ""
-        self.last_validation = ProposalValidation(status="parse_error")
+        self._last_scan_target = ""
+        self._last_validation = ProposalValidation(status="parse_error")
+        self._validation_lock = threading.RLock()
+
+    @property
+    def last_scan_target(self) -> str:
+        return self._last_scan_target
+
+    @last_scan_target.setter
+    def last_scan_target(self, value: str) -> None:
+        self._last_scan_target = str(value or "")
+
+    @property
+    def last_validation(self) -> ProposalValidation:
+        return self._last_validation
+
+    @last_validation.setter
+    def last_validation(self, value: ProposalValidation) -> None:
+        self._last_validation = value
 
     def gather_anet_excerpts(
         self,
@@ -253,6 +271,26 @@ class SupervisedToolHandler:
         files: str = "",
         mode: str = "dry_run",
         root: str = "",
+        workspace_roots: list[str] | None = None,
+    ) -> str:
+        with self._validation_lock:
+            return self._propose_file_writes(
+                proposals=proposals,
+                answers=answers,
+                files=files,
+                mode=mode,
+                root=root,
+                workspace_roots=workspace_roots,
+            )
+
+    def _propose_file_writes(
+        self,
+        proposals: str,
+        answers: str = "",
+        files: str = "",
+        mode: str = "dry_run",
+        root: str = "",
+        workspace_roots: list[str] | None = None,
     ) -> str:
         self.last_validation = ProposalValidation(status="refused")
         mode_key = (mode or "dry_run").strip().lower() or "dry_run"
@@ -270,6 +308,19 @@ class SupervisedToolHandler:
                 "Mode must be `dry_run`. "
                 "This tool never auto-writes the merchant tree."
             )
+        root_text = (root or "").strip()
+        if root_text and workspace_roots is not None:
+            try:
+                candidate = Path(root_text).expanduser().resolve()
+            except (OSError, RuntimeError):
+                self.last_validation = ProposalValidation(status="refused")
+                return "# Propose writes refused\n\n`root` could not be resolved."
+            if not path_within_any_root(candidate, workspace_roots):
+                self.last_validation = ProposalValidation(status="refused")
+                return (
+                    "# Propose writes refused\n\n"
+                    "`root` must stay inside the client's workspace roots or the resolved scan target."
+                )
         parsed = _parse_proposals(proposals)
         if isinstance(parsed, str):
             self.last_validation = ProposalValidation(status="parse_error", message=parsed)
@@ -373,6 +424,12 @@ class SupervisedToolHandler:
         root_path: Path | None = None
         if root_text:
             candidate = Path(root_text).expanduser().resolve()
+            if workspace_roots is not None and not path_within_any_root(candidate, workspace_roots):
+                self.last_validation = ProposalValidation(status="refused")
+                return (
+                    "# Propose writes refused\n\n"
+                    "`root` must stay inside the client's workspace roots or the resolved scan target."
+                )
             if candidate.is_dir():
                 root_path = candidate
 
@@ -425,9 +482,30 @@ class SupervisedToolHandler:
         confirmed: bool = False,
     ) -> str:
         """Write accepted proposals after opt-in. Never auto-writes the merchant tree."""
+        with self._validation_lock:
+            return self._apply_file_writes(
+                proposals=proposals,
+                answers=answers,
+                files=files,
+                root=root,
+                workspace_roots=workspace_roots,
+                confirmed=confirmed,
+            )
+
+    def _apply_file_writes(
+        self,
+        proposals: str,
+        answers: str = "",
+        files: str = "",
+        root: str = "",
+        workspace_roots: list[str] | None = None,
+        confirmed: bool = False,
+    ) -> str:
         preview = self.propose_file_writes(proposals=proposals, answers=answers, files=files, root=root)
-        if self.last_validation.status in {"parse_error", "refused", "none_accepted"}:
-            return preview.replace("# Propose writes refused", "# Apply writes refused", 1)
+        if self.last_validation.status != "ready":
+            return preview.replace("# Propose writes refused", "# Apply writes refused", 1).replace(
+                "# Identification conflict", "# Apply writes refused", 1
+            )
         answer_map = _parse_answers(answers)
         if isinstance(answer_map, str):
             return answer_map

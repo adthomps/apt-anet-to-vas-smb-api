@@ -102,6 +102,9 @@ class OpsDeliverableTests(unittest.TestCase):
             self.assertIn("disabled", applied_text)
         finally:
             server.READ_ONLY_HTTP = previous
+            from anet_vas_smb_mcp.utils.runtime_flags import set_read_only_http
+
+            set_read_only_http(previous)
         self.assertTrue(callable(gather))
 
     def test_new_prompts_are_registered(self) -> None:

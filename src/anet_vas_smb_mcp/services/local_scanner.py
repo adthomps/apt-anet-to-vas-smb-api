@@ -50,6 +50,15 @@ def _bound_local_source(raw: str, workspace_roots: list[str] | None) -> Path | s
 def _gather_local(
     root: Path, limit: int, on_progress: ProgressFn | None = None
 ) -> tuple[list[dict[str, Any]] | str, dict[str, Any]]:
+    from anet_vas_smb_mcp.utils.runtime_flags import read_only_http
+
+    if read_only_http:
+        return (
+            "# Gather refused\n\n"
+            "This server is running in read-only streamable-http mode. "
+            "Local filesystem scanning is disabled. Pass a public GitHub URL, or run the stdio server.",
+            {"source": mask_text(str(root)), "mode": "local", "error": True},
+        )
     try:
         expanded = root.expanduser()
         resolved = expanded.resolve()

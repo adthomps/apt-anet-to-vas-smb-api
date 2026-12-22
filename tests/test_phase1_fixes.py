@@ -261,7 +261,7 @@ class ScanTargetAndWriteTests(unittest.TestCase):
                 return tool_text(
                     await apply_file_writes(
                         proposals=json.dumps([{"path": "session.js", "content": "const ok = true;\n"}]),
-                        answers=json.dumps(READY),
+                        answers=json.dumps({**READY, "product": "ANET API", "q_product_names": "ANET API"}),
                         files=AIM_SOURCE,
                         root=str(ROOT),
                     )

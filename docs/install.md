@@ -89,6 +89,7 @@ Current VS Code Copilot reads `%USERPROFILE%\.copilot\mcp-config.json` or a work
 
 - `--data-dir PATH`: where logs go (default `~/.anet_vas_smb_mcp/`).
 - `--enable-logging`: write a log file. Logs never go to stdout.
+- `--transport streamable-http`: read-only HTTP mode. Local scans, `apply_file_writes`, `move_state`, and local propose diffs stay disabled. Put this server behind reverse-proxy authentication before exposing it. `ANET_VAS_SMB_GITHUB_TOKEN` is ignored in this mode unless `ANET_VAS_SMB_HTTP_ALLOW_GITHUB_TOKEN=1`.
 
 ## Network use
 

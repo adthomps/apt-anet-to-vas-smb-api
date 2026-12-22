@@ -268,7 +268,15 @@ GITHUB_TOKEN_HOSTS = {"api.github.com", "raw.githubusercontent.com"}
 
 
 def _github_token() -> str:
-    return (os.environ.get(EnvNames.GITHUB_TOKEN) or "").strip()
+    token = (os.environ.get(EnvNames.GITHUB_TOKEN) or "").strip()
+    if not token:
+        return ""
+    from anet_vas_smb_mcp.utils.runtime_flags import read_only_http
+
+    allow = (os.environ.get(EnvNames.HTTP_ALLOW_GITHUB_TOKEN) or "").strip().lower()
+    if read_only_http and allow not in {"1", "true", "yes"}:
+        return ""
+    return token
 
 
 def _auth_label() -> str:
