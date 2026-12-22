@@ -48,30 +48,43 @@ FLEX_FALLBACK_TEXT = (
     "Flex. Unified Checkout cannot do the job shown in the code."
 )
 
-# Signals that the scanned job is outside Unified Checkout. Typical SIM, DPM,
-# Accept Hosted, Accept.js, and Accept UI shapes do not match these.
-_UC_CANNOT_SIGNALS = (
+# Labelled user answer that Unified Checkout cannot do the job. A code comment
+# or excerpt phrase never flips the destination.
+UC_CANNOT_ANSWER_ID = "uc_cannot"
+_UC_CANNOT_YES = {
+    "yes",
+    "y",
+    "true",
     "unified checkout cannot",
     "uc cannot",
     "cannot use unified checkout",
-    "unifiedcheckout cannot",
-)
+}
 
 
 def is_hosted_uc_product(product: str) -> bool:
     return str(product or "").strip() in HOSTED_UC_PRODUCTS
 
 
-def uc_cannot_reason(facts: dict[str, Any] | None = None, blob: str = "") -> str:
-    """Return a code-backed reason only when excerpts show UC cannot do the job."""
-    text = blob or str((facts or {}).get("blob") or "")
-    lowered = text.lower()
-    for signal in _UC_CANNOT_SIGNALS:
-        if signal in lowered:
-            return (
-                "The scanned code shows Unified Checkout cannot do this job: "
-                f"`{signal}`."
-            )
+def uc_cannot_reason(
+    facts: dict[str, Any] | None = None,
+    blob: str = "",
+    answers: dict[str, Any] | None = None,
+) -> str:
+    """Return a reason only when the user gave the labelled ``uc_cannot`` answer.
+
+    ``blob`` is ignored. A code comment that says Unified Checkout cannot do
+    the job does not change the destination.
+    """
+    del blob  # scanned text is not a destination signal
+    answer_map = answers if answers is not None else (facts or {}).get("answers") or {}
+    if not isinstance(answer_map, dict):
+        return ""
+    value = str(answer_map.get(UC_CANNOT_ANSWER_ID) or "").strip().lower()
+    if value in _UC_CANNOT_YES:
+        return (
+            "The user answered `uc_cannot=yes`: Unified Checkout cannot do this job. "
+            "This answer is a user claim, not a code signal."
+        )
     return ""
 
 
@@ -160,7 +173,7 @@ def destination_id(
     answers: dict[str, Any] | None = None,
 ) -> str:
     if is_hosted_uc_product(product):
-        if uc_cannot_reason(facts, blob):
+        if uc_cannot_reason(facts, blob, answers):
             return FLEX_ID
         return UC_ID
     found = {
@@ -198,7 +211,7 @@ def locked_destination(
             "cannot do the job shown in the code."
         )
     if dest == FLEX_ID:
-        reason = uc_cannot_reason(facts, blob)
+        reason = uc_cannot_reason(facts, blob, answers)
         return f"{FLEX_FALLBACK_TEXT} {reason}".strip()
     if dest == UC_ID:
         return UC_LOCK_TEXT
@@ -285,10 +298,14 @@ def _fit_id(capabilities: list[Any] | None) -> str:
     return values[0]
 
 
-def destination_surfaces(product: str, facts: dict[str, Any] | None = None) -> dict[str, str]:
+def destination_surfaces(
+    product: str,
+    facts: dict[str, Any] | None = None,
+    answers: dict[str, Any] | None = None,
+) -> dict[str, str]:
     """Return one destination id per peer surface for a detected product."""
     key = str(product or "").strip()
-    expected = destination_id(key, facts)
+    expected = destination_id(key, facts, answers=answers)
     surfaces: dict[str, str] = {
         "inventory": expected,
     }
@@ -408,12 +425,16 @@ def destination_surfaces(product: str, facts: dict[str, Any] | None = None) -> d
     return surfaces
 
 
-def destination_conflict(product: str, facts: dict[str, Any] | None = None) -> list[tuple[str, str]]:
+def destination_conflict(
+    product: str,
+    facts: dict[str, Any] | None = None,
+    answers: dict[str, Any] | None = None,
+) -> list[tuple[str, str]]:
     """Return disagreeing (surface, destination_id) pairs, or empty when they agree."""
     if not str(product or "").strip() or str(product).strip() == "unidentified":
         return []
-    surfaces = destination_surfaces(product, facts)
-    expected = destination_id(product, facts)
+    surfaces = destination_surfaces(product, facts, answers)
+    expected = destination_id(product, facts, answers=answers)
     if not expected:
         return []
     disagreements: list[tuple[str, str]] = []
@@ -430,8 +451,9 @@ def conflict_reply(
     product: str,
     disagreements: list[tuple[str, str]],
     facts: dict[str, Any] | None = None,
+    answers: dict[str, Any] | None = None,
 ) -> str:
-    expected = destination_id(product, facts)
+    expected = destination_id(product, facts, answers=answers)
     lines = [
         "# Destination conflict",
         "",
@@ -445,7 +467,7 @@ def conflict_reply(
         "## Disagreeing results",
         "",
     ]
-    surfaces = destination_surfaces(product, facts)
+    surfaces = destination_surfaces(product, facts, answers)
     for name, found in surfaces.items():
         lines.append(f"- `{name}`: `{found or '(missing)'}`")
     lines.extend(["", "## Both results", ""])
@@ -461,7 +483,7 @@ def destination_lines(
 ) -> list[str]:
     dest_id = destination_id(product, facts, answers=answers)
     locked = locked_destination(product, facts, answers=answers)
-    reason = uc_cannot_reason(facts)
+    reason = uc_cannot_reason(facts, answers=answers)
     lines = [
         f"- Destination id: `{dest_id}`" if dest_id else "- Destination id: (none)",
         f"- Locked destination: {locked}",
@@ -473,6 +495,9 @@ def destination_lines(
     if dest_id == UC_ID:
         lines.append("- Session path: `POST /uc/v1/sessions`.")
         lines.append("- Flex is not the destination while Unified Checkout can do the job shown in the code.")
+        lines.append(
+            "- Flex only after the labelled user answer `uc_cannot=yes`. A code comment does not change this destination."
+        )
     elif dest_id == FLEX_ID:
         lines.append(f"- UC-cannot reason: {reason}")
         lines.append("- Session path: `POST /microform/v2/sessions`.")

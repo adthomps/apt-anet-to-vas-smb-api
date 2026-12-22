@@ -33,7 +33,7 @@ Call the tools in this order. Do not draft a replacement from memory.
 6. Call lookup tools when the destination needs them: `get_field_map`, `get_integration_flow` for the locked destination on Sandbox, `get_auth_guidance` for the chosen JWT form, `get_host_inventory`, `get_response_code_guide`, `get_catalog_endpoint` for field detail and per-endpoint MLE, and `get_api_sample` for the destination sample. Optional, after the developer creates Sandbox shared-secret keys and before writing code: `verify_sandbox_credentials` with `confirm="yes"`. Ask before calling it. It never sends a payment.
 7. `get_code_template` for the coding start only after the required answers are present. When source files show a hosted or card-on-page product, the default coding start is `uc_session`.
 8. `draft_integration_blueprint` and `suggest_code_changes` with the same answers.
-9. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree. Do not invent CIM/ARB migration files.
+9. Optional `propose_file_writes` in dry-run after required answers. Never auto-write the merchant tree. `apply_file_writes` writes only after the developer opts in and confirms the listed files and root. Do not invent CIM/ARB migration files.
 10. After the client writes the replacement, `check_replacement`. That check cannot pass while the CIM/ARB acknowledgment is unanswered.
 11. `get_compile_test_commands` for host-run compile/test commands and expected outcomes only. This MCP does not run them and does not send a payment.
 12. `get_move_checklist` (older name `get_migration_checklist`) only before Production. Pass `audience` merchant_owner or sales_engineer for the plain-language checklist.

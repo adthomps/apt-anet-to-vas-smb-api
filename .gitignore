@@ -11,13 +11,18 @@ mcp-env/
 
 # Env / secrets — never commit real credentials
 .env
-.env.local
+.env.*
+!.env.example
 *.p12
+*.pfx
+*.cer
+*.crt
 *.pem
 *.key
 .dev.vars
 .dev.vars.*
 !examples/sim-unified-checkout-demo/.dev.vars.example
+!tests/eval/corpus/**/.env.example
 
 # SIM demo Worker
 examples/sim-unified-checkout-demo/node_modules/
@@ -31,10 +36,13 @@ Thumbs.db
 
 # Local MCP / cache
 .anet_vas_smb_mcp/
+.mcp.json
+.claude/settings.local.json
 *.log
 
 # Cursor local store fallback (if used)
 .cursor-project-store/
+.cursor/mcp.json
 
 # Test / coverage
 .pytest_cache/

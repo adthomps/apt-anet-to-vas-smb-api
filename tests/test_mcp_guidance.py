@@ -56,6 +56,7 @@ REQUIRED_TOOLS = (
     "gather_anet_excerpts",
     "draft_migration_plan",
     "propose_file_writes",
+    "apply_file_writes",
     "check_replacement",
     "get_compile_test_commands",
 )
@@ -1965,22 +1966,20 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("`bad.js`: merchant value was not supplied", dry)
 
         with tempfile.TemporaryDirectory() as tmp:
-            apply_blocked = self.supervised.propose_file_writes(
+            apply_blocked = self.supervised.apply_file_writes(
                 proposals=json.dumps([{"path": "session.js", "content": "ok\n"}]),
                 files=aim_source,
                 answers=json.dumps(answered),
-                mode="apply",
                 root=tmp,
             )
             self.assertIn("Apply blocked", apply_blocked)
             self.assertIn("write_confirm", apply_blocked)
             self.assertFalse((Path(tmp) / "session.js").exists())
 
-            apply_ok = self.supervised.propose_file_writes(
+            apply_ok = self.supervised.apply_file_writes(
                 proposals=json.dumps([{"path": "session.js", "content": "const ok = true;\n"}]),
                 files=aim_source,
                 answers=json.dumps({**answered, "write_confirm": "yes"}),
-                mode="apply",
                 root=tmp,
             )
             self.assertIn("Wrote:", apply_ok)

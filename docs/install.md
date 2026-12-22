@@ -101,8 +101,8 @@ Ask the assistant to scan a folder or GitHub repository for the Authorize.Net in
 ### GitHub repositories
 
 - A URL without a branch (`https://github.com/owner/repo`) scans the repository's default branch, read from the GitHub API. If that lookup fails, `main` is tried, then `master`.
-- Private repositories and higher rate limits: set `GITHUB_TOKEN` (or `GH_TOKEN`) in the MCP server's environment. A read-only, fine-grained token scoped to the one repository (Contents: read) is enough. The token is sent only to `api.github.com` and `raw.githubusercontent.com` over https and is never printed; the gather reply says only `authenticated: yes` or `authenticated: no`.
-- Without a token, a private repository answers 404 or 403; the reply says to set `GITHUB_TOKEN` or to clone the repository and scan the local folder. A rate-limit answer names the reset time.
+- Without a token, gather reads public GitHub repositories only. Private repositories and higher rate limits need the dedicated opt-in variable `ANET_VAS_SMB_GITHUB_TOKEN` in the MCP server's environment. Ambient `GITHUB_TOKEN` and `GH_TOKEN` are not used. A read-only, fine-grained token scoped to the one repository (Contents: read) is enough. The token is sent only to `api.github.com` and `raw.githubusercontent.com` over https, is stripped on redirects, and is never printed; the gather reply says only `authenticated: yes` or `authenticated: no`.
+- Without that opt-in token, a private repository answers 404 or 403; the reply says to set `ANET_VAS_SMB_GITHUB_TOKEN` or to clone the repository and scan the local folder. A rate-limit answer names the reset time.
 
 ```json
 {
@@ -110,7 +110,7 @@ Ask the assistant to scan a folder or GitHub repository for the Authorize.Net in
     "anet-vas-smb-mcp": {
       "command": "anet-vas-smb-mcp",
       "args": ["start"],
-      "env": { "GITHUB_TOKEN": "<read-only token, kept in your client's secret settings>" }
+      "env": { "ANET_VAS_SMB_GITHUB_TOKEN": "<read-only token, kept in your client's secret settings>" }
     }
   }
 }

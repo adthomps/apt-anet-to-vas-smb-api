@@ -41,9 +41,11 @@ from anet_vas_smb_mcp.tools.inventory_tools import (
     language_unanswered_reply,
     resolve_coding_language,
 )
-from anet_vas_smb_mcp.utils.constants import ApiHosts
+from anet_vas_smb_mcp.utils.constants import ApiHosts, EnvNames
 from anet_vas_smb_mcp.utils.redact import find_named_secrets, find_pans, mask_named_values, mask_text
 from anet_vas_smb_mcp.utils.structured import maybe_append
+from anet_vas_smb_mcp.utils.target import path_within_any_root
+from anet_vas_smb_mcp.utils.untrusted import UNTRUSTED_SCAN_BANNER, quote_untrusted, sanitize_untrusted
 
 MAX_GATHER_FILES = 40
 MAX_FILE_BYTES = 100_000
@@ -154,6 +156,17 @@ CODE_EXECUTION_FILES = {
     "bitbucket-pipelines.yml",
     ".pre-commit-config.yaml",
 }
+WRITE_REFUSED_DIRS = {".vscode", ".cursor", ".claude", ".devcontainer"}
+WRITE_REFUSED_FILES = {
+    ".mcp.json",
+    "agents.md",
+    "claude.md",
+    "package.json",
+    "setup.py",
+    "conftest.py",
+    "makefile",
+    ".envrc",
+}
 # Secret names whose literal values must never appear in a proposed file.
 PROPOSAL_SECRET_NAME_RE = re.compile(
     r"(?i)(transaction[_-]?key|trans[_-]?key|tran[_-]?key|shared[_-]?secret|secret(?:[_-]?key)?|secretKey|api[_-]?key"
@@ -182,8 +195,15 @@ def _yes(value: Any) -> bool:
 class SupervisedToolHandler:
     def __init__(self, inventory: InventoryToolHandler | None = None) -> None:
         self.inventory = inventory or InventoryToolHandler()
+        self.last_scan_target = ""
 
-    def gather_anet_excerpts(self, source: str, hint: str = "", max_files: int = MAX_GATHER_FILES) -> str:
+    def gather_anet_excerpts(
+        self,
+        source: str,
+        hint: str = "",
+        max_files: int = MAX_GATHER_FILES,
+        workspace_roots: list[str] | None = None,
+    ) -> str:
         from anet_vas_smb_mcp.utils.skill_gates import start_refusal
 
         refusal = start_refusal()
@@ -201,7 +221,12 @@ class SupervisedToolHandler:
         if _looks_like_url(raw):
             items, meta = _gather_github(raw, limit)
         else:
-            items, meta = _gather_local(Path(raw).expanduser(), limit)
+            bound = _bound_local_source(raw, workspace_roots)
+            if isinstance(bound, str):
+                return bound
+            items, meta = _gather_local(bound, limit)
+            if not isinstance(items, str):
+                self.last_scan_target = str(bound if bound.is_dir() else bound.parent)
         if isinstance(items, str):
             return items
         refused = [item for item in items if item.get("refused")]
@@ -209,22 +234,26 @@ class SupervisedToolHandler:
         lines = [
             "# Gathered excerpts",
             "",
+            UNTRUSTED_SCAN_BANNER,
+            "",
             "- Guidance only. This MCP does not send a payment.",
             "- Prefer the existing excerpt inventory path. Merchant values stay unanswered until the code shows them or the user answers.",
             "- Secret files are refused. Demo values are not answers.",
-            f"- Source: `{meta.get('source')}`",
-            f"- Mode: `{meta.get('mode')}`",
+            f"- Source: {quote_untrusted(meta.get('source'))}",
+            f"- Mode: {quote_untrusted(meta.get('mode'))}",
             f"- Usable files: {len(usable)}",
             f"- Refused secret paths: {len(refused)}",
         ]
+        if hint.strip():
+            lines.append(f"- Client hint: {quote_untrusted(hint)}")
         if meta.get("authenticated"):
-            lines.append(f"- authenticated: {meta['authenticated']}")
+            lines.append(f"- authenticated: {sanitize_untrusted(meta['authenticated'])}")
         if meta.get("ref"):
-            lines.append(f"- Branch: `{meta['ref']}`")
+            lines.append(f"- Branch: {quote_untrusted(meta['ref'])}")
         if meta.get("note"):
-            lines.append(f"- Note: {meta['note']}")
+            lines.append(f"- Note: {sanitize_untrusted(meta['note'])}")
         if refused:
-            lines.append("- Refused: " + ", ".join(f"`{item.get('path')}`" for item in refused[:20]))
+            lines.append("- Refused: " + ", ".join(quote_untrusted(item.get("path")) for item in refused[:20]))
         if not usable:
             lines.extend(
                 [
@@ -243,14 +272,25 @@ class SupervisedToolHandler:
         lines.extend(["", "## Inventory from gathered excerpts", "", inventory])
         return maybe_append("\n".join(lines), "gather", _gather_fields(usable, refused))
 
-    def collect_excerpts(self, source: str, max_files: int = MAX_GATHER_FILES) -> tuple[str, dict[str, Any]]:
-        """Return (files JSON, meta) for a local path or public GitHub URL, or (error text, meta)."""
+    def collect_excerpts(
+        self,
+        source: str,
+        max_files: int = MAX_GATHER_FILES,
+        workspace_roots: list[str] | None = None,
+    ) -> tuple[str, dict[str, Any]]:
+        """Return (files JSON, meta) for a local path or GitHub URL, or (error text, meta)."""
         raw = (source or "").strip()
         limit = max(1, min(int(max_files or MAX_GATHER_FILES), MAX_GATHER_FILES))
         if _looks_like_url(raw):
             items, meta = _gather_github(raw, limit)
         else:
-            items, meta = _gather_local(Path(raw).expanduser(), limit)
+            bound = _bound_local_source(raw, workspace_roots)
+            if isinstance(bound, str):
+                meta = {"source": sanitize_untrusted(raw), "mode": "local", "error": True}
+                return bound, meta
+            items, meta = _gather_local(bound, limit)
+            if not isinstance(items, str):
+                self.last_scan_target = str(bound if bound.is_dir() else bound.parent)
         if isinstance(items, str):
             meta["error"] = True
             return items, meta
@@ -276,12 +316,16 @@ class SupervisedToolHandler:
         mode_key = (mode or "dry_run").strip().lower() or "dry_run"
         if mode_key in {"dry-run", "dryrun", "propose"}:
             mode_key = "dry_run"
-        if mode_key in {"write", "opt_in", "opt-in"}:
-            mode_key = "apply"
-        if mode_key not in {"dry_run", "apply"}:
+        if mode_key in {"write", "opt_in", "opt-in", "apply"}:
             return (
                 "# Propose writes refused\n\n"
-                "Mode must be `dry_run` (default) or `apply`. "
+                "`propose_file_writes` is read-only. Call `apply_file_writes` only after the developer opts in. "
+                "This tool never auto-writes the merchant tree."
+            )
+        if mode_key != "dry_run":
+            return (
+                "# Propose writes refused\n\n"
+                "Mode must be `dry_run`. "
                 "This tool never auto-writes the merchant tree."
             )
         parsed = _parse_proposals(proposals)
@@ -408,86 +452,149 @@ class SupervisedToolHandler:
                 lines.append("```")
             lines.append("")
 
-        if mode_key == "dry_run":
-            lines.append("Nothing was written. Pass `mode=apply` with `answers.write_confirm=yes` and `root` only when the developer opts in.")
-            if existing:
-                lines.append(
-                    "Existing files are only replaced when `answers.overwrite=yes` is also set: "
-                    + ", ".join(f"`{path}`" for path in existing)
-                    + "."
-                )
-            return "\n".join(lines)
+        lines.append(
+            "Nothing was written. Call `apply_file_writes` with `answers.write_confirm=yes` and `root` only when the developer opts in."
+        )
+        if existing:
+            lines.append(
+                "Existing files are only replaced when `answers.overwrite=yes` is also set: "
+                + ", ".join(f"`{path}`" for path in existing)
+                + "."
+            )
+        return "\n".join(lines)
 
-        if not _yes(answer_map.get("write_confirm")):
+    def apply_file_writes(
+        self,
+        proposals: str,
+        answers: str = "",
+        files: str = "",
+        root: str = "",
+        workspace_roots: list[str] | None = None,
+        confirmed: bool = False,
+    ) -> str:
+        """Write accepted proposals after opt-in. Never auto-writes the merchant tree."""
+        preview = self.propose_file_writes(proposals=proposals, answers=answers, files=files, root=root)
+        if preview.startswith("# Propose writes refused") or preview.startswith("Pass `proposals`") or preview.startswith(
+            "Could not parse"
+        ):
+            return preview.replace("# Propose writes refused", "# Apply writes refused", 1)
+        answer_map = _parse_answers(answers)
+        if isinstance(answer_map, str):
+            return answer_map
+        parsed = _parse_proposals(proposals)
+        if isinstance(parsed, str):
+            return parsed
+        facts: dict[str, Any] = {"code_product": "unidentified", "companions": []}
+        if files.strip():
+            file_items = _parse_files(files)
+            if isinstance(file_items, str):
+                return file_items
+            usable = [item for item in file_items if not item.get("refused")]
+            if usable:
+                facts = _collect_facts(usable)
+        accepted: list[dict[str, str]] = []
+        refused: list[str] = []
+        for item in parsed:
+            reason = _proposal_refusal(item["path"], item["content"], answer_map, facts)
+            if reason:
+                refused.append(f"{quote_untrusted(item['path'])}: {reason}")
+                continue
+            accepted.append(item)
+        lines = [
+            "# Apply file writes",
+            "",
+            "- Opt-in only. This tool never auto-writes the merchant tree.",
+            "- Secret paths stay refused. CIM/ARB migration files are not invented.",
+            "- This MCP does not send a payment.",
+            f"- Accepted proposals: {len(accepted)}",
+            f"- Refused proposals: {len(refused)}",
+            "",
+        ]
+        if refused:
+            lines.extend(["## Refused", ""])
+            lines.extend(f"- {row}" for row in refused)
+            lines.append("")
+        if not accepted:
+            lines.append("No accepted proposals. Nothing was written.")
+            return "\n".join(lines)
+        if not confirmed and not _yes(answer_map.get("write_confirm")):
             lines.extend(
                 [
                     "## Apply blocked",
                     "",
-                    "- Opt-in required. Set `answers.write_confirm` to `yes` and pass `root`.",
+                    "- Opt-in required. Confirm the listed files and root, and set `answers.write_confirm` to `yes`.",
                     "- Silence is not opt-in. Nothing was written.",
                 ]
             )
             return "\n".join(lines)
+        root_text = (root or "").strip()
         if not root_text:
+            lines.extend(["## Apply blocked", "", "- `root` is required for apply. Nothing was written."])
+            return "\n".join(lines)
+        root_path = Path(root_text).expanduser().resolve()
+        if not root_path.is_dir():
             lines.extend(
                 [
                     "## Apply blocked",
                     "",
-                    "- `root` is required for apply. Nothing was written.",
+                    f"- Root {quote_untrusted(root_path)} must be an existing directory. Nothing was written.",
                 ]
             )
             return "\n".join(lines)
-
-        if root_path is None:
+        allowed = [item for item in (workspace_roots or []) if str(item).strip()]
+        if self.last_scan_target:
+            allowed.append(self.last_scan_target)
+        if workspace_roots is not None and not path_within_any_root(root_path, allowed):
             lines.extend(
                 [
                     "## Apply blocked",
                     "",
-                    f"- Root `{mask_text(str(Path(root_text).expanduser().resolve()))}` must be an existing directory. Nothing was written.",
+                    "- `root` must stay inside the client's workspace roots or the resolved scan target.",
+                    "- Nothing was written.",
                 ]
             )
             return "\n".join(lines)
-
         overwrite_ok = _yes(answer_map.get("overwrite"))
         written: list[str] = []
         apply_refused: list[str] = []
         for item in accepted:
             target = _target_in_root(root_path, item["path"])
             if target is None:
-                apply_refused.append(f"`{item['path']}`: path escapes root.")
+                apply_refused.append(f"{quote_untrusted(item['path'])}: path escapes root.")
                 continue
             rel = target.relative_to(root_path).as_posix()
             if is_secret_path_name(str(target)):
-                apply_refused.append(f"`{item['path']}`: secret path refused.")
+                apply_refused.append(f"{quote_untrusted(item['path'])}: secret path refused.")
                 continue
-            exec_reason = _code_execution_path_reason(rel)
-            if exec_reason:
-                apply_refused.append(f"`{item['path']}`: {exec_reason}.")
+            path_reason = _write_path_reason(rel)
+            if path_reason:
+                apply_refused.append(f"{quote_untrusted(item['path'])}: {path_reason}.")
                 continue
             if target.exists() and not target.is_file():
-                apply_refused.append(f"`{item['path']}`: target exists and is not a regular file.")
+                apply_refused.append(f"{quote_untrusted(item['path'])}: target exists and is not a regular file.")
                 continue
             if target.is_file() and not overwrite_ok:
                 apply_refused.append(
-                    f"`{item['path']}`: file exists; set `answers.overwrite=yes` after reviewing the diff."
+                    f"{quote_untrusted(item['path'])}: file exists; set `answers.overwrite=yes` after reviewing the diff."
                 )
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(item["content"], encoding="utf-8")
             written.append(str(target))
-
         lines.extend(["## Apply result", ""])
         if written:
             lines.append("- Wrote:")
             for path in written:
-                lines.append(f"  - `{path}`")
+                lines.append(f"  - {quote_untrusted(path)}")
         else:
             lines.append("- Wrote nothing.")
         if apply_refused:
             lines.append("- Apply refused:")
             for row in apply_refused:
                 lines.append(f"  - {row}")
-        lines.append("- Reminder: existing CIM profiles and ARB subscriptions still need the official PCI-compliant data transfer. This guide does not invent those steps.")
+        lines.append(
+            "- Reminder: existing CIM profiles and ARB subscriptions still need the official PCI-compliant data transfer. This guide does not invent those steps."
+        )
         return "\n".join(lines)
 
     def get_compile_test_commands(
@@ -582,27 +689,57 @@ def _looks_like_url(value: str) -> bool:
     return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
 
 
-def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, dict[str, Any]]:
-    if not root.exists():
+def _bound_local_source(raw: str, workspace_roots: list[str] | None) -> Path | str:
+    """Resolve a local gather source and refuse it when it leaves the workspace roots."""
+    try:
+        resolved = Path(raw).expanduser().resolve()
+    except (OSError, RuntimeError):
+        return f"# Gather refused\n\nLocal path {quote_untrusted(raw)} could not be resolved."
+    if workspace_roots is not None and not path_within_any_root(resolved, workspace_roots):
         return (
-            f"# Gather refused\n\nLocal path `{mask_text(str(root))}` was not found.",
+            "# Gather refused\n\n"
+            f"Local path {quote_untrusted(resolved)} is outside the client's workspace roots."
+        )
+    return Path(raw).expanduser()
+
+
+def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, dict[str, Any]]:
+    try:
+        resolved = root.expanduser().resolve()
+    except (OSError, RuntimeError):
+        return (
+            f"# Gather refused\n\nLocal path {quote_untrusted(root)} could not be resolved.",
             {"source": mask_text(str(root)), "mode": "local"},
         )
-    if root.is_file():
+    if not resolved.exists():
+        safe = mask_text(str(resolved))
+        return (
+            f"# Gather refused\n\nLocal path {quote_untrusted(safe)} was not found.",
+            {"source": safe, "mode": "local"},
+        )
+    if resolved.is_file():
+        parent = root.expanduser().parent.resolve()
+        if not _within_root(resolved, parent) and resolved != parent:
+            return (
+                "# Gather refused\n\n"
+                f"Local file {quote_untrusted(root)} resolves outside its folder.",
+                {"source": str(resolved), "mode": "local_file"},
+            )
         notes: list[str] = []
-        item = _read_local_file(root, root.parent, notes)
+        item = _read_local_file(resolved, resolved.parent, notes)
         if item is None:
             return (
-                f"# Gather refused\n\nLocal file `{root}` is not a usable text excerpt."
+                f"# Gather refused\n\nLocal file {quote_untrusted(resolved)} is not a usable text excerpt."
                 + (f" {' '.join(notes)}" if notes else ""),
-                {"source": str(root), "mode": "local_file"},
+                {"source": str(resolved), "mode": "local_file"},
             )
-        return [item], {"source": str(root), "mode": "local_file"}
-    if not root.is_dir():
+        return [item], {"source": str(resolved), "mode": "local_file"}
+    if not resolved.is_dir():
         return (
-            f"# Gather refused\n\nLocal path `{root}` is not a file or directory.",
-            {"source": str(root), "mode": "local"},
+            f"# Gather refused\n\nLocal path {quote_untrusted(resolved)} is not a file or directory.",
+            {"source": str(resolved), "mode": "local"},
         )
+    root = resolved
     real_root = root.resolve()
     items: list[dict[str, Any]] = []
     notes: list[str] = []
@@ -686,13 +823,18 @@ def _read_local_file(path: Path, root: Path, notes: list[str] | None = None) -> 
 
 
 class _AllowlistRedirectHandler(HTTPRedirectHandler):
-    """Follow a redirect only to an https GitHub host."""
+    """Follow a redirect only to an https GitHub host, and never forward Authorization."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401, ANN001
         target = urlparse(newurl)
         if target.scheme != "https" or (target.hostname or "").lower() not in GITHUB_FETCH_HOSTS:
             raise HTTPError(newurl, code, "redirect to a host outside the GitHub allowlist refused", headers, fp)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is not None:
+            redirected.remove_header("Authorization")
+            redirected.headers.pop("Authorization", None)
+            redirected.unredirected_hdrs.pop("Authorization", None)
+        return redirected
 
 
 _OPENER = build_opener(_AllowlistRedirectHandler)
@@ -704,8 +846,9 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
     if host not in GITHUB_HOSTS or parsed.port not in {None, 443} or parsed.username or parsed.password:
         return (
             "# Gather refused\n\n"
-            "Only local paths and public `github.com` / `raw.githubusercontent.com` URLs are accepted. "
-            "This tool does not clone private repos with stored credentials.",
+            "Only local paths and `github.com` / `raw.githubusercontent.com` URLs are accepted. "
+            "Without `ANET_VAS_SMB_GITHUB_TOKEN`, only public repositories are read. "
+            "This tool does not clone with ambient `GITHUB_TOKEN` or `GH_TOKEN`.",
             {"source": url, "mode": "github"},
         )
     if parsed.scheme != "https":
@@ -761,7 +904,11 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
     tree = payload.get("tree") or []
     items: list[dict[str, Any]] = []
     prefix = subpath.strip("/")
-    notes = ["Public raw fetch only. No stored credentials were used."]
+    notes = [
+        "GitHub fetch with the opt-in ANET_VAS_SMB_GITHUB_TOKEN (authenticated: yes)."
+        if _github_token()
+        else "Public GitHub fetch only. No opt-in token was used (authenticated: no)."
+    ]
     if payload.get("truncated"):
         notes.append(
             "GitHub truncated the tree listing for this repository, so some files were not seen. "
@@ -809,9 +956,9 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
         usable += 1
     notes.insert(
         0,
-        "GitHub fetch with the GITHUB_TOKEN from the environment (authenticated: yes)."
+        "GitHub fetch with the opt-in ANET_VAS_SMB_GITHUB_TOKEN (authenticated: yes)."
         if _github_token()
-        else "Public raw fetch only. No stored credentials were used (authenticated: no).",
+        else "Public GitHub fetch only. No opt-in token was used (authenticated: no).",
     )
     if usable >= limit:
         notes.append(f"Stopped after {limit} usable files.")
@@ -819,9 +966,9 @@ def _gather_github(url: str, limit: int) -> tuple[list[dict[str, Any]] | str, di
     if not items:
         return (
             "# Gather refused\n\n"
-            "No usable public text files were found under that GitHub URL. "
-            "If the repository is private, pass excerpts from a host that already has safe access. "
-            "This MCP does not clone with stored credentials.",
+            "No usable text files were found under that GitHub URL. "
+            "If the repository is private, set `ANET_VAS_SMB_GITHUB_TOKEN` or pass excerpts from a host that already has safe access. "
+            "This MCP does not use ambient `GITHUB_TOKEN` or `GH_TOKEN`.",
             {"source": url, "mode": "github_tree", "note": note, "authenticated": _auth_label()},
         )
     return items, {"source": url, "mode": "github_tree", "note": note, "authenticated": _auth_label(), "ref": ref}
@@ -847,7 +994,7 @@ def _parse_github_url(path: str) -> tuple[str, str, str, str]:
         subpath = "/".join(parts[4:])
     elif len(parts) >= 3 and parts[2] not in {"tree", "blob", "releases", "issues", "pull"}:
         ref = parts[2]
-    if ref and not re.match(r"^[A-Za-z0-9_.\-/]+$", ref):
+    if ref and (".." in ref or not re.match(r"^[A-Za-z0-9_.\-/]+$", ref)):
         return "", "", "", ""
     return owner, repo, ref, subpath
 
@@ -882,13 +1029,14 @@ def _http_get_text(url: str, accept: str = "text/plain") -> tuple[str, str]:
 
 
 # --------------------------------------------------------------------------- GitHub default branch and token
-# The token is read from the environment only, sent only to api.github.com and
-# raw.githubusercontent.com over https, and never printed: replies say "authenticated: yes/no".
+# The token is read from the dedicated opt-in variable only, sent only to
+# api.github.com and raw.githubusercontent.com over https, stripped on redirects,
+# and never printed: replies say "authenticated: yes/no".
 GITHUB_TOKEN_HOSTS = {"api.github.com", "raw.githubusercontent.com"}
 
 
 def _github_token() -> str:
-    return (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+    return (os.environ.get(EnvNames.GITHUB_TOKEN) or "").strip()
 
 
 def _auth_label() -> str:
@@ -955,7 +1103,7 @@ def _github_access_message(url: str, err: str) -> str:
         return (
             "# Gather refused\n\n"
             f"GitHub rate limit reached reading `{url}` ({err}). "
-            "Wait for the reset, set `GITHUB_TOKEN` in the MCP server environment for a higher limit, "
+            "Wait for the reset, set `ANET_VAS_SMB_GITHUB_TOKEN` in the MCP server environment for a higher limit, "
             "or clone the repository locally and scan the folder. "
             f"authenticated: {authenticated}. This MCP does not send a payment."
         )
@@ -963,7 +1111,7 @@ def _github_access_message(url: str, err: str) -> str:
         hint = (
             "The token in the environment cannot read this repository; check its scopes. "
             if authenticated == "yes"
-            else "If the repository is private, set `GITHUB_TOKEN` (or `GH_TOKEN`) in the MCP server environment. "
+            else "If the repository is private, set `ANET_VAS_SMB_GITHUB_TOKEN` in the MCP server environment. "
         )
         return (
             "# Gather refused\n\n"
@@ -976,7 +1124,7 @@ def _github_access_message(url: str, err: str) -> str:
         "# Gather refused\n\n"
         f"Could not read `{mask_text(url)}` ({err}). "
         "Pass public excerpts, or have the host supply text from a path it can already open safely. "
-        "This MCP does not clone private repos with stored credentials and does not send a payment. "
+        "This MCP does not use ambient `GITHUB_TOKEN` or `GH_TOKEN` and does not send a payment. "
         f"authenticated: {authenticated}."
     )
 
@@ -1010,10 +1158,15 @@ def _parse_proposals(proposals: str) -> list[dict[str, str]] | str:
 def _proposal_refusal(path: str, content: str, answers: dict[str, Any], facts: dict[str, Any]) -> str:
     if is_secret_path_name(path):
         return "secret path refused"
-    lowered_path = path.replace("\\", "/").lower()
+    if ":" in path:
+        return "path must not contain ':'"
+    normalized = _normalize_write_path(path)
+    if not normalized:
+        return "path must be relative to root and stay inside it"
+    lowered_path = normalized.lower()
     if lowered_path.startswith("/") or re.match(r"^[a-z]:", lowered_path) or ".." in lowered_path.split("/"):
         return "path must be relative to root and stay inside it"
-    exec_reason = _code_execution_path_reason(lowered_path)
+    exec_reason = _write_path_reason(lowered_path)
     if exec_reason:
         return exec_reason
     if any(token in lowered_path for token in CIM_ARB_MIGRATION_NAME_TOKENS):
@@ -1034,19 +1187,44 @@ def _proposal_refusal(path: str, content: str, answers: dict[str, Any], facts: d
     return ""
 
 
-def _code_execution_path_reason(rel_path: str) -> str:
-    """Reason text when ``rel_path`` is a git-internal, hook, or CI path, else ''."""
-    parts = [part for part in rel_path.replace("\\", "/").lower().split("/") if part and part != "."]
+def _normalize_write_path(path: str) -> str:
+    """Normalize a proposal path: slash separators, and ``rstrip('. ')`` on each segment."""
+    parts: list[str] = []
+    for part in str(path or "").replace("\\", "/").split("/"):
+        if part in {".", ".."}:
+            parts.append(part)
+            continue
+        cleaned = part.rstrip(". ")
+        if not cleaned or cleaned == ".":
+            continue
+        parts.append(cleaned)
+    return "/".join(parts)
+
+
+def _write_path_reason(rel_path: str) -> str:
+    """Reason text when a write path is refused by the allowlist or a blocked name."""
+    if ":" in rel_path:
+        return "path must not contain ':'"
+    normalized = _normalize_write_path(rel_path)
+    parts = [part for part in normalized.lower().split("/") if part]
     if not parts:
-        return ""
-    if any(part in CODE_EXECUTION_DIRS for part in parts[:-1]) or parts[-1] in CODE_EXECUTION_DIRS:
-        return "git internals, hooks, and CI paths run code; writes there are refused"
+        return "path must be relative to root and stay inside it"
+    if any(part in WRITE_REFUSED_DIRS or part in CODE_EXECUTION_DIRS for part in parts):
+        return "writes to editor, agent, git, hook, and CI paths are refused"
     joined = "/".join(parts)
     if any(joined.startswith(prefix) or ("/" + prefix) in ("/" + joined) for prefix in CODE_EXECUTION_PREFIXES):
         return "git internals, hooks, and CI paths run code; writes there are refused"
-    if parts[-1] in CODE_EXECUTION_FILES:
-        return "git internals, hooks, and CI paths run code; writes there are refused"
+    if parts[-1] in CODE_EXECUTION_FILES or parts[-1] in WRITE_REFUSED_FILES:
+        return "writes to editor, agent, package, and CI files are refused"
+    suffix = Path(parts[-1]).suffix.lower()
+    if suffix not in TEXT_SUFFIXES:
+        return "writes are limited to source-file extensions"
     return ""
+
+
+def _code_execution_path_reason(rel_path: str) -> str:
+    """Reason text when ``rel_path`` is a git-internal, hook, or CI path, else ''."""
+    return _write_path_reason(rel_path)
 
 
 def _content_refusal(content: str) -> str:
@@ -1076,7 +1254,10 @@ def _target_in_root(root_path: Path | None, rel: str) -> Path | None:
     """Resolve ``rel`` under ``root_path``; None when it escapes the root (links included)."""
     if root_path is None:
         return None
-    target = (root_path / rel.replace("\\", "/")).resolve()
+    normalized = _normalize_write_path(rel)
+    if not normalized or ":" in rel:
+        return None
+    target = (root_path / normalized).resolve()
     try:
         target.relative_to(root_path)
     except ValueError:

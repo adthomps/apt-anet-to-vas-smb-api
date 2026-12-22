@@ -278,9 +278,11 @@ def locate(
 
 
 def format_locations(locations: list[dict[str, Any]], limit: int = 6) -> str:
+    from anet_vas_smb_mcp.utils.untrusted import sanitize_untrusted
+
     seen: list[str] = []
     for loc in locations:
-        text = f"`{loc['path']}:{loc['line']}` ({loc['signal']})"
+        text = f"`{sanitize_untrusted(loc['path'])}:{sanitize_untrusted(loc['line'])}` ({sanitize_untrusted(loc['signal'])})"
         if text not in seen:
             seen.append(text)
         if len(seen) >= limit:

@@ -96,6 +96,7 @@ def main() -> int:
         "gather_anet_excerpts",
         "draft_migration_plan",
         "propose_file_writes",
+        "apply_file_writes",
         "check_replacement",
         "get_compile_test_commands",
         "write_discovery_report",

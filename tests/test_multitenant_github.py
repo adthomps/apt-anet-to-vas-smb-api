@@ -87,7 +87,11 @@ def _tree(paths: list[str]) -> dict[str, Any]:
 
 class GitHubDefaultBranchTests(unittest.TestCase):
     def setUp(self) -> None:
-        env = {k: v for k, v in os.environ.items() if k not in {"GITHUB_TOKEN", "GH_TOKEN"}}
+        env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in {"GITHUB_TOKEN", "GH_TOKEN", "ANET_VAS_SMB_GITHUB_TOKEN"}
+        }
         self._env = mock.patch.dict(os.environ, env, clear=True)
         self._env.start()
 
@@ -142,7 +146,7 @@ class GitHubDefaultBranchTests(unittest.TestCase):
                 API: {"default_branch": "main"},
             }
         )
-        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": TOKEN}), _patch_open(fake):
+        with mock.patch.dict(os.environ, {"ANET_VAS_SMB_GITHUB_TOKEN": TOKEN}), _patch_open(fake):
             reply = st.SupervisedToolHandler().gather_anet_excerpts("https://github.com/acme/shop")
             self.assertEqual(st._github_auth_header("https://example.com/x"), {})
             self.assertEqual(st._github_auth_header("http://api.github.com/x"), {})
@@ -154,8 +158,10 @@ class GitHubDefaultBranchTests(unittest.TestCase):
         self.assertNotIn(TOKEN, reply)
         self.assertIn("authenticated: yes", reply)
 
-    def test_gh_token_fallback_and_no_header_without_token(self) -> None:
-        with mock.patch.dict(os.environ, {"GH_TOKEN": TOKEN}):
+    def test_ambient_github_tokens_are_ignored(self) -> None:
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": TOKEN, "GH_TOKEN": TOKEN}):
+            self.assertEqual(st._github_auth_header(f"{API}"), {})
+        with mock.patch.dict(os.environ, {"ANET_VAS_SMB_GITHUB_TOKEN": TOKEN}):
             self.assertEqual(st._github_auth_header(f"{API}"), {"Authorization": f"Bearer {TOKEN}"})
         self.assertEqual(st._github_auth_header(f"{API}"), {})
         fake = FakeGitHub({f"{API}/git/trees/main": _tree(["a.py"]), f"{RAW}/main/a.py": CHARGE, API: {"default_branch": "main"}})
@@ -170,13 +176,13 @@ class GitHubDefaultBranchTests(unittest.TestCase):
             reply = st.SupervisedToolHandler().gather_anet_excerpts("https://github.com/acme/shop")
         self.assertIn("# Gather refused", reply)
         self.assertIn("private", reply)
-        self.assertIn("GITHUB_TOKEN", reply)
+        self.assertIn("ANET_VAS_SMB_GITHUB_TOKEN", reply)
         self.assertIn("clone the repository locally", reply)
         self.assertIn("authenticated: no", reply)
 
     def test_private_repo_message_with_token_never_prints_it(self) -> None:
         fake = FakeGitHub({API: _http_error(API, 403)})
-        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": TOKEN}), _patch_open(fake):
+        with mock.patch.dict(os.environ, {"ANET_VAS_SMB_GITHUB_TOKEN": TOKEN}), _patch_open(fake):
             reply = st.SupervisedToolHandler().gather_anet_excerpts("https://github.com/acme/shop")
         self.assertNotIn(TOKEN, reply)
         self.assertIn("authenticated: yes", reply)
@@ -189,7 +195,7 @@ class GitHubDefaultBranchTests(unittest.TestCase):
             reply = st.SupervisedToolHandler().gather_anet_excerpts("https://github.com/acme/shop")
         self.assertIn("rate limit", reply)
         self.assertIn("2030-01-01 00:00 UTC", reply)
-        self.assertIn("GITHUB_TOKEN", reply)
+        self.assertIn("ANET_VAS_SMB_GITHUB_TOKEN", reply)
         # Rate limited: no fallback probing of main/master.
         self.assertEqual([url for url, _ in fake.calls], [API])
 
