@@ -3,7 +3,7 @@
 
 Guidance/blueprint MCP: draft integration guides and code-change suggestions
 for hosted + custom paths across Sandbox and Production. Auth guidance is JWT
-only. Not a live transaction executor.
+only. Makes no authenticated VAS call. Not a live transaction executor.
 """
 
 from __future__ import annotations
@@ -23,7 +23,6 @@ from anet_vas_smb_mcp.prompts.guidance import WORKFLOW_PROMPT
 from anet_vas_smb_mcp.tools.blueprint_tools import BlueprintToolHandler
 from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
 from anet_vas_smb_mcp.tools.inventory_tools import InventoryToolHandler
-from anet_vas_smb_mcp.tools.live_api_tools import LiveApiToolHandler
 from anet_vas_smb_mcp.tools.migration_tools import MigrationToolHandler
 from anet_vas_smb_mcp.tools.move_tools import MoveToolHandler
 from anet_vas_smb_mcp.tools.supervised_tools import SupervisedToolHandler
@@ -59,14 +58,13 @@ blueprint_handler = BlueprintToolHandler()
 coverage_handler = CoverageToolHandler()
 inventory_handler = InventoryToolHandler()
 supervised_handler = SupervisedToolHandler(inventory_handler)
-live_handler = LiveApiToolHandler()
 move_handler = MoveToolHandler()
 
 
 # Tools that can change files on the developer's machine. Every other tool only reads.
 WRITE_TOOLS = {"apply_file_writes"}
 # Tools that may read the network (public GitHub) or the local tree when gathering.
-OPEN_WORLD_TOOLS = {"gather_anet_excerpts", "write_discovery_report", "verify_sandbox_credentials", "ping_environment"}
+OPEN_WORLD_TOOLS = {"gather_anet_excerpts", "write_discovery_report"}
 
 
 def _tool_annotations(name: str):
@@ -1012,40 +1010,6 @@ def troubleshoot_vas_smb(symptom: str = "http_401") -> str:
         lines.append(f"{index}. Call {step}.")
     lines.append("Do not repeat secret values from the user's message. Do not invent secrets or execute live charges.")
     return "\n".join(lines)
-
-
-@_tool()
-def check_credential_status() -> str:
-    """Report whether VAS SMB credential env vars are present (names only; no secret values).
-
-    Optional helper for blueprints that mention env wiring. Live charges remain out of scope.
-    """
-    return live_handler.check_credential_status()
-
-
-@_tool()
-def verify_sandbox_credentials(confirm: str = "", environment: str = "sandbox") -> str:
-    """Opt-in Sandbox credential check: the only tool that calls a VAS host.
-
-    `gather_anet_excerpts` and `write_discovery_report` fetch GitHub URLs when given one.
-    This tool sends one read-only, non-payment `GET /reporting/v3/report-definitions` to the locked
-    Sandbox host, signed with a shared-secret JWT built
-    from `VAS_SMB_MERCHANT_ID`, `VAS_SMB_API_KEY_ID`, and `VAS_SMB_SECRET_KEY`. Reports pass
-    or fail with a reason (wrong kid/iss/secret, clock skew, product not enabled, network).
-    Use after Sandbox keys are created and before writing code. Never sends a payment,
-    never calls Production, never prints secret values. Secrets are read from env only.
-
-    Args:
-        confirm: Must be "yes" to send the request. Anything else returns a refusal with no network call.
-        environment: Only "sandbox" is accepted. Production or any host is refused.
-    """
-    return live_handler.verify_sandbox_credentials(confirm=confirm, environment=environment)
-
-
-@_tool()
-def ping_environment(confirm: str = "", environment: str = "sandbox") -> str:
-    """Alias of `verify_sandbox_credentials`. Network call to the Sandbox host only with confirm="yes"."""
-    return live_handler.ping_environment(confirm=confirm, environment=environment)
 
 
 def start_server() -> None:

@@ -1,9 +1,9 @@
-"""Opt-in Sandbox credential check.
+"""Developer-run Sandbox credential check.
 
-This is the only place in the MCP that opens a network connection to Visa
-Acceptance Solutions. It sends one read-only, non-payment GET to the locked
-Sandbox host, signed with a shared-secret JWT built from environment variables,
-and reports pass or fail with a reason.
+This module is not an MCP tool. The developer starts
+``scripts/verify_sandbox_credentials.py`` themselves. It sends one read-only,
+non-payment GET to the locked Sandbox host, signed with a shared-secret JWT
+built from environment variables, and reports pass or fail with a reason.
 
 Hard rules (do not relax):
 
@@ -13,7 +13,8 @@ Hard rules (do not relax):
 - Method is GET with no body. Payment paths (``/pts/...``) are never called.
 - Secrets come only from environment variables and are never printed. Output
   names env vars and says whether they are set; echoed identifiers are masked.
-- The caller must pass ``confirm="yes"``.
+- The caller must pass ``confirm="yes"`` (script flag ``--confirm yes``).
+- The MCP server never imports this module and never signs a VAS request.
 
 Endpoint: ``GET /reporting/v3/report-definitions`` ("Viewing Report Definitions"
 in the official Reporting Developer Guide). It needs no query parameters, reads
@@ -236,6 +237,7 @@ def _header_lines() -> list[str]:
         f"- Endpoint doc: {ENDPOINT_DOC_URL}",
         f"- JWT construction doc: {JWT_DOC_URL}",
         "- This check never sends a payment and never calls Production.",
+        "- This is a developer-run script. The MCP does not call it.",
     ]
 
 
@@ -267,7 +269,7 @@ def run_sandbox_check(
     """Run the opt-in Sandbox credential check. See module docstring for rules."""
     if (confirm or "").strip().lower() not in CONFIRM_VALUES:
         return _refusal(
-            'Pass `confirm="yes"` to send one signed GET to the Sandbox host.',
+            'Pass `confirm="yes"` (script: `--confirm yes`) to send one signed GET to the Sandbox host.',
             [
                 f"Use this after creating Sandbox keys on {PortalUrls.SANDBOX} and before writing code.",
                 "Credentials are read from environment variables only. Never pass secrets as arguments.",
@@ -305,7 +307,7 @@ def run_sandbox_check(
             return _refusal(
                 f"The {form} JWT form is not supported in this check yet. Only the shared secret key pair form is.",
                 [
-                    "This MCP does not read P12 files. Test a P12 setup with your own code or the official REST Client SDK.",
+                    "This check does not read P12 files. Test a P12 setup with your own code or the official REST Client SDK.",
                     f"For this check, set `{EnvNames.SECRET_KEY}` from a Sandbox REST – Shared Secret key.",
                 ]
                 + _env_lines(settings)[2:],
@@ -320,7 +322,7 @@ def run_sandbox_check(
     if missing:
         return _refusal(
             "Missing environment variables: " + ", ".join(f"`{name}`" for name in missing) + ".",
-            ["Set them in the MCP client `env` or the secret store you already use, then retry."],
+            ["Set them in the developer environment or the secret store you already use, then retry."],
         )
 
     key = decode_shared_secret(settings.secret_key or "")

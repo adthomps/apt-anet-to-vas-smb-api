@@ -2,7 +2,7 @@
 
 Windows steps for the same MCP client test in Claude Desktop, Claude Code, and GitHub Copilot in Visual Studio Code. Linux and macOS use the same identity check and SIM smoke; point `command` at `.venv/bin/python` or the installed `anet-vas-smb-mcp` command. Cursor steps stay in [`docs/run-and-test.md`](run-and-test.md) and [`docs/cursor-mcp-windows.md`](cursor-mcp-windows.md).
 
-This MCP is guidance only. It drafts maps, flows, samples, and code-change notes. It does not send a payment. Guidance tools need no credentials. Leave merchant id, key, and secret fields empty. Do not paste secrets into chat, a config file you commit, or this guide.
+This MCP is guidance only. It drafts maps, flows, samples, and code-change notes. It makes no authenticated VAS call and does not send a payment. Guidance tools need no credentials. Leave merchant id, key, and secret fields empty. Do not paste secrets into chat, a config file you commit, or this guide.
 
 Use one client for a given test session. Leave one `anet-vas-smb-mcp` server connected in that client. A second copy can answer from an older install.
 

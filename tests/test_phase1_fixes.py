@@ -18,7 +18,6 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from anet_vas_smb_mcp.config.settings import Settings  # noqa: E402
 from anet_vas_smb_mcp.server import apply_file_writes, gather_anet_excerpts  # noqa: E402
 from anet_vas_smb_mcp.tools.blueprint_tools import BlueprintToolHandler  # noqa: E402
 from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler  # noqa: E402
@@ -27,7 +26,6 @@ from anet_vas_smb_mcp.tools.inventory_tools import (  # noqa: E402
     _leftover_http_signature,
     resolve_coding_language,
 )
-from anet_vas_smb_mcp.tools.live_api_tools import LiveApiToolHandler  # noqa: E402
 from anet_vas_smb_mcp.tools.migration_tools import MigrationToolHandler  # noqa: E402
 from anet_vas_smb_mcp.tools.supervised_tools import (  # noqa: E402
     MAX_FILE_BYTES,
@@ -225,21 +223,6 @@ class ScanTargetAndWriteTests(unittest.TestCase):
             )
             self.assertIn("Apply blocked", blocked)
             self.assertFalse((Path(local) / "session.js").exists())
-
-    def test_injected_live_settings_are_kept(self) -> None:
-        settings = Settings(
-            merchant_id="injected-merchant",
-            api_key_id="injected-key",
-            secret_key="injected-secret",
-            run_environment="https://apitest.visaacceptance.com",
-            auth_mode="jwt",
-            p12_path="",
-            p12_password="",
-            solution_id=None,
-        )
-        handler = LiveApiToolHandler(settings=settings)
-        refreshed = handler.refresh_settings()
-        self.assertEqual(refreshed.merchant_id, "injected-merchant")
 
     def test_invalid_json_never_needs_elicitation(self) -> None:
         preview = SupervisedToolHandler().propose_file_writes(proposals="{not json")

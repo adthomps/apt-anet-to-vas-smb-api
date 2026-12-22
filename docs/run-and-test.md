@@ -1,6 +1,6 @@
 # Run and test `anet-vas-smb-mcp`
 
-Practical Windows, Linux, and macOS steps. This MCP is guidance only: it drafts maps, flows, samples, and code-change notes. It does not send charges.
+Practical Windows, Linux, and macOS steps. This MCP is guidance only: it drafts maps, flows, samples, and code-change notes. It makes no authenticated VAS call and does not send charges.
 
 Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are CI fixtures. They are not that demo set.
 

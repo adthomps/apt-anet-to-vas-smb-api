@@ -25,7 +25,6 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from anet_vas_smb_mcp.config.settings import load_settings  # noqa: E402
 from anet_vas_smb_mcp.services import sandbox_check  # noqa: E402
-from anet_vas_smb_mcp.tools.live_api_tools import LiveApiToolHandler  # noqa: E402
 
 SECRET_RAW = b"0123456789abcdef0123456789abcdef"
 SECRET_B64 = base64.b64encode(SECRET_RAW).decode("ascii")
@@ -77,7 +76,7 @@ class SandboxCheckTests(unittest.TestCase):
         merged = dict(BASE_ENV)
         merged.update(env or {})
         with mock.patch.dict(os.environ, merged, clear=False):
-            return LiveApiToolHandler().verify_sandbox_credentials(**kwargs)
+            return sandbox_check.run_sandbox_check(load_settings(), **kwargs)
 
     def assert_no_secret(self, text: str) -> None:
         self.assertNotIn(SECRET_B64, text)
@@ -95,13 +94,21 @@ class SandboxCheckTests(unittest.TestCase):
                 self.assertIn('confirm="yes"', out)
                 self.assert_no_secret(out)
 
-    def test_ping_environment_alias_refuses_without_confirm(self) -> None:
-        with mock.patch.dict(os.environ, BASE_ENV, clear=False), mock.patch.object(
-            sandbox_check, "urlopen", _fail_if_called
-        ):
-            out = LiveApiToolHandler().ping_environment()
-        self.assertIn("REFUSED (no network call made)", out)
-        self.assertNotIn("not implemented in 0.1.0", out)
+    def test_script_refuses_without_confirm(self) -> None:
+        import subprocess
+
+        with mock.patch.object(sandbox_check, "urlopen", _fail_if_called):
+            completed = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "verify_sandbox_credentials.py")],
+                check=False,
+                capture_output=True,
+                text=True,
+                env={**os.environ, **BASE_ENV},
+            )
+        self.assertEqual(completed.returncode, 0)
+        self.assertIn("REFUSED (no network call made)", completed.stdout)
+        self.assertIn("--confirm yes", completed.stdout)
+        self.assert_no_secret(completed.stdout)
 
     def test_refuses_production_argument(self) -> None:
         with mock.patch.object(sandbox_check, "urlopen", _fail_if_called):
@@ -258,13 +265,22 @@ class SandboxCheckTests(unittest.TestCase):
         handler = sandbox_check._NoRedirect()  # noqa: SLF001
         self.assertIsNone(handler.redirect_request(None, None, 302, "Found", {}, "https://api.visaacceptance.com/"))
 
-    def test_server_registers_tool_and_alias(self) -> None:
+    def test_mcp_does_not_register_authenticated_vas_tools(self) -> None:
         from anet_vas_smb_mcp.server import mcp
 
         tools = mcp._tool_manager._tools  # noqa: SLF001
-        self.assertIn("verify_sandbox_credentials", tools)
-        self.assertIn("ping_environment", tools)
-        self.assertNotIn("not call the network", tools["ping_environment"].description or "")
+        for name in (
+            "verify_sandbox_credentials",
+            "ping_environment",
+            "check_credential_status",
+        ):
+            self.assertNotIn(name, tools)
+
+    def test_mcp_server_does_not_import_sandbox_check(self) -> None:
+        server = (ROOT / "src" / "anet_vas_smb_mcp" / "server.py").read_text(encoding="utf-8")
+        self.assertNotIn("sandbox_check", server)
+        self.assertNotIn("live_api_tools", server)
+        self.assertFalse((ROOT / "src" / "anet_vas_smb_mcp" / "tools" / "live_api_tools.py").exists())
 
 
 if __name__ == "__main__":
