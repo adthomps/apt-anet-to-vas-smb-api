@@ -344,6 +344,12 @@ def _render(
     if row.get("pointer_only"):
         lines.append("Pointer only. Draft the move. Live Pay by Link and Invoicing create stays on `@visaacceptance/mcp`.")
         lines.append("")
+        from anet_vas_smb_mcp.tools.ops_deliverables import pointer_handoff
+
+        handoff = pointer_handoff("Invoicing" if "invoic" in str(row.get("id") or "").lower() or "invoic" in str(row.get("path") or "").lower() else "Pay by Link")
+        if handoff:
+            lines.append(handoff.rstrip())
+            lines.append("")
     if row.get("field_status") == "unconfirmed" or row.get("unconfirmed_notes"):
         lines.extend(
             [

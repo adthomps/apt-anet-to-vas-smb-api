@@ -78,6 +78,7 @@ BASE_DIR: Optional[Path] = None
 LOGGING_ENABLED: bool = False
 
 mcp = FastMCP("anet-vas-smb-mcp", instructions=WORKFLOW_PROMPT)
+READ_ONLY_HTTP = False
 migration_handler = MigrationToolHandler()
 blueprint_handler = BlueprintToolHandler()
 coverage_handler = CoverageToolHandler()
@@ -418,6 +419,13 @@ async def gather_anet_excerpts(source: str = "", hint: str = "", max_files: int 
         hint: Optional product name the client already suspects.
         max_files: Cap on usable text files (max 40).
     """
+    from anet_vas_smb_mcp.tools.ops_deliverables import (
+        is_local_source,
+        local_scan_disabled_reply,
+    )
+
+    if READ_ONLY_HTTP and is_local_source(source):
+        return local_scan_disabled_reply("gather_anet_excerpts")
     roots, elicitor = context_providers(ctx)
     resolution = await resolve_target(source, roots, elicitor)
     if not resolution.resolved:
@@ -478,6 +486,13 @@ async def write_discovery_report(
     if bind_failed(files):
         return files
     if not str(files).strip():
+        from anet_vas_smb_mcp.tools.ops_deliverables import (
+            is_local_source,
+            local_scan_disabled_reply,
+        )
+
+        if READ_ONLY_HTTP and is_local_source(source):
+            return local_scan_disabled_reply("write_discovery_report")
         roots, elicitor = context_providers(ctx)
         resolution = await resolve_target(source, roots, elicitor)
         if not resolution.resolved:
@@ -620,6 +635,10 @@ async def apply_file_writes(
         root: Existing destination directory inside the workspace or scan target.
         scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
+    from anet_vas_smb_mcp.tools.ops_deliverables import local_scan_disabled_reply
+
+    if READ_ONLY_HTTP:
+        return local_scan_disabled_reply("apply_file_writes")
     files = _files_arg(files, scan_id)
     if bind_failed(files):
         return files
@@ -823,7 +842,11 @@ def get_auth_guidance(
 
 
 @_tool()
-def get_move_checklist(path_mode: PathModeName = "modify_existing", audience: str = "developer") -> str:
+def get_move_checklist(
+    path_mode: PathModeName = "modify_existing",
+    audience: str = "developer",
+    refund_window_days: str = "",
+) -> str:
     """Return a practical Authorize.Net → VAS SMB move checklist (Sandbox then Production).
 
     Args:
@@ -831,8 +854,11 @@ def get_move_checklist(path_mode: PathModeName = "modify_existing", audience: st
         audience: developer (default) for the technical checklist; merchant_owner or
             sales_engineer (also "owner", "sales") for a plain-language checklist with the
             card-data transfer and Authorize.Net refund-retention steps.
+        refund_window_days: Days pre-cutover Authorize.Net payments stay refundable. Unanswered stays open.
     """
-    return migration_handler.get_migration_checklist(path_mode=path_mode, audience=audience)
+    return migration_handler.get_migration_checklist(
+        path_mode=path_mode, audience=audience, refund_window_days=refund_window_days
+    )
 
 
 @_tool()
@@ -1122,6 +1148,57 @@ def map_anet_response_code(
 
 
 @_tool()
+def export_move_backlog(
+    scan_id: str = "",
+    files: JsonText = "",
+    answers: JsonText = "",
+    format: str = "markdown",
+) -> str:
+    """Export draft_move_plan workstreams as Jira, Linear, or GitHub Issues tickets.
+
+    Formats: markdown, csv, json. Keep ARB until the PCI transfer and Subscriptions are live.
+    Does not send a payment.
+
+    Args:
+        scan_id: Session scan id from gather or inventory.
+        files: Source excerpts when scan_id is omitted.
+        answers: JSON answers for the plan.
+        format: markdown, csv, or json.
+    """
+    from anet_vas_smb_mcp.tools.ops_deliverables import (
+        export_move_backlog as render_backlog,
+    )
+    from anet_vas_smb_mcp.utils.workstreams import detect_workstreams
+
+    bound = _files_arg(files, scan_id)
+    if bind_failed(bound):
+        return bound
+    plan = inventory_handler.draft_migration_plan(files=bound, answers=coerce_json_text(answers))
+    parsed = _parse_files_for_backlog(bound)
+    workstreams: list[str] = []
+    if parsed:
+        facts = inventory_handler_facts(parsed)
+        product = str(facts.get("code_product") or "unidentified")
+        rows = detect_workstreams(product, facts, facts.get("companions") or [])
+        workstreams = [str(row.get("id") or "") for row in rows if row.get("id")]
+    return render_backlog(plan, workstreams, format)
+
+
+def _parse_files_for_backlog(files: str) -> list:
+    from anet_vas_smb_mcp.domain.parsing import _parse_files
+
+    parsed = _parse_files(files) if str(files or "").strip() else []
+    return parsed if isinstance(parsed, list) else []
+
+
+def inventory_handler_facts(parsed: list) -> dict:
+    from anet_vas_smb_mcp.domain.facts import _collect_facts
+
+    usable = [item for item in parsed if not item.get("refused")]
+    return _collect_facts(usable) if usable else {}
+
+
+@_tool()
 def get_response_code_guide(status: str = "", reason: str = "") -> str:
     """Return Visa Acceptance response-code testing guidance from the official page.
 
@@ -1268,6 +1345,59 @@ TRIAGE_FOLLOW_UPS = {
 
 
 @_prompt()
+def assess_anet_repo(source: str = "") -> str:
+    """Assess an Authorize.Net repository before drafting a replacement."""
+    return (
+        "Assess an Authorize.Net repository for a VAS SMB move.\n"
+        "1. Call get_guidance_identity.\n"
+        "2. Call gather_anet_excerpts or inventory_anet_integration. Keep scan_id.\n"
+        "3. Call write_discovery_report.\n"
+        f"Source hint: `{mask_text(source) or 'ask the user'}`. Do not guess a target. Do not send a payment."
+    )
+
+
+@_prompt()
+def plan_mle_2027_readiness() -> str:
+    """Plan Message-Level Encryption readiness ahead of March 1, 2027."""
+    return (
+        "Plan MLE readiness. Optional request and response MLE is required. "
+        "GET and DELETE request MLE stays N/A. Not Enabled stays Not Enabled.\n"
+        "1. Call get_guidance_identity.\n"
+        "2. Inventory the current integration.\n"
+        "3. Call get_catalog_endpoint for each locked path and read the MLE lines.\n"
+        "4. Call get_code_template with mle_middleware after language and JWT form are answered.\n"
+        "Do not paste a crypto recipe. Do not send a payment."
+    )
+
+
+@_prompt()
+def audit_cutover_readiness(refund_window_days: str = "") -> str:
+    """Audit cutover, Day-1 monitoring, and Authorize.Net decommission readiness."""
+    window = mask_text(refund_window_days) or "unanswered"
+    return (
+        "Audit cutover readiness.\n"
+        "1. Call get_guidance_identity.\n"
+        "2. Call draft_move_plan with the answered questions.\n"
+        f"3. Call get_move_checklist with refund_window_days=`{window}`.\n"
+        "4. Confirm CIM/ARB acknowledgment when those companions are present.\n"
+        "Do not invent a refund window. Do not send a payment."
+    )
+
+
+@_prompt()
+def triage_post_cutover_issue(symptom: str = "") -> str:
+    """Triage a symptom after cutover using support tools only."""
+    return (
+        "Triage a post-cutover issue.\n"
+        "1. Call troubleshoot_integration with the symptom.\n"
+        "2. Open skill reference support.\n"
+        "3. Use get_integration_flow for refund when the payment was taken on Authorize.Net.\n"
+        f"Symptom hint: `{mask_text(symptom) or 'ask the user'}`.\n"
+        "Do not repeat secrets. Do not send a payment."
+    )
+
+
+@_prompt()
 def troubleshoot_vas_smb(symptom: str = "http_401") -> str:
     """Route a symptom to the best troubleshooting topic, then the matching follow-up tools."""
     rows = load_guidance_catalog().get("troubleshooting") or []
@@ -1288,24 +1418,29 @@ def troubleshoot_vas_smb(symptom: str = "http_401") -> str:
     return "\n".join(lines)
 
 
-def start_server() -> None:
+def start_server(transport: str = "stdio") -> None:
     if LOGGING_ENABLED:
         ensure_app_directories(BASE_DIR)
     _configure_logging(LOGGING_ENABLED, BASE_DIR)
+    if transport == "streamable-http":
+        logger.info("Starting anet-vas-smb-mcp (streamable-http, read-only)")
+        mcp.run(transport="streamable-http")
+        return
     logger.info("Starting anet-vas-smb-mcp (stdio)")
     mcp.run()
 
 
 def main(argv: list[str] | None = None) -> None:
-    global BASE_DIR, LOGGING_ENABLED
+    global BASE_DIR, LOGGING_ENABLED, READ_ONLY_HTTP
     args = list(sys.argv[1:] if argv is None else argv)
+    transport = "stdio"
 
     if "--help" in args or "-h" in args:
         print(
             "anet-vas-smb-mcp — ANET → VAS SMB guidance/blueprint MCP\n\n"
             "Usage:\n"
-            "  anet-vas-smb-mcp start [--data-dir PATH] [--enable-logging]\n"
-            "  anet-vas-smb-mcp [--data-dir PATH] [--enable-logging]\n\n"
+            "  anet-vas-smb-mcp start [--data-dir PATH] [--enable-logging] [--transport stdio|streamable-http]\n"
+            "  anet-vas-smb-mcp [--data-dir PATH] [--enable-logging] [--transport stdio|streamable-http]\n\n"
             "Env credentials (optional for guidance tools): see .env.example\n",
             file=sys.stderr,
         )
@@ -1324,13 +1459,23 @@ def main(argv: list[str] | None = None) -> None:
             LOGGING_ENABLED = True
             i += 1
             continue
+        if args[i] == "--transport" and i + 1 < len(args):
+            transport = args[i + 1].strip().lower()
+            i += 2
+            continue
         print(f"Unknown argument: {args[i]}", file=sys.stderr)
         sys.exit(2)
+
+    if transport not in {"stdio", "streamable-http"}:
+        print("Unknown transport. Use stdio or streamable-http.", file=sys.stderr)
+        sys.exit(2)
+    if transport == "streamable-http":
+        READ_ONLY_HTTP = True
 
     if os.getenv(EnvNames.ENABLE_LOGGING, "").strip().lower() in {"1", "true", "yes"}:
         LOGGING_ENABLED = True
 
-    start_server()
+    start_server(transport)
 
 
 if __name__ == "__main__":

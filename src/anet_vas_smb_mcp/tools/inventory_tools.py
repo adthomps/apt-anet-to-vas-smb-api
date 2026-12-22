@@ -227,6 +227,7 @@ from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.services.session_store import remember_scan
 from anet_vas_smb_mcp.tools.move_tools import move_sections
+from anet_vas_smb_mcp.tools.ops_deliverables import pci_transfer_packet, pointer_handoff
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog
 from anet_vas_smb_mcp.utils.constants import PortalUrls
 from anet_vas_smb_mcp.utils.destination import (
@@ -866,6 +867,12 @@ class InventoryToolHandler:
             )
         lines.append("- Production keys")
         lines.append("- Any payment sent by this MCP")
+        packet = pci_transfer_packet(companions)
+        if packet:
+            lines.extend(["", packet.rstrip(), ""])
+        handoff = pointer_handoff(product)
+        if handoff:
+            lines.extend(["", handoff.rstrip(), ""])
         plan_fields = summary_fields(product, facts, companions, questions, answers=answer_map)
         dest_now = destination_id(dest_product, facts, answers=answer_map)
         if dest_now:

@@ -104,6 +104,11 @@ def main() -> int:
         "suggest_enhancements",
         "draft_move_plan",
         "get_move_checklist",
+        "export_move_backlog",
+        "validate_request_payload",
+        "inspect_jwt_structure",
+        "inspect_uc_capture_context",
+        "map_anet_response_code",
     ]
     missing_tools = [name for name in required_tools if name not in tool_names]
     check(
@@ -115,7 +120,12 @@ def main() -> int:
     prompt_names = sorted(getattr(mcp._prompt_manager, "_prompts", {}).keys())  # noqa: SLF001
     check(
         "mcp_prompt_registry",
-        "anet_to_vas_workflow" in prompt_names and "troubleshoot_vas_smb" in prompt_names,
+        "anet_to_vas_workflow" in prompt_names
+        and "troubleshoot_vas_smb" in prompt_names
+        and "assess_anet_repo" in prompt_names
+        and "plan_mle_2027_readiness" in prompt_names
+        and "audit_cutover_readiness" in prompt_names
+        and "triage_post_cutover_issue" in prompt_names,
         f"prompts={prompt_names}",
     )
 
