@@ -705,7 +705,8 @@ def _bound_local_source(raw: str, workspace_roots: list[str] | None) -> Path | s
 
 def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, dict[str, Any]]:
     try:
-        resolved = root.expanduser().resolve()
+        expanded = root.expanduser()
+        resolved = expanded.resolve()
     except (OSError, RuntimeError):
         return (
             f"# Gather refused\n\nLocal path {quote_untrusted(root)} could not be resolved.",
@@ -739,8 +740,10 @@ def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, d
             f"# Gather refused\n\nLocal path {quote_untrusted(resolved)} is not a file or directory.",
             {"source": str(resolved), "mode": "local"},
         )
-    root = resolved
-    real_root = root.resolve()
+    # Resolve for the bounds check. Walk the caller path so Windows 8.3 names
+    # stay the same as the path that was passed in.
+    walk_root = expanded
+    real_root = resolved
     items: list[dict[str, Any]] = []
     notes: list[str] = []
     usable = 0
@@ -748,7 +751,7 @@ def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, d
     stopped = False
     # os.walk with in-place pruning: vendored/build trees are never walked, and directory
     # symlinks are never followed (followlinks=False).
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+    for dirpath, dirnames, filenames in os.walk(walk_root, followlinks=False):
         dirnames[:] = sorted(
             name
             for name in dirnames
@@ -762,7 +765,7 @@ def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, d
             if not _within_root(path, real_root):
                 escaped += 1
                 continue
-            item = _read_local_file(path, root, notes)
+            item = _read_local_file(path, walk_root, notes)
             if item is None:
                 continue
             items.append(item)
@@ -774,7 +777,7 @@ def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, d
         notes.append(f"Skipped {escaped} link(s) that resolve outside the folder.")
     if stopped or usable >= limit:
         notes.append(f"Stopped after {limit} usable files.")
-    return items, {"source": str(root), "mode": "local_dir", "note": " ".join(notes)}
+    return items, {"source": str(walk_root), "mode": "local_dir", "note": " ".join(notes)}
 
 
 def _within_root(path: Path, real_root: Path) -> bool:
