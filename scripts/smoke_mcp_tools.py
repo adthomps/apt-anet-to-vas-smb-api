@@ -1242,10 +1242,10 @@ def main() -> int:
         enhancements[:160],
     )
 
-    # Opt-in Sandbox check: refusal paths only. The network seam raises if touched,
-    # so this smoke stays offline. The real network call needs confirm="yes".
+    # Developer-run Sandbox check: refusal paths only. The MCP must not expose
+    # authenticated VAS tools. The network seam raises if touched.
+    from anet_vas_smb_mcp.config.settings import load_settings
     from anet_vas_smb_mcp.services import sandbox_check
-    from anet_vas_smb_mcp.tools.live_api_tools import LiveApiToolHandler
 
     def _no_network(*_a, **_k):
         raise AssertionError("smoke must not call the network")
@@ -1253,21 +1253,20 @@ def main() -> int:
     original_open = sandbox_check.urlopen
     sandbox_check.urlopen = _no_network
     try:
-        live = LiveApiToolHandler()
-        unconfirmed = live.verify_sandbox_credentials()
-        prod = live.verify_sandbox_credentials(confirm="yes", environment="production")
-        alias = live.ping_environment()
+        unconfirmed = sandbox_check.run_sandbox_check(load_settings())
+        prod = sandbox_check.run_sandbox_check(
+            load_settings(), confirm="yes", environment="production"
+        )
     finally:
         sandbox_check.urlopen = original_open
     check(
-        "verify_sandbox_credentials_opt_in",
-        "verify_sandbox_credentials" in tool_names
-        and "ping_environment" in tool_names
+        "mcp_makes_no_authenticated_vas_call",
+        "verify_sandbox_credentials" not in tool_names
+        and "ping_environment" not in tool_names
+        and "check_credential_status" not in tool_names
         and "REFUSED (no network call made)" in unconfirmed
         and "REFUSED (no network call made)" in prod
-        and "REFUSED (no network call made)" in alias
-        and "/reporting/v3/report-definitions" in unconfirmed
-        and "not implemented in 0.1.0" not in alias,
+        and "/reporting/v3/report-definitions" in unconfirmed,
         unconfirmed.splitlines()[0] if unconfirmed else "",
     )
 

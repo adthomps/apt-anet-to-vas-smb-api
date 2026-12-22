@@ -1,6 +1,6 @@
 # Sandbox payment spot-check (not automated)
 
-After the MCP ladder and the scored demo detection harness look green, an optional Sandbox sale may run. This MCP never POSTs a payment. `scripts/spot_check_aim_cas.py` stays placeholder-gated (exit 1 on the committed copy).
+After the MCP ladder and the scored demo detection harness look green, an optional Sandbox sale may run. This MCP makes no authenticated VAS call and never POSTs a payment. The developer proves Sandbox keys with their own code, the official REST Client SDK, or `scripts/verify_sandbox_credentials.py --confirm yes`. `scripts/spot_check_aim_cas.py` stays placeholder-gated (exit 1 on the committed copy).
 
 Hand results to **EDI** first (APT squad) for review; then broader APT as needed.
 

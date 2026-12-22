@@ -303,8 +303,12 @@ class InventoryToolHandler:
             "or it uses the retired sandbox deadline wording, stop and reload `anet-vas-smb-mcp`. Do not continue into a replacement.",
             "- Leave one `anet-vas-smb-mcp` server connected. A stale user-level server can answer while this checkout is current.",
             "- Refuse to start a migration when gather-to-check tools are missing or the auth paragraph is stale.",
-            "- Network: only `verify_sandbox_credentials` calls VAS, and only the Sandbox host after `confirm=\"yes\"` "
-            "with one read-only GET. This MCP never sends a payment and never calls Production.",
+            "- Network: this MCP makes no authenticated VAS call. "
+            "`gather_anet_excerpts` and `write_discovery_report` may fetch a public GitHub URL, "
+            "or a private repo when `ANET_VAS_SMB_GITHUB_TOKEN` is set. "
+            "The developer proves Sandbox JWT keys with their own code, the official REST Client SDK, "
+            "or `scripts/verify_sandbox_credentials.py --confirm yes`. "
+            "This MCP never sends a payment and never calls Production.",
         ]
         lines.extend(identity_gate_lines(auth))
         lines.append("- Next tool: `gather_anet_excerpts` or `inventory_anet_integration`.")
