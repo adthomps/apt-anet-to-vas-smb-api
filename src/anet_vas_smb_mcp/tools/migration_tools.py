@@ -34,6 +34,11 @@ from anet_vas_smb_mcp.tools.audience_reports import (
     unknown_audience_reply,
 )
 from anet_vas_smb_mcp.tools.inventory_tools import resolve_coding_language
+from anet_vas_smb_mcp.tools.move_templates import (
+    NEW_TEMPLATES,
+    db_id_migration_template,
+    sandbox_smoke_script_template,
+)
 from anet_vas_smb_mcp.utils.catalog import (
     known_catalog_endpoints,
     load_api_catalog,
@@ -629,6 +634,12 @@ class MigrationToolHandler:
             body = _flex_session_template(lang, form) + _answered_session_lines(answered)
         elif key == "payment_token":
             body = _payment_token_template(lang, form)
+        elif key in NEW_TEMPLATES:
+            body = NEW_TEMPLATES[key](lang)
+        elif key == "db_id_migration":
+            body = db_id_migration_template()
+        elif key == "sandbox_smoke_script":
+            body = sandbox_smoke_script_template(lang, form)
         else:
             return errors.unknown_topic(template_type, list(templates.keys()))
         return body + "\n\n" + "\n".join(constraints) + "\n- " + security.LOGGING_RULE

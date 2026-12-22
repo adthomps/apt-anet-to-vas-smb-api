@@ -37,6 +37,18 @@ from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
 from anet_vas_smb_mcp.tools.inventory_tools import InventoryToolHandler
 from anet_vas_smb_mcp.tools.migration_tools import MigrationToolHandler
 from anet_vas_smb_mcp.tools.move_tools import MoveToolHandler
+from anet_vas_smb_mcp.tools.offline_tools import (
+    inspect_jwt_structure as inspect_jwt_structure_reply,
+)
+from anet_vas_smb_mcp.tools.offline_tools import (
+    inspect_uc_capture_context as inspect_uc_capture_context_reply,
+)
+from anet_vas_smb_mcp.tools.offline_tools import (
+    map_anet_response_code as map_anet_response_code_reply,
+)
+from anet_vas_smb_mcp.tools.offline_tools import (
+    validate_request_payload as validate_request_payload_reply,
+)
 from anet_vas_smb_mcp.tools.supervised_tools import SupervisedToolHandler
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import EnvNames, PathConstants
@@ -834,7 +846,7 @@ def get_code_template(
 ) -> str:
     """Return a placeholder code/template sketch (env names only — never invent secrets).
 
-    Templates: basic_payment | jwt_auth | uc_session | uc_browser | flex_session | payment_token | partner_solution_id | environment_switch.
+    Templates: basic_payment | jwt_auth | uc_session | uc_browser | flex_session | payment_token | partner_solution_id | environment_switch | webhook_verifier | anet_refund_only_guard | cim_to_tms | arb_to_subscriptions | mle_middleware | db_id_migration | sandbox_smoke_script.
     A SIM coding start uses uc_session, not basic_payment.
     An omitted language asks. Inventory excerpts that show one language can supply it.
     Placeholders are not merchant facts. jwt still means JWT only.
@@ -1022,6 +1034,91 @@ def move_state(
             scan_target=scan_target,
         )
     return load_move_state(root=root, workspace_roots=None, scan_target=scan_target)
+
+
+@_tool()
+def validate_request_payload(endpoint: str = "", payload: JsonText = "", answers: JsonText = "") -> str:
+    """Validate a draft placeholder JSON payload against the bundled catalog.
+
+    Checks required properties, unknown or retired paths, non-HTTPS targetOrigins,
+    unnecessary clientVersion pins, MLE envelope shape, and hardcoded PANs or secrets.
+    Offline only. Does not send a payment.
+
+    Args:
+        endpoint: Catalog path or id, such as POST /uc/v1/sessions.
+        payload: Draft JSON object. Placeholders only.
+        answers: Optional JSON answers. Not used as merchant facts.
+    """
+    return validate_request_payload_reply(
+        endpoint=endpoint,
+        payload=coerce_json_text(payload),
+        answers=coerce_json_text(answers),
+    )
+
+
+@_tool()
+def inspect_jwt_structure(
+    header_json: JsonText = "",
+    claims_json: JsonText = "",
+    method: str = "",
+    path: str = "",
+    environment: EnvironmentName = "sandbox",
+) -> str:
+    """Lint unsigned JWT headers and claims for common 401 causes.
+
+    Refuses a compact JWT, a signature, or a secret. Does not sign or send a request.
+
+    Args:
+        header_json: Decoded JWT header JSON.
+        claims_json: Decoded JWT claims JSON.
+        method: HTTP method the caller intends, such as GET or POST.
+        path: Request resource path, such as /pts/v2/payments.
+        environment: sandbox or production. Production is a host check only.
+    """
+    return inspect_jwt_structure_reply(
+        header_json=coerce_json_text(header_json),
+        claims_json=coerce_json_text(claims_json),
+        method=method,
+        path=path,
+        environment=str(environment or "sandbox"),
+    )
+
+
+@_tool()
+def inspect_uc_capture_context(claims_json: JsonText = "", expected_origin: str = "") -> str:
+    """Inspect decoded Unified Checkout capture-context claims.
+
+    Diagnoses session_400 and browser mount failures from exp, targetOrigins,
+    allowedPaymentTypes, and clientLibraryIntegrity. Does not send a payment.
+
+    Args:
+        claims_json: Decoded non-secret capture-context claims.
+        expected_origin: https page origin the browser will use, when known.
+    """
+    return inspect_uc_capture_context_reply(
+        claims_json=coerce_json_text(claims_json),
+        expected_origin=expected_origin,
+    )
+
+
+@_tool()
+def map_anet_response_code(
+    code: str = "",
+    avs: str = "",
+    cvv: str = "",
+    echeck_code: str = "",
+) -> str:
+    """Map Authorize.Net response, AVS, CVV, and eCheck codes to VAS SMB fields.
+
+    Does not send a payment and does not invent a 1:1 reasonCode crosswalk.
+
+    Args:
+        code: Authorize.Net responseCode 1, 2, 3, or 4.
+        avs: Authorize.Net AVS letter.
+        cvv: Authorize.Net CVV letter.
+        echeck_code: eCheck return code such as R01.
+    """
+    return map_anet_response_code_reply(code=code, avs=avs, cvv=cvv, echeck_code=echeck_code)
 
 
 @_tool()

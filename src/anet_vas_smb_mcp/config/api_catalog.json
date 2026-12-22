@@ -1070,6 +1070,27 @@
     },
     "payment_token": {
       "description": "Server completion with a transient token. Placeholders only."
+    },
+    "webhook_verifier": {
+      "description": "VAS webhook handler with v-c-signature HMAC, key rotation, and replay window."
+    },
+    "anet_refund_only_guard": {
+      "description": "Authorize.Net refund and void only, for pre-cutover orders."
+    },
+    "cim_to_tms": {
+      "description": "CIM to TMS adapter skeleton. PCI data transfer stays official."
+    },
+    "arb_to_subscriptions": {
+      "description": "ARB to Subscriptions adapter skeleton. Keep ARB until Subscriptions is live."
+    },
+    "mle_middleware": {
+      "description": "encryptedRequest and encryptedResponse middleware skeleton."
+    },
+    "db_id_migration": {
+      "description": "Dual-lookup schema for Authorize.Net ids beside VAS ids."
+    },
+    "sandbox_smoke_script": {
+      "description": "Local read-only Sandbox GET the developer runs. This MCP does not call VAS."
     }
   },
   "out_of_scope_auth": {
