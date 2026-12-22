@@ -36,6 +36,9 @@ class PortalUrls:
     PRODUCTION = "https://acceptance.visa.com/"
 
 
+DATA_TRANSFER = "official PCI-compliant data transfer"
+
+
 class EnvNames:
     MERCHANT_ID = "VAS_SMB_MERCHANT_ID"
     API_KEY_ID = "VAS_SMB_API_KEY_ID"

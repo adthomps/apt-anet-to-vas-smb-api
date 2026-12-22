@@ -15,9 +15,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from anet_vas_smb_mcp.utils.constants import DATA_TRANSFER
 from anet_vas_smb_mcp.utils.scan import format_locations, locate
-
-DATA_TRANSFER = "official PCI-compliant data transfer"
 
 _CRED = r"(?:api_?)?login_?id|transaction_?key|trans_?key|tran_?key"
 # A credential column declared in an ORM model or a SQL schema.

@@ -9,6 +9,7 @@ only. Not a live transaction executor.
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import os
 import sys
@@ -19,20 +20,24 @@ from mcp.server.fastmcp import Context, FastMCP
 
 from anet_vas_smb_mcp.prompts import guidance
 from anet_vas_smb_mcp.prompts.guidance import WORKFLOW_PROMPT
-from anet_vas_smb_mcp.tools import (
-    BlueprintToolHandler,
-    CoverageToolHandler,
-    InventoryToolHandler,
-    LiveApiToolHandler,
-    MigrationToolHandler,
-    MoveToolHandler,
-    SupervisedToolHandler,
-)
+from anet_vas_smb_mcp.tools.blueprint_tools import BlueprintToolHandler
+from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
+from anet_vas_smb_mcp.tools.inventory_tools import InventoryToolHandler
+from anet_vas_smb_mcp.tools.live_api_tools import LiveApiToolHandler
+from anet_vas_smb_mcp.tools.migration_tools import MigrationToolHandler
+from anet_vas_smb_mcp.tools.move_tools import MoveToolHandler
+from anet_vas_smb_mcp.tools.supervised_tools import SupervisedToolHandler
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import EnvNames, PathConstants
 from anet_vas_smb_mcp.utils.path_utils import ensure_app_directories, get_logs_dir
 from anet_vas_smb_mcp.utils.redact import echo_safe, mask_text
 from anet_vas_smb_mcp.utils.skill_files import SKILL_RESOURCE_URIS, resource_text
+from anet_vas_smb_mcp.utils.skill_gates import (
+    GATHER_TO_CHECK_TOOLS,
+    note_registered_tool,
+    set_registry_loader,
+    start_refusal,
+)
 from anet_vas_smb_mcp.utils.target import (
     context_providers,
     elicit_write_confirm,
@@ -79,13 +84,44 @@ def _tool_annotations(name: str):
     return ToolAnnotations(readOnlyHint=True, openWorldHint=name in OPEN_WORLD_TOOLS)
 
 
+MIGRATION_PATH_TOOLS = frozenset(
+    name for name in GATHER_TO_CHECK_TOOLS if name != "get_guidance_identity"
+) | {"draft_migration_plan", "get_migration_checklist"}
+
+
+def _load_registered_tools() -> list[str]:
+    manager = getattr(mcp, "_tool_manager", None)
+    tools = getattr(manager, "_tools", None) or {}
+    return sorted(str(name) for name in tools)
+
+
+set_registry_loader(_load_registered_tools)
+
+
 def _tool():
     """Register a tool whose output never echoes a secret from its arguments."""
 
     def decorator(fn):
-        safe = echo_safe(fn)
-        from anet_vas_smb_mcp.utils.skill_gates import note_registered_tool
+        gated = fn
+        if fn.__name__ in MIGRATION_PATH_TOOLS:
+            if asyncio.iscoroutinefunction(fn):
 
+                @functools.wraps(fn)
+                async def gated(*args, **kwargs):  # type: ignore[no-redef]
+                    refusal = start_refusal()
+                    if refusal:
+                        return refusal
+                    return await fn(*args, **kwargs)
+
+            else:
+
+                @functools.wraps(fn)
+                def gated(*args, **kwargs):  # type: ignore[no-redef]
+                    refusal = start_refusal()
+                    if refusal:
+                        return refusal
+                    return fn(*args, **kwargs)
+        safe = echo_safe(gated)
         note_registered_tool(fn.__name__)
         annotations = _tool_annotations(fn.__name__)
         if annotations is not None:
@@ -520,14 +556,11 @@ async def apply_file_writes(
         files=files,
         root=root,
     )
-    if (
-        preview.startswith("Could not parse")
-        or preview.startswith("Pass `proposals`")
-        or preview.startswith("Pass `answers`")
-        or "Accepted proposals: 0" in preview
-        or preview.startswith("# Propose writes refused")
-    ):
-        return preview.replace("# Propose file writes", "# Apply file writes", 1)
+    validation = supervised_handler.last_validation
+    if validation.status in {"parse_error", "refused", "none_accepted"}:
+        return preview.replace("# Propose file writes", "# Apply file writes", 1).replace(
+            "# Propose writes refused", "# Apply writes refused", 1
+        )
     parsed_paths: list[str] = []
     try:
         import json as _json

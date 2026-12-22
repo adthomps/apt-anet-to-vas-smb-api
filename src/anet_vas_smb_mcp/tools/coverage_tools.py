@@ -5,6 +5,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from anet_vas_smb_mcp.domain.common import JWT_AUTH_ALIASES, normalize_environment
+from anet_vas_smb_mcp.domain.destination import rewrite_flex_text
+from anet_vas_smb_mcp.domain.inventory_context import build_inventory_context
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.prompts.security import LOGGING_RULE
 from anet_vas_smb_mcp.tools.catalog_endpoint import (
@@ -47,9 +50,7 @@ class CoverageToolHandler:
         dest = ""
         walk = ""
         if files.strip() or str(answers or "").strip():
-            from anet_vas_smb_mcp.utils.destination import files_lock
-
-            locked = files_lock(files, answers)
+            locked = build_inventory_context(files, answers).as_lock()
             if isinstance(locked, str):
                 return locked
             dest = str(locked.get("dest") or "")
@@ -93,8 +94,6 @@ class CoverageToolHandler:
         for row in hits:
             locked_text = str(row.get("locked") or "")
             if flex_lock:
-                from anet_vas_smb_mcp.utils.destination import rewrite_flex_text
-
                 locked_text = rewrite_flex_text(locked_text)
             lines.append(f"## `{row.get('id')}` — {locked_text}")
             dest_id = "flex" if flex_lock else row.get("destination_id")
@@ -121,8 +120,6 @@ class CoverageToolHandler:
                 vas = str(item.get("vas") or "")
                 notes = str(item.get("notes") or "")
                 if flex_lock:
-                    from anet_vas_smb_mcp.utils.destination import rewrite_flex_text
-
                     vas = rewrite_flex_text(vas)
                     notes = rewrite_flex_text(notes)
                 lines.append(
@@ -136,15 +133,13 @@ class CoverageToolHandler:
 
     def get_integration_flow(self, flow: str, environment: str = "sandbox", files: str = "", answers: str = "") -> str:
         catalog = load_guidance_catalog()
-        env = _normalize_env(environment)
+        env = normalize_environment(environment)
         if env is None:
             return errors.unknown_topic(environment, ["sandbox", "production", "live"])
         dest = ""
         walk = ""
         if files.strip() or str(answers or "").strip():
-            from anet_vas_smb_mcp.utils.destination import files_lock
-
-            locked = files_lock(files, answers)
+            locked = build_inventory_context(files, answers).as_lock()
             if isinstance(locked, str):
                 return locked
             dest = str(locked.get("dest") or "")
@@ -258,7 +253,7 @@ class CoverageToolHandler:
             if hosted_conflict:
                 return hosted_conflict
         catalog = load_guidance_catalog()
-        env = _normalize_env(environment)
+        env = normalize_environment(environment)
         if env is None:
             return errors.unknown_topic(environment, ["sandbox", "production", "live"])
         needle = sample_id.strip().lower()
@@ -375,22 +370,12 @@ class CoverageToolHandler:
         auth_mode: str = "both",
     ) -> str:
         catalog = load_guidance_catalog()
-        env = _normalize_env(environment)
+        env = normalize_environment(environment)
         if env is None:
             return errors.unknown_topic(environment, ["sandbox", "production", "live"])
         auth_key = auth_mode.strip().lower() or "jwt"
-        jwt_aliases = {
-            "jwt",
-            "p12",
-            "certificate",
-            "shared_secret",
-            "rest_sdk",
-            "both",
-            "overview",
-            "",
-        }
         http_signature_asked = is_http_signature(auth_key)
-        if not http_signature_asked and auth_key not in jwt_aliases:
+        if not http_signature_asked and auth_key not in JWT_AUTH_ALIASES:
             return errors.unknown_topic(
                 auth_mode, ["jwt", "p12", "shared_secret", "rest_sdk"]
             )
@@ -467,31 +452,6 @@ class CoverageToolHandler:
         lines.append("Related: `get_auth_guidance`, `get_api_sample`, `get_environment_guide`.")
         return "\n".join(lines).strip()
 
-    def render_auth_implementation(self, mode: str = "jwt") -> str:
-        catalog = load_guidance_catalog()
-        impl = catalog.get("auth_implementation") or {}
-        mode_key = mode.strip().lower() or "jwt"
-        blocks = ["# Auth implementation guidance (no secret values)", ""]
-        if mode_key in {
-            "overview",
-            "both",
-            "all",
-            "",
-            "jwt",
-            "p12",
-            "certificate",
-            "shared_secret",
-            "rest_sdk",
-            "http_signature",
-            "signature",
-        }:
-            if mode_key in {"http_signature", "signature", "both"}:
-                blocks.append("This guide uses JWT only. Ask which JWT form to use.")
-                blocks.append("")
-            blocks.extend(_render_jwt_impl(impl.get("jwt") or {}))
-            return "\n".join(blocks).strip()
-        return ""
-
 
 REFUND_FLOW_KEYS = {
     "refund",
@@ -504,28 +464,6 @@ REFUND_FLOW_KEYS = {
     "refundtransaction",
     "voidtransaction",
 }
-
-
-def _render_jwt_impl(item: dict[str, Any]) -> list[str]:
-    hosts = item.get("hosts") or {}
-    lines = [
-        "## JWT implementation",
-        "",
-        f"- Required headers: {', '.join(f'`{h}`' for h in (item.get('required_headers') or []))}",
-        f"- JWT header: {', '.join(item.get('jwt_header') or [])}",
-        f"- Current claims: {', '.join(item.get('claims_current') or [])}",
-        f"- Digest: {item.get('digest')}",
-        f"- Clock skew: {item.get('clock_skew')}",
-        f"- Forms: {'; '.join(item.get('forms') or [])}",
-        f"- MLE: {item.get('mle')}",
-        f"- Legacy note: {item.get('legacy_note')}",
-        f"- VAS Sandbox: `{hosts.get('sandbox')}`",
-        f"- VAS production: `{hosts.get('production')}`",
-        "- Common 401 causes:",
-    ]
-    for cause in item.get("common_401") or []:
-        lines.append(f"  - {cause}")
-    return lines
 
 
 def _render_env_text(
@@ -557,15 +495,6 @@ def _vas_host(catalog: dict[str, Any], env: str) -> str:
     if env == "production":
         return str(hosts.get("vas_production") or hosts.get("production") or ApiHosts.VAS_PRODUCTION)
     return str(hosts.get("sandbox") or hosts.get("vas_cas") or ApiHosts.VAS_CAS)
-
-
-def _normalize_env(environment: str) -> str | None:
-    key = environment.strip().lower() or "sandbox"
-    if key in {"sandbox", "cas", "test"}:
-        return "sandbox"
-    if key in {"production", "live", "prod"}:
-        return "production"
-    return None
 
 
 def _map_hit(row: dict[str, Any], needle: str) -> bool:

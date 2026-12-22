@@ -158,26 +158,6 @@ def resolve_endpoint(endpoint: str) -> dict[str, Any] | None:
     return None
 
 
-def mle_for_catalog_endpoint(method_path: str) -> dict[str, Any] | None:
-    row = resolve_endpoint(method_path)
-    if not row or row.get("ambiguous"):
-        return None
-    return applicability_for_row(row)
-
-
-def catalog_apis_with_mle(apis: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    rendered: list[dict[str, Any]] = []
-    for api in apis:
-        item = dict(api)
-        endpoints = []
-        for key in api.get("key_endpoints") or []:
-            mle = mle_for_catalog_endpoint(str(key))
-            endpoints.append({"endpoint": key, "mle": mle})
-        item["endpoint_mle"] = endpoints
-        rendered.append(item)
-    return rendered
-
-
 def render_mle_reply(endpoint: str) -> str:
     catalog = mle_catalog()
     needle = str(endpoint or "").strip()
@@ -271,40 +251,3 @@ def render_mle_reply(endpoint: str) -> str:
             ]
         )
     return "\n".join(lines).strip()
-
-
-def replacement_treats_optional_mle_as_unused(blob: str) -> bool:
-    lowered = blob.lower()
-    if "treat optional" in lowered and "as required" in lowered:
-        return False
-    needles = (
-        "with or without mle",
-        "skip mle",
-        "mle is optional",
-        "optional mle is unused",
-        "do not use mle",
-        "don't use mle",
-        "mle not required",
-        "leave optional mle unused",
-    )
-    return any(item in lowered for item in needles)
-
-
-def destination_requires_mle(blob: str, answers: dict[str, Any] | None = None) -> bool:
-    lowered = blob.lower()
-    dest = str((answers or {}).get("destination") or "").lower()
-    if "unified checkout" in dest or "/uc/v1/sessions" in lowered or "unified checkout" in lowered:
-        return True
-    if "/pts/v2/payments" in lowered or dest in {"direct custom api rest", "aim", "payments"}:
-        return True
-    return False
-
-
-def destination_is_unified_checkout(blob: str, answers: dict[str, Any] | None = None) -> bool:
-    lowered = blob.lower()
-    dest = str((answers or {}).get("destination") or "").lower()
-    return (
-        "unified checkout" in dest
-        or "/uc/v1/sessions" in lowered
-        or "unified checkout" in lowered
-    )

@@ -7,6 +7,8 @@ and open questions.
 
 from __future__ import annotations
 
+from anet_vas_smb_mcp.utils import destination as destination_lock
+
 AUTH_PARAGRAPH = (
     "This guide uses JWT only. "
     "shared_secret is accepted as a JWT form. "
@@ -64,6 +66,7 @@ def auth_paragraph_stale(text: str) -> bool:
 
 
 _REGISTERED_TOOL_NAMES: list[str] = []
+_REGISTRY_LOADER = None
 
 
 def note_registered_tool(name: str) -> None:
@@ -73,17 +76,23 @@ def note_registered_tool(name: str) -> None:
         _REGISTERED_TOOL_NAMES.append(text)
 
 
+def set_registry_loader(loader) -> None:
+    """Install a tools/server callback that can inspect the live MCP registry."""
+    global _REGISTRY_LOADER
+    _REGISTRY_LOADER = loader
+
+
 def registered_tool_names() -> list[str]:
     """Return tool names recorded at registration. Empty means inspection failed."""
     if _REGISTERED_TOOL_NAMES:
         return sorted(_REGISTERED_TOOL_NAMES)
+    if _REGISTRY_LOADER is None:
+        return []
     try:
-        from anet_vas_smb_mcp.server import mcp
+        names = _REGISTRY_LOADER() or []
     except Exception:
         return []
-    manager = getattr(mcp, "_tool_manager", None)
-    tools = getattr(manager, "_tools", None) or {}
-    return sorted(str(name) for name in tools)
+    return sorted(str(name) for name in names)
 
 
 def missing_gather_to_check_tools(registered: list[str] | None = None) -> list[str]:
@@ -156,21 +165,15 @@ def identity_gate_lines(auth: str = AUTH_PARAGRAPH) -> list[str]:
 
 
 def conflict_stop_for_product(product: str) -> str:
-    from anet_vas_smb_mcp.utils.destination import conflict_reply, destination_conflict
-
-    disagreements = destination_conflict(product)
+    disagreements = destination_lock.destination_conflict(product)
     if not disagreements:
         return ""
-    return conflict_reply(product, disagreements)
+    return destination_lock.conflict_reply(product, disagreements)
 
 
 def hosted_catalog_conflict() -> str:
     """Refuse UC catalog or sample work when hosted destination surfaces disagree."""
-    from anet_vas_smb_mcp.utils.destination import (
-        HOSTED_UC_PRODUCTS,
-    )
-
-    for product in sorted(HOSTED_UC_PRODUCTS):
+    for product in sorted(destination_lock.HOSTED_UC_PRODUCTS):
         reply = conflict_stop_for_product(product)
         if reply:
             return reply

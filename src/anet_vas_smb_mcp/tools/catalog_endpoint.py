@@ -5,19 +5,26 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from anet_vas_smb_mcp.prompts import errors
-from anet_vas_smb_mcp.tools.inventory_tools import (
-    _collect_facts,
+from anet_vas_smb_mcp.domain.destination import destination_id
+from anet_vas_smb_mcp.domain.detection import (
     _detect_product,
-    _parse_answers,
-    _parse_files,
+    mixed_tree_products,
+    mixed_tree_reply,
 )
+from anet_vas_smb_mcp.domain.facts import _collect_facts
+from anet_vas_smb_mcp.domain.parsing import _parse_answers, _parse_files
+from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_catalog_endpoints
 from anet_vas_smb_mcp.utils.constants import ApiHosts
 from anet_vas_smb_mcp.utils.mle import (
     applicability_for_row,
     mle_catalog,
     resolve_endpoint,
+)
+from anet_vas_smb_mcp.utils.questionnaire import (
+    claim_conflict,
+    claim_conflict_reply,
+    walk_product,
 )
 from anet_vas_smb_mcp.utils.ready_answers import (
     answer_status,
@@ -71,23 +78,11 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
                 "The MCP does not read secret files. Pass source excerpts.\n"
             )
         facts = _collect_facts(usable)
-        from anet_vas_smb_mcp.tools.inventory_tools import (
-            mixed_tree_products,
-            mixed_tree_reply,
-        )
-
         mixed = mixed_tree_products(facts)
         if mixed:
             return mixed_tree_reply(mixed)
         product, _evidence, _missing = _detect_product(facts, "")
         facts["code_product"] = product
-        from anet_vas_smb_mcp.utils.destination import destination_id
-        from anet_vas_smb_mcp.utils.questionnaire import (
-            claim_conflict,
-            claim_conflict_reply,
-            walk_product,
-        )
-
         claimed_conflict = claim_conflict(product, answer_map)
         if claimed_conflict:
             return claim_conflict_reply(product, claimed_conflict)
@@ -106,9 +101,6 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
         if rewritten:
             needle = rewritten
     elif answer_map:
-        from anet_vas_smb_mcp.utils.destination import destination_id
-        from anet_vas_smb_mcp.utils.questionnaire import walk_product
-
         product = walk_product("unidentified", answer_map)
         dest = destination_id(product, facts, answers=answer_map)
         rewritten = _rewrite_path_for_product(needle, product, rows, facts, answer_map) if dest else ""
@@ -156,8 +148,6 @@ def _rewrite_path_for_product(
     answers: dict[str, Any] | None = None,
 ) -> str:
     """Rewrite a path that disagrees with the identified product. Empty means keep the request."""
-    from anet_vas_smb_mcp.utils.destination import destination_id
-
     lowered = needle.strip().lower()
     dest = destination_id(product, facts, answers=answers)
     uc_request = "/uc/" in lowered or "uc_session" in lowered or "unified checkout" in lowered

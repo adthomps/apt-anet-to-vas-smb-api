@@ -6,6 +6,13 @@ import json
 import re
 from typing import Any
 
+from anet_vas_smb_mcp.domain.common import JWT_AUTH_ALIASES, normalize_path_mode
+from anet_vas_smb_mcp.domain.destination import is_hosted_uc_product, rewrite_flex_text
+from anet_vas_smb_mcp.domain.inventory_context import (
+    InventoryContext,
+    build_inventory_context,
+)
+from anet_vas_smb_mcp.domain.questions import _open_questions, partner_decision
 from anet_vas_smb_mcp.prompts import errors, guidance, security
 from anet_vas_smb_mcp.services.jwt_auth import (
     describe_jwt_plan,
@@ -20,10 +27,13 @@ from anet_vas_smb_mcp.services.jwt_auth import (
     shared_secret_setup_steps,
     unanswered_form_overview,
 )
-from anet_vas_smb_mcp.tools.inventory_tools import (
-    replacement_constraint_lines,
-    resolve_coding_language,
+from anet_vas_smb_mcp.tools.audience_reports import (
+    BUSINESS_AUDIENCES,
+    business_checklist,
+    normalize_audience,
+    unknown_audience_reply,
 )
+from anet_vas_smb_mcp.tools.inventory_tools import resolve_coding_language
 from anet_vas_smb_mcp.utils.catalog import (
     known_catalog_endpoints,
     load_api_catalog,
@@ -31,6 +41,7 @@ from anet_vas_smb_mcp.utils.catalog import (
     looks_like_catalog_endpoint,
 )
 from anet_vas_smb_mcp.utils.constants import ApiHosts, PortalUrls
+from anet_vas_smb_mcp.utils.questionnaire import lock_for_claim, walk_product
 from anet_vas_smb_mcp.utils.ready_answers import normalize_locale
 from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.utils.skill_gates import (
@@ -143,9 +154,8 @@ class MigrationToolHandler:
         walk = ""
         dest = ""
         if files.strip() or str(answers or "").strip():
-            from anet_vas_smb_mcp.utils.destination import files_lock
-
-            locked = files_lock(files, answers)
+            ctx = build_inventory_context(files, answers)
+            locked = ctx.as_lock()
             if isinstance(locked, str):
                 return locked
             walk = str(locked.get("product") or "")
@@ -217,8 +227,6 @@ class MigrationToolHandler:
             for row in product_hits:
                 rendered = _render_locked_mapping(row)
                 if flex_lock:
-                    from anet_vas_smb_mcp.utils.destination import rewrite_flex_text
-
                     rendered = [rewrite_flex_text(line) for line in rendered]
                     rendered.append("- Destination id: `flex`")
                     rendered.append("- Flex session path: `POST /microform/v2/sessions`.")
@@ -255,6 +263,7 @@ class MigrationToolHandler:
         environment: str = "",
         answers: str = "",
         sdk_signing_key: str = "",
+        include_heading: bool = True,
     ) -> str:
         catalog = load_api_catalog()
         modes = catalog.get("auth_modes", [])
@@ -274,9 +283,8 @@ class MigrationToolHandler:
                 environment=environment,
                 answers=answers,
                 sdk_signing_key=sdk_signing_key,
+                include_heading=False,
             )
-            if jwt_body.startswith("# Authentication guidance"):
-                jwt_body = jwt_body.split("\n", 1)[-1].lstrip("\n")
             return (
                 "# Authentication guidance\n\n"
                 "This guide uses JWT only. Ask which JWT form to use.\n\n"
@@ -292,20 +300,7 @@ class MigrationToolHandler:
                 f"{out_of_scope.get('oauth') or 'OAuth is excluded for now.'}\n\n"
                 "This guide uses JWT only."
             )
-        jwt_aliases = {
-            "overview",
-            "all",
-            "",
-            "jwt",
-            "p12",
-            "certificate",
-            "shared_secret",
-            "shared secret",
-            "rest_sdk",
-            "rest client sdk",
-            "sdk",
-        }
-        if mode_key not in jwt_aliases:
+        if mode_key not in JWT_AUTH_ALIASES:
             match = next((m for m in modes if m.get("id") == mode_key), None)
             if not match:
                 available = [str(m.get("id")) for m in modes] + [
@@ -319,8 +314,7 @@ class MigrationToolHandler:
         form = normalize_jwt_form(mode_key) or normalize_jwt_form(str(answer_map.get("jwt_form") or ""))
         jwt_mode: dict[str, Any] = next((m for m in modes if m.get("id") == "jwt"), modes[0] if modes else {})
         blocks = [
-            "# Authentication guidance",
-            "",
+            *(["# Authentication guidance", ""] if include_heading else []),
             "This guide uses **JWT only**. OAuth is excluded for now.",
             "JWT forms: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default.",
             "",
@@ -513,23 +507,12 @@ class MigrationToolHandler:
         return "\n".join(lines).strip()
 
     def get_migration_checklist(self, path_mode: str = "modify_existing", audience: str = "developer") -> str:
-        from anet_vas_smb_mcp.tools.audience_reports import (
-            BUSINESS_AUDIENCES,
-            business_checklist,
-            normalize_audience,
-            unknown_audience_reply,
-        )
-
         who = normalize_audience(audience)
         if not who:
             return unknown_audience_reply(mask_text(audience))
         if who in BUSINESS_AUDIENCES:
             return business_checklist()
-        key = path_mode.strip().lower() or "modify_existing"
-        if key in {"modify", "existing", "migrate"}:
-            key = "modify_existing"
-        if key in {"new", "greenfield", "build"}:
-            key = "build_new"
+        key = normalize_path_mode(path_mode)
         if key not in {"modify_existing", "build_new"}:
             return errors.unknown_topic(path_mode, ["modify_existing", "build_new"])
         extra = (
@@ -556,14 +539,9 @@ class MigrationToolHandler:
         catalog = load_api_catalog()
         templates = catalog.get("templates", {})
         key = template_type.strip().lower()
+        ctx = build_inventory_context(files, answers)
         if key in {"", "basic_payment", "uc_session"}:
-            from anet_vas_smb_mcp.utils.destination import (
-                files_lock,
-                is_hosted_uc_product,
-            )
-            from anet_vas_smb_mcp.utils.questionnaire import lock_for_claim
-
-            locked = files_lock(files, answers)
+            locked = ctx.as_lock()
             if isinstance(locked, str):
                 return locked
             detected = str(locked.get("product") or "unidentified")
@@ -601,10 +579,13 @@ class MigrationToolHandler:
                 known = known_catalog_endpoints()
             return errors.unknown_topic(template_type, known)
 
-        constraints = replacement_constraint_lines(files, answers)
-        if isinstance(constraints, str):
-            return constraints
-        gate = _coding_start_gate(files, answers, jwt_form=jwt_form, language=language)
+        if ctx.error:
+            return ctx.error
+        if ctx.mixed_reply:
+            return ctx.mixed_reply
+        constraints = ctx.constraints
+        partner = partner_decision(ctx.facts, ctx.answer_map)
+        gate = _coding_start_gate(files, answers, jwt_form=jwt_form, language=language, context=ctx)
         if gate:
             return gate
 
@@ -616,7 +597,7 @@ class MigrationToolHandler:
         if key in {"jwt_auth", "jwt"}:
             if not form:
                 return jwt_auth_template("", jwt_form)
-            lang, language_error = resolve_coding_language(language, files, answers)
+            lang, language_error = resolve_coding_language(language, files, answers, facts=ctx.facts)
             if language_error:
                 return language_error
             body = jwt_auth_template(lang, form)
@@ -627,19 +608,21 @@ class MigrationToolHandler:
             if key == "uc_browser":
                 body = _uc_browser_template()
             elif key == "partner_solution_id":
-                body = _partner_solution_template(lang, constraints)
+                body = _partner_solution_template(lang, partner)
             else:
                 body = _environment_switch_template()
             return body + "\n\n" + "\n".join(constraints) + "\n- " + security.LOGGING_RULE
 
-        lang, language_error = resolve_coding_language(language, files, answers)
+        lang, language_error = resolve_coding_language(language, files, answers, facts=ctx.facts)
         if language_error:
             return language_error
         if not form:
             return jwt_form_unanswered_reply()
         answered = _answered_values(answer_map)
         if key == "basic_payment":
-            body = _hosted_redirect_lines(files, answers) + _fill_answered(_basic_payment_template(lang, constraints, form), answered, lang)
+            body = _hosted_redirect_lines(ctx) + _fill_answered(
+                _basic_payment_template(lang, partner, form), answered, lang
+            )
         elif key == "uc_session":
             body = _uc_session_template(lang, form) + _answered_session_lines(answered)
         elif key == "flex_session":
@@ -700,40 +683,24 @@ def _coding_start_gate(
     answers: str,
     jwt_form: str = "",
     language: str = "",
+    context: InventoryContext | None = None,
 ) -> str:
     """Wait for the same claim and required start answers, including when files are omitted."""
-    from anet_vas_smb_mcp.tools.inventory_tools import (
-        _collect_facts,
-        _detect_companions,
-        _detect_product,
-        _open_questions,
-        _parse_answers,
-        _parse_files,
-    )
-    from anet_vas_smb_mcp.utils.questionnaire import walk_product
-
-    answer_map = _parse_answers(answers) if str(answers or "").strip() else {}
-    if isinstance(answer_map, str):
-        return answer_map
+    ctx = context or build_inventory_context(files, answers)
+    if ctx.error:
+        return ctx.error
+    if ctx.mixed_reply:
+        return ctx.mixed_reply
+    answer_map = dict(ctx.answer_map)
     if jwt_form.strip():
         answer_map.setdefault("jwt_form", jwt_form.strip())
     if language.strip():
         answer_map.setdefault("language", language.strip())
-    facts: dict[str, Any] = {"code_product": "unidentified", "companions": []}
-    product = "unidentified"
-    if str(files or "").strip():
-        parsed = _parse_files(files)
-        if isinstance(parsed, str):
-            return parsed
-        usable = [item for item in parsed if not item.get("refused")]
-        if usable:
-            facts = _collect_facts(usable)
-            product, _evidence, _missing = _detect_product(facts, "")
-            facts["companions"] = _detect_companions(facts, "")
-            facts["code_product"] = product
-    else:
+    facts = dict(ctx.facts) if ctx.facts else {"code_product": "unidentified", "companions": []}
+    product = ctx.product or "unidentified"
+    if not str(files or "").strip():
         answer_map.setdefault("wants_assessment", "yes")
-    product = walk_product(product, answer_map)
+    product = walk_product(product if product != "unidentified" else ctx.code_product, answer_map)
     questions = [
         item
         for item in _open_questions(product, facts, answer_map)
@@ -755,13 +722,11 @@ def _coding_start_gate(
     return "\n".join(lines)
 
 
-def _hosted_redirect_lines(files: str, answers: str = "") -> str:
+def _hosted_redirect_lines(ctx: InventoryContext) -> str:
     """basic_payment on a hosted or card-on-page source points to the locked session start."""
-    if not files.strip():
+    if not ctx.files.strip():
         return ""
-    from anet_vas_smb_mcp.utils.destination import files_lock, is_hosted_uc_product
-
-    locked = files_lock(files, answers)
+    locked = ctx.as_lock()
     if isinstance(locked, str):
         return ""
     product = str(locked.get("product") or "")
@@ -780,10 +745,6 @@ def _hosted_redirect_lines(files: str, answers: str = "") -> str:
         f"The source is `{product}`, which locks to Unified Checkout. Start from `get_code_template` with `uc_session`, "
         "not `basic_payment`. The payment sketch below is only the server payment after the transient token.\n\n"
     )
-
-
-def _partner_shown_in_constraints(constraints: list[str]) -> bool:
-    return any("Partner integration: yes." in line for line in constraints)
 
 
 def _coding_language_label(language: str) -> str:
@@ -824,15 +785,15 @@ def _auth_env_notes(jwt_form: str) -> str:
 
 
 def _basic_payment_template(
-    language: str, constraints: list[str] | None = None, jwt_form: str = ""
+    language: str, partner: str = "", jwt_form: str = ""
 ) -> str:
     form = normalize_jwt_form(jwt_form)
-    partner = _partner_shown_in_constraints(constraints or [])
+    partner_yes = partner == "yes"
     node_partner = (
-        "\n    partner: { solutionId: process.env.VAS_SMB_SOLUTION_ID }" if partner else ""
+        "\n    partner: { solutionId: process.env.VAS_SMB_SOLUTION_ID }" if partner_yes else ""
     )
     python_partner = (
-        ',\n        "partner": {"solutionId": os.getenv("VAS_SMB_SOLUTION_ID")}' if partner else ""
+        ',\n        "partner": {"solutionId": os.getenv("VAS_SMB_SOLUTION_ID")}' if partner_yes else ""
     )
     label = _coding_language_label(language)
     auth_note = _auth_env_notes(form)
@@ -1011,17 +972,16 @@ No card number belongs in this start.
 """.strip()
 
 
-def _partner_solution_template(language: str, constraints: list[str] | None = None) -> str:
-    partner = _partner_shown_in_constraints(constraints or [])
-    unanswered = any("Partner integration: unanswered." in line for line in (constraints or []))
-    declined = any("Partner integration: no." in line for line in (constraints or []))
+def _partner_solution_template(language: str, partner: str = "") -> str:
+    declined = partner == "no"
+    unanswered = partner not in {"yes", "no"}
     if declined:
         return """### partner_solution_id
 
 Partner integration was answered no. Do not add `clientReferenceInformation.partner.solutionId`.
 Do not print attach JSON for a merchant path. OAuth stays out.
 """.strip()
-    if unanswered and not partner:
+    if unanswered:
         return """### partner_solution_id
 
 Ask whether this is a partner or technology-partner integration when the code and the answers do not show one.

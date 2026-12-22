@@ -24,6 +24,7 @@ if str(SRC) not in sys.path:
 
 from anet_vas_smb_mcp.prompts import errors  # noqa: E402
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
+from anet_vas_smb_mcp.services import local_scanner  # noqa: E402
 from anet_vas_smb_mcp.tools import supervised_tools  # noqa: E402
 from anet_vas_smb_mcp.tools.inventory_tools import is_secret_path_name  # noqa: E402
 from anet_vas_smb_mcp.tools.supervised_tools import SupervisedToolHandler  # noqa: E402
@@ -407,8 +408,8 @@ class HugeAndBinaryFileTests(unittest.TestCase):
                     walked.append(dirpath)
                     yield dirpath, dirnames, filenames
 
-            with mock.patch.object(supervised_tools, "MAX_SCAN_FILE_BYTES", 1000), mock.patch.object(
-                supervised_tools.os, "walk", spy_walk
+            with mock.patch.object(local_scanner, "MAX_SCAN_FILE_BYTES", 1000), mock.patch.object(
+                local_scanner.os, "walk", spy_walk
             ), mock.patch.object(Path, "read_bytes", side_effect=AssertionError("whole-file read")):
                 files, meta = SupervisedToolHandler().collect_excerpts(str(root))
             self.assertFalse(meta.get("error"), files)
@@ -435,7 +436,7 @@ class GitHubUrlTests(unittest.TestCase):
             self.assertEqual(parse(path)[0], "", path)
 
     def test_http_scheme_refused_without_network(self):
-        with mock.patch.object(supervised_tools, "_http_get_text", side_effect=AssertionError("network")):
+        with mock.patch("anet_vas_smb_mcp.services.github_scanner._http_get_text", side_effect=AssertionError("network")):
             out = SupervisedToolHandler().gather_anet_excerpts("http://github.com/acme/app")
             self.assertIn("Only `https://` GitHub URLs are accepted", out)
             out = SupervisedToolHandler().gather_anet_excerpts("https://raw.githubusercontent.com/../x/main/a.js")
@@ -474,7 +475,7 @@ class GitHubUrlTests(unittest.TestCase):
                 return json.dumps(tree), ""
             return "", "HTTP 404"
 
-        with mock.patch.object(supervised_tools, "_http_get_text", side_effect=fake_get):
+        with mock.patch("anet_vas_smb_mcp.services.github_scanner._http_get_text", side_effect=fake_get):
             items, meta = supervised_tools._gather_github("https://github.com/acme/app", 40)
         raw_calls = [url for url in calls if "raw.githubusercontent.com" in url]
         self.assertEqual(len(raw_calls), supervised_tools.MAX_GITHUB_FAILED_FETCHES)
@@ -491,7 +492,7 @@ class GitHubUrlTests(unittest.TestCase):
                 return json.dumps(tree), ""
             return f"transactionKey = '{FAKE_TK}'\n", ""
 
-        with mock.patch.object(supervised_tools, "_http_get_text", side_effect=fake_get):
+        with mock.patch("anet_vas_smb_mcp.services.github_scanner._http_get_text", side_effect=fake_get):
             items, meta = supervised_tools._gather_github("https://github.com/acme/app", 40)
         self.assertEqual(len(items), 1)
         self.assertNotIn(FAKE_TK, items[0]["excerpt"])

@@ -102,7 +102,7 @@ class GitHubGatherTests(unittest.TestCase):
                 return body, ""
             return "", "HTTP 404"
 
-        with mock.patch("anet_vas_smb_mcp.tools.supervised_tools._http_get_text", side_effect=fake_get):
+        with mock.patch("anet_vas_smb_mcp.services.github_scanner._http_get_text", side_effect=fake_get):
             ref, payload, err = _github_tree("acme", "shop", "main")
         self.assertEqual(err, "")
         self.assertEqual(ref, "main")
@@ -120,7 +120,7 @@ class GitHubGatherTests(unittest.TestCase):
                 return json.dumps({"default_branch": "main"}), ""
             return "", "HTTP 404"
 
-        with mock.patch("anet_vas_smb_mcp.tools.supervised_tools._http_get_text", side_effect=fake_get):
+        with mock.patch("anet_vas_smb_mcp.services.github_scanner._http_get_text", side_effect=fake_get):
             items, meta = __import__(
                 "anet_vas_smb_mcp.tools.supervised_tools", fromlist=["_gather_github"]
             )._gather_github("https://github.com/acme/shop", 5)
@@ -137,7 +137,7 @@ class GitHubGatherTests(unittest.TestCase):
                 return json.dumps(tree), ""
             return "createTransactionRequest", ""
 
-        with mock.patch("anet_vas_smb_mcp.tools.supervised_tools._http_get_text", side_effect=fake_get):
+        with mock.patch("anet_vas_smb_mcp.services.github_scanner._http_get_text", side_effect=fake_get):
             __import__(
                 "anet_vas_smb_mcp.tools.supervised_tools", fromlist=["_gather_github"]
             )._gather_github("https://github.com/acme/shop/tree/main", 5)
@@ -213,7 +213,7 @@ class ScanTargetAndWriteTests(unittest.TestCase):
                     return json.dumps(tree), ""
                 return "createTransactionRequest AUTH_CAPTURE", ""
 
-            with mock.patch("anet_vas_smb_mcp.tools.supervised_tools._http_get_text", side_effect=fake_get):
+            with mock.patch("anet_vas_smb_mcp.services.github_scanner._http_get_text", side_effect=fake_get):
                 handler.gather_anet_excerpts("https://github.com/acme/shop")
             self.assertEqual(handler.last_scan_target, "")
             blocked = handler.apply_file_writes(

@@ -1,0 +1,167 @@
+"""Local-folder gather for Authorize.Net excerpts.
+
+Reads only text files inside the requested root. Secret paths are refused.
+This scanner does not send a payment.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from anet_vas_smb_mcp.domain.parsing import EXCERPT_LIMIT
+from anet_vas_smb_mcp.domain.scan_limits import (
+    MAX_FILE_BYTES,
+    MAX_SCAN_FILE_BYTES,
+    SKIP_DIR_NAMES,
+    TEXT_FILE_NAMES,
+    TEXT_SUFFIXES,
+)
+from anet_vas_smb_mcp.domain.secret_paths import is_secret_path_name
+from anet_vas_smb_mcp.utils.redact import mask_named_values, mask_text
+from anet_vas_smb_mcp.utils.target import path_within_any_root
+from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
+
+
+def _looks_like_url(value: str) -> bool:
+    parsed = urlparse(value)
+    return parsed.scheme in {"http", "https"} and bool(parsed.netloc)
+
+
+def _bound_local_source(raw: str, workspace_roots: list[str] | None) -> Path | str:
+    """Resolve a local gather source and refuse it when it leaves the workspace roots."""
+    try:
+        resolved = Path(raw).expanduser().resolve()
+    except (OSError, RuntimeError):
+        return f"# Gather refused\n\nLocal path {quote_untrusted(raw)} could not be resolved."
+    if workspace_roots is not None and not path_within_any_root(resolved, workspace_roots):
+        return (
+            "# Gather refused\n\n"
+            f"Local path {quote_untrusted(resolved)} is outside the client's workspace roots."
+        )
+    return Path(raw).expanduser()
+
+
+def _gather_local(root: Path, limit: int) -> tuple[list[dict[str, Any]] | str, dict[str, Any]]:
+    try:
+        expanded = root.expanduser()
+        resolved = expanded.resolve()
+    except (OSError, RuntimeError):
+        return (
+            f"# Gather refused\n\nLocal path {quote_untrusted(root)} could not be resolved.",
+            {"source": mask_text(str(root)), "mode": "local"},
+        )
+    if not resolved.exists():
+        safe = mask_text(str(resolved))
+        return (
+            f"# Gather refused\n\nLocal path {quote_untrusted(safe)} was not found.",
+            {"source": safe, "mode": "local"},
+        )
+    if resolved.is_file():
+        parent = root.expanduser().parent.resolve()
+        if not _within_root(resolved, parent) and resolved != parent:
+            return (
+                "# Gather refused\n\n"
+                f"Local file {quote_untrusted(root)} resolves outside its folder.",
+                {"source": str(resolved), "mode": "local_file"},
+            )
+        file_notes: list[str] = []
+        item = _read_local_file(resolved, resolved.parent, file_notes)
+        if item is None:
+            return (
+                f"# Gather refused\n\nLocal file {quote_untrusted(resolved)} is not a usable text excerpt."
+                + (f" {' '.join(file_notes)}" if file_notes else ""),
+                {"source": str(resolved), "mode": "local_file"},
+            )
+        return [item], {"source": str(resolved), "mode": "local_file"}
+    if not resolved.is_dir():
+        return (
+            f"# Gather refused\n\nLocal path {quote_untrusted(resolved)} is not a file or directory.",
+            {"source": str(resolved), "mode": "local"},
+        )
+    # Resolve for the bounds check. Walk the caller path so Windows 8.3 names
+    # stay the same as the path that was passed in.
+    walk_root = expanded
+    real_root = resolved
+    items: list[dict[str, Any]] = []
+    notes: list[str] = []
+    usable = 0
+    escaped = 0
+    stopped = False
+    # os.walk with in-place pruning: vendored/build trees are never walked, and directory
+    # symlinks are never followed (followlinks=False).
+    for dirpath, dirnames, filenames in os.walk(walk_root, followlinks=False):
+        dirnames[:] = sorted(
+            name
+            for name in dirnames
+            if name not in SKIP_DIR_NAMES and not os.path.islink(os.path.join(dirpath, name))
+        )
+        for filename in sorted(filenames):
+            if usable >= limit:
+                stopped = True
+                break
+            path = Path(dirpath) / filename
+            if not _within_root(path, real_root):
+                escaped += 1
+                continue
+            item = _read_local_file(path, walk_root, notes)
+            if item is None:
+                continue
+            items.append(item)
+            if not item.get("refused"):
+                usable += 1
+        if stopped:
+            break
+    if escaped:
+        notes.append(f"Skipped {escaped} link(s) that resolve outside the folder.")
+    if stopped or usable >= limit:
+        notes.append(f"Stopped after {limit} usable files.")
+    return items, {"source": str(walk_root), "mode": "local_dir", "note": " ".join(notes)}
+
+
+def _within_root(path: Path, real_root: Path) -> bool:
+    """True when ``path`` (following any links) stays inside ``real_root``."""
+    try:
+        resolved = path.resolve()
+    except (OSError, RuntimeError):
+        return False
+    try:
+        resolved.relative_to(real_root)
+    except ValueError:
+        return False
+    return True
+
+
+def _read_local_file(path: Path, root: Path, notes: list[str] | None = None) -> dict[str, Any] | None:
+    try:
+        rel = path.relative_to(root).as_posix()
+    except ValueError:
+        rel = path.name
+    if is_secret_path_name(str(path)) or is_secret_path_name(rel):
+        return {"path": rel, "refused": True}
+    if path.suffix.lower() not in TEXT_SUFFIXES and path.name.lower() not in TEXT_FILE_NAMES:
+        return None
+    try:
+        if not path.is_file():
+            return None
+        size = path.stat().st_size
+        if size > MAX_SCAN_FILE_BYTES:
+            if notes is not None:
+                notes.append(f"Skipped large file `{rel}` ({size} bytes).")
+            return None
+        # Read at most the excerpt cap; never the whole file.
+        with path.open("rb") as handle:
+            data = handle.read(MAX_FILE_BYTES)
+    except OSError:
+        return None
+    if b"\0" in data[:4096]:
+        return None
+    text = data.decode("utf-8", errors="replace")
+    if len(text) > EXCERPT_LIMIT:
+        text = text[:EXCERPT_LIMIT]
+    # Config such as appsettings*.json is read, but secret-named values are masked.
+    text, _changed = mask_named_values(text)
+    return {"path": rel, "excerpt": text}
+

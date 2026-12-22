@@ -16,7 +16,11 @@ import re
 from datetime import date
 from typing import Any
 
+from anet_vas_smb_mcp.domain.notices import product_size
+from anet_vas_smb_mcp.domain.questions import question_groups
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_move_catalog
+from anet_vas_smb_mcp.utils.redact import mask_text
+from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
 from anet_vas_smb_mcp.utils.workstreams import DATA_TRANSFER, TITLES, detect_workstreams
 
 # --------------------------------------------------------------------------- audiences
@@ -98,9 +102,6 @@ def normalize_audience(value: str) -> str:
 
 
 def unknown_audience_reply(value: str) -> str:
-    from anet_vas_smb_mcp.utils.redact import mask_text
-    from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
-
     shown = quote_untrusted(mask_text(value))
     return (
         f"Unknown audience {shown}. Valid audiences: "
@@ -269,8 +270,6 @@ def portal_only(result: dict[str, Any], uses: dict[str, str]) -> bool:
 
 
 def size_text(result: dict[str, Any], uses: dict[str, str], workstreams: list[dict[str, Any]]) -> str:
-    from anet_vas_smb_mcp.tools.move_tools import _size  # local import: cycle
-
     product, companions, platforms = result["product"], result["companions"], result["platforms"]
     if portal_only(result, uses):
         return "small (portal setup and staff training)"
@@ -285,7 +284,7 @@ def size_text(result: dict[str, Any], uses: dict[str, str], workstreams: list[di
         and not any(p.get("anet_module_shown") for p in platforms)
     ):
         return "small (portal setup and staff training, plus one script to update)"
-    return _size(product, companions, platforms)
+    return product_size(product, companions, platforms)
 
 
 def size_bucket(size: str) -> str:
@@ -770,10 +769,6 @@ def sales_report(result: dict[str, Any], hint: str = "") -> str:
         lines.append(f"| {risk} | {why} | {mitigation} |")
 
     lines.extend(["", "## Questions to ask the merchant", ""])
-    from anet_vas_smb_mcp.tools.inventory_tools import (
-        question_groups,  # local import: cycle
-    )
-
     start, go_live = question_groups(result["questions"])
     seen_questions: set[str] = set()
     for title, group in (("Needed to start", start), ("Before go-live", go_live)):
