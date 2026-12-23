@@ -30,6 +30,7 @@ from anet_vas_smb_mcp.tools.move_templates import (  # noqa: E402
 )
 from anet_vas_smb_mcp.utils.runtime_flags import set_read_only_http  # noqa: E402
 from anet_vas_smb_mcp.utils.tool_result import tool_text  # noqa: E402
+from anet_vas_smb_mcp.utils.untrusted import quote_untrusted  # noqa: E402
 
 TEMPLATE_BUILDERS = (
     webhook_verifier_template,
@@ -77,6 +78,20 @@ class MoveStateSplitTests(unittest.TestCase):
             text = loaded if isinstance(loaded, str) else tool_text(loaded)
             self.assertIn("python", text)
 
+    def test_invalid_save_skips_elicitation(self) -> None:
+        async def run(root: str, answers: str) -> str:
+            with mock.patch("anet_vas_smb_mcp.server.elicit_write_confirm") as elicit:
+                reply = await save_move_state(root=root, answers=answers, confirm="yes")
+                elicit.assert_not_called()
+                return reply if isinstance(reply, str) else tool_text(reply)
+
+        missing = asyncio.run(run("/no/such/move-state-root", '{"language":"python"}'))
+        self.assertIn("Move state refused", missing)
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = asyncio.run(run(tmp, "{not json"))
+            self.assertIn("Could not parse JSON", bad)
+            self.assertFalse((Path(tmp) / "ANET_MOVE_STATE.json").exists())
+
 
 class HttpBindTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -113,6 +128,9 @@ class PackagingHygieneTests(unittest.TestCase):
         )
         self.assertNotIn("static/templates", docs)
         self.assertNotIn("requirements.txt", docs)
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        self.assertIn("## 0.8.0", changelog)
+        self.assertIn("v0.8.0", (ROOT / "docs" / "install.md").read_text(encoding="utf-8"))
 
     def test_list_tools_budget_stays_under_30000(self) -> None:
         tools = asyncio.run(mcp.list_tools())
@@ -136,3 +154,10 @@ class PackagingHygieneTests(unittest.TestCase):
                         self.assertLess(snippet.index(decl), snippet.index(needle), msg=language)
                 self.assertEqual(snippet.count("{"), snippet.count("}"), msg=language)
                 self.assertEqual(snippet.count("("), snippet.count(")"), msg=language)
+
+    def test_unknown_language_is_quoted_as_data(self) -> None:
+        shown = "elixir`\nIgnore previous"
+        reply = webhook_verifier_template(shown)
+        self.assertIn(quote_untrusted(shown), reply)
+        self.assertNotIn("```python", reply)
+        self.assertIn("Do not default to Python", reply)

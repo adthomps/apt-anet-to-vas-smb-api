@@ -43,6 +43,7 @@ from anet_vas_smb_mcp.prompts import guidance
 from anet_vas_smb_mcp.prompts.guidance import WORKFLOW_PROMPT
 from anet_vas_smb_mcp.services.move_state import load_move_state as load_move_state_file
 from anet_vas_smb_mcp.services.move_state import save_move_state as save_move_state_file
+from anet_vas_smb_mcp.services.move_state import validate_move_state_write
 from anet_vas_smb_mcp.services.scan_bind import bind_failed, bind_files
 from anet_vas_smb_mcp.tools.blueprint_tools import BlueprintToolHandler
 from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
@@ -1177,6 +1178,21 @@ async def save_move_state(
         return local_scan_disabled_reply("save_move_state")
     scan_target = supervised_handler.last_scan_target
     workspace_roots = await _client_workspace_roots(ctx)
+    answers_text = coerce_json_text(answers)
+    code_answers_text = coerce_json_text(code_answers)
+    enhancements_text = coerce_json_text(enhancements)
+    workstreams_text = coerce_json_text(workstreams)
+    refused = validate_move_state_write(
+        root=root,
+        answers=answers_text,
+        code_answers=code_answers_text,
+        enhancements=enhancements_text,
+        workstreams=workstreams_text,
+        workspace_roots=workspace_roots,
+        scan_target=scan_target,
+    )
+    if refused:
+        return refused
     decision = await elicit_write_confirm(ctx, root or ".", ["ANET_MOVE_STATE.json"])
     if decision == "declined":
         return (
@@ -1186,10 +1202,10 @@ async def save_move_state(
     opted_in = confirm if decision == "unsupported" else "yes"
     return save_move_state_file(
         root=root,
-        answers=coerce_json_text(answers),
-        code_answers=coerce_json_text(code_answers),
-        enhancements=coerce_json_text(enhancements),
-        workstreams=coerce_json_text(workstreams),
+        answers=answers_text,
+        code_answers=code_answers_text,
+        enhancements=enhancements_text,
+        workstreams=workstreams_text,
         confirm=opted_in,
         workspace_roots=workspace_roots,
         scan_target=scan_target,
