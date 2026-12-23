@@ -49,7 +49,7 @@ class SchemaDiscoverabilityTests(unittest.TestCase):
             "get_api_sample": ("sample_id", "payment_sale"),
             "write_discovery_report": ("audience", "merchant_owner"),
             "troubleshoot_integration": ("symptom", "wrong_host"),
-            "move_state": ("action", "save"),
+            "save_move_state": ("confirm", "yes"),
             "export_move_backlog": ("format", "csv"),
         }
         for name, (param, token) in expected.items():

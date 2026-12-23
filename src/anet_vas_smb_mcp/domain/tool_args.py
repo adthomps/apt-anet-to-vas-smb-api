@@ -66,10 +66,6 @@ def _normalize_topic(value: Any) -> str:
     return _norm_token(value)
 
 
-def _normalize_action(value: Any) -> str:
-    return _norm_token(value) or "load"
-
-
 def _normalize_format(value: Any) -> str:
     return _norm_token(value) or "markdown"
 
@@ -152,11 +148,6 @@ SymptomName = Annotated[
             "recurring_not_charging | jwt_auth_requested | anet_host_still_in_use | overview"
         )
     ),
-]
-MoveStateAction = Annotated[
-    Literal["load", "save"],
-    BeforeValidator(_normalize_action),
-    Field(description="load | save"),
 ]
 MoveStateConfirm = Annotated[str, Field(description="yes to write")]
 BacklogFormat = Annotated[

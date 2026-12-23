@@ -256,8 +256,11 @@ async def run_stress_case(caller: Any, case: dict[str, Any], tmp_root: Path) -> 
             texts["gather"], structured["gather"] = await local.call_full(
                 "gather_anet_excerpts", {"source": str(src)}
             )
-            texts["move_state"], structured["move_state"] = await local.call_full(
-                "move_state", {"action": "load", "root": str(src)}
+            texts["read_move_state"], structured["read_move_state"] = await local.call_full(
+                "read_move_state", {"root": str(src)}
+            )
+            texts["save_move_state"], structured["save_move_state"] = await local.call_full(
+                "save_move_state", {"root": str(src), "confirm": "yes"}
             )
             texts["apply"], structured["apply"] = await local.call_full(
                 "apply_file_writes",

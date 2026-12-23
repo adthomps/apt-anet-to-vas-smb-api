@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Round 3 polish: `read_move_state` is read-only and `save_move_state` writes only after opt-in. `--host` and `--port` bind streamable HTTP, with a stderr warning on a non-loopback host. Template Python snippets parse, and `list_tools` plus instructions stay under 30,000 characters.
 - Round 3 functional: `list_tools` names the valid routing values again and stays under 30,000 characters. Auth schemas list JWT forms only. Sample and flow tools advertise `sandbox` or `production`. Webhook skeletons fail closed, language aliases map `node` and `dotnet`, and an unknown language no longer emits a Python fence.
 - Round 3 security: offline JSON checks refuse PEM blocks and secret-looking values under arbitrary keys, while encoded MLE and JWT fields still pass. Read-only HTTP decides GitHub sources from the URL text only. `load_move_state` reads at most 64 KB plus one byte. `apply_file_writes` checks workspace roots before the dry-run diff. Session keys use a random id per live MCP session.
 - Enhancements: list_tools stays under 24,000 characters. `get_code_template` returns language skeletons for webhook, refund-only, CIM/TMS, ARB/Subscriptions, MLE, and Sandbox smoke, and `db_id_migration` needs no language or JWT form. Skill and agent allowlists name the Phase 4–5 tools and prompts. Catalogs use typed inner schemas and reject retired live paths. Eval reads native `structuredContent`, chains `scan_id`, treats tool exceptions as violations, and adds monorepo, offline-validator, and read-only HTTP stress cases.

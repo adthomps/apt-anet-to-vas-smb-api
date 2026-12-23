@@ -21,7 +21,8 @@ from anet_vas_smb_mcp.server import (  # noqa: E402
     get_environment_guide,
     inventory_anet_integration,
     mcp,
-    move_state,
+    read_move_state,
+    save_move_state,
 )
 from anet_vas_smb_mcp.services.session_store import (  # noqa: E402
     MAX_SCANS,
@@ -135,7 +136,9 @@ class StructuredAndRegistryTests(unittest.TestCase):
         ):
             self.assertNotIn(name, names)
         self.assertIn("get_environment_guide", names)
-        self.assertIn("move_state", names)
+        self.assertIn("read_move_state", names)
+        self.assertIn("save_move_state", names)
+        self.assertNotIn("move_state", names)
 
     def test_environment_guide_hosts_topic(self) -> None:
         text = get_environment_guide(topic="hosts")
@@ -156,19 +159,18 @@ class StructuredAndRegistryTests(unittest.TestCase):
 class MoveStateTests(unittest.TestCase):
     def test_save_requires_confirm(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            refused = asyncio.run(move_state(action="save", root=tmp, answers='{"language":"python"}'))
+            refused = asyncio.run(save_move_state(root=tmp, answers='{"language":"python"}'))
             self.assertIn("confirm", refused)
             self.assertFalse((Path(tmp) / "ANET_MOVE_STATE.json").exists())
             saved = asyncio.run(
-                move_state(
-                    action="save",
+                save_move_state(
                     root=tmp,
                     answers='{"language":"python"}',
                     confirm="yes",
                 )
             )
             self.assertIn("Move state saved", saved)
-            loaded = asyncio.run(move_state(action="load", root=tmp))
+            loaded = asyncio.run(read_move_state(root=tmp))
             self.assertIn("python", loaded)
             self.assertIn("user claim", loaded)
 

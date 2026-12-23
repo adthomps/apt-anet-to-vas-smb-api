@@ -24,8 +24,8 @@ from anet_vas_smb_mcp.server import (  # noqa: E402
     apply_file_writes,
     draft_move_plan,
     gather_anet_excerpts,
-    move_state,
     propose_file_writes,
+    read_move_state,
     start_server,
 )
 from anet_vas_smb_mcp.services.github_scanner import _github_token  # noqa: E402
@@ -141,8 +141,8 @@ class ReadOnlyHttpTests(unittest.TestCase):
             self.assertTrue(server._http_source_allowed("nonexistent999/repo999"))
             empty = asyncio.run(gather_anet_excerpts(source="", ctx=_Ctx(tmp, confirm=True)))  # type: ignore[arg-type]
             self.assertIn("read-only streamable-http", tool_text(empty))
-            moved = asyncio.run(move_state(action="load", root=tmp))
-            self.assertIn("move_state", tool_text(moved))
+            moved = asyncio.run(read_move_state(root=tmp))
+            self.assertIn("read_move_state", tool_text(moved))
             proposed = asyncio.run(
                 propose_file_writes(proposals="[]", files=SIM_FILES, root=tmp)
             )
@@ -188,7 +188,7 @@ class WorkspaceRootTests(unittest.TestCase):
             )
             self.assertIn("workspace roots", tool_text(proposed))
             self.assertNotIn("keep-out", tool_text(proposed))
-            moved = asyncio.run(move_state(action="load", root=outside, ctx=ctx))  # type: ignore[arg-type]
+            moved = asyncio.run(read_move_state(root=outside, ctx=ctx))  # type: ignore[arg-type]
             self.assertIn("workspace roots", tool_text(moved))
 
 
