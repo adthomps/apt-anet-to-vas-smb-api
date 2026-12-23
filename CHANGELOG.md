@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.
+
 ## 0.8.0 — 2026-12-22
 
 - `save_move_state` checks the root and JSON before the write-confirmation dialog. An unknown template language is quoted as data.
