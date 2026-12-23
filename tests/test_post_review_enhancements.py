@@ -38,7 +38,7 @@ class OverheadTests(unittest.TestCase):
     def test_list_tools_and_instructions_stay_under_budget(self) -> None:
         tools = asyncio.run(mcp.list_tools())
         payload = json.dumps([tool.model_dump(exclude_none=True) for tool in tools], ensure_ascii=True)
-        self.assertLess(len(payload) + len(WORKFLOW_PROMPT), 24_000)
+        self.assertLess(len(payload) + len(WORKFLOW_PROMPT), 30_000)
 
 
 class TemplateTests(unittest.TestCase):

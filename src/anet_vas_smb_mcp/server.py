@@ -23,12 +23,21 @@ from mcp.server.fastmcp import Context, FastMCP
 from mcp.types import CallToolResult
 
 from anet_vas_smb_mcp.domain.tool_args import (
+    AudienceName,
     AuthModeName,
-    EnvironmentName,
+    BacklogFormat,
+    EnvironmentGuideTopic,
+    FlowName,
     JsonText,
+    MoveStateAction,
+    MoveStateConfirm,
     PathModeName,
+    SampleIdName,
     StyleName,
+    SymptomName,
+    TemplateTypeName,
     TopicName,
+    VasEnvironmentName,
     coerce_json_text,
 )
 from anet_vas_smb_mcp.prompts import guidance
@@ -346,7 +355,7 @@ def list_vas_smb_apis(detailed: bool = False) -> str:
 @_tool()
 def draft_integration_blueprint(
     style: StyleName = "custom",
-    environment: EnvironmentName = "sandbox",
+    environment: VasEnvironmentName = "sandbox",
     auth_mode: AuthModeName = "jwt",
     focus: str = "payments",
     blueprint_id: str = "",
@@ -422,7 +431,7 @@ def suggest_code_changes(
 
 
 @_tool()
-def get_environment_guide(environment: EnvironmentName = "overview", topic: TopicName = "overview") -> str:
+def get_environment_guide(environment: EnvironmentGuideTopic = "overview", topic: TopicName = "overview") -> str:
     """Explain ANET XML hosts and VAS Sandbox vs Production hosts, portals, keys, and cutover practices.
 
     Args:
@@ -534,7 +543,7 @@ async def gather_anet_excerpts(source: str = "", hint: str = "", max_files: int 
 async def write_discovery_report(
     files: JsonText = "",
     source: str = "",
-    audience: str = "merchant_developer",
+    audience: AudienceName = "merchant_developer",
     hint: str = "",
     max_files: int = 40,
     scan_id: str = "",
@@ -957,7 +966,7 @@ def get_move_checklist(
 
 @_tool()
 def get_code_template(
-    template_type: str = "basic_payment",
+    template_type: TemplateTypeName = "basic_payment",
     language: str = "",
     files: JsonText = "",
     answers: JsonText = "",
@@ -1016,8 +1025,8 @@ def get_field_map(anet_concept: str, files: JsonText = "", answers: JsonText = "
 
 @_tool()
 def get_integration_flow(
-    flow: str,
-    environment: EnvironmentName = "sandbox",
+    flow: FlowName,
+    environment: VasEnvironmentName = "sandbox",
     files: JsonText = "",
     answers: JsonText = "",
     scan_id: str = "",
@@ -1075,7 +1084,7 @@ def get_catalog_endpoint(
 
 
 @_tool()
-def get_api_sample(sample_id: str, environment: EnvironmentName = "sandbox") -> str:
+def get_api_sample(sample_id: SampleIdName, environment: VasEnvironmentName = "sandbox") -> str:
     """Return a minimal request/response sample with placeholders only (no secrets).
 
     Samples: uc_session | flex_session | payment_sale | echeck_debit | payment_token |
@@ -1092,8 +1101,8 @@ def get_api_sample(sample_id: str, environment: EnvironmentName = "sandbox") -> 
 
 @_tool()
 def troubleshoot_integration(
-    symptom: str,
-    environment: EnvironmentName = "sandbox",
+    symptom: SymptomName,
+    environment: VasEnvironmentName = "sandbox",
     auth_mode: AuthModeName = "jwt",
 ) -> str:
     """Route a symptom (free text or topic id) to the best troubleshooting topic.
@@ -1118,13 +1127,13 @@ def troubleshoot_integration(
 
 @_tool()
 async def move_state(
-    action: str = "load",
+    action: MoveStateAction = "load",
     root: str = "",
     answers: JsonText = "",
     code_answers: JsonText = "",
     enhancements: JsonText = "",
     workstreams: JsonText = "",
-    confirm: str = "",
+    confirm: MoveStateConfirm = "",
     ctx: Context | None = None,
 ) -> str:
     """Load or save the optional opt-in workspace move-state ledger.
@@ -1188,7 +1197,7 @@ def inspect_jwt_structure(
     claims_json: JsonText = "",
     method: str = "",
     path: str = "",
-    environment: EnvironmentName = "sandbox",
+    environment: VasEnvironmentName = "sandbox",
 ) -> str:
     """Lint unsigned JWT headers and claims for common 401 causes.
 
@@ -1252,7 +1261,7 @@ def export_move_backlog(
     scan_id: str = "",
     files: JsonText = "",
     answers: JsonText = "",
-    format: str = "markdown",
+    format: BacklogFormat = "markdown",
 ) -> str:
     """Export draft_move_plan workstreams as Jira, Linear, or GitHub Issues tickets.
 
