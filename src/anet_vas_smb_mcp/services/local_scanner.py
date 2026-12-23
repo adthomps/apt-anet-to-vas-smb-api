@@ -7,6 +7,7 @@ This scanner does not send a payment.
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
@@ -14,10 +15,14 @@ from urllib.parse import urlparse
 from anet_vas_smb_mcp.domain.parsing import EXCERPT_LIMIT
 from anet_vas_smb_mcp.domain.scan_limits import (
     MAX_FILE_BYTES,
+    MAX_LOCAL_SECONDS,
+    MAX_PASS1_FILES,
+    MAX_REFUSED_LIST,
     MAX_SCAN_FILE_BYTES,
     SKIP_DIR_NAMES,
     TEXT_FILE_NAMES,
     TEXT_SUFFIXES,
+    throttle_progress,
 )
 from anet_vas_smb_mcp.domain.scan_rank import candidate_score, select_ranked_paths
 from anet_vas_smb_mcp.domain.secret_paths import is_secret_path_name
@@ -103,18 +108,36 @@ def _gather_local(
     real_root = resolved
     notes: list[str] = []
     refused: list[dict[str, Any]] = []
+    refused_extra = 0
     candidates: list[dict[str, Any]] = []
     escaped = 0
+    walked = 0
+    started = time.monotonic()
+    progress = throttle_progress(on_progress)
     # Pass 1: walk every eligible path. Do not stop at the file cap.
     # os.walk with in-place pruning: vendored/build trees are never walked, and directory
     # symlinks are never followed (followlinks=False).
+    capped = False
     for dirpath, dirnames, filenames in os.walk(walk_root, followlinks=False):
+        if capped or walked >= MAX_PASS1_FILES or time.monotonic() - started > MAX_LOCAL_SECONDS:
+            if not capped:
+                notes.append(
+                    f"Pass 1 stopped after {walked} files or {MAX_LOCAL_SECONDS:.0f} seconds."
+                )
+            break
         dirnames[:] = sorted(
             name
             for name in dirnames
             if name not in SKIP_DIR_NAMES and not os.path.islink(os.path.join(dirpath, name))
         )
         for filename in sorted(filenames):
+            walked += 1
+            if walked >= MAX_PASS1_FILES or time.monotonic() - started > MAX_LOCAL_SECONDS:
+                notes.append(
+                    f"Pass 1 stopped after {walked} files or {MAX_LOCAL_SECONDS:.0f} seconds."
+                )
+                capped = True
+                break
             path = Path(dirpath) / filename
             if not _within_root(path, real_root):
                 escaped += 1
@@ -124,7 +147,10 @@ def _gather_local(
             except ValueError:
                 rel = path.name
             if is_secret_path_name(str(path)) or is_secret_path_name(rel):
-                refused.append({"path": rel, "refused": True})
+                if len(refused) < MAX_REFUSED_LIST:
+                    refused.append({"path": rel, "refused": True})
+                else:
+                    refused_extra += 1
                 continue
             if path.suffix.lower() not in TEXT_SUFFIXES and path.name.lower() not in TEXT_FILE_NAMES:
                 continue
@@ -141,8 +167,8 @@ def _gather_local(
             if peek is None:
                 continue
             candidates.append({"path": rel, "abs": path, "score": candidate_score(rel, peek)})
-            if on_progress is not None:
-                on_progress(float(len(candidates)), None, rel)
+            if progress is not None:
+                progress(float(len(candidates)), None, rel)
     selected = select_ranked_paths(candidates, limit)
     items: list[dict[str, Any]] = list(refused)
     usable = 0
@@ -154,8 +180,10 @@ def _gather_local(
         items.append(item)
         if not item.get("refused"):
             usable += 1
-        if on_progress is not None:
-            on_progress(float(usable), float(limit), str(item.get("path") or row["path"]))
+        if progress is not None:
+            progress(float(usable), float(limit), str(item.get("path") or row["path"]))
+    if refused_extra:
+        notes.append(f"{refused_extra} more secret paths were refused and omitted from the list.")
     if escaped:
         notes.append(f"Skipped {escaped} link(s) that resolve outside the folder.")
     if len(candidates) > limit:

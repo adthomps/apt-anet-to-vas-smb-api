@@ -478,10 +478,7 @@ class MoveToolHandler:
             lines.extend(["", "## Move notices", ""])
             lines.extend(notices)
         lines.extend(["", "## Enhancement opportunities (optional)", ""])
-        if destination_id(product, facts):
-            lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
-        else:
-            lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
+        lines.append("- Enhancements wait until the core move is mapped and a destination is locked.")
         if key in DEVELOPER_AUDIENCES:
             lines.append(f"- {mle_note()}")
 

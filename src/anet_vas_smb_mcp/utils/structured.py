@@ -153,6 +153,17 @@ def take_structured() -> dict[str, Any] | None:
     return payload
 
 
+def restore_structured(payload: dict[str, Any] | None) -> None:
+    """Put a worker-thread payload back on the event-loop ContextVar."""
+    _LAST_STRUCTURED.set(payload)
+
+
+def call_with_structured(fn: Any, *args: Any, **kwargs: Any) -> tuple[Any, dict[str, Any] | None]:
+    """Run ``fn`` and return its result plus any structured fields it stored."""
+    result = fn(*args, **kwargs)
+    return result, take_structured()
+
+
 def maybe_append(text: str, kind: str, fields: dict[str, Any]) -> str:
     remember_structured(kind, fields)
     if not structured_enabled():

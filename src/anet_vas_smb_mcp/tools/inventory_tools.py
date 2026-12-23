@@ -324,7 +324,14 @@ class InventoryToolHandler:
         lines.append("- Next tool: `gather_anet_excerpts` or `inventory_anet_integration`.")
         return "\n".join(lines)
 
-    def inventory_anet_integration(self, files: str, hint: str = "", answers: str = "") -> str:
+    def inventory_anet_integration(
+        self,
+        files: str,
+        hint: str = "",
+        answers: str = "",
+        record_scan: bool = True,
+        scan_id: str = "",
+    ) -> str:
         refusal = start_refusal()
         if refusal:
             return refusal
@@ -550,14 +557,21 @@ class InventoryToolHandler:
         )
         lines.extend(next_calls)
         files_json = files if isinstance(files, str) else ""
-        scan_id = remember_scan(
-            files_json=files_json,
-            facts={"product": product, "language": facts.get("language")},
-            target="",
-            mode="inventory",
-            refused=[str(item.get("path") or "") for item in refused],
-        )
-        lines.append(f"- scan_id: `{scan_id}`")
+        scan_facts = {"product": product, "language": facts.get("language")}
+        if record_scan:
+            scan_id = remember_scan(
+                files_json=files_json,
+                facts=scan_facts,
+                target="",
+                mode="inventory",
+                refused=[str(item.get("path") or "") for item in refused],
+            )
+        elif scan_id:
+            from anet_vas_smb_mcp.services.session_store import update_scan_facts
+
+            update_scan_facts(scan_id, scan_facts)
+        if scan_id:
+            lines.append(f"- scan_id: `{scan_id}`")
         fields = summary_fields(
             product,
             facts,
@@ -833,7 +847,7 @@ class InventoryToolHandler:
             lines.append("- TMS customer and customer-scoped payment instrument manage calls succeed on Sandbox.")
             lines.append("- No charge is required. Do not add a payment unless a payment product is also shown.")
         else:
-            if "checkout" in ws_ids or is_hosted_uc_product(product):
+            if "checkout" in ws_ids or is_hosted_uc_product(dest_product):
                 lines.append("- Session created. Checkout mounted.")
             lines.append("- Approval and decline judged with the response-code guide. Decline status is DECLINED.")
             lines.append("- Keep session failure, cancel, DECLINED, INVALID_REQUEST, and held review separate.")
@@ -870,7 +884,7 @@ class InventoryToolHandler:
         packet = pci_transfer_packet(companions)
         if packet:
             lines.extend(["", packet.rstrip(), ""])
-        handoff = pointer_handoff(product)
+        handoff = pointer_handoff(dest_product)
         if handoff:
             lines.extend(["", handoff.rstrip(), ""])
         plan_fields = summary_fields(product, facts, companions, questions, answers=answer_map)
