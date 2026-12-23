@@ -8,28 +8,34 @@ are dropped. This module does not send a payment.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
 from anet_vas_smb_mcp.domain.secret_paths import is_secret_path_name
-from anet_vas_smb_mcp.utils.redact import mask_named_values, mask_text
+from anet_vas_smb_mcp.utils.redact import SECRET_NAME, mask_named_values, mask_text
 from anet_vas_smb_mcp.utils.target import path_within_any_root
-from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
+from anet_vas_smb_mcp.utils.untrusted import UNTRUSTED_SCAN_BANNER, quote_untrusted
 
 STATE_FILENAME = "ANET_MOVE_STATE.json"
 YES = {"yes", "y", "true", "1"}
+MAX_STATE_BYTES = 65_536
 
 _SECRET_KEY_MARKERS = (
     "secret",
     "password",
     "passwd",
     "token",
-    "private_key",
+    "privatekey",
     "p12",
-    "transaction_key",
-    "signature_key",
-    "api_key",
+    "transactionkey",
+    "signaturekey",
+    "apikey",
+    "transkey",
+    "trankey",
+    "clientkey",
 )
+_SECRET_NAME_RE = re.compile(SECRET_NAME, re.IGNORECASE)
 
 
 def _yes(value: str) -> bool:
@@ -37,8 +43,42 @@ def _yes(value: str) -> bool:
 
 
 def _secret_key(name: str) -> bool:
-    lowered = name.lower().replace("-", "_")
-    return any(marker in lowered for marker in _SECRET_KEY_MARKERS)
+    compact = re.sub(r"[^a-z0-9]", "", name.lower())
+    if any(marker in compact for marker in _SECRET_KEY_MARKERS):
+        return True
+    return bool(_SECRET_NAME_RE.fullmatch(name.strip()))
+
+
+def _state_file(resolved: Path) -> Path | str:
+    path = resolved / STATE_FILENAME
+    if path.is_symlink():
+        return "The move-state file must not be a symlink."
+    try:
+        parent = path.resolve(strict=False).parent
+    except (OSError, RuntimeError):
+        return "The move-state file path could not be resolved."
+    if parent != resolved:
+        return "The move-state file must stay inside the chosen root."
+    if is_secret_path_name(str(path)):
+        return "The move-state file path was refused."
+    return path
+
+
+def _mask_loaded(data: Any) -> Any:
+    if isinstance(data, dict):
+        cleaned: dict[str, Any] = {}
+        for key, value in data.items():
+            name = str(key)
+            if _secret_key(name):
+                continue
+            cleaned[name] = _mask_loaded(value)
+        return cleaned
+    if isinstance(data, list):
+        return [_mask_loaded(item) for item in data]
+    if isinstance(data, str):
+        masked, _changed = mask_named_values(data)
+        return mask_text(masked)
+    return data
 
 
 def _clean_map(raw: Any, source: str) -> dict[str, dict[str, str]]:
@@ -50,6 +90,9 @@ def _clean_map(raw: Any, source: str) -> dict[str, dict[str, str]]:
         if not name or _secret_key(name):
             continue
         text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=True)
+        text, _changed = mask_named_values(f"{name}={text}")
+        if text.lower().startswith(name.lower() + "="):
+            text = text.split("=", 1)[1]
         text, _changed = mask_named_values(text)
         cleaned[name] = {"value": mask_text(text), "source": source}
     return cleaned
@@ -83,9 +126,9 @@ def _resolve_root(root: str, workspace_roots: list[str] | None, scan_target: str
         allowed.append(scan_target)
     if workspace_roots is not None and not path_within_any_root(path, allowed):
         return "Root must stay inside the client's workspace roots or the resolved scan target."
-    target = path / STATE_FILENAME
-    if is_secret_path_name(str(target)):
-        return "The move-state file path was refused."
+    checked = _state_file(path)
+    if isinstance(checked, str):
+        return checked
     return path
 
 
@@ -130,7 +173,9 @@ def save_move_state(
         "enhancements": {str(k): mask_text(str(v)) for k, v in enhance.items() if not _secret_key(str(k))},
         "workstreams": {str(k): mask_text(str(v)) for k, v in streams.items() if not _secret_key(str(k))},
     }
-    path = resolved / STATE_FILENAME
+    path = _state_file(resolved)
+    if isinstance(path, str):
+        return "# Move state refused\n\n" + path
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
     return (
         "# Move state saved\n\n"
@@ -151,7 +196,9 @@ def load_move_state(
     resolved = _resolve_root(root, workspace_roots, scan_target)
     if isinstance(resolved, str):
         return "# Move state refused\n\n" + resolved
-    path = resolved / STATE_FILENAME
+    path = _state_file(resolved)
+    if isinstance(path, str):
+        return "# Move state refused\n\n" + path
     if not path.is_file():
         return (
             "# Move state\n\n"
@@ -159,16 +206,25 @@ def load_move_state(
             "The ledger is optional and is written only after `confirm=yes`."
         )
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+        raw = path.read_bytes()
+    except OSError:
+        return "# Move state refused\n\nThe move-state file could not be read as JSON."
+    if len(raw) > MAX_STATE_BYTES:
+        return "# Move state refused\n\nThe move-state file is larger than 64 KB."
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
         return "# Move state refused\n\nThe move-state file could not be read as JSON."
     if not isinstance(data, dict):
         return "# Move state refused\n\nThe move-state file is not a JSON object."
+    masked = _mask_loaded(data)
     return (
         "# Move state\n\n"
+        + UNTRUSTED_SCAN_BANNER
+        + "\n\n"
         f"- File: `{STATE_FILENAME}`\n"
         f"- Root: {quote_untrusted(resolved)}\n\n"
         "```json\n"
-        + json.dumps(data, indent=2, ensure_ascii=True)
+        + json.dumps(masked, indent=2, ensure_ascii=True)
         + "\n```\n"
     )

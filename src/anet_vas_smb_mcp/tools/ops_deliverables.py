@@ -10,6 +10,7 @@ import csv
 import io
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 from anet_vas_smb_mcp.utils.constants import DATA_TRANSFER
@@ -182,7 +183,7 @@ def local_scan_disabled_reply(tool: str) -> str:
     return (
         f"# {tool} refused\n\n"
         "This server is running in read-only streamable-http mode. "
-        "Local filesystem scanning and `apply_file_writes` are disabled. "
+        "Local filesystem scanning, `apply_file_writes`, `move_state`, and local propose diffs are disabled. "
         "Pass excerpts, or run the stdio server on the developer machine. "
         "This MCP does not send a payment."
     )
@@ -196,5 +197,5 @@ def is_local_source(source: str) -> bool:
     if lowered.startswith("https://github.com/") or lowered.startswith("https://raw.githubusercontent.com/"):
         return False
     if re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", text):
-        return False
+        return Path(text).exists()
     return True

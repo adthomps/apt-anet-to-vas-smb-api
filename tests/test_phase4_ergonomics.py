@@ -156,17 +156,19 @@ class StructuredAndRegistryTests(unittest.TestCase):
 class MoveStateTests(unittest.TestCase):
     def test_save_requires_confirm(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            refused = move_state(action="save", root=tmp, answers='{"language":"python"}')
+            refused = asyncio.run(move_state(action="save", root=tmp, answers='{"language":"python"}'))
             self.assertIn("confirm", refused)
             self.assertFalse((Path(tmp) / "ANET_MOVE_STATE.json").exists())
-            saved = move_state(
-                action="save",
-                root=tmp,
-                answers='{"language":"python"}',
-                confirm="yes",
+            saved = asyncio.run(
+                move_state(
+                    action="save",
+                    root=tmp,
+                    answers='{"language":"python"}',
+                    confirm="yes",
+                )
             )
             self.assertIn("Move state saved", saved)
-            loaded = move_state(action="load", root=tmp)
+            loaded = asyncio.run(move_state(action="load", root=tmp))
             self.assertIn("python", loaded)
             self.assertIn("user claim", loaded)
 

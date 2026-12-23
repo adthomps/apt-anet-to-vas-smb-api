@@ -54,6 +54,7 @@ from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import EnvNames, PathConstants
 from anet_vas_smb_mcp.utils.path_utils import ensure_app_directories, get_logs_dir
 from anet_vas_smb_mcp.utils.redact import echo_safe, mask_text
+from anet_vas_smb_mcp.utils.runtime_flags import github_https_source, set_read_only_http
 from anet_vas_smb_mcp.utils.skill_files import SKILL_RESOURCE_URIS, resource_text
 from anet_vas_smb_mcp.utils.skill_gates import (
     GATHER_TO_CHECK_TOOLS,
@@ -65,6 +66,7 @@ from anet_vas_smb_mcp.utils.target import (
     context_providers,
     elicit_write_confirm,
     needs_target_reply,
+    normalize_source,
     resolve_target,
     target_line,
     write_confirm_message,
@@ -89,6 +91,34 @@ move_handler = MoveToolHandler()
 
 def _files_arg(files: str = "", scan_id: str = "") -> str:
     return bind_files(coerce_json_text(files), scan_id)
+
+
+def _http_read_only() -> bool:
+    enabled = bool(READ_ONLY_HTTP)
+    set_read_only_http(enabled)
+    return enabled
+
+
+def _http_source_allowed(source: str) -> bool:
+    text = (source or "").strip()
+    if not text:
+        return False
+    if github_https_source(text) or text.lower().startswith("github.com/"):
+        return True
+    if Path(text).exists():
+        return False
+    normalized = normalize_source(text)
+    return github_https_source(normalized)
+
+
+async def _client_workspace_roots(ctx: Context | None) -> list[str] | None:
+    roots, _elicitor = context_providers(ctx)
+    if roots is None:
+        return None
+    try:
+        return await roots()
+    except Exception:  # noqa: BLE001
+        return []
 
 
 async def _report_progress(ctx: Context | None, progress: float, total: float | None, message: str) -> None:
@@ -121,7 +151,7 @@ def _progress_bridge(ctx: Context | None):
 
 
 # Tools that can change files on the developer's machine. Every other tool only reads.
-WRITE_TOOLS = {"apply_file_writes"}
+WRITE_TOOLS = {"apply_file_writes", "move_state"}
 # Tools that may read the network (public GitHub) or the local tree when gathering.
 OPEN_WORLD_TOOLS = {"gather_anet_excerpts", "write_discovery_report"}
 
@@ -419,17 +449,16 @@ async def gather_anet_excerpts(source: str = "", hint: str = "", max_files: int 
         hint: Optional product name the client already suspects.
         max_files: Cap on usable text files (max 40).
     """
-    from anet_vas_smb_mcp.tools.ops_deliverables import (
-        is_local_source,
-        local_scan_disabled_reply,
-    )
+    from anet_vas_smb_mcp.tools.ops_deliverables import local_scan_disabled_reply
 
-    if READ_ONLY_HTTP and is_local_source(source):
+    if _http_read_only() and source.strip() and not _http_source_allowed(source):
         return local_scan_disabled_reply("gather_anet_excerpts")
     roots, elicitor = context_providers(ctx)
     resolution = await resolve_target(source, roots, elicitor)
     if not resolution.resolved:
         return needs_target_reply(resolution, "gather_anet_excerpts")
+    if _http_read_only() and not _http_source_allowed(resolution.source):
+        return local_scan_disabled_reply("gather_anet_excerpts")
     workspace_roots = None
     if roots is not None:
         try:
@@ -486,17 +515,16 @@ async def write_discovery_report(
     if bind_failed(files):
         return files
     if not str(files).strip():
-        from anet_vas_smb_mcp.tools.ops_deliverables import (
-            is_local_source,
-            local_scan_disabled_reply,
-        )
+        from anet_vas_smb_mcp.tools.ops_deliverables import local_scan_disabled_reply
 
-        if READ_ONLY_HTTP and is_local_source(source):
+        if _http_read_only() and source.strip() and not _http_source_allowed(source):
             return local_scan_disabled_reply("write_discovery_report")
         roots, elicitor = context_providers(ctx)
         resolution = await resolve_target(source, roots, elicitor)
         if not resolution.resolved:
             return needs_target_reply(resolution, "write_discovery_report")
+        if _http_read_only() and not _http_source_allowed(resolution.source):
+            return local_scan_disabled_reply("write_discovery_report")
         workspace_roots = None
         if roots is not None:
             try:
@@ -579,13 +607,14 @@ def draft_move_plan(
 
 
 @_tool()
-def propose_file_writes(
+async def propose_file_writes(
     proposals: JsonText,
     answers: JsonText = "",
     files: JsonText = "",
     mode: str = "dry_run",
     root: str = "",
     scan_id: str = "",
+    ctx: Context | None = None,
 ) -> str:
     """Propose replacement file writes after required answers are present.
 
@@ -601,15 +630,23 @@ def propose_file_writes(
         root: Optional existing directory used only to show diffs.
         scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
+    from anet_vas_smb_mcp.tools.ops_deliverables import local_scan_disabled_reply
+
+    if _http_read_only() and str(root or "").strip():
+        return local_scan_disabled_reply("propose_file_writes")
     bound = _files_arg(files, scan_id)
     if bind_failed(bound):
         return bound
+    workspace_roots = await _client_workspace_roots(ctx)
+    if workspace_roots is not None and supervised_handler.last_scan_target:
+        workspace_roots = list(workspace_roots) + [supervised_handler.last_scan_target]
     return supervised_handler.propose_file_writes(
         proposals=coerce_json_text(proposals),
         answers=coerce_json_text(answers),
         files=bound,
         mode=mode,
         root=root,
+        workspace_roots=workspace_roots,
     )
 
 
@@ -637,7 +674,7 @@ async def apply_file_writes(
     """
     from anet_vas_smb_mcp.tools.ops_deliverables import local_scan_disabled_reply
 
-    if READ_ONLY_HTTP:
+    if _http_read_only():
         return local_scan_disabled_reply("apply_file_writes")
     files = _files_arg(files, scan_id)
     if bind_failed(files):
@@ -651,9 +688,11 @@ async def apply_file_writes(
         root=root,
     )
     validation = supervised_handler.last_validation
-    if validation.status in {"parse_error", "refused", "none_accepted"}:
-        return preview.replace("# Propose file writes", "# Apply file writes", 1).replace(
-            "# Propose writes refused", "# Apply writes refused", 1
+    if validation.status != "ready":
+        return (
+            preview.replace("# Propose file writes", "# Apply file writes", 1)
+            .replace("# Propose writes refused", "# Apply writes refused", 1)
+            .replace("# Identification conflict", "# Apply writes refused", 1)
         )
     parsed_paths: list[str] = []
     try:
@@ -1023,7 +1062,7 @@ def troubleshoot_integration(
 
 
 @_tool()
-def move_state(
+async def move_state(
     action: str = "load",
     root: str = "",
     answers: JsonText = "",
@@ -1031,6 +1070,7 @@ def move_state(
     enhancements: JsonText = "",
     workstreams: JsonText = "",
     confirm: str = "",
+    ctx: Context | None = None,
 ) -> str:
     """Load or save the optional opt-in workspace move-state ledger.
 
@@ -1047,7 +1087,12 @@ def move_state(
         workstreams: JSON object of per-workstream completion status.
         confirm: Must be yes to write.
     """
+    from anet_vas_smb_mcp.tools.ops_deliverables import local_scan_disabled_reply
+
+    if _http_read_only():
+        return local_scan_disabled_reply("move_state")
     scan_target = supervised_handler.last_scan_target
+    workspace_roots = await _client_workspace_roots(ctx)
     if str(action or "").strip().lower() == "save":
         return save_move_state(
             root=root,
@@ -1056,10 +1101,10 @@ def move_state(
             enhancements=coerce_json_text(enhancements),
             workstreams=coerce_json_text(workstreams),
             confirm=confirm,
-            workspace_roots=None,
+            workspace_roots=workspace_roots,
             scan_target=scan_target,
         )
-    return load_move_state(root=root, workspace_roots=None, scan_target=scan_target)
+    return load_move_state(root=root, workspace_roots=workspace_roots, scan_target=scan_target)
 
 
 @_tool()
@@ -1419,13 +1464,18 @@ def troubleshoot_vas_smb(symptom: str = "http_401") -> str:
 
 
 def start_server(transport: str = "stdio") -> None:
+    global READ_ONLY_HTTP
     if LOGGING_ENABLED:
         ensure_app_directories(BASE_DIR)
     _configure_logging(LOGGING_ENABLED, BASE_DIR)
     if transport == "streamable-http":
+        READ_ONLY_HTTP = True
+        set_read_only_http(True)
         logger.info("Starting anet-vas-smb-mcp (streamable-http, read-only)")
         mcp.run(transport="streamable-http")
         return
+    READ_ONLY_HTTP = False
+    set_read_only_http(False)
     logger.info("Starting anet-vas-smb-mcp (stdio)")
     mcp.run()
 
@@ -1471,6 +1521,9 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(2)
     if transport == "streamable-http":
         READ_ONLY_HTTP = True
+        set_read_only_http(True)
+    else:
+        set_read_only_http(False)
 
     if os.getenv(EnvNames.ENABLE_LOGGING, "").strip().lower() in {"1", "true", "yes"}:
         LOGGING_ENABLED = True

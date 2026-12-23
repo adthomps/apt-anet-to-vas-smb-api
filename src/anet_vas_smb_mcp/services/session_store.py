@@ -8,6 +8,7 @@ This module does not send a payment and does not persist merchant secrets.
 
 from __future__ import annotations
 
+import contextvars
 import json
 import secrets
 import threading
@@ -17,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from anet_vas_smb_mcp.domain.secret_paths import is_secret_path_name
+from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
 
 MAX_SCANS = 16
 TTL_SECONDS = 2 * 60 * 60
@@ -34,7 +36,34 @@ class ScanRecord:
 
 
 _LOCK = threading.Lock()
-_SCANS: OrderedDict[str, ScanRecord] = OrderedDict()
+_SCANS: OrderedDict[tuple[str, str], ScanRecord] = OrderedDict()
+_SESSION_KEY: contextvars.ContextVar[str] = contextvars.ContextVar("anet_vas_session_key", default="")
+
+
+def set_session_key(session_key: str) -> None:
+    _SESSION_KEY.set(str(session_key or ""))
+
+
+def current_session_key() -> str:
+    explicit = _SESSION_KEY.get()
+    if explicit:
+        return explicit
+    try:
+        from mcp.server.lowlevel.server import request_ctx
+
+        request = request_ctx.get()
+        session = getattr(request, "session", None)
+        if session is not None:
+            return f"mcp:{id(session)}"
+    except LookupError:
+        return ""
+    except Exception:  # noqa: BLE001
+        return ""
+    return ""
+
+
+def _store_key(scan_id: str) -> tuple[str, str]:
+    return (current_session_key(), scan_id)
 
 
 def _now() -> float:
@@ -82,7 +111,7 @@ def remember_scan(
     refused: list[str] | None = None,
 ) -> str:
     """Store one scan and return its ``scan_id``."""
-    scan_id = "scan_" + secrets.token_hex(3)
+    scan_id = "scan_" + secrets.token_hex(16)
     record = ScanRecord(
         scan_id=scan_id,
         files_json=_safe_files_json(files_json),
@@ -94,8 +123,9 @@ def remember_scan(
     )
     with _LOCK:
         _purge_locked(record.created_at)
-        _SCANS[scan_id] = record
-        _SCANS.move_to_end(scan_id)
+        key = _store_key(scan_id)
+        _SCANS[key] = record
+        _SCANS.move_to_end(key)
         _purge_locked(record.created_at)
     return scan_id
 
@@ -107,13 +137,14 @@ def get_scan(scan_id: str) -> ScanRecord | None:
     now = _now()
     with _LOCK:
         _purge_locked(now)
-        record = _SCANS.get(key)
+        store_key = _store_key(key)
+        record = _SCANS.get(store_key)
         if record is None:
             return None
         if now - record.created_at > TTL_SECONDS:
-            _SCANS.pop(key, None)
+            _SCANS.pop(store_key, None)
             return None
-        _SCANS.move_to_end(key)
+        _SCANS.move_to_end(store_key)
         return record
 
 
@@ -132,7 +163,7 @@ def clear_scans() -> None:
 def scan_missing_reply(scan_id: str) -> str:
     return (
         "# Scan refused\n\n"
-        f"Unknown or expired `scan_id` `{scan_id}`. "
+        f"Unknown or expired `scan_id` {quote_untrusted(scan_id)}. "
         "Call `gather_anet_excerpts` or `inventory_anet_integration` again, "
         "or pass the same `files` JSON."
     )

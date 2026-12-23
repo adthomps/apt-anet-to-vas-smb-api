@@ -522,7 +522,7 @@ class ToolAnnotationTests(unittest.TestCase):
         self.assertFalse(write_tool.annotations.readOnlyHint)
         self.assertTrue(write_tool.annotations.destructiveHint)
         for name, tool in by_name.items():
-            if name == "apply_file_writes":
+            if name in {"apply_file_writes", "move_state"}:
                 continue
             self.assertTrue(tool.annotations.readOnlyHint, name)
 

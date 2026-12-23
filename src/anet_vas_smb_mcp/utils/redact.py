@@ -252,7 +252,24 @@ def mask_named_values(text: str) -> tuple[str, bool]:
 
 
 def _string_inputs(args: tuple[Any, ...], kwargs: dict[str, Any]) -> list[str]:
-    return [value for value in list(args) + list(kwargs.values()) if isinstance(value, str) and value]
+    found: list[str] = []
+    for value in list(args) + list(kwargs.values()):
+        if isinstance(value, str) and value:
+            found.append(value)
+            continue
+        if isinstance(value, (dict, list)):
+            try:
+                found.append(json.dumps(value, ensure_ascii=True))
+            except (TypeError, ValueError):
+                found.extend(str(item) for item in _nested_strings(value) if item)
+            continue
+        dump = getattr(value, "model_dump", None)
+        if callable(dump):
+            try:
+                found.append(json.dumps(dump(exclude_none=True), ensure_ascii=True))
+            except (TypeError, ValueError):
+                continue
+    return found
 
 
 def _nested_strings(data: Any) -> Iterable[str]:
@@ -293,39 +310,54 @@ def _input_secret_values(text: str) -> list[tuple[str, str]]:
     return find_secret_values(text)
 
 
-def redact_echo(output: Any, inputs: Iterable[str]) -> Any:
-    """Replace any secret value found in ``inputs`` wherever it appears in ``output``.
-
-    Adds the rotate/do-not-paste advice when the input held a secret-looking value.
-    Non-string outputs pass through.
-    """
-    if not isinstance(output, str):
-        content = getattr(output, "content", None)
-        if content:
-            texts = []
-            changed = False
-            for block in content:
-                text = getattr(block, "text", None)
-                if isinstance(text, str):
-                    masked = redact_echo(text, inputs)
-                    texts.append(masked)
-                    if masked != text:
-                        changed = True
-                        try:
-                            block.text = masked
-                        except Exception:  # noqa: BLE001
-                            pass
-            if changed:
-                return output
-        return output
+def _secret_values(inputs: Iterable[str]) -> tuple[list[tuple[str, str]], set[str]]:
     values: list[tuple[str, str]] = []
     pasted_kinds: set[str] = set()
     for text in inputs:
         found = _input_secret_values(text)
         values.extend(found)
         if found and text.strip()[:1] not in {"[", "{"}:
-            # A secret pasted as free text is exposed even when the reply does not repeat it.
             pasted_kinds |= {kind for _value, kind in found}
+    return values, pasted_kinds
+
+
+def _mask_tree(data: Any, values: list[tuple[str, str]]) -> Any:
+    if isinstance(data, str):
+        masked, _kinds = _replace_values(data, values)
+        return masked
+    if isinstance(data, dict):
+        return {key: _mask_tree(value, values) for key, value in data.items()}
+    if isinstance(data, list):
+        return [_mask_tree(value, values) for value in data]
+    return data
+
+
+def redact_echo(output: Any, inputs: Iterable[str]) -> Any:
+    """Replace any secret value found in ``inputs`` wherever it appears in ``output``.
+
+    Adds the rotate/do-not-paste advice when the input held a secret-looking value.
+    CallToolResult content and structuredContent are both masked.
+    """
+    values, pasted_kinds = _secret_values(inputs)
+    if not isinstance(output, str):
+        content = getattr(output, "content", None)
+        if content:
+            for block in content:
+                text = getattr(block, "text", None)
+                if isinstance(text, str):
+                    masked = redact_echo(text, inputs)
+                    if masked != text:
+                        try:
+                            block.text = masked
+                        except Exception:  # noqa: BLE001
+                            pass
+        structured = getattr(output, "structuredContent", None)
+        if values and isinstance(structured, (dict, list)):
+            try:
+                output.structuredContent = _mask_tree(structured, values)
+            except Exception:  # noqa: BLE001
+                pass
+        return output
     if not values:
         return output
     masked, kinds = _replace_values(output, values)

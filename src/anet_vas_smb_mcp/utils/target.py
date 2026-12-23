@@ -98,8 +98,10 @@ def normalize_source(raw: str) -> str:
         or "\\" in text
     )
     if not looks_like_path and len(parts) == 2 and all(parts) and " " not in text:
+        from anet_vas_smb_mcp.utils.runtime_flags import read_only_http
+
         local = Path(text)
-        if local.exists():
+        if not read_only_http and local.exists():
             return text
         return f"https://github.com/{parts[0]}/{parts[1]}"
     return text
