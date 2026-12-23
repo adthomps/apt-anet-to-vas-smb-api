@@ -61,7 +61,7 @@ Tool order:
 6. `get_field_map` with `SIM`
 7. `get_integration_flow` with flow `uc` and the answered environment
 8. `get_auth_guidance` with the answered JWT form
-9. `get_host_inventory`
+9. `get_environment_guide` with `topic=hosts`
 10. `get_response_code_guide`
 11. `get_api_sample` with `uc_session` and the answered environment
 12. `get_code_template` with `uc_session` after the required start answers

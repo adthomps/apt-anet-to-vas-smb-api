@@ -134,6 +134,19 @@ class PackagingHygieneTests(unittest.TestCase):
         release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
         self.assertIn("vars.ANET_VAS_SMB_PUBLISH_PYPI == '1'", release)
         self.assertIn("ANET_VAS_SMB_PUBLISH_PYPI", (ROOT / "docs" / "install.md").read_text(encoding="utf-8"))
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        for name in (
+            "validate_request_payload",
+            "inspect_jwt_structure",
+            "inspect_uc_capture_context",
+            "map_anet_response_code",
+            "export_move_backlog",
+        ):
+            self.assertIn(f"`{name}`", readme)
+        self.assertNotIn("credential helper", readme)
+        runbook = (ROOT / "examples" / "sim-unified-checkout-demo" / "RUNBOOK.md").read_text(encoding="utf-8")
+        self.assertNotIn("get_host_inventory", runbook)
+        self.assertIn("topic=hosts", runbook)
 
     def test_list_tools_budget_stays_under_30000(self) -> None:
         tools = asyncio.run(mcp.list_tools())

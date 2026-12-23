@@ -74,7 +74,7 @@ Call `map_anet_concept` with `SIM`.
 
 Pass:
 
-- Locked destination includes **Unified Checkout** and **Flex**
+- Locked destination is **Unified Checkout**. Flex only when Unified Checkout cannot do the job shown in the code
 - Depth sections appear (when to pick, retired ANET pieces, replacements, JWT auth, Sandbox vs Production)
 - `get_field_map` is listed as a next call
 
@@ -84,7 +84,7 @@ Fail: destination is Simple Checkout / Pay by Link, or the locked SIM/DPM path i
 
 Call `get_field_map` with `SIM`.
 
-Pass: table includes `x_tran_key` and Unified Checkout / Flex replacements.
+Pass: table includes `x_tran_key` and Unified Checkout replacements.
 
 Fail: `No field map for SIM`.
 
@@ -142,6 +142,7 @@ Windows:
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py
+.\.venv\Scripts\python.exe -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json
 ```
 
 Linux or macOS:
@@ -149,16 +150,18 @@ Linux or macOS:
 ```bash
 .venv/bin/python -m unittest discover -s tests -v
 .venv/bin/python scripts/smoke_mcp_tools.py
+.venv/bin/python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json
 ```
 
 `tests/test_demo_detection_harness.py` scores gather/inventory (and related gates) against `tests/fixtures/demo_expectations/`. It uses in-repo examples and committed synthetics so CI does not fetch the sample-demo repository. Optional override: set `ANET_DEMO_SIM_HOST_PATH` to a checkout of https://github.com/adthomps/anet-demo-samples/tree/main/sim-sandbox-demo when scoring that sample. No folder named `ANET Demos` is assumed. In-repo `examples/` folders are not the sample-demo set. Green harness is a CI scorecard only — it does not finish the sample-demo ladder. Follow `docs/sample-demo-ladder-runbook.md` for the per-fixture stages 0–6 checklist. After the MCP ladder and tests look green, optional Sandbox payment spot-checks are listed in `docs/sandbox-payment-spot-check.md` (not automated).
 
-Expected on this prototype branch:
+Expected on this checkout:
 
 | Command | Pass | Fail |
 |---------|------|------|
 | unittest | all tests OK, exit 0 (includes scored demo harness) | any `FAIL` / non-zero exit |
 | smoke | every check PASS, exit 0 | any `[FAIL]` line or non-zero exit |
+| eval | no rule violations and no baseline regressions, exit 0 | any violation, regression, or non-zero exit |
 
 ## 6. AIM Sandbox example
 
@@ -237,6 +240,7 @@ Pass: exit 0, `PASS:`, and still **No live request was sent.**
 | Cursor `apitest` alias | both ANET Sandbox and VAS Sandbox hosts | alias treated as belonging to only one system |
 | unittest | all tests OK, exit 0 | any failing test |
 | smoke | every check PASS, exit 0 | any FAIL |
+| eval | no rule violations and no baseline regressions | any violation or regression |
 | Sandbox gate on committed example | exit 1, placeholders listed, no POST | exit 0 while placeholders remain, or any network send |
 | Sandbox gate on filled uncommitted copy | exit 0, no POST | leftover placeholders, or Production host in the copy |
 | Live Sandbox payment | not part of this guide | any POST unless you later authorize it |

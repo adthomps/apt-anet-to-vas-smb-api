@@ -18,9 +18,10 @@ git pull origin main
 .\.venv\Scripts\python.exe -m anet_vas_smb_mcp.server --help
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py
+.\.venv\Scripts\python.exe -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json
 ```
 
-Pass: `git log -1 --oneline` shows the current `main` commit, `--help` prints `anet-vas-smb-mcp — ANET → VAS SMB guidance/blueprint MCP`, unittest exits 0, and smoke exits 0.
+Pass: `git log -1 --oneline` shows the current `main` commit, `--help` prints `anet-vas-smb-mcp — ANET → VAS SMB guidance/blueprint MCP`, unittest exits 0, smoke exits 0, and eval exits 0.
 
 The server command every client must start is the checkout venv Python with `-m anet_vas_smb_mcp.server start`. On Windows that executable is `.venv\Scripts\python.exe` under the guidance repository root. Use the absolute path of that file in clients that do not expand `${workspaceFolder}`. Open the guidance repo folder in the client when the client needs a workspace.
 
@@ -148,7 +149,7 @@ The full fixture ladder is [`docs/sample-demo-ladder-runbook.md`](sample-demo-la
 
 | Check | Pass | Fail |
 | --- | --- | --- |
-| Shared prep | Current `main`, venv help banner, unittest and smoke exit 0 | Old checkout, import error, or a failing test |
+| Shared prep | Current `main`, venv help banner, unittest, smoke, and eval exit 0 | Old checkout, import error, or a failing test |
 | Client connection | One `anet-vas-smb-mcp` connected; tools listed | Missing server, failed start, or tools absent after reload |
 | Identity | JWT only; HTTP Signature out | Stale September 2026 paragraph, or HTTP Signature offered |
 | SIM map | Unified Checkout locked | Simple Checkout, Pay by Link, or empty mapping |
