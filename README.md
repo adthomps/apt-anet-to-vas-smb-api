@@ -39,10 +39,15 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `read_move_state` | Load the optional opt-in workspace ledger `ANET_MOVE_STATE.json` |
 | `save_move_state` | Write that ledger only after `confirm=yes` and, when the client supports it, elicitation |
 | `get_code_template` | Placeholder sketches (env names only). Omitted language asks. |
+| `validate_request_payload` | Offline check of a draft placeholder JSON payload against the bundled catalog. Does not send a payment |
+| `inspect_jwt_structure` | Lint unsigned JWT headers and claims for common 401 causes. Refuses a compact JWT, a signature, or a secret |
+| `inspect_uc_capture_context` | Inspect decoded Unified Checkout capture-context claims for session and browser-mount failures |
+| `map_anet_response_code` | Map Authorize.Net response, AVS, CVV, and eCheck codes to VAS SMB fields. Does not invent a 1:1 reasonCode crosswalk |
+| `export_move_backlog` | Export `draft_move_plan` workstreams as Markdown, CSV, or JSON tickets |
 
 This MCP makes no authenticated VAS call. After Sandbox keys exist, the developer proves them with their own code, the official REST Client SDK, or `python scripts/verify_sandbox_credentials.py --confirm yes`. That script is not an MCP tool. It sends one signed, read-only GET to the Sandbox host, never sends a payment, and never prints secrets.
 
-Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `write_discovery_report` → questionnaire when unidentified, then `map_anet_concept` → ask open questions → `draft_move_plan` → lookup tools the destination needs (`get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_environment_guide`, `get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`) → `get_code_template` → `draft_integration_blueprint` and `suggest_code_changes` → optional dry-run `propose_file_writes` → optional opt-in `apply_file_writes` → `check_replacement` → `get_compile_test_commands` → `get_move_checklist` only before Production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
+Required assistant order: `get_guidance_identity` → `inventory_anet_integration` (or `gather_anet_excerpts`) → `write_discovery_report` → questionnaire when unidentified, then `map_anet_concept` → ask open questions → `draft_move_plan` → lookup tools the destination needs (`get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_environment_guide`, `get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`) → `get_code_template` → `draft_integration_blueprint` and `suggest_code_changes` → optional dry-run `propose_file_writes` → optional opt-in `apply_file_writes` → `check_replacement` → `get_compile_test_commands` → `get_move_checklist` only before Production. MCP prompts `anet_to_vas_workflow` and `troubleshoot_vas_smb` encode that sequence. Other prompts cover repo assessment, MLE 2027 readiness, cutover audit, and post-cutover triage. A sample, a usual option, and silence are not answers. There is no full unattended autonomy mode. Leave one `anet-vas-smb-mcp` server connected.
 
 Load the router skill at `skills/anet-to-vas-smb-move/SKILL.md`, or from `.agents/skills/anet-to-vas-smb-move/`, `.claude/skills/anet-to-vas-smb-move/`, or `.github/skills/anet-to-vas-smb-move/`. After inventory names the product, open the matching reference. A client that only has the MCP connection can read the same text from resources `skill://anet-to-vas-smb-move` and one resource per destination reference. Catalog facts stay in the tools. An installed package (pipx, uvx, pip) serves the same skill text from a copy bundled into the wheel.
 
@@ -91,11 +96,11 @@ Official docs:
 ## Run and test
 
 Step-by-step Windows guide: **[`docs/run-and-test.md`](docs/run-and-test.md)**  
-(prerequisites, editable venv, Cursor MCP reload, Cursor smoke, unittest/smoke, AIM Sandbox placeholders, expected pass/fail, what is not published yet).
+(prerequisites, editable venv, Cursor MCP reload, Cursor smoke, unittest/smoke/eval, AIM Sandbox placeholders, and expected pass/fail).
 
 Claude Desktop, Claude Code, and GitHub Copilot in Visual Studio Code: **[`docs/client-test-windows.md`](docs/client-test-windows.md)**.
 
-Offline end-to-end eval: `python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json` (corpus, scoring, and how to add a case: [`tests/eval/README.md`](tests/eval/README.md)). Set `ANET_VAS_STRUCTURED=1` to make gather, inventory, report, and plan replies end with a small machine-readable `json` block.
+Offline end-to-end eval: `python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json` (corpus, scoring, and how to add a case: [`tests/eval/README.md`](tests/eval/README.md)). Gather, inventory, discovery report, plan, propose, apply, and replacement check return native MCP `structuredContent`. Set `ANET_VAS_STRUCTURED=1` to also append a small machine-readable `json` block to those markdown replies.
 
 ## Install
 
@@ -142,6 +147,8 @@ Linux or macOS: `.venv/bin/python -m unittest discover -s tests -v`
 
 Optional broader smoke: `.\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py` (Linux/macOS: `.venv/bin/python scripts/smoke_mcp_tools.py`)
 
+Offline eval: `.\.venv\Scripts\python.exe -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json` (Linux/macOS: `.venv/bin/python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json`)
+
 AIM Sandbox spot-check example (placeholders only, no live POST): `examples/aim-cas-spot-check/README.md`
 
 ```powershell
@@ -183,9 +190,10 @@ src/anet_vas_smb_mcp/
   config/api_catalog.json        # curated catalog (no OpenAPI ingest)
   config/guidance_catalog.json   # field maps, flows, samples, troubleshooting
   config/move_catalog.json       # VAS SMB package, platform plugin replacements, enhancements, audiences
+  domain/                   # inventory, detection, questions, plan, replacement check, write policy
   prompts/
-  tools/                    # migration + blueprint (+ credential helper)
-  services/                 # JWT guidance helpers
+  tools/                    # MCP tool handlers
+  services/                 # local and GitHub scanners, move state, session store
 examples/sim-unified-checkout-demo/   # in-repo SIM CI fixture; not the sample-demo set. Sample demos: https://github.com/adthomps/anet-demo-samples
 examples/aim-cas-spot-check/          # in-repo Sandbox spot-check fixture; not the sample-demo set
 skills/anet-to-vas-smb-move/         # loadable router skill and destination references

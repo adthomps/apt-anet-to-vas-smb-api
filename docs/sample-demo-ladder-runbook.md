@@ -35,12 +35,12 @@ Point `gather_anet_excerpts` at an **explicit** GitHub URL for one sample-demo f
 
 ## Stages 0–6 (per fixture)
 
-Ask-and-wait for every merchant value. Samples/silence are not answers. Dry-run writes only unless the developer opts in with `write_confirm=yes` + existing `root`.
+Ask-and-wait for every merchant value. Samples/silence are not answers. Keep the `scan_id` from gather or inventory. Dry-run writes only unless the developer opts in with `write_confirm=yes`, an existing `root`, and the write-confirmation dialog when the client supports elicitation.
 
 | Stage | Tools | Pass signals |
 |-------|--------|--------------|
 | 0 Identity | `get_guidance_identity` | JWT-only; order includes gather → propose → check → compile |
-| 1 Gather | `gather_anet_excerpts` (explicit GitHub URL) | Product matches fixture; secrets refused; empty source → ask / `needs_target` |
+| 1 Gather | `gather_anet_excerpts` (explicit GitHub URL) | Product matches fixture; secrets refused; empty source → ask / `needs_target`; keep `scan_id` |
 | 2 Analyze | `write_discovery_report` → questionnaire when unidentified → `map_anet_concept` → ask open questions → `suggest_enhancements` | Locked destination; JWT forms only; Sandbox `apitest.visaacceptance.com`; decline `DECLINED`; open Qs stay open |
 | 3 Plan / templates | `draft_move_plan` → lookup tools (`get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_environment_guide`, `get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`) → `get_code_template` → `draft_integration_blueprint` → `suggest_code_changes` | SIM uses `uc_session` not `basic_payment`; unanswered language/`jwt_form` asks; placeholders only; `rest_sdk` → official SDK pointers only (no download/vendor/version index) |
 | 4 Propose | `propose_file_writes` `mode=dry_run` | Blocks while answers open; refuses `.env*` / `.dev.vars` / keys and certs / `secrets.*` / `.npmrc` / `credentials*`, git hook and CI paths, card numbers, literal keys, and leftover request-signature code; existing files need `answers.overwrite=yes` (dry run shows a diff); no sample merchant values; no invented CIM/ARB migration files |

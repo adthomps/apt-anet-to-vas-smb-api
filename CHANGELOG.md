@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.
+- README, run-and-test, the sample-demo ladder, and the in-repo SIM runbook now name the 0.8.0 tools, Unified Checkout as the locked SIM destination, native `structuredContent`, and the eval command CI already runs.
 
 ## 0.8.0 — 2026-12-22
 
