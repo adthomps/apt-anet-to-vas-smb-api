@@ -10,24 +10,84 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator
 
-EnvironmentName = Literal[
-    "",
-    "overview",
-    "all",
-    "sandbox",
-    "production",
-    "live",
-    "anet_sandbox",
-    "anet_production",
-    "apitest",
-    "cas",
-    "test",
-    "hosts",
+
+def _norm_token(value: Any) -> str:
+    return str(value or "").strip().lower().replace("-", "_").replace(" ", "_")
+
+
+def _normalize_environment(value: Any) -> str:
+    key = _norm_token(value)
+    aliases = {
+        "prod": "production",
+        "sandbox": "sandbox",
+        "production": "production",
+        "live": "live",
+    }
+    return aliases.get(key, key)
+
+
+def _normalize_style(value: Any) -> str:
+    return _norm_token(value)
+
+
+def _normalize_auth_mode(value: Any) -> str:
+    key = _norm_token(value)
+    aliases = {
+        "sharedsecret": "shared_secret",
+        "shared_secret": "shared_secret",
+        "restsdk": "rest_sdk",
+        "httpsignature": "http_signature",
+        "http_signature": "http_signature",
+    }
+    return aliases.get(key, key)
+
+
+def _normalize_path_mode(value: Any) -> str:
+    return _norm_token(value)
+
+
+def _normalize_topic(value: Any) -> str:
+    return _norm_token(value)
+
+
+EnvironmentName = Annotated[
+    Literal[
+        "",
+        "overview",
+        "all",
+        "sandbox",
+        "production",
+        "live",
+        "anet_sandbox",
+        "anet_production",
+        "apitest",
+        "cas",
+        "test",
+        "hosts",
+    ],
+    BeforeValidator(_normalize_environment),
 ]
-StyleName = Literal["", "overview", "hosted", "custom"]
-AuthModeName = Literal["", "overview", "jwt", "p12", "shared_secret", "rest_sdk", "http_signature"]
-PathModeName = Literal["", "modify_existing", "build_new"]
-TopicName = Literal["", "overview", "hosts"]
+StyleName = Annotated[Literal["", "overview", "hosted", "custom"], BeforeValidator(_normalize_style)]
+AuthModeName = Annotated[
+    Literal[
+        "",
+        "overview",
+        "jwt",
+        "p12",
+        "shared_secret",
+        "rest_sdk",
+        "http_signature",
+        "oauth",
+        "signature",
+        "both",
+    ],
+    BeforeValidator(_normalize_auth_mode),
+]
+PathModeName = Annotated[
+    Literal["", "modify_existing", "build_new"],
+    BeforeValidator(_normalize_path_mode),
+]
+TopicName = Annotated[Literal["", "overview", "hosts"], BeforeValidator(_normalize_topic)]
 
 
 class FileExcerpt(BaseModel):

@@ -130,6 +130,15 @@ def remember_scan(
     return scan_id
 
 
+def update_scan_facts(scan_id: str, facts: dict[str, Any]) -> None:
+    """Enrich an existing scan record in place. Missing ids are ignored."""
+    record = get_scan(scan_id)
+    if record is None:
+        return
+    with _LOCK:
+        record.facts.update(dict(facts or {}))
+
+
 def get_scan(scan_id: str) -> ScanRecord | None:
     key = str(scan_id or "").strip()
     if not key:

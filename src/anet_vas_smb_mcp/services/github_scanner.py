@@ -30,6 +30,7 @@ from anet_vas_smb_mcp.domain.scan_limits import (
     SKIP_DIR_NAMES,
     TEXT_FILE_NAMES,
     TEXT_SUFFIXES,
+    throttle_progress,
 )
 from anet_vas_smb_mcp.domain.scan_rank import candidate_score, select_ranked_paths
 from anet_vas_smb_mcp.domain.secret_paths import is_secret_path_name
@@ -135,6 +136,7 @@ def _gather_github(
             "Pass a sub-folder URL or excerpts for the payment code."
         )
     candidates: list[dict[str, Any]] = []
+    progress = throttle_progress(on_progress)
     # Pass 1: score every eligible tree path. GitHub ranking uses path and manifest
     # signals because fetching every blob would burn the rate limit.
     for node in tree:
@@ -159,8 +161,8 @@ def _gather_github(
             notes.append(f"Skipped large file `{path}` ({size} bytes).")
             continue
         candidates.append({"path": path, "score": candidate_score(path)})
-        if on_progress is not None:
-            on_progress(float(len(candidates)), None, path)
+        if progress is not None:
+            progress(float(len(candidates)), None, path)
     selected = select_ranked_paths(candidates, limit)
     failed = 0
     started = time.monotonic()
@@ -186,8 +188,8 @@ def _gather_github(
         text, _changed = mask_named_values(text[:EXCERPT_LIMIT])
         items.append({"path": path, "excerpt": text})
         usable += 1
-        if on_progress is not None:
-            on_progress(float(usable), float(limit), path)
+        if progress is not None:
+            progress(float(usable), float(limit), path)
     if len(candidates) > limit:
         notes.append(
             f"Ranked {len(candidates)} eligible files and kept the top {limit} payment-signal files plus manifests."

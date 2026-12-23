@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import json
 import logging
 import os
 import sys
@@ -61,6 +62,11 @@ from anet_vas_smb_mcp.utils.skill_gates import (
     note_registered_tool,
     set_registry_loader,
     start_refusal,
+)
+from anet_vas_smb_mcp.utils.structured import (
+    call_with_structured,
+    restore_structured,
+    take_structured,
 )
 from anet_vas_smb_mcp.utils.target import (
     context_providers,
@@ -466,14 +472,17 @@ async def gather_anet_excerpts(source: str = "", hint: str = "", max_files: int 
         except Exception:  # noqa: BLE001
             workspace_roots = []
     await _report_progress(ctx, 0, 1, "Starting gather")
-    reply = await asyncio.to_thread(
+    packed = await asyncio.to_thread(
+        call_with_structured,
         supervised_handler.gather_anet_excerpts,
-        source=resolution.source,
-        hint=hint,
-        max_files=max_files,
-        workspace_roots=workspace_roots,
-        on_progress=_progress_bridge(ctx),
+        resolution.source,
+        hint,
+        max_files,
+        workspace_roots,
+        _progress_bridge(ctx),
     )
+    reply, structured = packed
+    restore_structured(structured)
     await _report_progress(ctx, 1, 1, "Gather complete")
     return target_line(resolution) + "\n\n" + reply
 
@@ -532,13 +541,16 @@ async def write_discovery_report(
             except Exception:  # noqa: BLE001
                 workspace_roots = []
         await _report_progress(ctx, 0, 1, "Starting discovery scan")
-        files, meta = await asyncio.to_thread(
+        packed = await asyncio.to_thread(
+            call_with_structured,
             supervised_handler.collect_excerpts,
             resolution.source,
             max_files,
-            workspace_roots=workspace_roots,
-            on_progress=_progress_bridge(ctx),
+            workspace_roots,
+            _progress_bridge(ctx),
         )
+        (files, meta), structured = packed
+        restore_structured(structured)
         if meta.get("error"):
             return files
         target = resolution.source
@@ -689,6 +701,7 @@ async def apply_file_writes(
     )
     validation = supervised_handler.last_validation
     if validation.status != "ready":
+        take_structured()
         return (
             preview.replace("# Propose file writes", "# Apply file writes", 1)
             .replace("# Propose writes refused", "# Apply writes refused", 1)
@@ -716,6 +729,7 @@ async def apply_file_writes(
             workspace_roots = []
     decision = await elicit_write_confirm(ctx, root, parsed_paths)
     if decision == "unsupported":
+        take_structured()
         return (
             "# Apply writes refused\n\n"
             "This MCP client does not support interactive write-confirmation dialogs. "
@@ -723,6 +737,7 @@ async def apply_file_writes(
             "Nothing was written."
         )
     if decision != "confirmed":
+        take_structured()
         return (
             "# Apply writes refused\n\n"
             + write_confirm_message(root, parsed_paths)
@@ -1219,12 +1234,37 @@ def export_move_backlog(
     if bind_failed(bound):
         return bound
     plan = inventory_handler.draft_migration_plan(files=bound, answers=coerce_json_text(answers))
+    plan_head = plan.lstrip()[:80].lower()
+    if plan_head.startswith("# identification conflict") or plan_head.startswith("# mixed") or "refus" in plan_head:
+        return plan
     parsed = _parse_files_for_backlog(bound)
     workstreams: list[str] = []
     if parsed:
-        facts = inventory_handler_facts(parsed)
-        product = str(facts.get("code_product") or "unidentified")
-        rows = detect_workstreams(product, facts, facts.get("companions") or [])
+        from anet_vas_smb_mcp.domain.detection import (
+            _detect_companions,
+            _detect_product,
+        )
+        from anet_vas_smb_mcp.domain.facts import _collect_facts
+        from anet_vas_smb_mcp.domain.platforms import _mark_plugin_method
+        from anet_vas_smb_mcp.utils.questionnaire import effective_product
+
+        usable = [item for item in parsed if not item.get("refused")]
+        facts = _collect_facts(usable) if usable else {}
+        _mark_plugin_method(facts)
+        product, _evidence, _missing = _detect_product(facts, "")
+        facts["companions"] = _detect_companions(facts, "")
+        facts["code_product"] = product
+        answer_map = {}
+        raw_answers = coerce_json_text(answers)
+        if raw_answers.strip():
+            try:
+                loaded = json.loads(raw_answers)
+                if isinstance(loaded, dict):
+                    answer_map = loaded
+            except json.JSONDecodeError:
+                answer_map = {}
+        walk, _source = effective_product(product, answer_map)
+        rows = detect_workstreams(walk, facts, facts.get("companions") or [], answer_map)
         workstreams = [str(row.get("id") or "") for row in rows if row.get("id")]
     return render_backlog(plan, workstreams, format)
 

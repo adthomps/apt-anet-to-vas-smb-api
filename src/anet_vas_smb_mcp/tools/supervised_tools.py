@@ -216,7 +216,9 @@ class SupervisedToolHandler:
             refused=[str(item.get("path") or "") for item in refused],
         )
         lines.append(f"- scan_id: `{scan_id}`")
-        inventory = self.inventory.inventory_anet_integration(files=files_json, hint=hint)
+        inventory = self.inventory.inventory_anet_integration(
+            files=files_json, hint=hint, record_scan=False, scan_id=scan_id
+        )
         lines.extend(["", "## Inventory from gathered excerpts", "", inventory])
         fields = _gather_fields(usable, refused)
         fields["scan_id"] = scan_id

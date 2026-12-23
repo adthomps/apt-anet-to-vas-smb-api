@@ -228,11 +228,6 @@ def _write_path_reason(rel_path: str) -> str:
     return ""
 
 
-def _code_execution_path_reason(rel_path: str) -> str:
-    """Reason text when ``rel_path`` is a git-internal, hook, or CI path, else ''."""
-    return _write_path_reason(rel_path)
-
-
 def _content_refusal(content: str) -> str:
     """Refuse card numbers, secret literals, and HTTP Signature construction in proposals."""
     if find_pans(content):

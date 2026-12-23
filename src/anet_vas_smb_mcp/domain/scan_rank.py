@@ -96,10 +96,18 @@ def select_ranked_paths(
         return sorted(rows, key=lambda row: str(row.get("path") or ""))
     manifests = [row for row in rows if is_manifest_path(str(row.get("path") or ""))]
     others = [row for row in rows if not is_manifest_path(str(row.get("path") or ""))]
-    manifests.sort(key=lambda row: str(row.get("path") or ""))
+    manifests.sort(
+        key=lambda row: (
+            str(row.get("path") or "").count("/"),
+            -int(row.get("score") or 0),
+            str(row.get("path") or ""),
+        )
+    )
     others.sort(
         key=lambda row: (-int(row.get("score") or 0), str(row.get("path") or "")),
     )
+    manifest_cap = max(5, limit // 4)
+    manifests = manifests[:manifest_cap]
     chosen: list[dict[str, Any]] = []
     seen: set[str] = set()
     for row in manifests + others:

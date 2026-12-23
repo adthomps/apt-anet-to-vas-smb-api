@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from typing import Any
 
 from anet_vas_smb_mcp.config.schemas import RETIRED_PATHS
@@ -18,7 +19,7 @@ from anet_vas_smb_mcp.utils.ready_answers import (
     normalize_client_version,
     normalize_origin,
 )
-from anet_vas_smb_mcp.utils.redact import mask_text
+from anet_vas_smb_mcp.utils.redact import find_named_secrets, find_pans, mask_text
 from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
 
 _JWT_PARTS = re.compile(r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
@@ -45,14 +46,48 @@ def _parse_json_object(raw: str, label: str) -> dict[str, Any] | str:
 
 
 def _secret_refusal(raw: str) -> str:
-    masked = mask_text(raw or "")
-    if masked != (raw or ""):
+    text = raw or ""
+    stripped = text.strip()
+    if stripped[:1] in {"{", "["}:
+        try:
+            data = json.loads(stripped)
+        except json.JSONDecodeError:
+            data = None
+        if isinstance(data, dict) and "encryptedRequest" in data:
+            blob = json.dumps({key: value for key, value in data.items() if key != "encryptedRequest"})
+            if find_named_secrets(blob) or find_pans(blob):
+                return (
+                    "# Check refused\n\n"
+                    "The input looks like it contains a secret, signature, or card number. "
+                    "Those values are not echoed. Rotate a pasted key. Pass placeholders only."
+                )
+            return ""
+        if data is not None:
+            if find_named_secrets(stripped) or find_pans(stripped):
+                return (
+                    "# Check refused\n\n"
+                    "The input looks like it contains a secret, signature, or card number. "
+                    "Those values are not echoed. Rotate a pasted key. Pass placeholders only."
+                )
+            return ""
+    masked = mask_text(text)
+    if masked != text:
         return (
             "# Check refused\n\n"
             "The input looks like it contains a secret, signature, or card number. "
             "Those values are not echoed. Rotate a pasted key. Pass placeholders only."
         )
     return ""
+
+
+def _retired_endpoint(path_text: str) -> bool:
+    needle = " ".join((path_text or "").split())
+    path_only = needle.split(" ", 1)[-1] if needle else ""
+    for retired in RETIRED_PATHS:
+        pattern = "^" + re.escape(retired).replace(r"\{id\}", r"[^/]+").replace(r"\{captureId\}", r"[^/]+") + "$"
+        if re.fullmatch(pattern, path_only) or path_only == retired or retired in needle:
+            return True
+    return False
 
 
 def _find_catalog_endpoint(endpoint: str) -> dict[str, Any] | None:
@@ -93,13 +128,11 @@ def validate_request_payload(endpoint: str = "", payload: str = "", answers: str
         return parsed
     path_text = (endpoint or "").strip()
     findings: list[str] = []
-    retired = any(token in path_text for token in RETIRED_PATHS) or any(
-        path_text.endswith(path.split("{", 1)[0].rstrip("/")) and "captures" in path_text
-        for path in RETIRED_PATHS
-    )
-    if retired or any(path in path_text for path in ("/pts/v2/captures/", "/tms/v1/paymentinstruments")):
+    notes: list[str] = []
+    if _retired_endpoint(path_text):
         findings.append("This path is retired. Do not send a request to a retired capture refund, capture void, or TMS v1 payment-instrument path.")
     row = _find_catalog_endpoint(path_text)
+    encrypted = "encryptedRequest" in parsed
     if row is None:
         findings.append(
             f"Unknown or unlisted endpoint {quote_untrusted(path_text)}. "
@@ -107,6 +140,8 @@ def validate_request_payload(endpoint: str = "", payload: str = "", answers: str
         )
     else:
         for field in row.get("required") or []:
+            if encrypted:
+                break
             if not isinstance(field, dict):
                 continue
             if str(field.get("requirement") or "") != "required":
@@ -153,12 +188,12 @@ def validate_request_payload(endpoint: str = "", payload: str = "", answers: str
                     f"Request MLE is {request_rule} on this endpoint. Do not send `encryptedRequest`."
                 )
             if response_rule in {"mandatory", "required by this guide"}:
-                findings.append(
+                notes.append(
                     "Response MLE applies. Expect `encryptedResponse` and decrypt it. "
                     "Do not log the decrypted body."
                 )
-    blob = json.dumps(parsed)
-    if mask_text(blob) != blob:
+    blob = json.dumps({key: value for key, value in parsed.items() if key != "encryptedRequest"})
+    if find_named_secrets(blob) or find_pans(blob):
         findings.append("The payload still looks like it contains a PAN or secret after parse. Use placeholders.")
     lines = [
         "# Payload check",
@@ -173,6 +208,9 @@ def validate_request_payload(endpoint: str = "", payload: str = "", answers: str
         lines.extend(f"- {item}" for item in findings)
     else:
         lines.append("No catalog, origin, MLE, or secret findings on this draft payload.")
+    if notes:
+        lines.extend(["", "## Notes", ""])
+        lines.extend(f"- {item}" for item in notes)
     lines.extend(["", "Placeholders are not merchant answers."])
     return "\n".join(lines) + "\n"
 
@@ -270,7 +308,7 @@ def inspect_jwt_structure(
     return "\n".join(lines) + "\n"
 
 
-def inspect_uc_capture_context(claims_json: str = "", expected_origin: str = "") -> str:
+def inspect_uc_capture_context(claims_json: str = "", expected_origin: str = "", now: int | None = None) -> str:
     """Inspect decoded Unified Checkout capture-context claims."""
     refusal = _secret_refusal(claims_json) or _secret_refusal(expected_origin)
     if refusal:
@@ -281,6 +319,15 @@ def inspect_uc_capture_context(claims_json: str = "", expected_origin: str = "")
     findings: list[str] = []
     if "exp" not in claims:
         findings.append("Capture-context claims have no `exp`. An expired context fails the browser mount.")
+    else:
+        try:
+            exp = int(str(claims.get("exp")))
+        except (TypeError, ValueError):
+            findings.append("Capture-context `exp` must be an integer Unix timestamp.")
+        else:
+            current = int(time.time() if now is None else now)
+            if exp <= current:
+                findings.append("Capture-context `exp` is expired. An expired context fails the browser mount.")
     ctx = claims.get("ctx")
     data: dict[str, Any] = {}
     if isinstance(ctx, list) and ctx and isinstance(ctx[0], dict):
@@ -352,7 +399,7 @@ def map_anet_response_code(
         asked = True
         row = (catalog.get("response_code") or {}).get(code_key)
         if row:
-            lines.append(f"- responseCode `{code_key}`: {row}")
+            lines.append(f"- responseCode {quote_untrusted(code_key)}: {row}")
         else:
             lines.append(
                 f"- responseCode {quote_untrusted(code_key)} is not in the bundled map. "
@@ -363,7 +410,7 @@ def map_anet_response_code(
         asked = True
         row = (catalog.get("avs") or {}).get(avs_key)
         lines.append(
-            f"- AVS `{avs_key}` maps to `processorInformation.avs.code`"
+            f"- AVS {quote_untrusted(avs_key)} maps to `processorInformation.avs.code`"
             + (f": {row}" if row else ". The bundled map has no extra note for this letter.")
         )
     cvv_key = str(cvv or "").strip().upper()
@@ -371,7 +418,7 @@ def map_anet_response_code(
         asked = True
         row = (catalog.get("cvv") or {}).get(cvv_key)
         lines.append(
-            f"- CVV `{cvv_key}` maps to `processorInformation.cardVerification.resultCode`"
+            f"- CVV {quote_untrusted(cvv_key)} maps to `processorInformation.cardVerification.resultCode`"
             + (f": {row}" if row else ".")
         )
     echeck_key = str(echeck_code or "").strip().upper()
@@ -379,7 +426,7 @@ def map_anet_response_code(
         asked = True
         row = (catalog.get("echeck") or {}).get(echeck_key)
         lines.append(
-            f"- eCheck `{echeck_key}`"
+            f"- eCheck {quote_untrusted(echeck_key)}"
             + (f": {row}" if row else " is not in the bundled eCheck map.")
         )
     if not asked:

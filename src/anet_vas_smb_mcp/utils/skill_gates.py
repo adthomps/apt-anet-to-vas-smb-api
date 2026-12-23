@@ -96,11 +96,14 @@ def registered_tool_names() -> list[str]:
 
 
 def missing_gather_to_check_tools(registered: list[str] | None = None) -> list[str]:
-    names = set(registered if registered is not None else registered_tool_names())
-    if "get_host_inventory" in names:
-        names.add("get_environment_guide")
+    if registered is not None:
+        names = set(registered)
+        if not names:
+            return list(GATHER_TO_CHECK_TOOLS)
+        return [name for name in GATHER_TO_CHECK_TOOLS if name not in names]
+    names = set(registered_tool_names())
     if not names:
-        return list(GATHER_TO_CHECK_TOOLS)
+        return []
     return [name for name in GATHER_TO_CHECK_TOOLS if name not in names]
 
 

@@ -79,7 +79,7 @@ def audit_manifests(items: list[dict[str, Any]]) -> dict[str, Any]:
             continue
         blob = excerpt
         manifest = is_manifest_path(path)
-        if manifest or path.lower().endswith((".csproj", ".json", ".txt", ".toml", ".xml", ".mod")):
+        if manifest:
             for pattern, label in _ANET_PACKAGES:
                 if pattern.search(blob) and label not in seen_pkg:
                     packages.append({"package": label, "path": path})
