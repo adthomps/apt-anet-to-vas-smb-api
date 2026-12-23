@@ -230,6 +230,12 @@ class QuickEvalRunTests(unittest.TestCase):
         self.assertEqual(by_id["php-merchant-acceptjs-cim-arb"]["metrics"]["product"]["got"], "Accept.js")
         self.assertEqual(os.environ.get(STRUCTURED_ENV), before, "the runner must restore the env it changed")
 
+    def test_eval_readme_names_native_structured_content(self) -> None:
+        text = (ROOT / "tests" / "eval" / "README.md").read_text(encoding="utf-8")
+        self.assertIn("structuredContent", text)
+        self.assertNotIn("structuredContent` is not used", text)
+        self.assertIn("export_move_backlog", text)
+
 
 if __name__ == "__main__":
     unittest.main()
