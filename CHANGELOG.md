@@ -2,11 +2,11 @@
 
 ## Unreleased
 
-- Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.
-- README, run-and-test, the sample-demo ladder, and the in-repo SIM runbook now name the 0.8.0 tools, Unified Checkout as the locked SIM destination, native `structuredContent`, and the eval command CI already runs.
-
 ## 0.8.0 — 2026-12-22
 
+- Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.
+- README, run-and-test, the sample-demo ladder, and the in-repo SIM runbook now name the 0.8.0 tools, Unified Checkout as the locked SIM destination, native `structuredContent`, and the eval command CI already runs.
+- The eval README now matches the runner: scoring reads native MCP `structuredContent` and still accepts the opt-in `ANET_VAS_STRUCTURED=1` fences. The case chain names `scan_id` and `export_move_backlog`.
 - `save_move_state` checks the root and JSON before the write-confirmation dialog. An unknown template language is quoted as data.
 - Round 3 polish: `read_move_state` is read-only and `save_move_state` writes only after opt-in. `--host` and `--port` bind streamable HTTP, with a stderr warning on a non-loopback host. Template Python snippets parse, and `list_tools` plus instructions stay under 30,000 characters.
 - Round 3 functional: `list_tools` names the valid routing values again and stays under 30,000 characters. Auth schemas list JWT forms only. Sample and flow tools advertise `sandbox` or `production`. Webhook skeletons fail closed, language aliases map `node` and `dotnet`, and an unknown language no longer emits a Python fence.
