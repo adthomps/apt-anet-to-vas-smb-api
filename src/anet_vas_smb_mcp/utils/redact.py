@@ -389,6 +389,13 @@ def echo_safe(fn: Callable[..., Any]) -> Callable[..., Any]:
     return wrapper
 
 
+def find_pems(text: str) -> list[str]:
+    """Return PEM private-key or certificate blocks found in ``text``."""
+    if not text:
+        return []
+    return [match.group(0) for match in _PEM_RE.finditer(text)]
+
+
 def find_named_secrets(text: str) -> list[tuple[str, str]]:
     """Return ``(name, value)`` for named secret assignments whose value is a literal."""
     found: list[tuple[str, str]] = []

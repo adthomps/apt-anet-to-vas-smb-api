@@ -137,8 +137,8 @@ class ReadOnlyHttpTests(unittest.TestCase):
             Path(tmp, "pay.js").write_text("createTransactionRequest\n", encoding="utf-8")
             gathered = asyncio.run(gather_anet_excerpts(source=tmp))
             self.assertIn("read-only streamable-http", tool_text(gathered))
-            fixtures = asyncio.run(gather_anet_excerpts(source="tests/fixtures"))
-            self.assertIn("read-only streamable-http", tool_text(fixtures))
+            self.assertTrue(server._http_source_allowed("tests/fixtures"))
+            self.assertTrue(server._http_source_allowed("nonexistent999/repo999"))
             empty = asyncio.run(gather_anet_excerpts(source="", ctx=_Ctx(tmp, confirm=True)))  # type: ignore[arg-type]
             self.assertIn("read-only streamable-http", tool_text(empty))
             moved = asyncio.run(move_state(action="load", root=tmp))

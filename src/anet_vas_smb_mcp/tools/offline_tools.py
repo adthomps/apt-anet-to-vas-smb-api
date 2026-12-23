@@ -19,11 +19,24 @@ from anet_vas_smb_mcp.utils.ready_answers import (
     normalize_client_version,
     normalize_origin,
 )
-from anet_vas_smb_mcp.utils.redact import find_named_secrets, find_pans, mask_text
+from anet_vas_smb_mcp.utils.redact import (
+    find_named_secrets,
+    find_pans,
+    find_pems,
+    mask_text,
+)
 from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
 
 _JWT_PARTS = re.compile(r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")
 _DIGEST = re.compile(r"^SHA-256=[A-Za-z0-9+/=]+$")
+_ALLOWED_ENCODED_KEYS = frozenset(
+    {"encryptedRequest", "digest", "clientLibraryIntegrity", "jti", "kid"}
+)
+_SECRET_REFUSAL = (
+    "# Check refused\n\n"
+    "The input looks like it contains a secret, signature, or card number. "
+    "Those values are not echoed. Rotate a pasted key. Pass placeholders only."
+)
 
 
 def _parse_json_object(raw: str, label: str) -> dict[str, Any] | str:
@@ -45,38 +58,41 @@ def _parse_json_object(raw: str, label: str) -> dict[str, Any] | str:
     return data
 
 
+def _json_string_values(value: Any, key: str = "") -> list[str]:
+    found: list[str] = []
+    if isinstance(value, dict):
+        for child_key, child in value.items():
+            found.extend(_json_string_values(child, str(child_key)))
+        return found
+    if isinstance(value, list):
+        for child in value:
+            found.extend(_json_string_values(child, key))
+        return found
+    if isinstance(value, str) and key not in _ALLOWED_ENCODED_KEYS:
+        found.append(value)
+    return found
+
+
 def _secret_refusal(raw: str) -> str:
     text = raw or ""
+    if find_pems(text):
+        return _SECRET_REFUSAL
     stripped = text.strip()
     if stripped[:1] in {"{", "["}:
         try:
             data = json.loads(stripped)
         except json.JSONDecodeError:
             data = None
-        if isinstance(data, dict) and "encryptedRequest" in data:
-            blob = json.dumps({key: value for key, value in data.items() if key != "encryptedRequest"})
-            if find_named_secrets(blob) or find_pans(blob):
-                return (
-                    "# Check refused\n\n"
-                    "The input looks like it contains a secret, signature, or card number. "
-                    "Those values are not echoed. Rotate a pasted key. Pass placeholders only."
-                )
-            return ""
         if data is not None:
             if find_named_secrets(stripped) or find_pans(stripped):
-                return (
-                    "# Check refused\n\n"
-                    "The input looks like it contains a secret, signature, or card number. "
-                    "Those values are not echoed. Rotate a pasted key. Pass placeholders only."
-                )
+                return _SECRET_REFUSAL
+            for item in _json_string_values(data):
+                if mask_text(item) != item:
+                    return _SECRET_REFUSAL
             return ""
     masked = mask_text(text)
     if masked != text:
-        return (
-            "# Check refused\n\n"
-            "The input looks like it contains a secret, signature, or card number. "
-            "Those values are not echoed. Rotate a pasted key. Pass placeholders only."
-        )
+        return _SECRET_REFUSAL
     return ""
 
 

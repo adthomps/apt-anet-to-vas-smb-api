@@ -13,6 +13,7 @@ import json
 import secrets
 import threading
 import time
+import weakref
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Any
@@ -36,8 +37,22 @@ class ScanRecord:
 
 
 _LOCK = threading.Lock()
+_SESSION_LOCK = threading.Lock()
 _SCANS: OrderedDict[tuple[str, str], ScanRecord] = OrderedDict()
 _SESSION_KEY: contextvars.ContextVar[str] = contextvars.ContextVar("anet_vas_session_key", default="")
+_SESSION_IDS: weakref.WeakKeyDictionary[Any, str] = weakref.WeakKeyDictionary()
+
+
+def _session_token(session: Any) -> str:
+    with _SESSION_LOCK:
+        token = _SESSION_IDS.get(session)
+        if token is None:
+            token = secrets.token_hex(16)
+            try:
+                _SESSION_IDS[session] = token
+            except TypeError:
+                return secrets.token_hex(16)
+        return token
 
 
 def set_session_key(session_key: str) -> None:
@@ -54,7 +69,7 @@ def current_session_key() -> str:
         request = request_ctx.get()
         session = getattr(request, "session", None)
         if session is not None:
-            return f"mcp:{id(session)}"
+            return f"mcp:{_session_token(session)}"
     except LookupError:
         return ""
     except Exception:  # noqa: BLE001

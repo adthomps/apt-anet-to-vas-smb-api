@@ -113,8 +113,6 @@ def _http_source_allowed(source: str) -> bool:
         return False
     if github_https_source(text) or text.lower().startswith("github.com/"):
         return True
-    if Path(text).exists():
-        return False
     normalized = normalize_source(text)
     return github_https_source(normalized)
 
@@ -738,11 +736,15 @@ async def apply_file_writes(
         return files
     proposals = coerce_json_text(proposals)
     answers = coerce_json_text(answers)
+    workspace_roots = await _client_workspace_roots(ctx)
+    if workspace_roots is not None and supervised_handler.last_scan_target:
+        workspace_roots = list(workspace_roots) + [supervised_handler.last_scan_target]
     preview = supervised_handler.propose_file_writes(
         proposals=proposals,
         answers=answers,
         files=files,
         root=root,
+        workspace_roots=workspace_roots,
     )
     validation = supervised_handler.last_validation
     if validation.status != "ready":
@@ -765,13 +767,6 @@ async def apply_file_writes(
         return "Could not parse `proposals` as JSON."
     if not parsed_paths:
         return "Pass `proposals` as a non-empty JSON list of path and content."
-    roots_provider, _elicitor = context_providers(ctx)
-    workspace_roots: list[str] = []
-    if roots_provider is not None:
-        try:
-            workspace_roots = await roots_provider()
-        except Exception:  # noqa: BLE001
-            workspace_roots = []
     decision = await elicit_write_confirm(ctx, root, parsed_paths)
     if decision == "unsupported":
         take_structured()

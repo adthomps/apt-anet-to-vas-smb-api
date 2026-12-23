@@ -206,7 +206,8 @@ def load_move_state(
             "The ledger is optional and is written only after `confirm=yes`."
         )
     try:
-        raw = path.read_bytes()
+        with path.open("rb") as handle:
+            raw = handle.read(MAX_STATE_BYTES + 1)
     except OSError:
         return "# Move state refused\n\nThe move-state file could not be read as JSON."
     if len(raw) > MAX_STATE_BYTES:
