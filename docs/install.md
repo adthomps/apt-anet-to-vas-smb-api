@@ -124,6 +124,6 @@ Do not commit a config file that holds the token.
 
 1. Bump `version` in `pyproject.toml` and `src/anet_vas_smb_mcp/__init__.py`, and add a CHANGELOG entry.
 2. Merge to `main`, then push a tag `v<version>` (for example `v0.8.0`).
-3. `.github/workflows/release.yml` runs the tests, builds, checks the wheel, and publishes to PyPI through trusted publishing.
+3. `.github/workflows/release.yml` runs the tests, builds, and checks the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.
 
-Before the first release, add the repository as a trusted publisher on PyPI: project `anet-vas-smb-mcp`, workflow `release.yml`, environment `pypi`. No API token is stored in the repository.
+Before the first PyPI release, add the repository as a trusted publisher on PyPI: project `anet-vas-smb-mcp`, workflow `release.yml`, environment `pypi`. Then set `ANET_VAS_SMB_PUBLISH_PYPI=1`. No API token is stored in the repository.

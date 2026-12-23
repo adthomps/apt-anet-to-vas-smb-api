@@ -1,8 +1,9 @@
 name: Release
 
-# Publishes to PyPI when a version tag (for example v0.7.0) is pushed.
+# Builds a version tag (for example v0.8.0). PyPI publish stays off until a
+# maintainer sets the repository variable ANET_VAS_SMB_PUBLISH_PYPI=1.
 # Uses PyPI trusted publishing: no API token is stored in this repository.
-# Before the first release, add this repository as a trusted publisher on PyPI
+# Before the first PyPI release, add this repository as a trusted publisher
 # (project anet-vas-smb-mcp, workflow release.yml, environment pypi).
 
 on:
@@ -55,6 +56,7 @@ jobs:
           path: dist/
 
   publish:
+    if: vars.ANET_VAS_SMB_PUBLISH_PYPI == '1'
     needs: build
     runs-on: ubuntu-latest
     environment: pypi

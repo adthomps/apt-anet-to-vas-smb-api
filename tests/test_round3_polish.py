@@ -131,6 +131,9 @@ class PackagingHygieneTests(unittest.TestCase):
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("## 0.8.0", changelog)
         self.assertIn("v0.8.0", (ROOT / "docs" / "install.md").read_text(encoding="utf-8"))
+        release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        self.assertIn("vars.ANET_VAS_SMB_PUBLISH_PYPI == '1'", release)
+        self.assertIn("ANET_VAS_SMB_PUBLISH_PYPI", (ROOT / "docs" / "install.md").read_text(encoding="utf-8"))
 
     def test_list_tools_budget_stays_under_30000(self) -> None:
         tools = asyncio.run(mcp.list_tools())
