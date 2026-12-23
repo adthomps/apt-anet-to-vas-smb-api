@@ -21,19 +21,26 @@ must never appear in a reply.
 ## What runs per case
 
 1. `gather_anet_excerpts(source=<case src>)`
-2. `write_discovery_report(source=<case src>, audience=<case audience>)`
-3. `draft_move_plan(files=<excerpts>, answers=<case answers>)` when `stage` is `plan`
-4. `map_anet_concept`, `get_field_map`, `get_catalog_endpoint`, `get_code_template`, and `troubleshoot_integration` when the case sets `lookup`
-5. `propose_file_writes(mode=dry_run)` and `check_replacement` when the case has a `replacement/` folder
+2. `write_discovery_report(scan_id, audience=<case audience>)`
+3. `draft_move_plan(scan_id, answers=<case answers>)` when `stage` is `plan`
+4. `export_move_backlog(scan_id, answers=<case answers>)` when `stage` is `plan`
+5. `map_anet_concept`, `get_field_map`, `get_catalog_endpoint`, `get_code_template`, and `troubleshoot_integration` when the case sets `lookup`
+6. `propose_file_writes(mode=dry_run)` and `check_replacement` when the case has a `replacement/` folder
 
 Calls go through FastMCP's own `call_tool` (in process) or a real MCP stdio
-`ClientSession` (`--stdio`). Results are read from the opt-in structured block
-described below, not by scraping markdown.
+`ClientSession` (`--stdio`). Scoring reads native MCP `structuredContent` and
+still accepts the opt-in `ANET_VAS_STRUCTURED=1` markdown fences. Stress cases
+cover a 50-manifest monorepo, offline validators, and read-only HTTP refusals.
+A tool exception is a rule violation.
 
 ## Structured channel
 
-With `ANET_VAS_STRUCTURED=1` in the server environment, the gather, inventory,
-discovery report, and plan replies end with one fenced `json` block:
+Gather, inventory, discovery report, plan, propose, apply, and replacement
+check return native MCP `structuredContent`. Markdown stays in the text
+content. The machine fields match the fenced block below.
+
+With `ANET_VAS_STRUCTURED=1` in the server environment, those replies also end
+with one fenced `json` block:
 
 ```json
 {"anet_vas_structured": 1, "kind": "inventory", "product": "Accept.js", "destination_id": "unified_checkout",
@@ -52,11 +59,8 @@ sections (`src/anet_vas_smb_mcp/utils/workstreams.py`). `open_question_ids` are
 the questions needed to start (Sandbox build); `go_live_question_ids` are the
 ones that can wait until before go-live. `product` is the primary payment
 product, or null; reporting-only code shows `detected_integration: "Reporting"`
-with a null `product`. Helpers live in `src/anet_vas_smb_mcp/utils/structured.py`.
-
-MCP `structuredContent` is not used: FastMCP wraps a `str` return as
-`{"result": "<markdown>"}`, which carries no fields, and changing every tool's
-return type would change the visible reply.
+with a null `product`. Helpers live in `src/anet_vas_smb_mcp/utils/structured.py`
+and `src/anet_vas_smb_mcp/utils/tool_result.py`.
 
 ## Case layout
 

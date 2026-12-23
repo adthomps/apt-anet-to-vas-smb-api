@@ -1,8 +1,8 @@
 """Behaviour of the full move plan and the detection behind it (PR 2: A-H).
 
-Results are read from the opt-in structured JSON block (``ANET_VAS_STRUCTURED=1``)
-where possible, not from prose. Excerpts are fake; corpus folders live in
-``tests/eval/corpus``. No network, no payment.
+Results are read from native MCP structuredContent, and from the opt-in
+structured JSON block (``ANET_VAS_STRUCTURED=1``) where needed. Excerpts are
+fake; corpus folders live in ``tests/eval/corpus``. No network, no payment.
 """
 
 from __future__ import annotations
