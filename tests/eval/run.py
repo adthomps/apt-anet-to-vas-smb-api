@@ -11,16 +11,20 @@ Usage (from the repository root):
 For each case under ``tests/eval/corpus/<case>/`` the runner calls, through
 FastMCP (in process) or an MCP stdio client session:
 
-    gather_anet_excerpts(source) -> write_discovery_report(source, audience)
-    -> draft_move_plan(files, answers)                         (stage plan)
+    gather_anet_excerpts(source) -> write_discovery_report(scan_id, audience)
+    -> draft_move_plan(scan_id, answers)                       (stage plan)
+    -> export_move_backlog(scan_id, answers)                   (stage plan)
     -> map_anet_concept, get_field_map, get_catalog_endpoint,
        get_code_template, troubleshoot_integration             (when lookup is set)
     -> propose_file_writes(dry_run) and check_replacement       (when the case supplies a replacement)
 
-Replies carry the opt-in structured block (``ANET_VAS_STRUCTURED=1``). No
-network: sockets are blocked and any attempt is a rule violation. No payment is
-ever sent. Exit status is nonzero on any rule violation and, with
-``--baseline``, on any regression against the committed baseline.
+Scoring reads native ``structuredContent`` and still accepts the opt-in
+``ANET_VAS_STRUCTURED=1`` markdown fences. Stress cases cover a 50-manifest
+monorepo, offline validators, and read-only HTTP refusals. No network: sockets
+are blocked and any attempt is a rule violation. A tool exception is a
+violation. No payment is ever sent. Exit status is nonzero on any rule
+violation and, with ``--baseline``, on any regression against the committed
+baseline.
 """
 
 from __future__ import annotations
@@ -109,6 +113,22 @@ def replacement_files(case: dict[str, Any]) -> list[dict[str, str]]:
 # --------------------------------------------------------------------------- callers
 
 
+def unpack_tool_result(result: Any) -> tuple[str, dict[str, Any]]:
+    """Return markdown text and native structuredContent from a tool result."""
+    structured: dict[str, Any] = {}
+    if hasattr(result, "structuredContent") and isinstance(result.structuredContent, dict):
+        structured = dict(result.structuredContent)
+    if hasattr(result, "content"):
+        text = "\n".join(getattr(block, "text", "") for block in (result.content or []))
+        return text, structured
+    content = result[0] if isinstance(result, tuple) else result
+    if isinstance(result, tuple) and len(result) > 1 and isinstance(result[1], dict):
+        structured = dict(result[1])
+    if isinstance(content, dict):
+        return str(content.get("result") or ""), structured or content
+    return "\n".join(getattr(block, "text", "") for block in content), structured
+
+
 class InProcessCaller:
     """Calls tools through FastMCP's own call_tool (same path a client hits)."""
 
@@ -118,13 +138,12 @@ class InProcessCaller:
         self.mcp = mcp
 
     async def call(self, name: str, args: dict[str, Any]) -> str:
+        text, _structured = await self.call_full(name, args)
+        return text
+
+    async def call_full(self, name: str, args: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         result = await self.mcp.call_tool(name, args)
-        if hasattr(result, "content"):
-            return "\n".join(getattr(block, "text", "") for block in (result.content or []))
-        content = result[0] if isinstance(result, tuple) else result
-        if isinstance(content, dict):
-            return str(content.get("result") or "")
-        return "\n".join(getattr(block, "text", "") for block in content)
+        return unpack_tool_result(result)
 
     async def close(self) -> None:
         return None
@@ -158,8 +177,12 @@ class StdioCaller:
         await self.session.initialize()
 
     async def call(self, name: str, args: dict[str, Any]) -> str:
+        text, _structured = await self.call_full(name, args)
+        return text
+
+    async def call_full(self, name: str, args: dict[str, Any]) -> tuple[str, dict[str, Any]]:
         result = await self.session.call_tool(name, args)
-        return "\n".join(getattr(block, "text", "") for block in result.content)
+        return unpack_tool_result(result)
 
     async def close(self) -> None:
         if self._stack is not None:
@@ -176,29 +199,131 @@ def stdio_command() -> list[str]:
 # --------------------------------------------------------------------------- chain
 
 
+async def run_stress_case(caller: Any, case: dict[str, Any], tmp_root: Path) -> dict[str, Any]:
+    texts: dict[str, str] = {}
+    structured: dict[str, Any] = {}
+    errors: list[str] = []
+    netguard.take()
+    kind = str(case.get("kind") or "")
+
+    async def step(key: str, tool: str, args: dict[str, Any]) -> None:
+        try:
+            call_full = getattr(caller, "call_full", None)
+            if call_full is not None:
+                texts[key], structured[key] = await call_full(tool, args)
+            else:
+                texts[key] = await caller.call(tool, args)
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{tool}: {type(exc).__name__}: {exc}")
+            texts[key] = ""
+
+    if kind == "monorepo":
+        src = case_source(case, tmp_root)
+        await step("gather", "gather_anet_excerpts", {"source": str(src)})
+    elif kind == "offline":
+        await step(
+            "uc",
+            "inspect_uc_capture_context",
+            {"claims_json": json.dumps({"exp": 1000}), "expected_origin": "https://shop.example.com"},
+        )
+        await step(
+            "jwt",
+            "inspect_jwt_structure",
+            {
+                "header_json": json.dumps({"alg": "none"}),
+                "claims_json": json.dumps({"exp": "soon"}),
+                "method": "POST",
+                "path": "/pts/v2/payments",
+            },
+        )
+        await step(
+            "mle",
+            "validate_request_payload",
+            {
+                "endpoint": "POST /pts/v2/payments",
+                "payload": json.dumps({"encryptedRequest": "<JWE>"}),
+            },
+        )
+    elif kind == "http_security":
+        import anet_vas_smb_mcp.server as server
+        from anet_vas_smb_mcp.utils.runtime_flags import set_read_only_http
+
+        src = case_source(case, tmp_root)
+        server.READ_ONLY_HTTP = True
+        set_read_only_http(True)
+        try:
+            local = InProcessCaller()
+            texts["gather"], structured["gather"] = await local.call_full(
+                "gather_anet_excerpts", {"source": str(src)}
+            )
+            texts["move_state"], structured["move_state"] = await local.call_full(
+                "move_state", {"action": "load", "root": str(src)}
+            )
+            texts["apply"], structured["apply"] = await local.call_full(
+                "apply_file_writes",
+                {
+                    "proposals": json.dumps([{"path": "pay.js", "content": "placeholder"}]),
+                    "answers": "{}",
+                    "root": str(src),
+                },
+            )
+        finally:
+            server.READ_ONLY_HTTP = False
+            set_read_only_http(False)
+    attempts = netguard.take()
+    return score_case(case, texts, attempts, errors, "", structured)
+
+
 async def run_case(caller: Any, case: dict[str, Any], tmp_root: Path) -> dict[str, Any]:
+    if str(case.get("kind") or "chain") != "chain":
+        return await run_stress_case(caller, case, tmp_root)
     src = case_source(case, tmp_root)
     texts: dict[str, str] = {}
+    structured: dict[str, Any] = {}
     errors: list[str] = []
     answers = json.dumps(case.get("answers") or {})
     netguard.take()
 
     async def step(key: str, tool: str, args: dict[str, Any]) -> None:
         try:
-            texts[key] = await caller.call(tool, args)
+            call_full = getattr(caller, "call_full", None)
+            if call_full is not None:
+                texts[key], structured[key] = await call_full(tool, args)
+            else:
+                texts[key] = await caller.call(tool, args)
         except Exception as exc:  # noqa: BLE001 - a tool crash is a scored error, not a harness crash
             errors.append(f"{tool}: {type(exc).__name__}: {exc}")
             texts[key] = ""
 
     await step("gather", "gather_anet_excerpts", {"source": str(src)})
-    await step(
-        "report",
-        "write_discovery_report",
-        {"source": str(src), "audience": case.get("audience") or "merchant_developer"},
-    )
+    scan_id = str((structured.get("gather") or {}).get("scan_id") or "")
+    report_args: dict[str, Any] = {"audience": case.get("audience") or "merchant_developer"}
+    if scan_id:
+        report_args["scan_id"] = scan_id
+    else:
+        report_args["source"] = str(src)
+    await step("report", "write_discovery_report", report_args)
     files = excerpts_json(src)
-    if case.get("stage") == "plan" and files:
-        await step("plan", "draft_move_plan", {"files": files, "answers": answers})
+    scan_chain = bool(scan_id)
+    if case.get("stage") == "plan" and (files or scan_id):
+        plan_args: dict[str, Any] = {"answers": answers}
+        if scan_id:
+            plan_args["scan_id"] = scan_id
+        else:
+            plan_args["files"] = files
+        await step("plan", "draft_move_plan", plan_args)
+        backlog_args: dict[str, Any] = {"answers": answers, "format": "markdown"}
+        if scan_id:
+            backlog_args["scan_id"] = scan_id
+        else:
+            backlog_args["files"] = files
+        await step("backlog", "export_move_backlog", backlog_args)
+        scan_chain = bool(scan_id) and "missing" not in (texts.get("plan") or "").lower()
+        if scan_id:
+            scan_chain = scan_chain and "missing" not in (texts.get("backlog") or "").lower()
+    if scan_id:
+        report_ok = "missing" not in (texts.get("report") or "").lower()
+        structured["_meta"] = {"scan_chain": bool(scan_chain and report_ok)}
     lookup = (case.get("expect") or {}).get("lookup") or case.get("lookup")
     if lookup and files:
         concept = str(lookup.get("concept") or "SIM")
@@ -237,7 +362,7 @@ async def run_case(caller: Any, case: dict[str, Any], tmp_root: Path) -> dict[st
     source_text = ""
     if files:
         source_text = "\n".join(str(item.get("excerpt") or "") for item in json.loads(files))
-    return score_case(case, texts, attempts, errors, source_text)
+    return score_case(case, texts, attempts, errors, source_text, structured)
 
 
 async def run_all(cases: list[dict[str, Any]], use_stdio: bool) -> list[dict[str, Any]]:

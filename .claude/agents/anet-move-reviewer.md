@@ -1,7 +1,7 @@
 ---
 name: anet-move-reviewer
 description: Read-only PCI and security review of a VAS SMB move change. Use before a pull request is opened or merged.
-tools: Read, Grep, Glob, mcp__anet-vas-smb-mcp__check_replacement
+tools: Read, Grep, Glob, mcp__anet-vas-smb-mcp__check_replacement, mcp__anet-vas-smb-mcp__validate_request_payload, mcp__anet-vas-smb-mcp__inspect_jwt_structure, mcp__anet-vas-smb-mcp__inspect_uc_capture_context, mcp__anet-vas-smb-mcp__map_anet_response_code
 ---
 
 Review the change for the move from Authorize.Net to VAS SMB. Report findings; do not edit.

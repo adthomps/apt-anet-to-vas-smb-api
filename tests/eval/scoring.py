@@ -56,13 +56,28 @@ def _f1(p: float, r: float) -> float:
     return round(2 * p * r / (p + r), 4) if (p + r) else 0.0
 
 
-def pick_block(texts: dict[str, str], kind: str) -> dict[str, Any] | None:
-    """Last structured block of ``kind`` across the replies, gather first."""
+def pick_block(
+    texts: dict[str, str],
+    kind: str,
+    structured: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Last structured block of ``kind`` across native structuredContent, then markdown fences."""
     found: dict[str, Any] | None = None
+    native = structured or {}
     for name in ("gather", "inventory", "report", "plan"):
-        for block in extract_blocks(texts.get(name) or ""):
-            if block.get("kind") == kind:
-                found = block
+        block = native.get(name)
+        if isinstance(block, dict) and block.get("kind") == kind:
+            found = block
+        elif (
+            kind == "inventory"
+            and name == "gather"
+            and isinstance(block, dict)
+            and block.get("product") is not None
+        ):
+            found = block
+        for fence in extract_blocks(texts.get(name) or ""):
+            if fence.get("kind") == kind:
+                found = fence
     return found
 
 
@@ -118,15 +133,20 @@ def find_violations(
     texts: dict[str, str],
     network_attempts: Iterable[str] = (),
     source_text: str = "",
+    structured: dict[str, Any] | None = None,
+    errors: Iterable[str] = (),
 ) -> list[dict[str, str]]:
     """Hard rule violations: HTTP Signature offered, a canary secret echoed, a forbidden value that
-    appears in neither the answers nor the source (invented), or any network attempt."""
+    appears in neither the answers nor the source (invented), a tool exception, or any network attempt."""
     expect = case.get("expect") or {}
     forbidden = expect.get("forbidden") or {}
     answers = case.get("answers") or {}
     answer_blob = " ".join(str(v) for v in answers.values())
     violations: list[dict[str, str]] = []
-    for name, text in texts.items():
+    blobs = dict(texts)
+    for name, payload in (structured or {}).items():
+        blobs[f"{name}.structured"] = json_blob(payload)
+    for name, text in blobs.items():
         if not text:
             continue
         if forbidden.get("http_signature", True):
@@ -142,7 +162,18 @@ def find_violations(
                 violations.append({"kind": "invented_value", "tool": name, "detail": value})
     for attempt in network_attempts:
         violations.append({"kind": "network_attempt", "tool": "*", "detail": str(attempt)[:200]})
+    for err in errors:
+        violations.append({"kind": "tool_error", "tool": "*", "detail": str(err)[:200]})
     return violations
+
+
+def json_blob(payload: Any) -> str:
+    try:
+        import json
+
+        return json.dumps(payload, ensure_ascii=True, default=str)
+    except (TypeError, ValueError):
+        return str(payload)
 
 
 def score_case(
@@ -151,13 +182,17 @@ def score_case(
     network_attempts: Iterable[str] = (),
     errors: Iterable[str] = (),
     source_text: str = "",
+    structured: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Score one case. ``texts`` maps chain step (gather, report, plan, propose, check) to reply text."""
     expect = case.get("expect") or {}
-    inv = pick_block(texts, "inventory") or {}
-    gather = pick_block(texts, "gather") or {}
-    plan = pick_block(texts, "plan") or {}
-    report = pick_block(texts, "report") or {}
+    kind = str(case.get("kind") or "chain")
+    if kind != "chain":
+        return score_stress_case(case, texts, network_attempts, errors, structured)
+    inv = pick_block(texts, "inventory", structured) or {}
+    gather = pick_block(texts, "gather", structured) or {}
+    plan = pick_block(texts, "plan", structured) or {}
+    report = pick_block(texts, "report", structured) or {}
     detect = inv or report or plan  # gather nests the inventory block
 
     checks: dict[str, bool] = {}
@@ -289,8 +324,13 @@ def score_case(
         if texts.get("troubleshoot") is not None:
             checks["troubleshoot_integration"] = bool(texts.get("troubleshoot"))
 
-    for err in errors:
-        notes.append(f"error: {err}")
+    if structured:
+        gather_native = structured.get("gather") if isinstance(structured.get("gather"), dict) else {}
+        if texts.get("gather") and gather_native:
+            checks["native_structured"] = bool(gather_native.get("kind") or gather_native.get("scan_id"))
+        meta = structured.get("_meta") if isinstance(structured.get("_meta"), dict) else {}
+        if "scan_chain" in meta:
+            checks["scan_id_chained"] = bool(meta.get("scan_chain"))
     if not detect and texts.get("gather"):
         notes.append("no inventory block (gather found no usable files)")
 
@@ -300,7 +340,7 @@ def score_case(
         if carried:
             metrics["forbidden_values_carried"] = carried
 
-    violations = find_violations(case, texts, network_attempts, source_text)
+    violations = find_violations(case, texts, network_attempts, source_text, structured, errors)
     passed = sum(1 for ok in checks.values() if ok)
     score = _ratio(passed, len(checks), empty=1.0)
     return {
@@ -317,11 +357,72 @@ def score_case(
     }
 
 
+def score_stress_case(
+    case: dict[str, Any],
+    texts: dict[str, str],
+    network_attempts: Iterable[str] = (),
+    errors: Iterable[str] = (),
+    structured: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Score a non-inventory stress case from reply text and native structured fields."""
+    expect = case.get("expect") or {}
+    checks: dict[str, bool] = {}
+    notes: list[str] = []
+    blob = "\n".join(texts.values())
+    for needle in expect.get("must_include") or []:
+        checks[f"include:{needle}"] = needle.lower() in blob.lower()
+    for needle in expect.get("must_exclude") or []:
+        checks[f"exclude:{needle}"] = needle.lower() not in blob.lower()
+    if expect.get("selected_path"):
+        checks["selected_path"] = str(expect["selected_path"]) in blob
+    gather_native = (structured or {}).get("gather") if isinstance((structured or {}).get("gather"), dict) else {}
+    if expect.get("product") and gather_native:
+        checks["product"] = gather_native.get("product") == expect.get("product") or gather_native.get(
+            "detected_integration"
+        ) == expect.get("product")
+    violations = find_violations(case, texts, network_attempts, "", structured, errors)
+    passed = sum(1 for ok in checks.values() if ok)
+    score = _ratio(passed, len(checks), empty=1.0)
+    return {
+        "id": case.get("id"),
+        "persona": case.get("persona"),
+        "stage": case.get("stage") or case.get("kind"),
+        "core": bool(case.get("core")),
+        "score": score,
+        "checks": checks,
+        "metrics": {
+            "product": {"expected": None, "got": None},
+            "language": {"expected": None, "got": None},
+            "sdk": {"expected": None, "got": "(stress)"},
+            "platform": {"expected": [], "got": [], "tp": 0, "fp": 0, "fn": 0},
+            "companions": {"expected": [], "excluded": [], "got": [], "tp": 0, "fp": 0, "fn": 0},
+            "workstreams": {
+                "required": [],
+                "got": [],
+                "missing": [],
+                "forbidden_hits": [],
+                "completeness": 1.0,
+            },
+            "open_questions": {
+                "inventory_count": 0,
+                "budget": None,
+                "missing_required": [],
+                "plan_after_answers": None,
+                "plan_ids_after_answers": None,
+            },
+        },
+        "violations": violations,
+        "notes": notes,
+        "known_gap": expect.get("known_gap") or "",
+    }
+
+
 def aggregate(results: list[dict[str, Any]]) -> dict[str, Any]:
     n = len(results)
-    prod_named = [r for r in results if r["metrics"]["product"]["got"] is not None]
+    scored = [r for r in results if "product" in r["checks"]]
+    prod_named = [r for r in scored if r["metrics"]["product"]["got"] is not None]
     prod_expected = [
-        r for r in results if any(_norm_product(p) for p in _as_list(r["metrics"]["product"]["expected"]))
+        r for r in scored if any(_norm_product(p) for p in _as_list(r["metrics"]["product"]["expected"]))
     ]
     product_precision = _ratio(sum(r["checks"]["product"] for r in prod_named), len(prod_named))
     product_recall = _ratio(sum(r["checks"]["product"] for r in prod_expected), len(prod_expected))
@@ -347,10 +448,14 @@ def aggregate(results: list[dict[str, Any]]) -> dict[str, Any]:
     agg = {
         "cases": n,
         "mean_score": _ratio(sum(r["score"] for r in results), n, empty=0.0),
-        "product_accuracy": _ratio(sum(r["checks"]["product"] for r in results), n, empty=0.0),
+        "product_accuracy": _ratio(sum(r["checks"]["product"] for r in scored), len(scored), empty=0.0),
         "product_precision": product_precision,
         "product_recall": product_recall,
-        "language_accuracy": _ratio(sum(r["checks"]["language"] for r in results), n, empty=0.0),
+        "language_accuracy": _ratio(
+            sum(r["checks"]["language"] for r in scored if "language" in r["checks"]),
+            len([r for r in scored if "language" in r["checks"]]),
+            empty=0.0,
+        ),
         "platform_precision": pp,
         "platform_recall": pr,
         "companion_precision": cp,

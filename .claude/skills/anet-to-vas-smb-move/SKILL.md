@@ -126,5 +126,7 @@ Demo setup stays outside this skill and outside the catalog. Sample demos live o
 ## Related MCP surfaces
 
 - Tools named in the required order, plus `troubleshoot_integration`.
-- Prompts: `anet_to_vas_workflow`, `troubleshoot_vas_smb`.
-- MCP resources return this same skill text and each destination reference.
+- Phase 4–5 tools: `move_state`, `validate_request_payload`, `inspect_jwt_structure`, `inspect_uc_capture_context`, `map_anet_response_code`, `export_move_backlog`.
+- Other registered tools: `get_integration_overview`, `list_vas_smb_apis`, `get_integration_style_guide`, `suggest_enhancements`, `get_product_mapping_table`, `write_discovery_report`, `draft_integration_blueprint`, `suggest_code_changes`, `propose_file_writes`, `apply_file_writes`, `get_compile_test_commands`, `get_field_map`, `get_integration_flow`, `get_auth_guidance`, `get_environment_guide`, `get_response_code_guide`, `get_catalog_endpoint`, `get_api_sample`, `get_code_template`.
+- Prompts: `anet_to_vas_workflow`, `troubleshoot_vas_smb`, `assess_anet_repo`, `plan_mle_2027_readiness`, `audit_cutover_readiness`, `triage_post_cutover_issue`.
+- MCP resources return this same skill text and each destination reference. Catalog tables are also on `catalog://blueprints`, `catalog://product_mapping_table`, `catalog://vas_smb_apis`, and `catalog://host_inventory`.

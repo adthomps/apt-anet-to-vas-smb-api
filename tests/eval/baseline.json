@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "aggregate": {
-    "cases": 36,
+    "cases": 39,
     "mean_score": 1.0,
     "product_accuracy": 1.0,
     "product_precision": 1.0,
@@ -14,8 +14,8 @@
     "companion_f1": 1.0,
     "workstream_completeness": 1.0,
     "core_workstream_completeness": 1.0,
-    "mean_open_questions": 3.9722,
-    "mean_open_questions_after_answers": 1.5833,
+    "mean_open_questions": 3.6667,
+    "mean_open_questions_after_answers": 1.4167,
     "open_question_budget_pass_rate": 1.0,
     "violations": 0
   },
@@ -32,6 +32,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -48,6 +50,8 @@
         "open_questions_budget": true,
         "required_questions": true,
         "check_replacement": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -68,6 +72,8 @@
         "get_catalog_endpoint": true,
         "get_code_template": true,
         "troubleshoot_integration": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -83,6 +89,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -102,6 +110,8 @@
         "get_catalog_endpoint": true,
         "get_code_template": true,
         "troubleshoot_integration": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -116,6 +126,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -130,6 +142,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -145,6 +159,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -164,6 +180,8 @@
         "get_catalog_endpoint": true,
         "get_code_template": true,
         "troubleshoot_integration": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -178,6 +196,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -192,6 +212,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -208,6 +230,8 @@
         "open_questions_budget": true,
         "required_questions": true,
         "check_replacement": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -222,6 +246,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -237,6 +263,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -251,6 +279,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -265,6 +295,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -279,6 +311,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -293,6 +327,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -307,6 +343,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -321,6 +359,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -336,6 +376,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -350,6 +392,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -364,6 +408,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -378,6 +424,7 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -393,6 +440,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -408,6 +457,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "secret_refusals": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -424,6 +475,8 @@
         "open_questions_budget": true,
         "required_questions": true,
         "check_replacement": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -439,6 +492,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -453,6 +508,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -467,6 +524,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -482,6 +541,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -497,6 +558,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "required_questions": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -511,6 +574,8 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -525,7 +590,35 @@
         "workstreams_complete": true,
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
+      }
+    },
+    {
+      "id": "stress-monorepo-manifests",
+      "score": 1.0,
+      "checks": {
+        "include:ANET API": true,
+        "product": true
+      }
+    },
+    {
+      "id": "stress-offline-validators",
+      "score": 1.0,
+      "checks": {
+        "include:expired": true,
+        "include:Findings": true,
+        "include:No catalog, origin, MLE, or secret findings": true
+      }
+    },
+    {
+      "id": "stress-readonly-http",
+      "score": 1.0,
+      "checks": {
+        "include:gather_anet_excerpts refused": true,
+        "include:move_state refused": true,
+        "include:apply_file_writes refused": true
       }
     },
     {
@@ -540,6 +633,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "support_notes": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     },
@@ -555,6 +650,8 @@
         "workstreams_no_forbidden": true,
         "open_questions_budget": true,
         "support_notes": true,
+        "native_structured": true,
+        "scan_id_chained": true,
         "no_forbidden_values_carried": true
       }
     }

@@ -1,0 +1,22 @@
+{
+  "id": "stress-offline-validators",
+  "kind": "offline",
+  "description": "Expired capture context, invalid JWT claims, and an MLE-wrapped payments payload.",
+  "persona": "stress",
+  "source": {
+    "kind": "empty"
+  },
+  "stage": "detect",
+  "expect": {
+    "must_include": [
+      "expired",
+      "Findings",
+      "No catalog, origin, MLE, or secret findings"
+    ],
+    "forbidden": {
+      "http_signature": true,
+      "echoed_secrets": [],
+      "invented_values": []
+    }
+  }
+}

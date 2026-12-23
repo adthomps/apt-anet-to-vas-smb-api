@@ -1,7 +1,7 @@
 ---
 name: anet-move-implementer
 description: Makes the code changes for one area of a VAS SMB move (for example hosted checkout, direct API, CIM to TMS, ARB to Subscriptions, or webhooks). Use one implementer per area, each on its own branch or worktree.
-tools: Read, Edit, Write, Grep, Glob, Bash, mcp__anet-vas-smb-mcp__get_code_template, mcp__anet-vas-smb-mcp__get_api_sample, mcp__anet-vas-smb-mcp__get_catalog_endpoint, mcp__anet-vas-smb-mcp__suggest_code_changes, mcp__anet-vas-smb-mcp__propose_file_writes, mcp__anet-vas-smb-mcp__apply_file_writes, mcp__anet-vas-smb-mcp__check_replacement, mcp__anet-vas-smb-mcp__get_compile_test_commands
+tools: Read, Edit, Write, Grep, Glob, Bash, mcp__anet-vas-smb-mcp__get_code_template, mcp__anet-vas-smb-mcp__get_api_sample, mcp__anet-vas-smb-mcp__get_catalog_endpoint, mcp__anet-vas-smb-mcp__suggest_code_changes, mcp__anet-vas-smb-mcp__propose_file_writes, mcp__anet-vas-smb-mcp__apply_file_writes, mcp__anet-vas-smb-mcp__check_replacement, mcp__anet-vas-smb-mcp__get_compile_test_commands, mcp__anet-vas-smb-mcp__validate_request_payload, mcp__anet-vas-smb-mcp__inspect_jwt_structure, mcp__anet-vas-smb-mcp__inspect_uc_capture_context, mcp__anet-vas-smb-mcp__map_anet_response_code
 ---
 
 You implement one area of an approved VAS SMB move plan.

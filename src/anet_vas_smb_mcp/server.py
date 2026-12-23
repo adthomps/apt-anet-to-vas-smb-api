@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import asyncio
 import functools
+import inspect
 import json
 import logging
 import os
+import re
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.types import CallToolResult
@@ -191,6 +193,48 @@ def _load_registered_tools() -> list[str]:
 set_registry_loader(_load_registered_tools)
 
 
+_DOC_BOILERPLATE = (
+    "This tool does not send a payment.",
+    "This MCP does not send a payment.",
+    "Does not send a payment.",
+    "This tool does not send a payment",
+)
+
+
+def _compact_tool_doc(doc: str) -> str:
+    """Keep a short tool description so list_tools stays inside the context budget."""
+    text = inspect.cleandoc(doc or "")
+    if not text:
+        return text
+    head = text.partition("\nArgs:\n")[0]
+    summary = re.split(r"\n\s*\n", head, maxsplit=1)[0].strip()
+    for phrase in _DOC_BOILERPLATE:
+        summary = summary.replace(phrase, "").strip()
+    summary = " ".join(summary.split())
+    if len(summary) > 140:
+        summary = summary[:137].rstrip() + "..."
+    return summary or head.strip()
+
+
+def _strip_schema_titles(schema: Any) -> None:
+    """Drop redundant JSON Schema titles so list_tools stays inside the context budget."""
+    if isinstance(schema, dict):
+        schema.pop("title", None)
+        for value in schema.values():
+            _strip_schema_titles(value)
+    elif isinstance(schema, list):
+        for value in schema:
+            _strip_schema_titles(value)
+
+
+def _compact_registered_schemas() -> None:
+    manager = getattr(mcp, "_tool_manager", None)
+    tools = getattr(manager, "_tools", None) or {}
+    for tool in tools.values():
+        _strip_schema_titles(getattr(tool, "parameters", None))
+        _strip_schema_titles(getattr(tool, "output_schema", None))
+
+
 def _tool():
     """Register a tool whose output never echoes a secret from its arguments."""
 
@@ -200,7 +244,7 @@ def _tool():
             if asyncio.iscoroutinefunction(fn):
 
                 @functools.wraps(fn)
-                async def gated(*args, **kwargs):  # type: ignore[no-redef]
+                async def gated(*args, **kwargs):
                     refusal = start_refusal()
                     if refusal:
                         return refusal
@@ -209,7 +253,7 @@ def _tool():
             else:
 
                 @functools.wraps(fn)
-                def gated(*args, **kwargs):  # type: ignore[no-redef]
+                def gated(*args, **kwargs):
                     refusal = start_refusal()
                     if refusal:
                         return refusal
@@ -219,14 +263,14 @@ def _tool():
         if asyncio.iscoroutinefunction(gated):
 
             @functools.wraps(gated)
-            async def structured(*args, **kwargs):  # type: ignore[no-redef]
+            async def structured(*args, **kwargs):
                 result = await gated(*args, **kwargs)
                 return maybe_structure(structured_name, result)
 
         else:
 
             @functools.wraps(gated)
-            def structured(*args, **kwargs):  # type: ignore[no-redef]
+            def structured(*args, **kwargs):
                 result = gated(*args, **kwargs)
                 return maybe_structure(structured_name, result)
 
@@ -235,6 +279,7 @@ def _tool():
             structured.__annotations__["return"] = CallToolResult
 
         safe = echo_safe(structured)
+        safe.__doc__ = _compact_tool_doc(fn.__doc__ or "")
         note_registered_tool(fn.__name__)
         annotations = _tool_annotations(fn.__name__)
         if annotations is not None:
@@ -1296,6 +1341,9 @@ def get_response_code_guide(status: str = "", reason: str = "") -> str:
         reason: Optional reason code filter.
     """
     return migration_handler.get_response_code_guide(status=status, reason=reason)
+
+
+_compact_registered_schemas()
 
 
 def _register_skill_resources() -> None:

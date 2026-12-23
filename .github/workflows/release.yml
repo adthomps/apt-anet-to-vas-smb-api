@@ -26,7 +26,12 @@ jobs:
           test "v${version}" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} does not match version ${version}"; exit 1; }
       - name: Tests
         run: |
-          python -m pip install -e .
+          python -m pip install -e ".[dev]"
+          python scripts/sync_skills.py --check
+          python -m ruff check src tests scripts
+          python -m mypy src
+          python -m pip install --upgrade pip
+          python -m pip_audit --skip-editable
           python -m unittest discover -s tests
           python scripts/smoke_mcp_tools.py
           python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json
@@ -36,6 +41,14 @@ jobs:
           python -m build
           python -m twine check dist/*
           python scripts/check_dist.py dist
+      - name: Eval over stdio against the installed wheel
+        run: |
+          python -m venv /tmp/clean
+          /tmp/clean/bin/pip install dist/*.whl
+          mkdir -p /tmp/stdio-chain
+          cp -r tests /tmp/stdio-chain/tests
+          cd /tmp/stdio-chain
+          PATH=/tmp/clean/bin:$PATH /tmp/clean/bin/python -m tests.eval.run --stdio --report eval-stdio.json --baseline tests/eval/baseline.json
       - uses: actions/upload-artifact@v4
         with:
           name: dist
