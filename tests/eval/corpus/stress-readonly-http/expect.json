@@ -1,7 +1,7 @@
 {
   "id": "stress-readonly-http",
   "kind": "http_security",
-  "description": "Read-only HTTP refuses a local gather, move_state, and apply_file_writes.",
+  "description": "Read-only HTTP refuses a local gather, move-state tools, and apply_file_writes.",
   "persona": "stress",
   "source": {
     "kind": "local_path",
@@ -12,7 +12,8 @@
   "expect": {
     "must_include": [
       "gather_anet_excerpts refused",
-      "move_state refused",
+      "read_move_state refused",
+      "save_move_state refused",
       "apply_file_writes refused"
     ],
     "forbidden": {

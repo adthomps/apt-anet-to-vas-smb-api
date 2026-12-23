@@ -111,7 +111,8 @@ class SkillCoverageTests(unittest.TestCase):
             "plan_mle_2027_readiness",
             "audit_cutover_readiness",
             "triage_post_cutover_issue",
-            "move_state",
+            "read_move_state",
+            "save_move_state",
             "export_move_backlog",
         ):
             self.assertIn(name, skill)

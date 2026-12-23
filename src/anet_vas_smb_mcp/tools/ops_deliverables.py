@@ -183,7 +183,7 @@ def local_scan_disabled_reply(tool: str) -> str:
     return (
         f"# {tool} refused\n\n"
         "This server is running in read-only streamable-http mode. "
-        "Local filesystem scanning, `apply_file_writes`, `move_state`, and local propose diffs are disabled. "
+        "Local filesystem scanning, `apply_file_writes`, `read_move_state`, `save_move_state`, and local propose diffs are disabled. "
         "Pass excerpts, or run the stdio server on the developer machine. "
         "This MCP does not send a payment."
     )

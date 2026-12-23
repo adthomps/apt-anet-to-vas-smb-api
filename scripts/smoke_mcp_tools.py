@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 
 from tests.start_answers import AIM_START, LINK_START, SIM_START  # noqa: E402
 
+from anet_vas_smb_mcp.prompts.guidance import WORKFLOW_PROMPT  # noqa: E402
 from anet_vas_smb_mcp.server import mcp  # noqa: E402
 from anet_vas_smb_mcp.services.jwt_auth import jwt_code_change_suggestions  # noqa: E402
 from anet_vas_smb_mcp.tools import (  # noqa: E402
@@ -109,6 +110,8 @@ def main() -> int:
         "inspect_jwt_structure",
         "inspect_uc_capture_context",
         "map_anet_response_code",
+        "read_move_state",
+        "save_move_state",
     ]
     missing_tools = [name for name in required_tools if name not in tool_names]
     check(
@@ -116,6 +119,10 @@ def main() -> int:
         not missing_tools,
         f"registered={tool_names}" if not missing_tools else f"missing={missing_tools}",
     )
+    listed = asyncio.run(mcp.list_tools())
+    overhead = len(json.dumps([tool.model_dump(exclude_none=True) for tool in listed], ensure_ascii=True))
+    overhead += len(WORKFLOW_PROMPT)
+    check("mcp_list_tools_budget", overhead < 30_000, f"chars={overhead}")
 
     prompt_names = sorted(getattr(mcp._prompt_manager, "_prompts", {}).keys())  # noqa: SLF001
     check(

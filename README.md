@@ -36,7 +36,8 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_auth_guidance` | **JWT only**: setup steps for P12, shared secret key pair, or REST Client SDK after that form is answered. Unanswered `jwt` asks. REST Client SDK install and config wait for `rest_sdk`. MLE shapes without crypto samples |
 | `troubleshoot_integration` | Wrong host, auth mismatch, webhook signature, capture-context expiry, Flex vs UC |
 | `get_move_checklist` | Modify-existing vs build-new, Sandbox-then-Production cutover; `audience=merchant_owner` or `sales_engineer` gives a plain-language checklist |
-| `move_state` | Optional opt-in workspace ledger `ANET_MOVE_STATE.json`. Writes only when `confirm=yes` |
+| `read_move_state` | Load the optional opt-in workspace ledger `ANET_MOVE_STATE.json` |
+| `save_move_state` | Write that ledger only after `confirm=yes` and, when the client supports it, elicitation |
 | `get_code_template` | Placeholder sketches (env names only). Omitted language asks. |
 
 This MCP makes no authenticated VAS call. After Sandbox keys exist, the developer proves them with their own code, the official REST Client SDK, or `python scripts/verify_sandbox_credentials.py --confirm yes`. That script is not an MCP tool. It sends one signed, read-only GET to the Sandbox host, never sends a payment, and never prints secrets.

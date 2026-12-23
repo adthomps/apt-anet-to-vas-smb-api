@@ -617,7 +617,8 @@
       "score": 1.0,
       "checks": {
         "include:gather_anet_excerpts refused": true,
-        "include:move_state refused": true,
+        "include:read_move_state refused": true,
+        "include:save_move_state refused": true,
         "include:apply_file_writes refused": true
       }
     },

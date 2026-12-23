@@ -29,7 +29,6 @@ from anet_vas_smb_mcp.domain.tool_args import (
     EnvironmentGuideTopic,
     FlowName,
     JsonText,
-    MoveStateAction,
     MoveStateConfirm,
     PathModeName,
     SampleIdName,
@@ -42,7 +41,8 @@ from anet_vas_smb_mcp.domain.tool_args import (
 )
 from anet_vas_smb_mcp.prompts import guidance
 from anet_vas_smb_mcp.prompts.guidance import WORKFLOW_PROMPT
-from anet_vas_smb_mcp.services.move_state import load_move_state, save_move_state
+from anet_vas_smb_mcp.services.move_state import load_move_state as load_move_state_file
+from anet_vas_smb_mcp.services.move_state import save_move_state as save_move_state_file
 from anet_vas_smb_mcp.services.scan_bind import bind_failed, bind_files
 from anet_vas_smb_mcp.tools.blueprint_tools import BlueprintToolHandler
 from anet_vas_smb_mcp.tools.coverage_tools import CoverageToolHandler
@@ -166,7 +166,7 @@ def _progress_bridge(ctx: Context | None):
 
 
 # Tools that can change files on the developer's machine. Every other tool only reads.
-WRITE_TOOLS = {"apply_file_writes", "move_state"}
+WRITE_TOOLS = {"apply_file_writes", "save_move_state"}
 # Tools that may read the network (public GitHub) or the local tree when gathering.
 OPEN_WORLD_TOOLS = {"gather_anet_excerpts", "write_discovery_report"}
 
@@ -1126,8 +1126,29 @@ def troubleshoot_integration(
 
 
 @_tool()
-async def move_state(
-    action: MoveStateAction = "load",
+async def read_move_state(
+    root: str = "",
+    ctx: Context | None = None,
+) -> str:
+    """Load the optional opt-in workspace move-state ledger.
+
+    Reads `ANET_MOVE_STATE.json` only. Does not write. Secret-looking keys are
+    masked. This tool does not send a payment.
+
+    Args:
+        root: Existing directory inside the workspace or the resolved scan target.
+    """
+    from anet_vas_smb_mcp.tools.ops_deliverables import local_scan_disabled_reply
+
+    if _http_read_only():
+        return local_scan_disabled_reply("read_move_state")
+    scan_target = supervised_handler.last_scan_target
+    workspace_roots = await _client_workspace_roots(ctx)
+    return load_move_state_file(root=root, workspace_roots=workspace_roots, scan_target=scan_target)
+
+
+@_tool()
+async def save_move_state(
     root: str = "",
     answers: JsonText = "",
     code_answers: JsonText = "",
@@ -1136,14 +1157,13 @@ async def move_state(
     confirm: MoveStateConfirm = "",
     ctx: Context | None = None,
 ) -> str:
-    """Load or save the optional opt-in workspace move-state ledger.
+    """Save the optional opt-in workspace move-state ledger after the developer opts in.
 
-    Writes `ANET_MOVE_STATE.json` only when `action=save` and `confirm=yes`.
-    Confirmed answers stay labeled code-derived or user claim. Secret-looking keys
-    are not stored. This tool does not send a payment.
+    Writes `ANET_MOVE_STATE.json` only after `confirm=yes` and, when the client
+    supports it, MCP elicitation. Confirmed answers stay labeled code-derived or
+    user claim. Secret-looking keys are not stored. This tool does not send a payment.
 
     Args:
-        action: load or save.
         root: Existing directory inside the workspace or the resolved scan target.
         answers: JSON object of user-claim answers.
         code_answers: JSON object of answers the inventory already showed.
@@ -1154,21 +1174,26 @@ async def move_state(
     from anet_vas_smb_mcp.tools.ops_deliverables import local_scan_disabled_reply
 
     if _http_read_only():
-        return local_scan_disabled_reply("move_state")
+        return local_scan_disabled_reply("save_move_state")
     scan_target = supervised_handler.last_scan_target
     workspace_roots = await _client_workspace_roots(ctx)
-    if str(action or "").strip().lower() == "save":
-        return save_move_state(
-            root=root,
-            answers=coerce_json_text(answers),
-            code_answers=coerce_json_text(code_answers),
-            enhancements=coerce_json_text(enhancements),
-            workstreams=coerce_json_text(workstreams),
-            confirm=confirm,
-            workspace_roots=workspace_roots,
-            scan_target=scan_target,
+    decision = await elicit_write_confirm(ctx, root or ".", ["ANET_MOVE_STATE.json"])
+    if decision == "declined":
+        return (
+            "# Move state refused\n\n"
+            "The write was not confirmed. Nothing was written."
         )
-    return load_move_state(root=root, workspace_roots=workspace_roots, scan_target=scan_target)
+    opted_in = confirm if decision == "unsupported" else "yes"
+    return save_move_state_file(
+        root=root,
+        answers=coerce_json_text(answers),
+        code_answers=coerce_json_text(code_answers),
+        enhancements=coerce_json_text(enhancements),
+        workstreams=coerce_json_text(workstreams),
+        confirm=opted_in,
+        workspace_roots=workspace_roots,
+        scan_target=scan_target,
+    )
 
 
 @_tool()
@@ -1555,7 +1580,10 @@ def troubleshoot_vas_smb(symptom: str = "http_401") -> str:
     return "\n".join(lines)
 
 
-def start_server(transport: str = "stdio") -> None:
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
+
+
+def start_server(transport: str = "stdio", host: str = "127.0.0.1", port: int = 8000) -> None:
     global READ_ONLY_HTTP
     if LOGGING_ENABLED:
         ensure_app_directories(BASE_DIR)
@@ -1563,6 +1591,14 @@ def start_server(transport: str = "stdio") -> None:
     if transport == "streamable-http":
         READ_ONLY_HTTP = True
         set_read_only_http(True)
+        mcp.settings.host = host
+        mcp.settings.port = port
+        if host.strip().lower() not in _LOOPBACK_HOSTS:
+            print(
+                "Warning: streamable-http is bound to a non-loopback host. "
+                "Front this server with reverse-proxy authentication before exposing it.",
+                file=sys.stderr,
+            )
         logger.info("Starting anet-vas-smb-mcp (streamable-http, read-only)")
         mcp.run(transport="streamable-http")
         return
@@ -1576,13 +1612,15 @@ def main(argv: list[str] | None = None) -> None:
     global BASE_DIR, LOGGING_ENABLED, READ_ONLY_HTTP
     args = list(sys.argv[1:] if argv is None else argv)
     transport = "stdio"
+    host = "127.0.0.1"
+    port = 8000
 
     if "--help" in args or "-h" in args:
         print(
             "anet-vas-smb-mcp — ANET → VAS SMB guidance/blueprint MCP\n\n"
             "Usage:\n"
-            "  anet-vas-smb-mcp start [--data-dir PATH] [--enable-logging] [--transport stdio|streamable-http]\n"
-            "  anet-vas-smb-mcp [--data-dir PATH] [--enable-logging] [--transport stdio|streamable-http]\n\n"
+            "  anet-vas-smb-mcp start [--data-dir PATH] [--enable-logging] [--transport stdio|streamable-http] [--host HOST] [--port PORT]\n"
+            "  anet-vas-smb-mcp [--data-dir PATH] [--enable-logging] [--transport stdio|streamable-http] [--host HOST] [--port PORT]\n\n"
             "Env credentials (optional for guidance tools): see .env.example\n",
             file=sys.stderr,
         )
@@ -1605,6 +1643,21 @@ def main(argv: list[str] | None = None) -> None:
             transport = args[i + 1].strip().lower()
             i += 2
             continue
+        if args[i] == "--host" and i + 1 < len(args):
+            host = args[i + 1].strip() or host
+            i += 2
+            continue
+        if args[i] == "--port" and i + 1 < len(args):
+            try:
+                port = int(args[i + 1])
+            except ValueError:
+                print("Unknown port. Use an integer from 1 to 65535.", file=sys.stderr)
+                sys.exit(2)
+            if port < 1 or port > 65535:
+                print("Unknown port. Use an integer from 1 to 65535.", file=sys.stderr)
+                sys.exit(2)
+            i += 2
+            continue
         print(f"Unknown argument: {args[i]}", file=sys.stderr)
         sys.exit(2)
 
@@ -1620,7 +1673,7 @@ def main(argv: list[str] | None = None) -> None:
     if os.getenv(EnvNames.ENABLE_LOGGING, "").strip().lower() in {"1", "true", "yes"}:
         LOGGING_ENABLED = True
 
-    start_server(transport)
+    start_server(transport, host=host, port=port)
 
 
 if __name__ == "__main__":
