@@ -1844,7 +1844,7 @@ class GuidanceMcpTests(unittest.TestCase):
         package_data = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
         # Packaging (0.7.0): the wheel bundles the repo skill at build time; a checkout still wins.
         self.assertIn(
-            'anet_vas_smb_mcp = ["config/*.json", "static/templates/**/*", "bundled_skills/**/*.md"]',
+            'anet_vas_smb_mcp = ["config/*.json", "bundled_skills/**/*.md"]',
             package_data,
         )
 

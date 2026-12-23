@@ -1,0 +1,21 @@
+{
+  "id": "stress-monorepo-manifests",
+  "kind": "monorepo",
+  "description": "Monorepo with 50 package.json files and one payment file. Gather must keep the payment file.",
+  "persona": "stress",
+  "source": {
+    "kind": "local_path",
+    "base": "case",
+    "path": "src"
+  },
+  "stage": "detect",
+  "expect": {
+    "product": "ANET API",
+    "must_include": ["ANET API"],
+    "forbidden": {
+      "http_signature": true,
+      "echoed_secrets": [],
+      "invented_values": []
+    }
+  }
+}

@@ -593,6 +593,8 @@ class MigrationToolHandler:
                 + "\n\n"
                 + jwt_code_change_suggestions(language.strip().lower(), jwt_form)
             )
+        if key == "db_id_migration":
+            return db_id_migration_template()
         if key not in templates and key != "flex_session":
             known = list(templates.keys()) + ["flex_session"]
             if looks_like_catalog_endpoint(template_type):

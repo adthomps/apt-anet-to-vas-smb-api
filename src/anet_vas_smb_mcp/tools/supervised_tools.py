@@ -97,7 +97,11 @@ from anet_vas_smb_mcp.utils.questionnaire import (
 from anet_vas_smb_mcp.utils.ready_answers import normalize_origin
 from anet_vas_smb_mcp.utils.redact import mask_text
 from anet_vas_smb_mcp.utils.skill_gates import start_refusal
-from anet_vas_smb_mcp.utils.structured import maybe_append, remember_structured
+from anet_vas_smb_mcp.utils.structured import (
+    maybe_append,
+    remember_structured,
+    take_structured,
+)
 from anet_vas_smb_mcp.utils.target import path_within_any_root
 from anet_vas_smb_mcp.utils.untrusted import (
     UNTRUSTED_SCAN_BANNER,
@@ -219,9 +223,14 @@ class SupervisedToolHandler:
         inventory = self.inventory.inventory_anet_integration(
             files=files_json, hint=hint, record_scan=False, scan_id=scan_id
         )
+        inventory_fields = take_structured() or {}
         lines.extend(["", "## Inventory from gathered excerpts", "", inventory])
         fields = _gather_fields(usable, refused)
         fields["scan_id"] = scan_id
+        for key, value in inventory_fields.items():
+            if key in {"anet_vas_structured", "kind"}:
+                continue
+            fields.setdefault(key, value)
         return maybe_append("\n".join(lines), "gather", fields)
 
     def collect_excerpts(
