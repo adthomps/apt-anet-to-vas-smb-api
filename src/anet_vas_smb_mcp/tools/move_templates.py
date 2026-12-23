@@ -5,6 +5,8 @@ Skeletons only. No secrets, no live hosts filled in, no payment send.
 
 from __future__ import annotations
 
+from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
+
 _LANG = {
     "python": "python",
     "py": "python",
@@ -41,7 +43,7 @@ def _fence(language: str, skeletons: dict[str, str]) -> str:
     if key is None or key not in skeletons:
         known = ", ".join(_KNOWN)
         return (
-            f"\nNo `{shown}` skeleton is in this template. "
+            f"\nNo {quote_untrusted(shown)} skeleton is in this template. "
             f"Ask for one of: {known}. Do not default to Python.\n"
         )
     return f"\n```{key}\n{skeletons[key].rstrip()}\n```\n"

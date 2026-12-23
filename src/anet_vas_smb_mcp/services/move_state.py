@@ -132,6 +132,27 @@ def _resolve_root(root: str, workspace_roots: list[str] | None, scan_target: str
     return path
 
 
+def validate_move_state_write(
+    *,
+    root: str,
+    answers: str = "",
+    code_answers: str = "",
+    enhancements: str = "",
+    workstreams: str = "",
+    workspace_roots: list[str] | None = None,
+    scan_target: str = "",
+) -> str | None:
+    """Return a refusal when root or JSON is invalid. Does not write."""
+    resolved = _resolve_root(root, workspace_roots, scan_target)
+    if isinstance(resolved, str):
+        return "# Move state refused\n\n" + resolved
+    for raw in (answers, code_answers, enhancements, workstreams):
+        parsed = _parse_object(raw)
+        if isinstance(parsed, str):
+            return "# Move state refused\n\n" + parsed
+    return None
+
+
 def save_move_state(
     *,
     root: str,
@@ -149,21 +170,31 @@ def save_move_state(
             "Writing `ANET_MOVE_STATE.json` needs explicit opt-in. "
             "Set `confirm` to `yes` after the user asks to keep the ledger."
         )
+    refused = validate_move_state_write(
+        root=root,
+        answers=answers,
+        code_answers=code_answers,
+        enhancements=enhancements,
+        workstreams=workstreams,
+        workspace_roots=workspace_roots,
+        scan_target=scan_target,
+    )
+    if refused:
+        return refused
     resolved = _resolve_root(root, workspace_roots, scan_target)
     if isinstance(resolved, str):
         return "# Move state refused\n\n" + resolved
     user_map = _parse_object(answers)
-    if isinstance(user_map, str):
-        return "# Move state refused\n\n" + user_map
     code_map = _parse_object(code_answers)
-    if isinstance(code_map, str):
-        return "# Move state refused\n\n" + code_map
     enhance = _parse_object(enhancements)
-    if isinstance(enhance, str):
-        return "# Move state refused\n\n" + enhance
     streams = _parse_object(workstreams)
-    if isinstance(streams, str):
-        return "# Move state refused\n\n" + streams
+    if not (
+        isinstance(user_map, dict)
+        and isinstance(code_map, dict)
+        and isinstance(enhance, dict)
+        and isinstance(streams, dict)
+    ):
+        return "# Move state refused\n\nCould not parse JSON for the move-state ledger."
     payload = {
         "version": 1,
         "answers": {
