@@ -13,7 +13,7 @@ OVERVIEW = f"""
 # Authorize.Net → VAS SMB move overview
 
 Authorize.Net merchants and partners move from AIM, ANET API XML or JSON, and SOAP ARB/CIM
-to Visa Acceptance Solutions for SMB REST APIs (Payments, TMS, TSS, Invoicing, Pay by Link, RBS,
+to Visa Acceptance Solutions for SMB REST APIs (Payments, TMS, TSS, Pay by Link, RBS,
 Unified Checkout). Flex is referenced only when there is no other option.
 
 This guide is for moving from Authorize.Net to VAS. There is no dual run. Authentication is JWT only.
@@ -50,7 +50,7 @@ API hosts and portal URLs are different. Do not send SMB users to Business Cente
 
 ## Integration styles
 
-- **Hosted** — Unified Checkout first, then Pay by Link or Invoicing. Reference Flex only when there is no other option.
+- **Hosted** — Unified Checkout first, then Pay by Link. Reference Flex only when there is no other option.
 - **Custom** — direct REST Payments / TMS / RBS / TSS from your backend
 
 ## Locked product mappings
@@ -60,7 +60,6 @@ API hosts and portal URLs are different. Do not send SMB users to Business Cente
 | SIM, DPM | Unified Checkout |
 | AIM, ANET API (XML or JSON) | Direct custom API REST |
 | SOAP ARB or CIM | Subscriptions or TMS |
-| Invoicing | Invoicing |
 | Simple Checkout | Pay by Link |
 | Relay Response | Unified Checkout and/or Webhooks |
 | Silent Post | Webhooks |
@@ -78,7 +77,7 @@ Do not skip inventory or mapping. Quote the auth paragraph, the session field li
 ## Related official MCP / toolkit options
 
 - CyberSource Developer MCP (docs/codegen): `cybersource-developer-mcp` on PyPI
-- Visa Acceptance Agent Toolkit MCP (live invoices / pay-by-link): `@visaacceptance/mcp` via npx
+- Visa Acceptance Agent Toolkit MCP (live pay-by-link): `@visaacceptance/mcp` via npx
 """.strip()
 
 ENVIRONMENT_GUIDE = f"""
@@ -108,7 +107,6 @@ PRODUCT_MAPPING_TABLE = """
 | SIM, DPM (legacy hosted / direct post) | Unified Checkout |
 | AIM, ANET API (XML or JSON / createTransactionRequest) | Direct custom API REST |
 | SOAP ARB or CIM | Subscriptions or TMS |
-| Invoicing (Merchant Interface) | Invoicing (SMB Portal + API) |
 | Simple Checkout / Payment Button | Pay by Link |
 | Relay Response | Unified Checkout and/or Webhooks |
 | Silent Post | Webhooks |
@@ -120,13 +118,13 @@ Unified Checkout is the locked hosted and card-on-page destination. Flex only wh
 MIGRATION_CHECKLIST = """
 # Move checklist
 
-1. Inventory ANET products in use (SIM, DPM, AIM, ANET API XML or JSON, SOAP for ARB or CIM, Invoicing, Simple Checkout, Relay Response, Silent Post, CIM, ARB, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, CVV, webhooks).
-2. Apply locked mappings: SIM/DPM→Unified Checkout; AIM/ANET API→custom REST; Invoicing→Invoicing; Simple Checkout→Pay by Link; Relay Response→Unified Checkout and/or Webhooks; Silent Post→Webhooks. Flex only when Unified Checkout cannot do the job shown in the code. Additional products follow the current integration. Do not ask the merchant to pick destination.
+1. Inventory ANET products in use (SIM, DPM, AIM, ANET API XML or JSON, SOAP for ARB or CIM, Simple Checkout, Relay Response, Silent Post, CIM, ARB, Reporting, ACH/eCheck, Apple Pay, Google Pay, PayPal, 3DS/Payer Auth, AVS, CVV, webhooks).
+2. Apply locked mappings: SIM/DPM→Unified Checkout; AIM/ANET API→custom REST; Simple Checkout→Pay by Link; Relay Response→Unified Checkout and/or Webhooks; Silent Post→Webhooks. Flex only when Unified Checkout cannot do the job shown in the code. Additional products follow the current integration. Do not ask the merchant to pick destination.
 3. Choose style: hosted vs custom (or hybrid). Hosted checkout goes to Unified Checkout first.
 4. Create VAS SMB **Sandbox** REST keys for JWT: P12 certificate, shared secret key pair, or REST Client SDK.
 5. None of the ANET credentials carry over. Map API Login/Transaction Key to Merchant ID + Key ID + JWT.
 6. Draft blueprint via MCP (`draft_integration_blueprint`) and apply `suggest_code_changes`.
-7. Replace custom payment flows with `/pts/v2/payments` (or hosted Unified Checkout / Pay by Link / Invoicing as mapped). Direct eCheck debit uses that same path on the locked VAS hosts, with `paymentType.name` `check`.
+7. Replace custom payment flows with `/pts/v2/payments` (or hosted Unified Checkout / Pay by Link as mapped). Direct eCheck debit uses that same path on the locked VAS hosts, with `paymentType.name` `check`.
 8. Warn that existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer. Do not invent those steps. New CIM work uses customer-scoped TMS payment instruments. New ARB work uses `/rbs/v1`.
 9. Move Silent Post, Relay Response, and existing ANET webhooks to VAS Webhooks. Use official event names only.
 10. Sandbox tests follow the Visa Acceptance response-code page. The payment decline status is `DECLINED`. Then create **Production** keys and cut over hosts and secrets.
@@ -147,7 +145,7 @@ CHECKLIST_MODIFY_EXISTING = """
 CHECKLIST_BUILD_NEW = f"""
 # Path: build a new VAS SMB integration
 
-1. Choose hosted vs custom from locked mappings even for greenfield (Unified Checkout vs custom REST vs Pay by Link/Invoicing). Reference Flex only when there is no other option.
+1. Choose hosted vs custom from locked mappings even for greenfield (Unified Checkout vs custom REST vs Pay by Link). Reference Flex only when there is no other option.
 2. Stand up VAS Sandbox keys and `VAS_SMB_RUN_ENVIRONMENT={ApiHosts.VAS_CAS}` first. Do not use an Authorize.Net host for VAS REST.
 3. Implement JWT with one signed HTTP client. Forms: P12 certificate, shared secret key pair, or REST Client SDK.
 4. Follow the destination flow (`get_integration_flow`) and placeholder samples (`get_api_sample`).
@@ -160,7 +158,7 @@ CHECKLIST_CUTOVER = f"""
 1. Prove the full VAS flow on Sandbox host `{ApiHosts.VAS_CAS}` with Sandbox keys, test outcomes from the response-code page, and a reachable Sandbox webhook URL.
 2. Create Production REST keys / P12 or shared secret key pair. Never reuse Sandbox secrets on VAS Production host `{ApiHosts.VAS_PRODUCTION}`.
 3. ANET XML stays on `{ApiHosts.ANET_SANDBOX}` (Sandbox) or `{ApiHosts.ANET_PRODUCTION}` (Production) while the old integration is being replaced. There is no dual run.
-4. Cut over host, keys, UC `targetOrigins`, webhook URL, and Pay by Link/Invoicing URLs together.
+4. Cut over host, keys, UC `targetOrigins`, webhook URL, and Pay by Link URLs together.
 5. Disable ANET Silent Post / Relay URLs after VAS webhooks verify in Production.
 6. Monitor 401s (JWT `iat`/`exp`, digest claim, host) and capture-context expiry on the first Production day.
 """.strip()

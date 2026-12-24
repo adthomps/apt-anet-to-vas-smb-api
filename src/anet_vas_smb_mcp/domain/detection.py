@@ -233,9 +233,6 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
         re.search(r"customer_?profile|ARB(?:Create|Update|Cancel|Get)Subscription|x_subscription_id", blob, re.I)
     )
     simple = bool(re.search(r"buy now|simple checkout|payment button|\bQR\b", blob, re.I))
-    invoicing = bool(
-        re.search(r"createInvoice|sendInvoice|invoiceNumber|/invoicing/", blob, re.I)
-    )
     silent = _has_silent_post(blob.lower())
     relay = "x_relay_url" in fields
     if sdk:
@@ -276,9 +273,6 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     if simple:
         evidence.append("Simple Checkout signal present")
         return "Simple Checkout", evidence, []
-    if invoicing and not sim:
-        evidence.append("Invoicing signal present")
-        return "Invoicing", evidence, []
     if silent:
         evidence.append("Silent Post signal present")
         return "Silent Post", evidence, []
@@ -305,7 +299,7 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
             re.I,
         )
     )
-    if accept_customer and not (anet_api or aim_legacy or soap or sim or dpm or accept_js or accept_hosted or simple or invoicing or silent or relay):
+    if accept_customer and not (anet_api or aim_legacy or soap or sim or dpm or accept_js or accept_hosted or simple or silent or relay):
         evidence.append(
             "Accept Customer hosted CIM form shown. CIM stays the companion. "
             "No payment product is named. Destination is TMS REST manage. No payment action."
@@ -356,7 +350,6 @@ def _shown_primary_products(facts: dict[str, Any]) -> list[str]:
     anet_api = create_tx or charge
     aim_legacy = bool(AIM_LEGACY.search(blob))
     simple = bool(re.search(r"buy now|simple checkout|payment button|\bQR\b", blob, re.I))
-    invoicing = bool(re.search(r"createInvoice|sendInvoice|invoiceNumber|/invoicing/", blob, re.I))
     silent = _has_silent_post(blob.lower())
     relay = "x_relay_url" in fields
     reporting = bool(REPORTING_CALLS.search(blob))
@@ -387,8 +380,6 @@ def _shown_primary_products(facts: dict[str, Any]) -> list[str]:
         found.append("AIM")
     if simple:
         found.append("Simple Checkout")
-    if invoicing and not sim:
-        found.append("Invoicing")
     if silent:
         found.append("Silent Post")
     if relay:
@@ -408,7 +399,7 @@ def _shown_primary_products(facts: dict[str, Any]) -> list[str]:
 def mixed_tree_products(facts: dict[str, Any]) -> list[str]:
     """Mixed only when independent payment families share one tree.
 
-    Relay Response, Silent Post, invoicing fields, and a server charge beside
+    Relay Response, Silent Post, and a server charge beside
     Accept.js or Accept Hosted are companions of one integration, not a mixed tree.
     """
     products = _shown_primary_products(facts)
@@ -425,8 +416,6 @@ def mixed_tree_products(facts: dict[str, Any]) -> list[str]:
     direct = [name for name in products if name in {"AIM", "ANET API"}]
     if direct and not hosted:
         families.extend(direct)
-    if "Invoicing" in products and not hosted and not direct and "Simple Checkout" not in products:
-        families.append("Invoicing")
     unique: list[str] = []
     for name in families:
         if name not in unique:
