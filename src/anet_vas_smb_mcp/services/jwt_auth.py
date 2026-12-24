@@ -56,7 +56,7 @@ def official_sdk_resources(language: str = "") -> str:
         f"- SDK setup tutorial: {tutorial}",
         f"- Configure the locked VAS hosts `{ApiHosts.VAS_CAS_HOSTNAME}` / `{ApiHosts.VAS_PRODUCTION_HOSTNAME}`. "
         "Do not copy a host printed only on a GitHub README.",
-        "- Live Pay by Link / Invoicing create stays on `@visaacceptance/mcp`. This MCP drafts only.",
+        "- Live Pay by Link create stays on `@visaacceptance/mcp`. This MCP drafts only.",
     ]
     lang = normalize_language(language)
     if not lang:

@@ -120,7 +120,7 @@ FlowName = Annotated[
         description=(
             "uc_capture_complete | flex_token_payment | custom_rest_payment_refund_void | "
             "cim_to_tms | arb_to_rbs | webhook_subscribe_verify | pay_by_link_pointer | "
-            "invoicing_pointer | reporting_transaction_search | echeck_debit"
+            "reporting_transaction_search | echeck_debit"
         )
     ),
 ]
@@ -131,7 +131,7 @@ SampleIdName = Annotated[
             "uc_session | flex_session | payment_sale | echeck_debit | payment_token | "
             "payment_capture | payment_refund | payment_void | tms_customer | tms_payment_instrument | "
             "rbs_plan | rbs_subscription | webhook_subscribe | jwt_headers | pay_by_link_pointer | "
-            "invoice_pointer | tss_search"
+            "tss_search"
         )
     ),
 ]

@@ -707,7 +707,7 @@ class SupervisedToolHandler:
                 "## Expected outcomes",
                 "",
                 "- Compile/unit tests exit 0 with no secret values printed.",
-                "- Unified Checkout: session created; checkout mounts; approval and decline stay separate.",
+                *_compile_expected_outcomes(product_label, files, answer_map),
                 "- Payment decline status is `DECLINED` on the official response-code page.",
                 "- Keep session failure, shopper cancel, `DECLINED`, `INVALID_REQUEST`, and held-for-review labels separate.",
                 f"- Sandbox results are visible at `{PortalUrls.SANDBOX}`. Production portal is `{PortalUrls.PRODUCTION}`.",
@@ -729,6 +729,42 @@ def _gather_fields(usable: list[dict[str, Any]], refused: list[dict[str, Any]]) 
         "usable_files": len(usable),
         "secret_refusals": sorted(str(item.get("path")) for item in refused),
     }
+
+
+def _compile_expected_outcomes(
+    product_label: str, files: str, answers: dict[str, Any]
+) -> list[str]:
+    product = (product_label or str(answers.get("product") or "")).strip()
+    if files.strip():
+        parsed = _parse_files(files)
+        if not isinstance(parsed, str):
+            usable = [item for item in parsed if not item.get("refused")]
+            if usable:
+                facts = _collect_facts(usable)
+                detected, _evidence, _missing = _detect_product(facts, "")
+                if detected and detected != "unidentified":
+                    product = detected
+    key = product.lower()
+    if key in {"aim", "anet api", "anet_api"}:
+        return [
+            "- Payments REST: sale posts to `POST /pts/v2/payments`; approval and decline stay separate.",
+            "- AUTH_CAPTURE stays a sale. Follow-on capture, refund, and void use the VAS payment id.",
+        ]
+    if key in {"sim", "dpm", "accept hosted", "accept.js", "accept ui", "sim and dpm"}:
+        return [
+            "- Unified Checkout: session created; checkout mounts; approval and decline stay separate.",
+        ]
+    if key in {"simple checkout", "pay by link"}:
+        return [
+            "- Pay by Link stays a pointer. Live create stays on `@visaacceptance/mcp`.",
+        ]
+    if key in {"accept customer", "cim"}:
+        return [
+            "- TMS REST manage: stored customers and payment instruments. No payment action.",
+        ]
+    return [
+        "- Hosted checkout proof belongs on Unified Checkout. Custom API proof belongs on Payments REST.",
+    ]
 
 
 def _language_commands(language: str) -> list[str]:

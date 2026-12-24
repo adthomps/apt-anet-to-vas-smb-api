@@ -140,7 +140,6 @@ def destination_id(
         "AIM": "rest_api",
         "ANET API": "rest_api",
         "Simple Checkout": "pay_by_link",
-        "Invoicing": "invoicing",
         "Silent Post": "webhooks",
         "Relay Response": UC_ID,
         "Accept Customer": TMS_ID,
@@ -178,7 +177,6 @@ def locked_destination(
     return {
         "rest_api": "Direct custom API REST.",
         "pay_by_link": "Pay by Link.",
-        "invoicing": "Invoicing.",
         "webhooks": "Webhooks.",
         "tms": TMS_LOCK_TEXT,
         "reporting": REPORTING_LOCK_TEXT,
@@ -218,8 +216,6 @@ def destination_id_from_text(text: str) -> str:
         return ""
     if "pay by link" in lowered:
         return "pay_by_link"
-    if "invoicing" in lowered and "unified checkout" not in lowered:
-        return "invoicing"
     if "direct custom api" in lowered or "matching rest" in lowered:
         return "rest_api"
     if "reporting rest" in lowered or (

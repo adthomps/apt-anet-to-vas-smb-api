@@ -82,9 +82,9 @@ def cutover_runbook(refund_window_days: str = "") -> str:
 
 def pointer_handoff(product: str) -> str:
     key = (product or "").strip()
-    if key not in {"Simple Checkout", "Invoicing", "Pay by Link"}:
+    if key not in {"Simple Checkout", "Pay by Link"}:
         return ""
-    dest = "Pay by Link" if key in {"Simple Checkout", "Pay by Link"} else "Invoicing"
+    dest = "Pay by Link"
     return "\n".join(
         [
             f"## {dest} handoff to `@visaacceptance/mcp`",
@@ -94,7 +94,7 @@ def pointer_handoff(product: str) -> str:
             "- Confirm Sandbox vs Production. Do not assume Sandbox.",
             "- Confirm JWT form: P12, shared secret, or REST Client SDK.",
             "- Pass only answered merchant values. Placeholders are not answers.",
-            "- Do not create a live link or invoice from this MCP.",
+            "- Do not create a live link from this MCP.",
             "",
         ]
     )

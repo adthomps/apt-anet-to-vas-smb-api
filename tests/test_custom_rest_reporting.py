@@ -21,7 +21,9 @@ from anet_vas_smb_mcp.tools.audience_reports import (  # noqa: E402
     OWNER_CHANGES,
     WORKSTREAM_CAPABILITIES,
 )
+from anet_vas_smb_mcp.tools.catalog_endpoint import get_catalog_endpoint  # noqa: E402
 from anet_vas_smb_mcp.tools.move_tools import package_fit  # noqa: E402
+from anet_vas_smb_mcp.tools.supervised_tools import SupervisedToolHandler  # noqa: E402
 from anet_vas_smb_mcp.utils.catalog import (  # noqa: E402
     load_api_catalog,
     load_catalog_endpoints,
@@ -209,6 +211,26 @@ class CustomRestReportingTests(unittest.TestCase):
         reporting = self.inventory.inventory_anet_integration(SOAP_REPORTING)
         self.assertIn("Detected product: `Reporting`", reporting)
         self.assertIn("Destination id: `reporting`", reporting)
+
+    def test_aim_payments_path_returns_sale_not_token(self) -> None:
+        sale = get_catalog_endpoint("POST /pts/v2/payments", files=AIM_FILES)
+        self.assertIn("Endpoint id: `payment_sale`", sale)
+        self.assertIn("/pts/v2/payments", sale)
+        self.assertNotIn("Endpoint id: `payment_token`", sale)
+        token = get_catalog_endpoint("payment_token", files=AIM_FILES)
+        self.assertIn("Endpoint id: `payment_sale`", token)
+        self.assertNotIn("Endpoint id: `payment_token`", token)
+
+    def test_compile_commands_follow_custom_api_lock(self) -> None:
+        aim = SupervisedToolHandler().get_compile_test_commands(
+            language="javascript", product="AIM", files=AIM_FILES
+        )
+        self.assertIn("Payments REST", aim)
+        self.assertNotIn("Unified Checkout: session created", aim)
+        hosted = SupervisedToolHandler().get_compile_test_commands(
+            language="javascript", product="SIM"
+        )
+        self.assertIn("Unified Checkout", hosted)
 
 
 if __name__ == "__main__":

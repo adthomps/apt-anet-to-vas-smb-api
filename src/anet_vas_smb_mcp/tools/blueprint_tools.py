@@ -302,8 +302,8 @@ class BlueprintToolHandler:
         if style_key == "hosted":
             lines.extend(
                 [
-                    "1. Keep card entry in hosted UI. Unified Checkout is first. Reference Flex only when there is no other option. Pay by Link and Invoicing stay on their locked destinations.",
-                    "2. Locked: SIM/DPM → Unified Checkout; Simple Checkout → Pay by Link; Invoicing → Invoicing. Hosted checkout for added products goes to Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. Do not ask the merchant to pick destination.",
+                    "1. Keep card entry in hosted UI. Unified Checkout is first. Reference Flex only when there is no other option. Pay by Link stays on its locked destination.",
+                    "2. Locked: SIM/DPM → Unified Checkout; Simple Checkout → Pay by Link. Hosted checkout for added products goes to Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. Do not ask the merchant to pick destination.",
                     "3. Server only stores transient session/order ids — not raw PANs.",
                     "4. Configure sandbox keys first; mirror config for production with separate credentials.",
                     "",
@@ -347,8 +347,8 @@ class BlueprintToolHandler:
         )
         flow_hint = _flow_hint(style_key, focus_key, pm_id, bp_id)
         lines.append(f"- Call `get_integration_flow` with flow=`{flow_hint}` and environment=`{env.get('id')}`.")
-        if pm_id in {"simple_checkout_to_pay_by_link", "invoicing_to_invoicing"} or "invoice" in focus_key or "simple" in focus_key or "link" in focus_key:
-            lines.append("- Pointer only for Pay by Link / Invoicing live execution: use `@visaacceptance/mcp`; this MCP drafts the move.")
+        if pm_id == "simple_checkout_to_pay_by_link" or "simple" in focus_key or "link" in focus_key:
+            lines.append("- Pointer only for Pay by Link live execution: use `@visaacceptance/mcp`; this MCP drafts the move.")
         lines.append("")
 
         lines.extend(["## Environment checklist (sandbox then production)", ""])
@@ -411,7 +411,7 @@ class BlueprintToolHandler:
                 "",
                 "## Out of scope for this MCP",
                 "",
-                "- Executing live charges as a product feature (use official SDKs / `@visaacceptance/mcp` if you need live invoice/link tools).",
+                "- Executing live charges as a product feature (use official SDKs / `@visaacceptance/mcp` if you need live Pay by Link tools).",
                 "- Inventing or storing merchant secrets.",
             ]
         )
@@ -577,7 +577,6 @@ def _flow_hint(
         "relay_response_to_uc_flex_webhooks": "uc_capture_complete",
         "silent_post_to_webhooks": "webhook_subscribe_verify",
         "simple_checkout_to_pay_by_link": "pay_by_link_pointer",
-        "invoicing_to_invoicing": "invoicing_pointer",
     }
     focus_l = focus.lower()
     bp = (blueprint_id or "").lower()
@@ -599,8 +598,6 @@ def _flow_hint(
         return "uc_capture_complete"
     if "silent" in focus_l or "webhook" in focus_l:
         return "webhook_subscribe_verify"
-    if "invoice" in focus_l:
-        return "invoicing_pointer"
     if "simple" in focus_l or "link" in focus_l:
         return "pay_by_link_pointer"
     if "accept" in focus_l:
@@ -630,7 +627,6 @@ def _pick_blueprint(
         aliases = {
             "relay": "hosted_relay_to_uc_flex_webhooks",
             "silent": "custom_silent_post_to_webhooks",
-            "invoice": "hosted_invoicing",
             "simple": "hosted_simple_checkout_to_pay_by_link",
             "pay by link": "hosted_simple_checkout_to_pay_by_link",
             "cim": "custom_cim_to_tms",
@@ -703,12 +699,11 @@ def _hosted_code_changes(focus: str, language: str) -> list[str]:
         "",
         "1. SIM/DPM: replace hosted form posts with Unified Checkout (`POST /uc/v1/sessions`). Reference Flex only when there is no other option.",
         "2. Simple Checkout: replace with Pay by Link (`POST /ipl/v2/payment-links`).",
-        "3. Invoicing: use VAS Invoicing (`/invoicing/v2`) — same product family.",
-        "4. Relay Response: retire `x_relay_url` pages; complete via Unified Checkout and/or subscribe to Webhooks.",
-        "5. Silent Post: replace Silent Post URL with signed webhook subscriptions (verify signature server-side).",
-        "6. Frontend: remove SIM/DPM/Accept.js posts; mount Unified Checkout from server-issued session context. Use Flex only when Unified Checkout cannot do the job shown in the code.",
-        "7. Add confirm/webhook handler to finalize order state after hosted capture.",
-        f"8. Language note (`{mask_text(language)}`): keep secrets server-side only; browser never sees shared secret or P12.",
+        "3. Relay Response: retire `x_relay_url` pages; complete via Unified Checkout and/or subscribe to Webhooks.",
+        "4. Silent Post: replace Silent Post URL with signed webhook subscriptions (verify signature server-side).",
+        "5. Frontend: remove SIM/DPM/Accept.js posts; mount Unified Checkout from server-issued session context. Use Flex only when Unified Checkout cannot do the job shown in the code.",
+        "6. Add confirm/webhook handler to finalize order state after hosted capture.",
+        f"7. Language note (`{mask_text(language)}`): keep secrets server-side only; browser never sees shared secret or P12.",
         "",
     ]
     focus_l = focus.lower()
@@ -719,8 +714,6 @@ def _hosted_code_changes(focus: str, language: str) -> list[str]:
         )
     if "simple" in focus_l or "link" in focus_l:
         lines.insert(1, "- Focus hint: prioritize Pay by Link create/list/update APIs.")
-    if "invoice" in focus_l:
-        lines.insert(1, "- Focus hint: prioritize `/invoicing/v2` create/send/cancel flows.")
     return lines
 
 

@@ -3,6 +3,12 @@
 ## Unreleased
 
 - `draft_integration_blueprint` with no source product and a generic payments focus refuses and asks for inventory. It no longer defaults to the AIM / ANET API REST blueprint.
+- `get_guidance_identity` stamps the checkout package version when the server runs from source. If installed metadata disagrees, identity names both versions and tells the client to reload the checkout server.
+- Accept Customer structured `product` names Accept Customer and stays locked to TMS REST manage with no payment action. `check_replacement` requires MLE shapes on TMS POST and PATCH. GET and DELETE request MLE stays N/A.
+- After an AIM or ANET API inventory, `get_catalog_endpoint` for `POST /pts/v2/payments` returns the Payments sale body. `get_compile_test_commands` names Payments REST outcomes for those products, and Unified Checkout outcomes for hosted checkout.
+- Inventory carries `x_type` and other name-value fields written as arrays, such as `["x_type", "AUTH_CAPTURE"]`. AIM and SIM no longer ask `capture` when that sale type is already in the code. Customer email written as `customer.email` counts as shown. Simple Checkout and Accept Customer scans can complete from their own payment or manage fields.
+- `check_replacement` fails leftover Authorize.Net sale and capture type names (`authCaptureTransaction`, `authOnlyTransaction`, `captureOnlyTransaction`, `priorAuthCaptureTransaction`) even when `createTransactionRequest` is absent. Those XML/JSON names also cover Accept Hosted, including leftover `getHostedPaymentPageRequest`. AIM, SIM, and DPM name-value leftovers such as `x_type=AUTH_CAPTURE` also fail. A carried VAS `AUTH_CAPTURE` sale with no `x_type` field still passes. Refund and void of pre-cutover payments stay on the answered refund-only path.
+- This MCP no longer detects, checks, or moves Authorize.Net Invoicing. VAS SMB invoicing is portal login, with no API integration in this guide. An order invoice number such as `x_invoice_num` still carries on the checkout path.
 
 ## 0.8.0 — 2026-12-22
 

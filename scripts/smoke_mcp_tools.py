@@ -72,7 +72,7 @@ def main() -> int:
         "catalog_mapping_depth",
         bool(required_fields)
         and not incomplete
-        and len(catalog.get("product_mappings") or []) == 8,
+        and len(catalog.get("product_mappings") or []) == 7,
         "fields=" + ",".join(required_fields)
         if not incomplete
         else "incomplete=" + ";".join(incomplete),
@@ -204,7 +204,7 @@ def main() -> int:
 
     check(
         "guidance_catalog_coverage",
-        len(guidance_catalog.get("field_maps") or []) >= 14
+        len(guidance_catalog.get("field_maps") or []) >= 13
         and len(guidance_catalog.get("flows") or []) >= 9
         and len(guidance_catalog.get("samples") or []) >= 15
         and len(guidance_catalog.get("troubleshooting") or []) >= 6,
@@ -305,7 +305,6 @@ def main() -> int:
         ("DPM", "Unified Checkout", None),
         ("AIM", "custom", None),
         ("SOAP", "REST", "AIM"),
-        ("Invoicing", "Invoicing", None),
         ("Simple Checkout", "Pay by Link", "Direct Post Method"),
         ("Relay Response", "and/or Webhooks", None),
         ("Silent Post", "Webhook", "Relay Response"),
@@ -515,7 +514,6 @@ def main() -> int:
         ("CVV", "securityCode", "authorization"),
         ("Relay Response", "x_relay_url", "Webhooks"),
         ("Silent Post", "x_silent_post_url", "v-c-signature"),
-        ("Invoicing", "/invoicing/v2", "@visaacceptance/mcp"),
         ("Simple Checkout", "Pay by Link", "@visaacceptance/mcp"),
         ("CIM", "customerProfileId", "TMS"),
         ("ARB", "/rbs/v1", "TMS"),
@@ -535,7 +533,6 @@ def main() -> int:
         ("aim", "sandbox", "/pts/v2/payments"),
         ("webhook", "production", "v-c-signature"),
         ("pay by link", "sandbox", "@visaacceptance/mcp"),
-        ("invoicing", "production", "@visaacceptance/mcp"),
         ("cim", "sandbox", "/tms/v2/customers"),
         ("arb", "production", "/rbs/v1/plans"),
         ("reporting", "sandbox", "/reporting/v3/payment-batch-summaries"),
@@ -566,7 +563,6 @@ def main() -> int:
         ("tss_search", "/tss/v2/searches"),
         ("webhook_subscribe", "webhookUrl"),
         ("pay_by_link_pointer", "@visaacceptance/mcp"),
-        ("invoice_pointer", "@visaacceptance/mcp"),
         ("tms_customer", "/tms/v2/customers"),
         ("rbs_plan", "/rbs/v1/plans"),
         ("rbs_subscription", "/rbs/v1/subscriptions"),
