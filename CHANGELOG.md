@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- After an AIM or ANET API inventory, `get_catalog_endpoint` for `POST /pts/v2/payments` returns the Payments sale body. `get_compile_test_commands` names Payments REST outcomes for those products, and Unified Checkout outcomes for hosted checkout.
+
 ## 0.8.0 — 2026-12-22
 
 - Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.
