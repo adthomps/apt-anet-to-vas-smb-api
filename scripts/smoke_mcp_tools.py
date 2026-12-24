@@ -390,7 +390,7 @@ def main() -> int:
         style="custom",
         environment="production",
         auth_mode="jwt",
-        focus="payments",
+        focus="AIM",
         path_mode="build_new",
     )
     check(
@@ -420,9 +420,9 @@ def main() -> int:
     )
     check(
         "draft_integration_blueprint:hosted_payments_default",
-        "hosted_sim_dpm_to_uc_flex" in bp_hosted_default
-        and "hosted_relay_to_uc_flex_webhooks" not in bp_hosted_default
-        and "Unified Checkout" in bp_hosted_default,
+        "Blueprint refused" in bp_hosted_default
+        and "Inventory first" in bp_hosted_default
+        and "custom_aim_anet_api_to_rest" not in bp_hosted_default,
         bp_hosted_default[:220],
     )
     bp_cim = b.draft_integration_blueprint(

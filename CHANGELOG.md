@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `draft_integration_blueprint` with no source product and a generic payments focus refuses and asks for inventory. It no longer defaults to the AIM / ANET API REST blueprint.
 - `get_guidance_identity` stamps the checkout package version when the server runs from source. If installed metadata disagrees, identity names both versions and tells the client to reload the checkout server.
 - Accept Customer structured `product` names Accept Customer and stays locked to TMS REST manage with no payment action. `check_replacement` requires MLE shapes on TMS POST and PATCH. GET and DELETE request MLE stays N/A.
 - After an AIM or ANET API inventory, `get_catalog_endpoint` for `POST /pts/v2/payments` returns the Payments sale body. `get_compile_test_commands` names Payments REST outcomes for those products, and Unified Checkout outcomes for hosted checkout.

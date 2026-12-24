@@ -370,6 +370,7 @@ class LogicBugTests(unittest.TestCase):
                     "environment": "production",
                     "language": "python",
                     "partner_integration": "no",
+                    "product": "AIM",
                 }
             )
         )
