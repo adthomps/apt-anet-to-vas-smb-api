@@ -43,7 +43,6 @@ PRODUCT_WORKSTREAMS = {
     "Relay Response": "checkout",
     "AIM": "server_charge",
     "ANET API": "server_charge",
-    "Invoicing": "invoicing",
     "Silent Post": "webhooks",
 }
 

@@ -119,7 +119,6 @@ class MoveCatalogTests(unittest.TestCase):
             "flex",
             "tms",
             "subscriptions",
-            "invoicing",
             "pay_by_link",
             "fme",
             "payer_authentication",

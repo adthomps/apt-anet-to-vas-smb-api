@@ -181,8 +181,6 @@ class MigrationToolHandler:
                 needle = "sim"
             elif dest == "pay_by_link":
                 needle = "simple checkout"
-            elif dest == "invoicing":
-                needle = "invoicing"
             elif dest == "webhooks":
                 needle = "silent post"
             elif dest == "tms":

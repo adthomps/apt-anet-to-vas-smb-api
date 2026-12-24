@@ -1,5 +1,5 @@
 """Audience reports: merchant_owner and sales_engineer shapes, rule-text leaks, audience
-normalisation, Virtual Terminal / Invoicing detection, and the move-wording tool aliases.
+normalisation, Virtual Terminal detection, and the move-wording tool aliases.
 
 Runs offline over the eval corpus. No network, no payment.
 """
@@ -137,8 +137,8 @@ class VirtualTerminalShopTests(unittest.TestCase):
     def test_vt_shop_maps_portal_products_and_sizes_small(self) -> None:
         out = report(VT, "merchant_owner")
         self.assertIn("Virtual Terminal in the new portal", out)
-        self.assertIn("Invoicing in the new portal", out)
-        self.assertIn("Pay by Link", out)
+        self.assertNotIn("Invoicing in the new portal", out)
+        self.assertNotIn("Pay by Link", out)
         self.assertIn("Rough size: small (portal setup and staff training", out)
         self.assertIn("Train staff on the new portal and Virtual Terminal", out)
         extras = out.split("## Optional extras", 1)[1]
@@ -149,7 +149,7 @@ class VirtualTerminalShopTests(unittest.TestCase):
         out = report(VT, "sales_engineer")
         self.assertIn("Virtual Terminal", out.split("## Effort by workstream", 1)[0])
         self.assertIn("| Virtual Terminal (no code) | Virtual Terminal (VT) | in package |", out)
-        self.assertIn("| Invoicing | Invoicing, Pay by Link | in package |", out)
+        self.assertNotIn("| Invoicing |", out)
         extras = out.split("## Optional extras to discuss", 1)[1].split("## Decision summary", 1)[0]
         self.assertNotIn("Virtual Terminal", extras)
         self.assertNotIn("Payment links and email invoices", extras)
@@ -165,24 +165,25 @@ class VirtualTerminalShopTests(unittest.TestCase):
     def test_hint_only_portal_merchant(self) -> None:
         files = json.dumps([{"path": "README.md", "excerpt": "Bakery back office. Phone orders only."}])
         move = MoveToolHandler()
-        out = move.write_discovery_report(files, audience="owner", hint="Virtual Terminal, Invoicing")
+        out = move.write_discovery_report(files, audience="owner", hint="Virtual Terminal")
         self.assertIn("Rough size: small (portal setup and staff training).", out)
         self.assertIn("a few days of portal setup and staff training", out)
         self.assertIn("the Authorize.Net Virtual Terminal for keyed payments", out)
         extras = out.split("## Optional extras", 1)[1]
         self.assertNotIn("Virtual Terminal", extras)
         self.assertNotIn("Payment links and email invoices", extras)
-        sales = move.write_discovery_report(files, audience="sales", hint="Virtual Terminal, Invoicing")
+        sales = move.write_discovery_report(files, audience="sales", hint="Virtual Terminal")
         self.assertIn("Named by the user", sales)
 
-    def test_invoicing_code_is_detected(self) -> None:
+    def test_invoicing_code_is_not_a_move_product(self) -> None:
         files = json.dumps(
             [{"path": "billing/invoices.js", "excerpt": "await anet.createInvoice({customer, amount});\n"}]
         )
         result = MoveToolHandler().analyze(files)
-        self.assertEqual(result["uses"].get("invoicing"), "code")
+        self.assertNotEqual(result["product"], "Invoicing")
+        self.assertNotIn("invoicing", result.get("uses") or {})
         ids = [row["id"] for row in detect_workstreams(result["product"], result["facts"], result["companions"])]
-        self.assertIn("invoicing", ids)
+        self.assertNotIn("invoicing", ids)
 
     def test_suggest_enhancements_skips_portal_products_in_use(self) -> None:
         out = MoveToolHandler().suggest_enhancements(product="Virtual Terminal")

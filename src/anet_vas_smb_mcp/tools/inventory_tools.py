@@ -956,7 +956,6 @@ class InventoryToolHandler:
                     "AIM",
                     "ANET API",
                     "Simple Checkout",
-                    "Invoicing",
                     "Silent Post",
                     "Relay Response",
                 } and argued != detected and not (detected == "SIM and DPM" and argued in {"SIM", "DPM"}):

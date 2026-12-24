@@ -121,15 +121,13 @@
       "examples": [
         "Unified Checkout",
         "Flex",
-        "Pay by Link",
-        "Invoicing"
+        "Pay by Link"
       ],
       "summary": "Browser or Visa-hosted capture. Use Unified Checkout first. Reference Flex only when there is no other option. Your server creates the session and confirms the result.",
       "primary_apis": [
         "unified_checkout",
         "flex",
         "payment_links",
-        "invoicing",
         "payments"
       ]
     },
@@ -222,7 +220,7 @@
         "hosted": "Remove SIM form post and DPM card inputs. Add POST /checkout/session that creates the Unified Checkout session. Frontend loads clientLibrary from the session and mounts Unified Checkout. Replace Relay result page with server confirm + optional webhook. Use Flex only when Unified Checkout cannot do the job shown in the code.",
         "custom": "If the same app also charges server-side, keep Payments REST for AIM separately. Do not POST DPM card data to /pts/v2/payments from the browser."
       },
-      "do_not_duplicate": "This MCP drafts the SIM/DPM → Unified Checkout blueprint only. Do not treat it as a live checkout executor. Invoicing and Pay by Link live tools already exist on @visaacceptance/mcp — do not rebuild those here.",
+      "do_not_duplicate": "This MCP drafts the SIM/DPM → Unified Checkout blueprint only. Do not treat it as a live checkout executor. Pay by Link live tools already exist on @visaacceptance/mcp — do not rebuild those here.",
       "destination_id": "unified_checkout",
       "vas_heading": "Unified Checkout"
     },
@@ -289,55 +287,8 @@
         "hosted": "Keep hosted capture on Unified Checkout if the shop also uses SIM/DPM. AIM rewrite is the server client, not the checkout widget.",
         "custom": "One gateway adapter: drop XML/SOAP builders, map sale/auth/capture/refund/void, store VAS ids, look up before retry on timeout. Official REST SDK preferred for signing."
       },
-      "do_not_duplicate": "Do not implement live Payments calls in this MCP. @visaacceptance/mcp covers live Invoicing and Pay by Link only — it is not a substitute for custom REST Payments guidance.",
+      "do_not_duplicate": "Do not implement live Payments calls in this MCP. @visaacceptance/mcp covers live Pay by Link only — it is not a substitute for custom REST Payments guidance.",
       "destination_id": "rest_api"
-    },
-    {
-      "id": "invoicing_to_invoicing",
-      "anet": [
-        "Invoicing",
-        "Invoicing (Merchant Interface)"
-      ],
-      "vas": [
-        "Invoicing"
-      ],
-      "vas_apis": [
-        "invoicing"
-      ],
-      "style": "hosted",
-      "compass_ids": [
-        "invoicing"
-      ],
-      "effort": "Low",
-      "notes": "Locked: Invoicing → Invoicing (Visa Acceptance for SMB Portal + Invoicing API /invoicing/v2). Compass: on by default in new accounts; main work is moving open invoices, templates, branding, and reminders. Recreate open ANET invoices, then cancel the originals.",
-      "when_to_pick": {
-        "unified_checkout": "Not the invoicing destination. Use UC only if the merchant is abandoning invoices for on-site checkout.",
-        "flex": "Not used for invoicing.",
-        "webhooks_required": "Optional. Use Webhooks if staff should not poll invoice paid status. Portal can stay manual for small shops."
-      },
-      "anet_retired": [
-        "Authorize.net Merchant Interface invoice create/send as the system of record",
-        "ANET invoice payment links and PDF templates after cutover",
-        "API Login + Transaction Key on any custom invoice API client"
-      ],
-      "replacements": [
-        "Visa Acceptance for SMB Portal Invoicing (templates, branding, reminders)",
-        "/invoicing/v2 create, get, update, delivery, cancelation",
-        "Open-invoice move: recreate in VAS, then cancel the ANET invoice"
-      ],
-      "auth_notes": {
-        "http_signature": "This guide uses JWT only.",
-        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027."
-      },
-      "environments": {
-        "sandbox": "Create and send test invoices against VAS Sandbox Portal + https://apitest.visaacceptance.com. Do not call VAS Invoicing on an Authorize.Net host.",
-        "production": "VAS production Portal + https://api.visaacceptance.com. Do not mix sandbox invoice IDs into live books."
-      },
-      "code_change_hints": {
-        "hosted": "Ops: recreate templates and open invoices in the SMB Portal. Custom code: swap ANET invoice client for /invoicing/v2.",
-        "custom": "If a job creates invoices over ANET XML/JSON, rewrite to Invoicing REST; do not keep createTransactionRequest for invoice pay."
-      },
-      "do_not_duplicate": "Do not build a second live Invoicing MCP. Official @visaacceptance/mcp already exposes invoices.create/list/get/send/cancel. This server only drafts the move."
     },
     {
       "id": "simple_checkout_to_pay_by_link",
@@ -446,7 +397,7 @@
         "hosted": "Delete the Relay Response page handler. After Unified Checkout success, confirm on the server. Subscribe to webhooks if orders fulfill without the shopper returning.",
         "custom": "If Relay was only a redirect after AIM, replace with the Payments REST response plus optional webhooks — still no x_relay_url."
       },
-      "do_not_duplicate": "Do not add a live webhook-delivery product here. @visaacceptance/mcp is for Invoicing and Pay by Link, not a Relay Response emulator. This MCP only drafts the replacement.",
+      "do_not_duplicate": "Do not add a live webhook-delivery product here. @visaacceptance/mcp is for Pay by Link, not a Relay Response emulator. This MCP only drafts the replacement.",
       "destination_id": "unified_checkout"
     },
     {
@@ -499,7 +450,7 @@
         "hosted": "Keep Unified Checkout for capture; move Silent Post side effects onto the webhook handler so checkout is not the source of truth.",
         "custom": "Replace the Silent Post controller with a signed webhook controller. Make handlers idempotent. Look up the payment if the event is delayed."
       },
-      "do_not_duplicate": "Do not implement live webhook fan-out in this MCP. @visaacceptance/mcp does not replace Silent Post; it only covers Invoicing and Pay by Link live tools."
+      "do_not_duplicate": "Do not implement live webhook fan-out in this MCP. @visaacceptance/mcp does not replace Silent Post; it only covers Pay by Link live tools."
     },
     {
       "id": "accept_customer_to_tms",
@@ -673,16 +624,6 @@
       "compass_id": "soap"
     },
     {
-      "anet": "Invoicing (Merchant Interface)",
-      "vas": "Invoicing (SMB Portal + /invoicing/v2)",
-      "notes": "Locked: Invoicing → Invoicing. Compass id=invoicing: recreate open invoices/templates; cancel ANET originals after cutover.",
-      "styles": [
-        "hosted"
-      ],
-      "product_mapping_id": "invoicing_to_invoicing",
-      "compass_id": "invoicing"
-    },
-    {
       "anet": "Simple Checkout / Payment Button",
       "vas": "Pay by Link (/ipl/v2)",
       "notes": "Locked: Simple Checkout → Pay by Link. Compass id=simple-checkout / int-paylink: recreate buttons, links, QR; store hosted URL.",
@@ -829,18 +770,6 @@
       ]
     },
     {
-      "id": "invoicing",
-      "name": "Invoicing",
-      "base_path": "/invoicing/v2",
-      "key_endpoints": [
-        "POST /invoicing/v2/invoices",
-        "GET /invoicing/v2/invoices/{id}",
-        "PUT /invoicing/v2/invoices/{id}",
-        "POST /invoicing/v2/invoices/{id}/delivery",
-        "POST /invoicing/v2/invoices/{id}/cancelation"
-      ]
-    },
-    {
       "id": "payment_links",
       "name": "Pay by Link",
       "base_path": "/ipl/v2",
@@ -977,20 +906,6 @@
       ],
       "goal": "Replace Simple Checkout with Pay by Link",
       "product_mapping_id": "simple_checkout_to_pay_by_link"
-    },
-    {
-      "id": "hosted_invoicing",
-      "title": "Migrate Invoicing to VAS Invoicing",
-      "style": "hosted",
-      "environments": [
-        "sandbox",
-        "production"
-      ],
-      "auth": [
-        "jwt"
-      ],
-      "goal": "Keep invoicing on VAS SMB Invoicing APIs (/invoicing/v2)",
-      "product_mapping_id": "invoicing_to_invoicing"
     },
     {
       "id": "custom_aim_anet_api_to_rest",
