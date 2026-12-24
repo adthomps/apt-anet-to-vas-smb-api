@@ -114,8 +114,9 @@ def summary_fields(
     dest_product = walk_product(str(facts.get("code_product") or product or ""), answers)
     dest = destination_id(dest_product, facts, answers=answers) if dest_product and dest_product != "unidentified" else destination_id("", facts, answers=answers)
     # Reporting-only code is not a payment integration: the eval's `product` stays null and
-    # `detected_integration` names what was found.
-    payment_product = None if product in {"Reporting", "unidentified", "Accept Customer", ""} else product
+    # `detected_integration` names what was found. Accept Customer is a named integration
+    # locked to TMS REST manage, with no payment action.
+    payment_product = None if product in {"Reporting", "unidentified", ""} else product
     return {
         "product": payment_product,
         "detected_integration": product or None,
