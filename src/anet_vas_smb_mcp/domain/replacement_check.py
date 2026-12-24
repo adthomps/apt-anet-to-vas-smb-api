@@ -65,6 +65,7 @@ ANET_NEW_PAYMENT_TYPES = (
     "authonlytransaction",
     "captureonlytransaction",
     "priorauthcapturetransaction",
+    "gethostedpaymentpagerequest",
     "transact.dll",
     "x_fp_hash",
     "accept.authorize.net/payment",
@@ -80,10 +81,29 @@ ANET_NEW_PAYMENT_TYPES = (
 
 LEGACY_REFUND_KEYS = ("anet_legacy_refund_path", "legacy_refund_path", "anet_refund_path")
 
+# AIM, SIM, and DPM send sale type as a name-value pair.
+# XML/JSON API and Accept Hosted use transactionType values such as authCaptureTransaction.
+_ANET_NVP_SALE_RE = re.compile(
+    r"""(?ix)
+    (?:
+        \bx_type["']?\s*(?:[:=,]|\s)\s*["']?(?:auth_capture|auth_only|prior_auth_capture|capture_only)\b
+      | \[\s*["']x_type["']\s*,\s*["'](?:auth_capture|auth_only|prior_auth_capture|capture_only)["']
+      | name\s*=\s*["']x_type["'][^>]{0,80}value\s*=\s*["'](?:auth_capture|auth_only|prior_auth_capture|capture_only)["']
+    )
+    """
+)
+
+
+def _has_anet_nvp_sale(lowered: str) -> bool:
+    """True when a replacement still posts an Authorize.Net x_type sale or capture value."""
+    return bool(_ANET_NVP_SALE_RE.search(lowered))
+
 
 def _is_legacy_refund_only(lowered: str) -> bool:
     """True when the remaining Authorize.Net calls only refund or void older payments."""
     if not re.search(r"refundtransaction|voidtransaction", lowered):
+        return False
+    if _has_anet_nvp_sale(lowered):
         return False
     return not any(token in lowered for token in ANET_NEW_PAYMENT_TYPES)
 
@@ -97,6 +117,21 @@ def _legacy_refund_answered(answers: dict[str, Any]) -> bool:
 
 
 def _has_anet_payment_path(lowered: str) -> bool:
+    compact = lowered.replace("_", "").replace("-", "").replace(" ", "")
+    if any(
+        token in compact
+        for token in (
+            "authcapturetransaction",
+            "authonlytransaction",
+            "captureonlytransaction",
+            "priorauthcapturetransaction",
+        )
+    ):
+        return True
+    if _has_anet_nvp_sale(lowered):
+        return True
+    if "gethostedpaymentpagerequest" in compact:
+        return True
     return any(
         token in lowered
         for token in (

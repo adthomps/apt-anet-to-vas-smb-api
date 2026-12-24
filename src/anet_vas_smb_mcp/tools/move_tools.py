@@ -58,7 +58,7 @@ def package_fit(
     if product and product != "unidentified":
         items.append(product)
     items.extend(str(item.get("id") or "") for item in companions or [])
-    for use, name in (("virtual_terminal", "Virtual Terminal"), ("invoicing", "Invoicing")):
+    for use, name in (("virtual_terminal", "Virtual Terminal"),):
         if use in (uses or {}) and name not in items:
             items.append(name)
     for item in items:
@@ -95,7 +95,7 @@ def suggest_enhancement_rows(
     uses: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     """Optional extras the merchant does not use today. Portal products already in use
-    (``uses``: Virtual Terminal, Invoicing) are never offered as new."""
+    (``uses``: Virtual Terminal) are never offered as new."""
     catalog = load_move_catalog()
     uses = uses or {}
     names = {row["id"]: row["name"] for row in (catalog.get("vas_smb_package") or {}).get("capabilities") or []}
@@ -138,8 +138,6 @@ def suggest_enhancement_rows(
         if row_id == "mle_day_one":
             continue
         if row_id == "virtual_terminal" and "virtual_terminal" in uses:
-            continue
-        if row_id == "pay_by_link_invoicing" and "invoicing" in uses:
             continue
         rows.append(
             {
@@ -376,7 +374,7 @@ class MoveToolHandler:
             "",
         ]
         if uses:
-            names = {"virtual_terminal": "Virtual Terminal", "invoicing": "Invoicing"}
+            names = {"virtual_terminal": "Virtual Terminal"}
             lines.insert(4, "- Already in use (not offered as extras): " + ", ".join(names[u] for u in uses))
         dest = destination_id(prod, facts)
         rows = suggest_enhancement_rows(prod, comps, facts=facts, uses=uses) if dest else []
@@ -452,7 +450,7 @@ class MoveToolHandler:
         lines.append(f"- Current integration: `{product}`")
         lines.append("- Companions: " + (", ".join(f"`{c.get('id')}`" for c in companions) or "(none)"))
         if uses:
-            names = {"virtual_terminal": "Virtual Terminal", "invoicing": "Invoicing"}
+            names = {"virtual_terminal": "Virtual Terminal"}
             lines.append(
                 "- Portal products in use: " + ", ".join(f"{names[u]} (from {src})" for u, src in uses.items())
             )

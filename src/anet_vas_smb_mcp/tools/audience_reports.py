@@ -196,30 +196,24 @@ def mle_note() -> str:
 
 
 _VT_HINT = re.compile(r"virtual[\s_-]*terminal|\bvt\b|merchant interface|keyed|phone order|mail order|\bmoto\b", re.I)
-_INVOICE_HINT = re.compile(r"invoic", re.I)
-_INVOICE_CODE = re.compile(r"createInvoice|sendInvoice|/invoicing/", re.I)
 _VT_DOC = re.compile(r"virtual[\s_-]*terminal", re.I)
-_INVOICE_DOC = re.compile(r"\binvoicing\b|e-?mail invoice", re.I)
 _ANET_DOC = re.compile(r"authorize\.net|authorizenet|merchant interface", re.I)
 
 
 def detect_portal_uses(facts: dict[str, Any], product: str, hint: str = "") -> dict[str, str]:
     """Authorize.Net portal products the merchant already uses: ``{use: source}``.
 
-    ``use`` is ``virtual_terminal`` or ``invoicing``; ``source`` is ``code``, ``hint``, or ``docs``.
+    ``use`` is ``virtual_terminal``; ``source`` is ``code``, ``hint``, or ``docs``.
     Docs prose can add a use but never changes the product the code shows.
     """
+    del product
     uses: dict[str, str] = {}
     code = str(facts.get("code_blob") if "code_blob" in facts else facts.get("blob") or "")
-    if product == "Invoicing" or _INVOICE_CODE.search(code):
-        uses["invoicing"] = "code"
     if _VT_DOC.search(code):
         uses["virtual_terminal"] = "code"
     hint = hint or ""
     if _VT_HINT.search(hint):
         uses.setdefault("virtual_terminal", "hint")
-    if _INVOICE_HINT.search(hint):
-        uses.setdefault("invoicing", "hint")
     doc_paths = {str(p) for p in facts.get("doc_paths") or []}
     doc_text = "\n".join(
         str(item.get("excerpt") or "")
@@ -229,8 +223,6 @@ def detect_portal_uses(facts: dict[str, Any], product: str, hint: str = "") -> d
     if doc_text and _ANET_DOC.search(doc_text):
         if _VT_DOC.search(doc_text):
             uses.setdefault("virtual_terminal", "docs")
-        if _INVOICE_DOC.search(doc_text):
-            uses.setdefault("invoicing", "docs")
     return uses
 
 
@@ -238,14 +230,14 @@ def report_workstreams(result: dict[str, Any], uses: dict[str, str]) -> list[dic
     """The plan's workstreams, plus portal products named in a hint or docs (marked as such)."""
     rows = detect_workstreams(result["product"], result["facts"], result["companions"])
     have = {row["id"] for row in rows}
-    for use in ("virtual_terminal", "invoicing"):
+    for use in ("virtual_terminal",):
         source = uses.get(use)
         if source and use not in have:
             note = "Named by the user." if source == "hint" else "Mentioned in the merchant's docs; confirm."
             rows.append({"id": use, "title": TITLES.get(use, use), "locations": [], "notes": [note]})
     order = {ws: i for i, ws in enumerate(TITLES)}
     rows.sort(key=lambda r: order.get(r["id"], 99))
-    if any(r["id"] in {"virtual_terminal", "invoicing"} for r in rows) and not any(
+    if any(r["id"] == "virtual_terminal" for r in rows) and not any(
         r["id"] == "anet_refund_only" for r in rows
     ):
         rows.append({"id": "anet_refund_only", "title": TITLES["anet_refund_only"], "locations": [], "notes": []})
@@ -263,8 +255,8 @@ def code_files(workstreams: list[dict[str, Any]]) -> set[str]:
 
 
 def portal_only(result: dict[str, Any], uses: dict[str, str]) -> bool:
-    """No Authorize.Net code product; only portal products (Virtual Terminal, Invoicing)."""
-    return bool(uses) and result["product"] in {"unidentified", "Invoicing"} and not result["companions"] and not any(
+    """No Authorize.Net code product; only portal products (Virtual Terminal)."""
+    return bool(uses) and result["product"] in {"unidentified"} and not result["companions"] and not any(
         p.get("anet_module_shown") for p in result["platforms"]
     )
 
@@ -306,7 +298,6 @@ PLAIN_TODAY = {
     "AIM": "your own system charging cards through Authorize.Net behind the scenes",
     "ANET API": "your own system charging cards through Authorize.Net XML or JSON",
     "Simple Checkout": "Authorize.Net payment buttons or links",
-    "Invoicing": "Authorize.Net email invoices",
     "Silent Post": "automatic payment notices from Authorize.Net to your system",
     "Relay Response": "a page customers return to after paying on Authorize.Net",
     "Reporting": "reports your system pulls from Authorize.Net",
@@ -322,7 +313,7 @@ PLAIN_COMPANION = {
     "eCheck": "bank account (eCheck) payments",
 }
 
-PLAIN_USE = {"virtual_terminal": "the Authorize.Net Virtual Terminal for keyed payments", "invoicing": "Authorize.Net invoicing"}
+PLAIN_USE = {"virtual_terminal": "the Authorize.Net Virtual Terminal for keyed payments"}
 
 OWNER_CHANGES = {
     "plugin_swap": "Your store swaps its Authorize.Net payment plugin for the Visa Acceptance Solutions SMB plugin.",
@@ -332,7 +323,6 @@ OWNER_CHANGES = {
     "arb_to_subscriptions": "Automatic recurring billing moves to subscription billing in Visa Acceptance Solutions SMB. Each subscriber switches only once the new schedule is live, so nobody is billed twice.",
     "webhooks": "Automatic payment notices to your systems are reconnected to Visa Acceptance Solutions SMB.",
     "reporting": "Reporting jobs that call Authorize.Net move to the related Visa Acceptance Solutions SMB reporting REST calls.",
-    "invoicing": "Invoices move to Invoicing in the new portal. One-off payment requests can use Pay by Link.",
     "pay_by_link": "Payment buttons and links are recreated as Pay by Link links.",
     "wallets": "Apple Pay and Google Pay stay available in the new checkout once you turn them on in the new portal.",
     "payer_auth": "Extra cardholder checks (3-D Secure) carry over to the new checkout.",
@@ -346,7 +336,6 @@ OWNER_CUSTOMERS = {
     "checkout": "Customers see the new checkout when they pay on your website. You choose how it looks.",
     "cim_to_tms": "Customers with a saved card keep it once the official card-data transfer is done. Until then they keep paying as they do today.",
     "arb_to_subscriptions": "Subscribers keep being billed on their usual schedule and are not billed twice.",
-    "invoicing": "Invoice emails and payment links come from Visa Acceptance Solutions SMB.",
     "pay_by_link": "Payment links and buttons open a Visa Acceptance Solutions SMB payment page.",
     "wallets": "Apple Pay and Google Pay stay on offer once turned on.",
     "payer_auth": "Some customers may be asked by their bank to confirm a payment, as today.",
@@ -357,7 +346,7 @@ BUSINESS_QUESTIONS = {
     "environment": "Do you already have Visa Acceptance Solutions SMB Sandbox (test) access, and when would you like to go live?",
     "language": "Who maintains the payment code today, and what is it written in?",
     "jwt_form": "Who on your team will create the API keys in the new portal?",
-    "product": "Which Authorize.Net products do you use today: website checkout, Virtual Terminal, invoices, saved cards, or subscriptions?",
+    "product": "Which Authorize.Net products do you use today: website checkout, Virtual Terminal, saved cards, or subscriptions?",
     "country": "Which countries and currencies do you sell in?",
     "locale": "Which countries and currencies do you sell in?",
     "currency": "Which countries and currencies do you sell in?",
@@ -380,7 +369,6 @@ BUSINESS_QUESTIONS = {
     "webhook_url": "Which of your systems need to hear about payments automatically?",
     "webhook_events": "Which of your systems need to hear about payments automatically?",
     "health_check_url": "Which of your systems need to hear about payments automatically?",
-    "invoices": "Which open invoices and invoice templates need to be recreated?",
     "link_shape": "Do you use payment buttons, links, or QR codes, and is the amount fixed or set by the customer?",
     "amount_mode": "Do you use payment buttons, links, or QR codes, and is the amount fixed or set by the customer?",
 }
@@ -393,7 +381,6 @@ WORKSTREAM_CAPABILITIES = {
     "arb_to_subscriptions": ["subscriptions"],
     "webhooks": ["webhooks"],
     "reporting": ["rest_api"],
-    "invoicing": ["invoicing", "pay_by_link"],
     "pay_by_link": ["pay_by_link"],
     "wallets": ["unified_checkout"],
     "payer_auth": ["payer_authentication"],
@@ -408,7 +395,6 @@ WORKSTREAM_SHORT = {
     "arb_to_subscriptions": "recurring billing",
     "webhooks": "notifications",
     "reporting": "reporting",
-    "invoicing": "invoicing",
     "pay_by_link": "payment links",
     "wallets": "wallets",
     "payer_auth": "3-D Secure",
@@ -432,9 +418,9 @@ def _today_items(result: dict[str, Any], uses: dict[str, str]) -> list[str]:
     plugin = next((p for p in result["platforms"] if p.get("anet_module_shown")), None)
     if plugin:
         items.append(f"the Authorize.Net plugin on your {plugin['name']} store")
-    elif result["product"] in PLAIN_TODAY and not (result["product"] == "Invoicing" and "invoicing" in uses):
+    elif result["product"] in PLAIN_TODAY:
         items.append(PLAIN_TODAY[result["product"]])
-    for use in ("virtual_terminal", "invoicing"):
+    for use in ("virtual_terminal",):
         if use in uses:
             items.append(PLAIN_USE[use])
     for comp in result["companions"]:
@@ -657,7 +643,7 @@ def _summary_line(result: dict[str, Any], uses: dict[str, str], workstreams: lis
     if product not in {"unidentified"}:
         names.append(product)
     names.extend(
-        "Virtual Terminal" if u == "virtual_terminal" else "Invoicing" for u in uses if not (u == "invoicing" and product == "Invoicing")
+        "Virtual Terminal" for u in uses if u == "virtual_terminal"
     )
     names.extend(str(c.get("id")) for c in result["companions"] if c.get("id") in {"CIM", "ARB"})
     product_text = " + ".join(names) or "Authorize.Net product not identified yet"
@@ -785,8 +771,6 @@ def sales_report(result: dict[str, Any], hint: str = "") -> str:
     portal_q = []
     if "virtual_terminal" in uses:
         portal_q.append("How many staff use the Virtual Terminal, and who needs a login on the new portal?")
-    if "invoicing" in uses and uses["invoicing"] != "code":
-        portal_q.append("How are invoices sent today: from the Authorize.Net portal, or from your own script?")
     if portal_q:
         lines.append("About the portal:")
         lines.extend(f"- {q}" for q in portal_q)
@@ -835,7 +819,7 @@ def business_checklist() -> str:
         "Plain-language steps for moving payments from Authorize.Net to Visa Acceptance Solutions SMB.",
         "",
         "- [ ] Get Visa Acceptance Solutions SMB Sandbox (test) access, then Production (live) access.",
-        "- [ ] List what you use on Authorize.Net today: website checkout, Virtual Terminal, invoices, payment links, saved cards, subscriptions, and reports.",
+        "- [ ] List what you use on Authorize.Net today: website checkout, Virtual Terminal, payment links, saved cards, subscriptions, and reports.",
         "- [ ] If you have saved cards or subscriptions on Authorize.Net, request the official card-data transfer "
         f"(the {DATA_TRANSFER}) early. Code cannot move that data.",
         "- [ ] Your developer builds and tests the new connection in Sandbox.",

@@ -158,7 +158,6 @@ PRODUCT_NAMES = {
     "accept ui": "Accept.js",
     "accept customer": "Accept Customer",
     "simple checkout": "Simple Checkout",
-    "invoicing": "Invoicing",
     "silent post": "Silent Post",
     "relay response": "Relay Response",
 }
@@ -203,8 +202,6 @@ def _destination_kind(destination: str, product: str) -> str:
             return "webhooks"
     if product == "Simple Checkout" or "pay by link" in confirmed:
         return "pay_by_link"
-    if product == "Invoicing" or "invoicing" in confirmed:
-        return "invoicing"
     if product in {"AIM", "ANET API"} or "direct custom api" in confirmed:
         return "payment"
     if product == "Accept Customer" or "tms rest" in confirmed or confirmed.startswith("tms"):
@@ -236,7 +233,6 @@ def _map_concept(product: str) -> str:
         "AIM": "AIM",
         "ANET API": "ANET API",
         "Simple Checkout": "Simple Checkout",
-        "Invoicing": "Invoicing",
         "Silent Post": "Silent Post",
         "Relay Response": "Relay Response",
         "Accept Hosted": "Accept Hosted",

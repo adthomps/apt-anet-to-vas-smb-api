@@ -342,11 +342,11 @@ def _render(
         ]
     )
     if row.get("pointer_only"):
-        lines.append("Pointer only. Draft the move. Live Pay by Link and Invoicing create stays on `@visaacceptance/mcp`.")
+        lines.append("Pointer only. Draft the move. Live Pay by Link create stays on `@visaacceptance/mcp`.")
         lines.append("")
         from anet_vas_smb_mcp.tools.ops_deliverables import pointer_handoff
 
-        handoff = pointer_handoff("Invoicing" if "invoic" in str(row.get("id") or "").lower() or "invoic" in str(row.get("path") or "").lower() else "Pay by Link")
+        handoff = pointer_handoff("Pay by Link")
         if handoff:
             lines.append(handoff.rstrip())
             lines.append("")
@@ -461,18 +461,6 @@ def _required_properties(
         if sale_type in {"AUTH_ONLY", "AUTHONLY", "AUTHORIZATION"}:
             return list(row.get("required_auth") or [])
         return list(row.get("required_sale") or row.get("required") or [])
-    if row.get("id") == "invoice_pointer":
-        mode = _stringify(_lookup_answer(answers, ["delivery_mode", "invoice_delivery_mode"])).lower()
-        required = list(row.get("required") or [])
-        if mode in {"email", "e-mail"}:
-            return [item for item in required if item.get("name") != "invoiceInformation.description"]
-        if mode in {"none", "in-person", "in person", "inperson"}:
-            return [
-                item
-                for item in required
-                if item.get("name") not in {"customerInformation.email", "customerInformation.name"}
-            ]
-        return required
     return list(row.get("required") or [])
 
 

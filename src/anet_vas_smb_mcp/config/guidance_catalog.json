@@ -1,6 +1,6 @@
 {
   "scope": "guidance_blueprint_mcp",
-  "do_not_duplicate": "Pay by Link and Invoicing live execution belongs on @visaacceptance/mcp. This MCP only drafts field maps, flows, samples, and cutover steps.",
+  "do_not_duplicate": "Pay by Link live execution belongs on @visaacceptance/mcp. This MCP only drafts field maps, flows, samples, and cutover steps.",
   "hosts": {
     "sandbox": "https://apitest.visaacceptance.com",
     "production": "https://api.visaacceptance.com",
@@ -497,38 +497,6 @@
           "anet": "Authorize.Net webhook management",
           "vas": "VAS webhook subscription on POST /notification-subscriptions/v2/webhooks",
           "notes": "Retired Authorize.Net management: Sandbox POST https://apitest.authorize.net/rest/v1/webhooks. Production POST https://api.authorize.net/rest/v1/webhooks, labeled as live host api.authorize.net plus the printed Sandbox path /rest/v1/webhooks. HTTP Basic and X-ANET-Signature do not carry over."
-        }
-      ]
-    },
-    {
-      "id": "invoicing",
-      "aliases": [
-        "invoicing",
-        "invoice",
-        "merchant interface invoice"
-      ],
-      "locked": "Invoicing → Invoicing",
-      "pointer_only": true,
-      "rows": [
-        {
-          "anet": "Merchant Interface invoice create",
-          "vas": "Portal Invoicing or POST /invoicing/v2/invoices",
-          "notes": "Pointer only; live create is on @visaacceptance/mcp"
-        },
-        {
-          "anet": "ANET invoice payment link",
-          "vas": "VAS invoice hosted payment URL",
-          "notes": "Recreate open invoices, then cancel ANET originals"
-        },
-        {
-          "anet": "Invoice templates / reminders",
-          "vas": "SMB Portal templates, branding, reminders",
-          "notes": "On by default in new accounts"
-        },
-        {
-          "anet": "API Login + Transaction Key on invoice client",
-          "vas": "JWT on /invoicing/v2",
-          "notes": "Do not rebuild live invoice tools here"
         }
       ]
     },
@@ -1066,27 +1034,6 @@
       "destination_id": "pay_by_link"
     },
     {
-      "id": "invoicing_pointer",
-      "aliases": [
-        "invoicing",
-        "invoice"
-      ],
-      "title": "Invoicing pointer",
-      "style": "hosted",
-      "locked_for": [
-        "Invoicing"
-      ],
-      "pointer_only": true,
-      "steps": [
-        "Locked destination is Invoicing (SMB Portal + /invoicing/v2).",
-        "Recreate templates, branding, reminders, and open invoices in VAS, then cancel the ANET originals.",
-        "Custom automation uses /invoicing/v2 create/get/update/delivery/cancelation with environment REST auth.",
-        "Do not rebuild live Invoicing execution in this MCP. Official @visaacceptance/mcp already exposes invoices.create/list/get/send/cancel.",
-        "Use this MCP only to draft the move, field map, and sandbox-then-production checklist.",
-        "Keep Invoicing drafts on {env_label} host {host}; do not mix sandbox invoice ids into production books."
-      ]
-    },
-    {
       "id": "reporting_transaction_search",
       "aliases": [
         "reporting",
@@ -1563,34 +1510,6 @@
         }
       },
       "response_notes": "Guidance only. Live Pay by Link create/list belongs on @visaacceptance/mcp. This MCP does not call the API."
-    },
-    {
-      "id": "invoice_pointer",
-      "aliases": [
-        "invoice sample",
-        "invoicing sample"
-      ],
-      "title": "Invoicing pointer sample (no live create)",
-      "method": "POST",
-      "path": "/invoicing/v2/invoices",
-      "request": {
-        "customerInformation": {
-          "name": "<BILL_TO_NAME_FROM_CODE_OR_ANSWER>",
-          "email": "<BILL_TO_EMAIL_FROM_CODE_OR_ANSWER>"
-        },
-        "invoiceInformation": {
-          "description": "Placeholder invoice",
-          "dueDate": "<DATE_FROM_CODE_OR_ANSWER>",
-          "sendImmediately": false
-        },
-        "orderInformation": {
-          "amountDetails": {
-            "totalAmount": "<AMOUNT_FROM_INVENTORY_OR_ANSWER>",
-            "currency": "<CURRENCY_FROM_INVENTORY_OR_ANSWER>"
-          }
-        }
-      },
-      "response_notes": "Guidance only. Live invoice create/send belongs on @visaacceptance/mcp. This MCP does not call the API."
     },
     {
       "id": "tss_search",
@@ -2339,48 +2258,6 @@
         "aliases": [
           "rbs_subscription"
         ]
-      },
-      {
-        "product": "Invoicing",
-        "method": "POST",
-        "path": "/invoicing/v2/invoices",
-        "official_request": "Optional",
-        "official_response": "Optional",
-        "aliases": [
-          "invoice_pointer"
-        ]
-      },
-      {
-        "product": "Invoicing",
-        "method": "GET",
-        "path": "/invoicing/v2/invoices/{id}",
-        "official_request": "N/A",
-        "official_response": "Optional",
-        "aliases": []
-      },
-      {
-        "product": "Invoicing",
-        "method": "PUT",
-        "path": "/invoicing/v2/invoices/{id}",
-        "official_request": "Optional",
-        "official_response": "Optional",
-        "aliases": []
-      },
-      {
-        "product": "Invoicing",
-        "method": "POST",
-        "path": "/invoicing/v2/invoices/{id}/delivery",
-        "official_request": "Optional",
-        "official_response": "Optional",
-        "aliases": []
-      },
-      {
-        "product": "Invoicing",
-        "method": "POST",
-        "path": "/invoicing/v2/invoices/{id}/cancelation",
-        "official_request": "Optional",
-        "official_response": "Optional",
-        "aliases": []
       },
       {
         "product": "Pay by Link",
