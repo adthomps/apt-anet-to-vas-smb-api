@@ -303,6 +303,63 @@ class GoalWorkbackTests(unittest.TestCase):
         )
         self.assertIn("Pass: `no`", leftover)
 
+    def test_leftover_sale_type_fails_without_wrapper(self) -> None:
+        source = json.dumps(
+            [
+                {
+                    "path": "public/checkout.html",
+                    "excerpt": (
+                        "SIM fingerprint x_fp_hash x_fp_sequence x_fp_timestamp x_login "
+                        "x_amount 19.99 https://test.authorize.net/gateway/transact.dll"
+                    ),
+                }
+            ]
+        )
+        passing = {
+            "path": "session.js",
+            "excerpt": (
+                "POST https://apitest.visaacceptance.com/uc/v1/sessions "
+                "allowedPaymentTypes clientVersion country locale "
+                "targetOrigins https://checkout.example amount 19.99 "
+                "encryptedRequest encryptedResponse RSA-OAEP-256 "
+                "processingInformation.capture true AUTH_CAPTURE "
+                "https://checkout.example/receipt https://checkout.example/cancel "
+                "There is no dual run."
+            ),
+        }
+        answers = json.dumps(
+            {
+                "amount": "19.99",
+                "origin": "https://checkout.example",
+                "receipt_url": "https://checkout.example/receipt",
+                "cancel_url": "https://checkout.example/cancel",
+                "anet_legacy_refund_path": "yes",
+            }
+        )
+        clean = self.inventory.check_replacement(
+            json.dumps([passing]),
+            product="SIM",
+            source_files=source,
+            answers=answers,
+        )
+        self.assertIn("Pass: `yes`", clean)
+        for sale_type in (
+            "authCaptureTransaction",
+            "authOnlyTransaction",
+            "captureOnlyTransaction",
+            "priorAuthCaptureTransaction",
+        ):
+            leftover = dict(passing)
+            leftover["excerpt"] = passing["excerpt"] + f" transactionType {sale_type}"
+            out = self.inventory.check_replacement(
+                json.dumps([leftover]),
+                product="SIM",
+                source_files=source,
+                answers=answers,
+            )
+            self.assertIn("Pass: `no`", out, sale_type)
+            self.assertIn("Remaining Authorize.Net payment path", out)
+
     def test_enhancements_wait_and_skip_layout_and_mle(self) -> None:
         unidentified = self.move.suggest_enhancements(files=UNIDENTIFIED)
         self.assertIn("wait until the core move is mapped", unidentified)

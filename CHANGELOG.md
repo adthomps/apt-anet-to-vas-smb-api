@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `check_replacement` fails leftover Authorize.Net sale and capture type names (`authCaptureTransaction`, `authOnlyTransaction`, `captureOnlyTransaction`, `priorAuthCaptureTransaction`) even when `createTransactionRequest` is absent. Refund and void of pre-cutover payments stay on the answered refund-only path.
+
 ## 0.8.0 — 2026-12-22
 
 - Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.

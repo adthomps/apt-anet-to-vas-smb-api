@@ -97,6 +97,17 @@ def _legacy_refund_answered(answers: dict[str, Any]) -> bool:
 
 
 def _has_anet_payment_path(lowered: str) -> bool:
+    compact = lowered.replace("_", "").replace("-", "").replace(" ", "")
+    if any(
+        token in compact
+        for token in (
+            "authcapturetransaction",
+            "authonlytransaction",
+            "captureonlytransaction",
+            "priorauthcapturetransaction",
+        )
+    ):
+        return True
     return any(
         token in lowered
         for token in (
