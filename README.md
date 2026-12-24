@@ -13,7 +13,7 @@ Modeled on [CyberSource Developer MCP](https://github.com/CyberSource/cybersourc
 | `get_guidance_identity` | Package version, JWT-only auth paragraph, required tools, identity source stamp, and the official Authorize.Net, VAS, and VAS SMB hubs. Quote this before a scan continues |
 | `inventory_anet_integration` | Identify the Authorize.Net product and companions from excerpts and list open questions |
 | `gather_anet_excerpts` | Accept a local path, GitHub URL, or owner/repo, refuse secret files (`.env*`, keys and certs, `secrets.*`, `.npmrc`, `credentials*`; `appsettings*.json` is read with secret values masked), skip links that leave the folder, huge, binary, and vendored files, build excerpts, then inventory them. A local `source` must stay inside the client's workspace roots when those roots are known. With no source it checks the client's workspace roots and asks the user (MCP elicitation), or returns a `needs_target` question. It never guesses a target. A GitHub URL without a branch uses the default branch. Without `ANET_VAS_SMB_GITHUB_TOKEN`, only public repositories are read. Set that opt-in variable for private repos (see `docs/install.md`; the token is never printed). Ambient `GITHUB_TOKEN` and `GH_TOKEN` are not used |
-| `write_discovery_report` | Discovery report for one audience: `merchant_developer`, `isv_developer`, `sales_engineer`, `merchant_owner`, or `support` (everyday names such as "Sales Engineer", "owner", "dev", "ISV", "support agent" also work). Developers get `ANET_DISCOVERY.md` content with file evidence and open questions; `merchant_owner` gets a plain-language summary with a to-do list and rough timeline; `sales_engineer` gets a scoping sheet (effort per workstream, phases, risk register, business questions, entitlement checks). Pass `hint` ("Virtual Terminal", "Invoicing") for a merchant with little or no code |
+| `write_discovery_report` | Discovery report for one audience: `merchant_developer`, `isv_developer`, `sales_engineer`, `merchant_owner`, or `support` (everyday names such as "Sales Engineer", "owner", "dev", "ISV", "support agent" also work). Developers get `ANET_DISCOVERY.md` content with file evidence and open questions; `merchant_owner` gets a plain-language summary with a to-do list and rough timeline; `sales_engineer` gets a scoping sheet (effort per workstream, phases, risk register, business questions, entitlement checks). Pass `hint` ("Virtual Terminal") for a merchant with little or no code |
 | `suggest_enhancements` | Optional VAS SMB features the merchant does not use on Authorize.Net today, with rough effort and what each improves |
 | `draft_move_plan` | Full move plan from inventory findings and user answers: one section per workstream found in the code (checkout, server charge, CIM to TMS, ARB to Subscriptions, webhooks, reporting, Authorize.Net refund-only path, plugin swap), each with files and lines, catalog endpoints, its own open questions, and Sandbox checks; questions grouped "needed to start" and "needed before go-live". Pass `scan_id` from gather or inventory instead of re-sending files JSON |
 | `propose_file_writes` | Read-only dry-run file proposals after required answers. Never writes the merchant tree. Refuses secret paths, editor and agent config, package manifests, git hook and CI paths, card numbers, literal keys, and leftover request-signature code. Writes are limited to source-file extensions. Replacing an existing file needs `answers.overwrite=yes`; the dry run shows a diff |
@@ -55,7 +55,7 @@ Load the router skill at `skills/anet-to-vas-smb-move/SKILL.md`, or from `.agent
 
 This guide treats the work as a **move** from Authorize.Net to VAS SMB, which runs on the Cybersource platform.
 
-- **VAS SMB package.** Plans build only on Virtual Terminal, Reports, Search, REST API, Unified Checkout, Flex, TMS, Subscriptions, Invoicing, Pay by Link, FME, 3DS / Payer Authentication, Webhooks, and MLE. Anything else is marked confirm entitlement. Source: `config/move_catalog.json`.
+- **VAS SMB package.** Plans build only on Virtual Terminal, Reports, Search, REST API, Unified Checkout, Flex, TMS, Subscriptions, Pay by Link, FME, 3DS / Payer Authentication, Webhooks, and MLE. Anything else is marked confirm entitlement. Source: `config/move_catalog.json`.
 - **Platform plugins.** When the scan shows Adobe Commerce, OpenCart, PrestaShop, Shopify, WooCommerce, or NetSuite with an Authorize.Net module, the move is a plugin swap to the listed VAS SMB replacement. QuickBooks and Sage replacements are coming soon.
 - **Stored cards.** Code and system changes for TMS and Subscriptions are in scope. Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer.
 - **Refunds after cutover.** Payments taken on Authorize.Net are still refunded or voided there. `check_replacement` accepts a refund/void-only Authorize.Net path when `anet_legacy_refund_path` is answered yes, and still flags any new Authorize.Net charge.
@@ -72,7 +72,6 @@ This guide treats the work as a **move** from Authorize.Net to VAS SMB, which ru
 | SIM, DPM | Unified Checkout |
 | AIM, ANET API (XML or JSON) | Direct custom API REST |
 | SOAP ARB or CIM | Subscriptions or TMS |
-| Invoicing | Invoicing |
 | Simple Checkout | Pay by Link |
 | Relay Response | Unified Checkout and/or Webhooks |
 | Silent Post | Webhooks |
@@ -168,7 +167,7 @@ Open this repo root in Cursor → **Customize → MCPs** → enable **`anet-vas-
 - **VAS Sandbox** (`https://apitest.visaacceptance.com`) and **VAS Production** (`https://api.visaacceptance.com`) via `VAS_SMB_RUN_ENVIRONMENT`
 - **VAS SMB portals**: Sandbox `https://cte.acceptance.visa.com/`, Production `https://acceptance.visa.com/`
 - **ANET Sandbox** (`https://apitest.authorize.net/xml/v1/request.api`) and **ANET Production** (`https://api.authorize.net/xml/v1/request.api`) name the old XML hosts only
-- **Hosted** (Unified Checkout first, Pay by Link, Invoicing) and **custom** (direct REST)
+- **Hosted** (Unified Checkout first, Pay by Link) and **custom** (direct REST)
 
 ## Auth
 
@@ -205,4 +204,4 @@ tests/                        # stdlib unittest, no network / no secrets; tests/
 
 - Repo: https://github.com/adthomps/apt-anet-to-vas-smb-api
 - CyberSource Developer MCP: https://github.com/CyberSource/cybersource-developer-mcp
-- Visa live invoice/link MCP (separate): `@visaacceptance/mcp`
+- Visa live Pay by Link MCP (separate): `@visaacceptance/mcp`

@@ -66,7 +66,6 @@ LOCKED_DESTINATIONS = (
     ("SIM", "Unified Checkout"),
     ("DPM", "Unified Checkout"),
     ("AIM", "Direct custom API REST"),
-    ("Invoicing", "Invoicing"),
     ("Simple Checkout", "Pay by Link"),
     ("Relay Response", "and/or Webhooks"),
     ("Silent Post", "Webhooks"),
@@ -113,7 +112,7 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("| Unified Checkout |", table)
         self.assertIn("Direct custom API REST", table)
         self.assertNotIn("Direct custom API REST or Payments REST", table)
-        self.assertIn("Invoicing", table)
+        self.assertNotIn("Invoicing", table)
         self.assertIn("Pay by Link", table)
         self.assertIn("Unified Checkout and/or Webhooks", table)
         self.assertIn("Silent Post", table)
@@ -125,7 +124,7 @@ class GuidanceMcpTests(unittest.TestCase):
         catalog_fields = self.catalog.get("mapping_depth_fields") or []
         self.assertEqual(list(catalog_fields), list(DEPTH_FIELDS))
         rows = self.catalog.get("product_mappings") or []
-        self.assertEqual(len(rows), 8)
+        self.assertEqual(len(rows), 7)
         for row in rows:
             missing = [field for field in DEPTH_FIELDS if not row.get(field)]
             self.assertFalse(missing, f"{row.get('id')} missing {missing}")
@@ -147,7 +146,6 @@ class GuidanceMcpTests(unittest.TestCase):
             ("AIM", "/pts/v2/payments"),
             ("Relay Response", "x_relay_url"),
             ("Silent Post", "v-c-signature"),
-            ("Invoicing", "@visaacceptance/mcp"),
             ("Simple Checkout", "Pay by Link"),
             ("CIM", "customerProfileId"),
             ("ARB", "/rbs/v1"),
@@ -298,8 +296,6 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn("v-c-signature", webhook)
         paylink = self.coverage.get_integration_flow("pay by link", "sandbox")
         self.assertIn("@visaacceptance/mcp", paylink)
-        invoice = self.coverage.get_integration_flow("invoicing", "production")
-        self.assertIn("@visaacceptance/mcp", invoice)
         reporting = self.coverage.get_integration_flow("reporting", "sandbox")
         self.assertIn("/tss/v2/searches", reporting)
         self.assertIn("/reporting/v3/payment-batch-summaries", reporting)
@@ -313,7 +309,7 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertNotIn("api.cybersource.com", echeck)
 
     def test_production_flows_omit_sandbox_host(self) -> None:
-        for flow in ("aim", "uc", "flex", "webhook", "cim", "arb", "invoicing", "pay by link", "echeck"):
+        for flow in ("aim", "uc", "flex", "webhook", "cim", "arb", "pay by link", "echeck"):
             for env in ("production", "live"):
                 out = self.coverage.get_integration_flow(flow, env)
                 self.assertNotIn(
@@ -1651,8 +1647,6 @@ class GuidanceMcpTests(unittest.TestCase):
         paylink = self.coverage.get_catalog_endpoint("pay_by_link_pointer")
         self.assertIn("@visaacceptance/mcp", paylink)
         self.assertIn("Pointer only", paylink)
-        invoice = self.coverage.get_catalog_endpoint("invoice_pointer")
-        self.assertIn("@visaacceptance/mcp", invoice)
 
         unknown = self.coverage.get_catalog_endpoint("POST /not-a-catalog-path")
         self.assertIn("Unknown topic", unknown)

@@ -107,7 +107,7 @@ class CoverageToolHandler:
                 lines.append("")
                 lines.append(
                     "Pointer only: do not duplicate `@visaacceptance/mcp` live "
-                    "Invoicing / Pay by Link execution."
+                    "Pay by Link execution."
                 )
             lines.extend(
                 [
@@ -230,7 +230,7 @@ class CoverageToolHandler:
                 lines.append(f"- Destination id: `{row.get('destination_id')}`")
             if row.get("pointer_only"):
                 lines.append(
-                    "- Pointer only: do not duplicate `@visaacceptance/mcp` for live Invoicing / Pay by Link."
+                    "- Pointer only: do not duplicate `@visaacceptance/mcp` for live Pay by Link."
                 )
             lines.append("")
             for idx, step in enumerate(row.get("steps") or [], start=1):
@@ -359,7 +359,7 @@ class CoverageToolHandler:
         if "pointer" in str(hit.get("id")):
             lines.append("")
             lines.append(
-                "Do not duplicate `@visaacceptance/mcp` live Invoicing / Pay by Link execution."
+                "Do not duplicate `@visaacceptance/mcp` live Pay by Link execution."
             )
         return "\n".join(lines).strip()
 

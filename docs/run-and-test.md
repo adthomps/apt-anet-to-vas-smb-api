@@ -247,7 +247,7 @@ Pass: exit 0, `PASS:`, and still **No live request was sent.**
 
 ## 8. What this guide does not do
 
-- Live charge, invoice, or Pay by Link execution in this MCP (`@visaacceptance/mcp` owns live invoice/link tools)
+- Live charge or Pay by Link execution in this MCP (`@visaacceptance/mcp` owns live Pay by Link tools)
 - Live Sandbox POST from `scripts/spot_check_aim_cas.py`
 - Treating a green unittest or smoke run as sample-demo or Sandbox proof
 

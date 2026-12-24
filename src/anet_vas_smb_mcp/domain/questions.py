@@ -423,8 +423,6 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
         if not facts.get("link_shape"):
             add("link_shape", "The source does not show button, link, or QR. Which one should Pay by Link use?", True)
         add("amount_mode", "Should Pay by Link keep a fixed amount, or let the payer set the amount?", True)
-    elif product == "Invoicing":
-        add("invoices", "Which open invoices and templates should be recreated?", True)
     elif product in {"Silent Post", "Relay Response"}:
         add("webhook_url", "What https webhook URL should receive the VAS events?", True)
         add("webhook_events", "Which official webhook events should the subscription use?", True)

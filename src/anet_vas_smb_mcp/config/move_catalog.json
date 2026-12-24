@@ -46,11 +46,6 @@
         "replaces": "ARB"
       },
       {
-        "id": "invoicing",
-        "name": "Invoicing",
-        "replaces": "Authorize.Net Invoicing"
-      },
-      {
         "id": "pay_by_link",
         "name": "Pay by Link",
         "replaces": "Simple Checkout"
@@ -99,10 +94,6 @@
         "rest_api"
       ],
       "Simple Checkout": [
-        "pay_by_link"
-      ],
-      "Invoicing": [
-        "invoicing",
         "pay_by_link"
       ],
       "Virtual Terminal": [
@@ -446,7 +437,7 @@
           "AIM",
           "ANET API"
         ],
-        "title": "Webhooks for payment, subscription, and invoice events",
+        "title": "Webhooks for payment and subscription events",
         "capability": "webhooks",
         "effort": "code",
         "gain": "Use only when fulfillment cannot wait for the shopper to return. Do not add a webhook from silence."
@@ -487,14 +478,13 @@
         "gain": "Offer a saved payment method only when the merchant opts in. Existing saved cards (CIM profiles) still need the official PCI-compliant data transfer."
       },
       {
-        "id": "pay_by_link_invoicing",
-        "plain_title": "Payment links and email invoices",
+        "id": "pay_by_link",
+        "plain_title": "Payment links",
         "plain_gain": "Ask for payment by email or text without building a checkout page.",
         "unless_products": [
-          "Simple Checkout",
-          "Invoicing"
+          "Simple Checkout"
         ],
-        "title": "Pay by Link and Invoicing",
+        "title": "Pay by Link",
         "capability": "pay_by_link",
         "effort": "none",
         "gain": "Take payment by email or text without building a checkout page."
@@ -550,7 +540,6 @@
       "arb_to_subscriptions": "L",
       "webhooks": "M",
       "reporting": "S",
-      "invoicing": "S",
       "pay_by_link": "S",
       "wallets": "S",
       "payer_auth": "M",

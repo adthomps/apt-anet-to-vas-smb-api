@@ -15,7 +15,6 @@ SIZE_BY_PRODUCT = {
     "AIM": "medium",
     "ANET API": "medium",
     "Simple Checkout": "small",
-    "Invoicing": "small",
     "Silent Post": "small",
     "Relay Response": "small",
 }
