@@ -287,7 +287,7 @@ class SampleProductDetectionTests(unittest.TestCase):
         present = next(line for line in out.splitlines() if line.startswith("Present fields:"))
         self.assertIn("x_card_num", present)
 
-    def test_invoice_number_api_field_is_invoicing_when_no_charge_product(self) -> None:
+    def test_invoice_api_fields_are_not_an_invoicing_move(self) -> None:
         out = inventory(
             [
                 {
@@ -296,7 +296,7 @@ class SampleProductDetectionTests(unittest.TestCase):
                 }
             ]
         )
-        self.assertIn("Detected product: `Invoicing`", out)
+        self.assertNotIn("Detected product: `Invoicing`", out)
 
 
 if __name__ == "__main__":

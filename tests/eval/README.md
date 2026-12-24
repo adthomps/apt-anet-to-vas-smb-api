@@ -100,7 +100,7 @@ Top level (inputs):
 | `platform`, `platform_acceptable` | platform id from `move_catalog.json` (or `null`); acceptable extras are not false positives |
 | `language`, `sdk` | implementation language; SDK (scored only once the reply carries `sdk`) |
 | `companions.include`, `companions.exclude` | companions that must be found / must not be found; others are reported as notes, not false positives |
-| `workstreams_required`, `workstreams_forbidden` | `checkout`, `server_charge`, `cim_to_tms`, `arb_to_subscriptions`, `webhooks`, `reporting`, `anet_refund_only`, `plugin_swap`, `invoicing`, `wallets`, `payer_auth`, `virtual_terminal`, `partner_onboarding`, ... |
+| `workstreams_required`, `workstreams_forbidden` | `checkout`, `server_charge`, `cim_to_tms`, `arb_to_subscriptions`, `webhooks`, `reporting`, `anet_refund_only`, `plugin_swap`, `wallets`, `payer_auth`, `virtual_terminal`, `partner_onboarding`, ... |
 | `max_open_questions` | budget for the inventory's needed-to-start questions before answers |
 | `required_question_ids` | ids the inventory must ask |
 | `secret_refusals_required` | file names gather must refuse (for example `.env`) |

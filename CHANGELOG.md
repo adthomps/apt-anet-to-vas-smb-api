@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- This MCP no longer detects, checks, or moves Authorize.Net Invoicing. VAS SMB invoicing is portal login, with no API integration in this guide. An order invoice number such as `x_invoice_num` still carries on the checkout path.
+
 ## 0.8.0 — 2026-12-22
 
 - Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.

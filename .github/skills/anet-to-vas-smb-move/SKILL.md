@@ -1,6 +1,6 @@
 ---
 name: anet-to-vas-smb-move
-description: Use this skill when the user is moving Authorize.Net SIM, DPM, Accept Hosted, Accept.js, Accept UI, AIM, ANET API XML or JSON, SOAP ARB or CIM, Simple Checkout, Invoicing, Relay Response, Silent Post, CIM, ARB, reporting, ACH, wallets, PayPal, 3-D Secure, AVS, or CVV to Visa Acceptance Solutions SMB, or when they ask for a blueprint, field map, JWT setup, or replacement check for that move. Trigger phrases include Authorize.Net, ANET, x_fp_hash, createTransactionRequest, Accept.js, and Unified Checkout migration.
+description: Use this skill when the user is moving Authorize.Net SIM, DPM, Accept Hosted, Accept.js, Accept UI, AIM, ANET API XML or JSON, SOAP ARB or CIM, Simple Checkout, Relay Response, Silent Post, CIM, ARB, reporting, ACH, wallets, PayPal, 3-D Secure, AVS, or CVV to Visa Acceptance Solutions SMB, or when they ask for a blueprint, field map, JWT setup, or replacement check for that move. Trigger phrases include Authorize.Net, ANET, x_fp_hash, createTransactionRequest, Accept.js, and Unified Checkout migration.
 keywords:
   - authorize-net
   - vas-smb
@@ -13,7 +13,7 @@ keywords:
 
 Load this skill when the request matches the description. Then follow the procedure below. Catalog facts stay in the MCP tools.
 
-This is a move from Authorize.Net (ANET) to Visa Acceptance Solutions SMB (VAS SMB), which runs on the Cybersource platform. Call it a move, not a migration. Build only on the VAS SMB package: Virtual Terminal, Reports, Search, REST API, Unified Checkout, Flex, TMS, Subscriptions, Invoicing, Pay by Link, FME, 3DS / Payer Authentication, Webhooks, and MLE. A need outside the package is marked confirm entitlement.
+This is a move from Authorize.Net (ANET) to Visa Acceptance Solutions SMB (VAS SMB), which runs on the Cybersource platform. Call it a move, not a migration. Build only on the VAS SMB package: Virtual Terminal, Reports, Search, REST API, Unified Checkout, Flex, TMS, Subscriptions, Pay by Link, FME, 3DS / Payer Authentication, Webhooks, and MLE. A need outside the package is marked confirm entitlement.
 
 ## Guidance only
 
@@ -69,7 +69,7 @@ When the answered JWT form is REST Client SDK, point the merchant replacement at
 - Install intro: https://developer.visaacceptance.com/docs/vas/en-us/platform/developer/all/rest/rest-getting-started/restgs-sdk-intro/restgs-sdk-install-intro.html
 - SDK setup tutorial: https://docs.visaacceptance.com/experience/merchant/get-started/rest-sdk/sdk-integration/
 
-Do not download SDKs from this MCP. Do not vendor SDK binaries. Do not ship a live version index. Language-aware package names wait for the answered language. Placeholders only — no filled SA→UC bodies or test cards. Live Pay by Link / Invoicing create stays on `@visaacceptance/mcp`.
+Do not download SDKs from this MCP. Do not vendor SDK binaries. Do not ship a live version index. Language-aware package names wait for the answered language. Placeholders only — no filled SA→UC bodies or test cards. Live Pay by Link create stays on `@visaacceptance/mcp`.
 
 ## Locks
 
@@ -83,7 +83,7 @@ Do not download SDKs from this MCP. Do not vendor SDK binaries. Do not ship a li
 - Payment and Unified Checkout webhook MLE uses a separate subscription certificate.
 - Do not assume merchant values. A replacement uses code findings and user answers.
 - Boarding and OAuth stay out of this guide.
-- Pay by Link and Invoicing live create stays on `@visaacceptance/mcp`.
+- Pay by Link live create stays on `@visaacceptance/mcp`.
 - Official docs stay on https://developer.authorize.net, https://docs.visaacceptance.com/vas/experience/, and https://docs.visaacceptance.com/smb/experience/.
 
 ## Authority order
@@ -105,7 +105,7 @@ After inventory names the product, open the matching reference. Do not load ever
 | AIM, ANET API XML or JSON, and a direct eCheck debit | `references/direct-api.md` |
 | Silent Post, Authorize.Net webhooks, and Relay Response when fulfillment cannot depend on the browser return | `references/webhooks.md` |
 | Accept Customer, CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV, once named | `references/companions.md` |
-| Simple Checkout or Invoicing | `references/pointer-products.md` |
+| Simple Checkout | `references/pointer-products.md` |
 | A platform plugin (Adobe Commerce, OpenCart, PrestaShop, Shopify, WooCommerce, NetSuite, QuickBooks, Sage) | `references/platform-plugins.md` |
 | Any product, before the plan and before Production | `references/cutover.md` |
 | Any product, after the core move is mapped | `references/enhancements.md` |
