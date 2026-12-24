@@ -373,7 +373,7 @@ def draft_integration_blueprint(
         style: hosted | custom
         environment: sandbox | production | live
         auth_mode: jwt | p12 | shared_secret | rest_sdk
-        focus: payments | cim | arb | invoicing | tms | etc.
+        focus: payments | cim | arb | tms | etc.
         blueprint_id: Optional curated id from the catalog://blueprints resource
         path_mode: modify_existing | build_new
     """
@@ -568,7 +568,7 @@ async def write_discovery_report(
             Everyday names also work: developer, dev, ISV, sales engineer, sales, owner,
             merchant owner, support agent.
         hint: Optional product name the client already suspects, for example
-            "Virtual Terminal" or "Invoicing" for a merchant with little or no code.
+            "Virtual Terminal" for a merchant with little or no code.
         max_files: Cap on usable text files when gathering (max 40).
         scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
@@ -895,7 +895,7 @@ def map_anet_concept(anet_concept: str, files: JsonText = "", answers: JsonText 
 
     Locked destinations: SIM/DPM/Accept Hosted → Unified Checkout; AIM/ANET API → custom REST;
     Relay Response → Unified Checkout and/or Webhooks; Silent Post → Webhooks;
-    Invoicing → Invoicing; Simple Checkout → Pay by Link.
+    Simple Checkout → Pay by Link.
     Additional products follow the current integration.
 
     Args:
@@ -1007,7 +1007,7 @@ def get_field_map(anet_concept: str, files: JsonText = "", answers: JsonText = "
     """Map ANET fields/concepts to VAS fields for a locked product path.
 
     Covers SIM/DPM, AIM and ANET API (XML or JSON), SOAP for ARB or CIM, Relay Response, Silent Post,
-    Invoicing, Simple Checkout, CIM/customer profiles, ARB, Reporting, ACH/eCheck,
+    Simple Checkout, CIM/customer profiles, ARB, Reporting, ACH/eCheck,
     wallets, PayPal, 3DS/Payer Auth, AVS, and CVV. Call after map_anet_concept.
 
     Args:
@@ -1036,12 +1036,12 @@ def get_integration_flow(
 
     Flows: uc_capture_complete | flex_token_payment | custom_rest_payment_refund_void |
     cim_to_tms | arb_to_rbs | webhook_subscribe_verify | pay_by_link_pointer |
-    invoicing_pointer | reporting_transaction_search | echeck_debit.
-    Pay by Link and Invoicing flows are pointers — do not duplicate @visaacceptance/mcp.
+    reporting_transaction_search | echeck_debit.
+    Pay by Link flows are pointers — do not duplicate @visaacceptance/mcp.
 
     Args:
         flow: Flow id or alias (uc, unified_checkout, checkout, flex, aim, refund, webhook,
-            subscriptions, pay by link, invoicing). `refund` branches on where the payment was taken.
+            subscriptions, pay by link). `refund` branches on where the payment was taken.
         environment: sandbox | production | live
         files: Optional inventory excerpts. Flex stays locked when those excerpts show Unified Checkout cannot.
         answers: Optional JSON answers. Claims stay user claims, not code signals.
@@ -1091,7 +1091,7 @@ def get_api_sample(sample_id: SampleIdName, environment: VasEnvironmentName = "s
     Samples: uc_session | flex_session | payment_sale | echeck_debit | payment_token |
     payment_capture | payment_refund | payment_void | tms_customer | tms_payment_instrument |
     rbs_plan | rbs_subscription | webhook_subscribe | jwt_headers | pay_by_link_pointer |
-    invoice_pointer | tss_search.
+    tss_search.
 
     Args:
         sample_id: Sample id or alias.
@@ -1411,7 +1411,7 @@ def _register_skill_resources() -> None:
             "Companion procedure after inventory names a companion. Same text as the matching skill reference."
         ),
         "skill://anet-to-vas-smb-move/references/pointer-products": (
-            "Pay by Link and Invoicing pointer procedure. Same text as the matching skill reference."
+            "Pay by Link pointer procedure. Same text as the matching skill reference."
         ),
         "skill://anet-to-vas-smb-move/references/platform-plugins": (
             "Platform plugin swap procedure. Same text as the matching skill reference."

@@ -24,7 +24,7 @@ def live_api_disabled() -> str:
         "### Live transaction execution is out of primary scope\n\n"
         "Per product decision, this MCP drafts blueprints and code-change suggestions. "
         "It does not execute live charges. Use official REST SDKs or `@visaacceptance/mcp` "
-        "for live invoice/pay-by-link tools if needed."
+        "for live pay-by-link tools if needed."
     )
 
 

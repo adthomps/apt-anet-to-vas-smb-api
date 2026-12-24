@@ -62,7 +62,8 @@ TMS_REPLACEMENT = json.dumps(
                 "Authorization JWT GET /tms/v2/customers/{customerTokenId} "
                 "PATCH /tms/v2/customers/{customerTokenId} "
                 "DELETE /tms/v2/customers/{customerTokenId} "
-                "POST /tms/v2/customers/{customerTokenId}/payment-instruments"
+                "POST /tms/v2/customers/{customerTokenId}/payment-instruments "
+                "encryptedRequest encryptedResponse RSA-OAEP-256"
             ),
         }
     ]
@@ -156,6 +157,32 @@ class AcceptCustomerTmsTests(unittest.TestCase):
         self.assertIn("Unified Checkout session checks: not applied", ok)
         self.assertNotIn("Session field missing: allowedpaymenttypes", ok)
         self.assertNotIn("Payment path missing", ok)
+        self.assertNotIn("MLE shapes missing on the TMS manage POST or PATCH.", ok)
+        missing_mle = self.inventory.check_replacement(
+            json.dumps(
+                [
+                    {
+                        "path": "src/tms.js",
+                        "excerpt": (
+                            "Authorization JWT POST /tms/v2/customers "
+                            "PATCH /tms/v2/customers/{customerTokenId}"
+                        ),
+                    }
+                ]
+            ),
+            answers=ANSWERS,
+            source_files=ACCEPT_CUSTOMER,
+        )
+        self.assertIn("Pass: `no`", missing_mle)
+        self.assertIn("MLE shapes missing on the TMS manage POST or PATCH.", missing_mle)
+
+    def test_structured_product_names_accept_customer(self) -> None:
+        from anet_vas_smb_mcp.utils.structured import summary_fields
+
+        fields = summary_fields("Accept Customer", {}, [], [])
+        self.assertEqual(fields["product"], "Accept Customer")
+        self.assertEqual(fields["detected_integration"], "Accept Customer")
+        self.assertEqual(fields["destination_id"], "tms")
 
     def test_code_template_refuses_payment_start(self) -> None:
         refused = self.migration.get_code_template(

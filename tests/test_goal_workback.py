@@ -303,6 +303,257 @@ class GoalWorkbackTests(unittest.TestCase):
         )
         self.assertIn("Pass: `no`", leftover)
 
+    def test_leftover_sale_type_fails_without_wrapper(self) -> None:
+        source = json.dumps(
+            [
+                {
+                    "path": "public/checkout.html",
+                    "excerpt": (
+                        "SIM fingerprint x_fp_hash x_fp_sequence x_fp_timestamp x_login "
+                        "x_amount 19.99 https://test.authorize.net/gateway/transact.dll"
+                    ),
+                }
+            ]
+        )
+        passing = {
+            "path": "session.js",
+            "excerpt": (
+                "POST https://apitest.visaacceptance.com/uc/v1/sessions "
+                "allowedPaymentTypes clientVersion country locale "
+                "targetOrigins https://checkout.example amount 19.99 "
+                "encryptedRequest encryptedResponse RSA-OAEP-256 "
+                "processingInformation.capture true AUTH_CAPTURE "
+                "https://checkout.example/receipt https://checkout.example/cancel "
+                "There is no dual run."
+            ),
+        }
+        answers = json.dumps(
+            {
+                "amount": "19.99",
+                "origin": "https://checkout.example",
+                "receipt_url": "https://checkout.example/receipt",
+                "cancel_url": "https://checkout.example/cancel",
+                "anet_legacy_refund_path": "yes",
+            }
+        )
+        clean = self.inventory.check_replacement(
+            json.dumps([passing]),
+            product="SIM",
+            source_files=source,
+            answers=answers,
+        )
+        self.assertIn("Pass: `yes`", clean)
+        for sale_type in (
+            "authCaptureTransaction",
+            "authOnlyTransaction",
+            "captureOnlyTransaction",
+            "priorAuthCaptureTransaction",
+        ):
+            leftover = dict(passing)
+            leftover["excerpt"] = passing["excerpt"] + f" transactionType {sale_type}"
+            out = self.inventory.check_replacement(
+                json.dumps([leftover]),
+                product="SIM",
+                source_files=source,
+                answers=answers,
+            )
+            self.assertIn("Pass: `no`", out, sale_type)
+            self.assertIn("Remaining Authorize.Net payment path", out)
+        for nvp in (
+            "x_type=AUTH_CAPTURE",
+            'x_type: "AUTH_ONLY"',
+            '["x_type", "AUTH_CAPTURE"]',
+            '<input type="hidden" name="x_type" value="PRIOR_AUTH_CAPTURE">',
+        ):
+            leftover = dict(passing)
+            leftover["excerpt"] = passing["excerpt"] + " " + nvp
+            out = self.inventory.check_replacement(
+                json.dumps([leftover]),
+                product="SIM",
+                source_files=source,
+                answers=answers,
+            )
+            self.assertIn("Pass: `no`", out, nvp)
+            self.assertIn("Remaining Authorize.Net payment path", out)
+
+    def test_aim_nvp_sale_type_fails_beside_payments_rest(self) -> None:
+        source = json.dumps(
+            [
+                {
+                    "path": "src/request.js",
+                    "excerpt": (
+                        "AIM x_tran_key x_type AUTH_CAPTURE x_amount 12.50 "
+                        "https://secure.authorize.net/gateway/transact.dll"
+                    ),
+                }
+            ]
+        )
+        passing = {
+            "path": "pay.js",
+            "excerpt": (
+                "POST https://apitest.visaacceptance.com/pts/v2/payments "
+                "processingInformation.capture true AUTH_CAPTURE amount 12.50 "
+                "encryptedRequest encryptedResponse RSA-OAEP-256 "
+                "There is no dual run."
+            ),
+        }
+        answers = json.dumps({"amount": "12.50", "follow_on": "none"})
+        clean = self.inventory.check_replacement(
+            json.dumps([passing]),
+            product="AIM",
+            source_files=source,
+            answers=answers,
+        )
+        self.assertIn("Pass: `yes`", clean)
+        leftover = dict(passing)
+        leftover["excerpt"] = passing["excerpt"] + " x_type=AUTH_CAPTURE"
+        out = self.inventory.check_replacement(
+            json.dumps([leftover]),
+            product="AIM",
+            source_files=source,
+            answers=answers,
+        )
+        self.assertIn("Pass: `no`", out)
+        self.assertIn("Remaining Authorize.Net payment path", out)
+
+    def test_dpm_nvp_sale_type_fails_beside_unified_checkout(self) -> None:
+        source = json.dumps(
+            [
+                {
+                    "path": "public/pay.html",
+                    "excerpt": (
+                        "Direct Post Method. Card inputs: x_card_num x_exp_date x_card_code. "
+                        "x_type AUTH_CAPTURE x_amount 12.50 https://secure.authorize.net/gateway/transact.dll"
+                    ),
+                }
+            ]
+        )
+        passing = {
+            "path": "session.js",
+            "excerpt": (
+                "POST https://apitest.visaacceptance.com/uc/v1/sessions "
+                "allowedPaymentTypes clientVersion country locale "
+                "targetOrigins https://checkout.example amount 12.50 "
+                "encryptedRequest encryptedResponse RSA-OAEP-256 "
+                "processingInformation.capture true AUTH_CAPTURE "
+                "https://checkout.example/receipt https://checkout.example/cancel "
+                "There is no dual run."
+            ),
+        }
+        answers = json.dumps(
+            {
+                "amount": "12.50",
+                "origin": "https://checkout.example",
+                "receipt_url": "https://checkout.example/receipt",
+                "cancel_url": "https://checkout.example/cancel",
+            }
+        )
+        clean = self.inventory.check_replacement(
+            json.dumps([passing]),
+            product="DPM",
+            source_files=source,
+            answers=answers,
+        )
+        self.assertIn("Pass: `yes`", clean)
+        leftover = dict(passing)
+        leftover["excerpt"] = passing["excerpt"] + ' name="x_type" value="AUTH_CAPTURE"'
+        out = self.inventory.check_replacement(
+            json.dumps([leftover]),
+            product="DPM",
+            source_files=source,
+            answers=answers,
+        )
+        self.assertIn("Pass: `no`", out)
+        self.assertIn("Remaining Authorize.Net payment path", out)
+
+    def test_refund_only_still_fails_with_leftover_nvp_sale(self) -> None:
+        source = json.dumps(
+            [
+                {
+                    "path": "src/request.js",
+                    "excerpt": (
+                        "AIM x_tran_key x_type AUTH_CAPTURE x_amount 12.50 "
+                        "https://secure.authorize.net/gateway/transact.dll"
+                    ),
+                }
+            ]
+        )
+        excerpt = (
+            "POST https://apitest.visaacceptance.com/pts/v2/payments "
+            "processingInformation.capture true AUTH_CAPTURE amount 12.50 "
+            "encryptedRequest encryptedResponse RSA-OAEP-256 "
+            "refundTransaction for payments taken before cutover "
+            "x_type=AUTH_CAPTURE "
+            "There is no dual run."
+        )
+        out = self.inventory.check_replacement(
+            json.dumps([{"path": "pay.js", "excerpt": excerpt}]),
+            product="AIM",
+            source_files=source,
+            answers=json.dumps(
+                {"amount": "12.50", "follow_on": "none", "anet_legacy_refund_path": "yes"}
+            ),
+        )
+        self.assertIn("Pass: `no`", out)
+        self.assertIn("Remaining Authorize.Net payment path", out)
+
+    def test_accept_hosted_xml_json_sale_type_fails_beside_unified_checkout(self) -> None:
+        source = json.dumps(
+            [
+                {
+                    "path": "src/hosted.js",
+                    "excerpt": (
+                        "getHostedPaymentPageRequest transactionRequest "
+                        "transactionType authCaptureTransaction amount 19.99 "
+                        "https://apitest.authorize.net/xml/v1/request.api "
+                        "https://accept.authorize.net/payment/payment"
+                    ),
+                }
+            ]
+        )
+        passing = {
+            "path": "session.js",
+            "excerpt": (
+                "POST https://apitest.visaacceptance.com/uc/v1/sessions "
+                "allowedPaymentTypes clientVersion country locale "
+                "targetOrigins https://checkout.example amount 19.99 "
+                "encryptedRequest encryptedResponse RSA-OAEP-256 "
+                "processingInformation.capture true AUTH_CAPTURE "
+                "https://checkout.example/receipt https://checkout.example/cancel "
+                "There is no dual run."
+            ),
+        }
+        answers = json.dumps(
+            {
+                "amount": "19.99",
+                "origin": "https://checkout.example",
+                "receipt_url": "https://checkout.example/receipt",
+                "cancel_url": "https://checkout.example/cancel",
+            }
+        )
+        clean = self.inventory.check_replacement(
+            json.dumps([passing]),
+            product="Accept Hosted",
+            source_files=source,
+            answers=answers,
+        )
+        self.assertIn("Pass: `yes`", clean)
+        for leftover_text in (
+            'transactionType: "authCaptureTransaction"',
+            "<transactionType>authOnlyTransaction</transactionType>",
+            "getHostedPaymentPageRequest",
+        ):
+            leftover = dict(passing)
+            leftover["excerpt"] = passing["excerpt"] + " " + leftover_text
+            out = self.inventory.check_replacement(
+                json.dumps([leftover]),
+                product="Accept Hosted",
+                source_files=source,
+                answers=answers,
+            )
+            self.assertIn("Pass: `no`", out, leftover_text)
+            self.assertIn("Remaining Authorize.Net payment path", out)
+
     def test_enhancements_wait_and_skip_layout_and_mle(self) -> None:
         unidentified = self.move.suggest_enhancements(files=UNIDENTIFIED)
         self.assertIn("wait until the core move is mapped", unidentified)
