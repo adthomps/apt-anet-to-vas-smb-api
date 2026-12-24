@@ -175,6 +175,33 @@ class VirtualTerminalShopTests(unittest.TestCase):
         sales = move.write_discovery_report(files, audience="sales", hint="Virtual Terminal, Invoicing")
         self.assertIn("Named by the user", sales)
 
+    def test_sim_notes_mention_of_invoicing_is_not_the_product(self) -> None:
+        files = json.dumps(
+            [
+                {
+                    "path": "src/order.js",
+                    "excerpt": (
+                        "x_login x_fp_hash x_fp_sequence x_fp_timestamp "
+                        '["x_type", "AUTH_CAPTURE"] ["x_invoice_num", invoice] '
+                        "https://test.authorize.net/gateway/transact.dll"
+                    ),
+                },
+                {
+                    "path": "mcp-replacement-notes.md",
+                    "excerpt": (
+                        "The hosted suggestion list also mentions Pay by Link and Invoicing. "
+                        "This repo is SIM only."
+                    ),
+                },
+            ]
+        )
+        result = MoveToolHandler().analyze(files)
+        self.assertEqual(result["product"], "SIM")
+        self.assertNotEqual(result["uses"].get("invoicing"), "docs")
+        owner = MoveToolHandler().write_discovery_report(files, audience="merchant_owner")
+        self.assertNotIn("Authorize.Net invoicing", owner)
+        self.assertNotIn("Invoices move to Invoicing", owner)
+
     def test_invoicing_code_is_detected(self) -> None:
         files = json.dumps(
             [{"path": "billing/invoices.js", "excerpt": "await anet.createInvoice({customer, amount});\n"}]

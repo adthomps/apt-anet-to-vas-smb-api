@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An order invoice number, or a notes mention of Invoicing, is not the Authorize.Net Invoicing product. Hosted SIM, DPM, Accept Hosted, and Accept.js owner reports stay on the checkout product unless the code or docs show Invoicing itself.
+
 ## 0.8.0 — 2026-12-22
 
 - Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.

@@ -234,7 +234,7 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
     )
     simple = bool(re.search(r"buy now|simple checkout|payment button|\bQR\b", blob, re.I))
     invoicing = bool(
-        re.search(r"createInvoice|sendInvoice|invoiceNumber|/invoicing/", blob, re.I)
+        re.search(r"createInvoice|sendInvoice|/invoicing/", blob, re.I)
     )
     silent = _has_silent_post(blob.lower())
     relay = "x_relay_url" in fields
@@ -356,7 +356,7 @@ def _shown_primary_products(facts: dict[str, Any]) -> list[str]:
     anet_api = create_tx or charge
     aim_legacy = bool(AIM_LEGACY.search(blob))
     simple = bool(re.search(r"buy now|simple checkout|payment button|\bQR\b", blob, re.I))
-    invoicing = bool(re.search(r"createInvoice|sendInvoice|invoiceNumber|/invoicing/", blob, re.I))
+    invoicing = bool(re.search(r"createInvoice|sendInvoice|/invoicing/", blob, re.I))
     silent = _has_silent_post(blob.lower())
     relay = "x_relay_url" in fields
     reporting = bool(REPORTING_CALLS.search(blob))

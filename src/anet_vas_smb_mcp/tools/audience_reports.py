@@ -199,7 +199,10 @@ _VT_HINT = re.compile(r"virtual[\s_-]*terminal|\bvt\b|merchant interface|keyed|p
 _INVOICE_HINT = re.compile(r"invoic", re.I)
 _INVOICE_CODE = re.compile(r"createInvoice|sendInvoice|/invoicing/", re.I)
 _VT_DOC = re.compile(r"virtual[\s_-]*terminal", re.I)
-_INVOICE_DOC = re.compile(r"\binvoicing\b|e-?mail invoice", re.I)
+_INVOICE_DOC = re.compile(
+    r"authorize\.net invoicing|e-?mail invoice|createInvoice|sendInvoice|/invoicing/",
+    re.I,
+)
 _ANET_DOC = re.compile(r"authorize\.net|authorizenet|merchant interface", re.I)
 
 
