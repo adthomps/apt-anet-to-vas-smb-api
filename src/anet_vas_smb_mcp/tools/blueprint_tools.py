@@ -210,6 +210,17 @@ class BlueprintToolHandler:
                     [str(b.get("id")) for b in catalog.get("blueprints", [])],
                 )
         else:
+            answered_product = str(answer_map.get("product") or "").strip()
+            generic_focus = focus_key in {"", "payments", "payment", "all", "overview"}
+            if generic_focus and not answered_product:
+                return (
+                    "# Blueprint refused\n\n"
+                    "No source product is named. Inventory first. "
+                    "Do not assume SIM, AIM, or another product. "
+                    "Pass `blueprint_id`, a named `focus`, or an answered `product` after inventory."
+                )
+            if generic_focus and answered_product:
+                focus_key = answered_product.lower()
             blueprint = _pick_blueprint(catalog.get("blueprints", []), style_key, focus_key)
 
         mappings = [

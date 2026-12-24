@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `draft_integration_blueprint` with no source product and a generic payments focus refuses and asks for inventory. It no longer defaults to the AIM / ANET API REST blueprint.
+
 ## 0.8.0 — 2026-12-22
 
 - Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.

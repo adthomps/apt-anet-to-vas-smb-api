@@ -331,8 +331,17 @@ class GuidanceMcpTests(unittest.TestCase):
             style="hosted",
             environment="sandbox",
             auth_mode="jwt",
+            focus="SIM",
+        )
+        refused = self.blueprint.draft_integration_blueprint(
+            style="custom",
+            environment="sandbox",
+            auth_mode="jwt",
             focus="payments",
         )
+        self.assertIn("Blueprint refused", refused)
+        self.assertIn("Inventory first", refused)
+        self.assertNotIn("custom_aim_anet_api_to_rest", refused)
         self.assertIn("hosted_sim_dpm_to_uc_flex", hosted)
         self.assertNotIn("hosted_relay_to_uc_flex_webhooks", hosted)
         self.assertIn("Unified Checkout", hosted)
