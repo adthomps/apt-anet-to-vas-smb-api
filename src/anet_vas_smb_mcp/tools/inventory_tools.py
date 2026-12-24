@@ -1108,6 +1108,12 @@ class InventoryToolHandler:
                 )
             if "unified checkout" in lowered or "/uc/v1/sessions" in lowered:
                 flags.append("Unified Checkout session present. Accept Customer destination is TMS REST manage.")
+            writes_tms = "post " in lowered or "patch " in lowered or "post/" in lowered or "patch/" in lowered
+            if writes_tms:
+                if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
+                    flags.append("MLE shapes missing on the TMS manage POST or PATCH.")
+                if "rsa-oaep-256" not in lowered:
+                    flags.append("RSA-OAEP-256 is not named.")
         leftover_reporting = REPORTING_CALLS.search(blob)
         if leftover_reporting:
             flags.append(

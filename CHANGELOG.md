@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Accept Customer structured `product` names Accept Customer and stays locked to TMS REST manage with no payment action. `check_replacement` requires MLE shapes on TMS POST and PATCH. GET and DELETE request MLE stays N/A.
+
 ## 0.8.0 — 2026-12-22
 
 - Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.
