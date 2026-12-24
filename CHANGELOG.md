@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `check_replacement` fails leftover Authorize.Net sale and capture type names (`authCaptureTransaction`, `authOnlyTransaction`, `captureOnlyTransaction`, `priorAuthCaptureTransaction`) even when `createTransactionRequest` is absent. Refund and void of pre-cutover payments stay on the answered refund-only path.
+- `check_replacement` fails leftover Authorize.Net sale and capture type names (`authCaptureTransaction`, `authOnlyTransaction`, `captureOnlyTransaction`, `priorAuthCaptureTransaction`) even when `createTransactionRequest` is absent. AIM, SIM, and DPM name-value leftovers such as `x_type=AUTH_CAPTURE` also fail. A carried VAS `AUTH_CAPTURE` sale with no `x_type` field still passes. Refund and void of pre-cutover payments stay on the answered refund-only path.
 
 ## 0.8.0 — 2026-12-22
 
