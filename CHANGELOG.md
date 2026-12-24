@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Inventory carries `x_type` and other name-value fields written as arrays, such as `["x_type", "AUTH_CAPTURE"]`. AIM and SIM no longer ask `capture` when that sale type is already in the code. Customer email written as `customer.email` counts as shown. Simple Checkout and Accept Customer scans can complete from their own payment or manage fields.
+
 ## 0.8.0 — 2026-12-22
 
 - Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.

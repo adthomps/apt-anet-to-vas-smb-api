@@ -158,6 +158,56 @@ class SharedFactsTests(unittest.TestCase):
         self.assertIn("Unified Checkout", flow)
         self.assertNotIn("flex_token_payment", flow)
 
+    def test_array_x_type_auth_capture_is_carried(self) -> None:
+        aim = files(
+            {
+                "path": "src/request.js",
+                "excerpt": (
+                    'const fields = [["x_type", "AUTH_CAPTURE"], ["x_amount", order.amount]];\n'
+                    "x_tran_key transact.dll"
+                ),
+            },
+            {"path": "public/checkout.html", "excerpt": "<form>AIM checkout</form>"},
+            {"path": "src/index.js", "excerpt": "app.post('/api/charge')"},
+        )
+        facts = _collect_facts(json.loads(aim))
+        self.assertEqual(facts.get("x_type"), "AUTH_CAPTURE")
+        inventory = InventoryToolHandler().inventory_anet_integration(aim)
+        self.assertIn("AUTH_CAPTURE", inventory)
+        self.assertNotIn("`capture`", inventory)
+
+    def test_customer_email_object_counts_as_shown(self) -> None:
+        hosted = files(
+            {
+                "path": "src/request.js",
+                "excerpt": (
+                    "getHostedPaymentPageRequest customer: { type: \"business\", email: customer.email }"
+                ),
+            }
+        )
+        facts = _collect_facts(json.loads(hosted))
+        self.assertTrue(facts.get("email_shown"))
+
+    def test_simple_checkout_and_accept_customer_scans_can_complete(self) -> None:
+        button = files(
+            {"path": "public/index.html", "excerpt": "Simple Checkout Buy Now"},
+            {
+                "path": "src/index.js",
+                "excerpt": (
+                    'export const SANDBOX_BUTTON_ACTION = "https://scotest.authorize.net/payment/CatalogPayment.aspx";'
+                ),
+            },
+        )
+        self.assertTrue(_collect_facts(json.loads(button)).get("scan_complete"))
+        customer = files(
+            {"path": "public/index.html", "excerpt": "Manage saved cards"},
+            {
+                "path": "src/index.js",
+                "excerpt": "getHostedProfilePageRequest customerProfileId https://test.authorize.net/customer/manage",
+            },
+        )
+        self.assertTrue(_collect_facts(json.loads(customer)).get("scan_complete"))
+
     def test_mixed_tree_does_not_pick_one_product(self) -> None:
         inventory = InventoryToolHandler().inventory_anet_integration(MIXED)
         self.assertIn("Mixed tree", inventory)
