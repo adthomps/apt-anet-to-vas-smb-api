@@ -23,7 +23,7 @@ from anet_vas_smb_mcp.utils.constants import DATA_TRANSFER
 from anet_vas_smb_mcp.utils.scan import format_locations, locate
 
 HOSTED_PRODUCTS = set(HOSTED_UC_PRODUCTS) | {"Relay Response"}
-PAYMENT_PRODUCTS = HOSTED_PRODUCTS | {"AIM", "ANET API", "Simple Checkout", "Invoicing", "Silent Post"}
+PAYMENT_PRODUCTS = HOSTED_PRODUCTS | {"AIM", "ANET API", "Simple Checkout", "Silent Post"}
 
 GATEWAY_NAME_NOTE = (
     "App code reads the Authorize.Net gateway name. That part is code: update it to recognise the replacement "
@@ -41,7 +41,6 @@ ORDER = (
     "arb_to_subscriptions",
     "webhooks",
     "reporting",
-    "invoicing",
     "pay_by_link",
     "wallets",
     "payer_auth",
@@ -58,7 +57,6 @@ TITLES = {
     "arb_to_subscriptions": "ARB subscriptions to Subscriptions (Recurring Billing)",
     "webhooks": "Silent Post / Authorize.Net webhooks / relay handler to VAS Webhooks",
     "reporting": "Reporting to related VAS reporting REST",
-    "invoicing": "Invoicing",
     "pay_by_link": "Simple Checkout to Pay by Link",
     "wallets": "Wallets (Apple Pay, Google Pay) in the replacement checkout",
     "payer_auth": "3-D Secure / Payer Authentication",
@@ -93,7 +91,6 @@ SIGNALS: dict[str, str] = {
         r"|get_?unsettled_?transaction_?list|get_?transaction_?details|get_?batch_?statistics"
     ),
     "relay": r"\bx_relay_url\b",
-    "invoicing": r"createInvoice|sendInvoice|/invoicing/",
     "pay_by_link": r"buy now|simple checkout|payment button",
     "wallets": r"APPLE\.INAPP|GOOGLE\.INAPP|Apple Pay|Google Pay",
     "payer_auth": r"cardholderAuthentication|payerAuthentication|3-D Secure|AuthorizenetCardinal",
@@ -137,7 +134,6 @@ ENDPOINT_IDS = {
         "reporting_report_downloads",
         "reporting_report_definitions",
     ),
-    "invoicing": ("invoice_pointer",),
     "pay_by_link": ("pay_by_link_pointer",),
     "wallets": ("uc_session",),
     "payer_auth": ("uc_session",),
@@ -154,7 +150,6 @@ FLOWS = {
     "arb_to_subscriptions": "arb_to_rbs",
     "webhooks": "webhook_subscribe_verify",
     "reporting": "reporting_transaction_search",
-    "invoicing": "invoicing_pointer",
     "pay_by_link": "pay_by_link_pointer",
 }
 
@@ -180,7 +175,6 @@ QUESTION_WORKSTREAM = {
     "webhook_url": "webhooks",
     "webhook_events": "webhooks",
     "health_check_url": "webhooks",
-    "invoices": "invoicing",
     "link_shape": "pay_by_link",
     "amount_mode": "pay_by_link",
     "anet_legacy_refund_path": "anet_refund_only",
@@ -284,7 +278,7 @@ def detect_workstreams(
 
     if (not plugin) or custom_checkout or custom_charge:
         if product in HOSTED_PRODUCTS or (
-            custom_checkout and product not in {"AIM", "ANET API", "Simple Checkout", "Invoicing", "Reporting"}
+            custom_checkout and product not in {"AIM", "ANET API", "Simple Checkout", "Reporting"}
         ):
             add("checkout", beside_plugin(where("checkout")))
         elif product in {"Simple Checkout"} and not plugin:
@@ -321,9 +315,6 @@ def detect_workstreams(
         add("webhooks", [], "Fulfillment waits for the webhook uc.orders.transactionresults (answered).")
     if "reporting" in companion_ids or product == "Reporting":
         add("reporting", where("reporting"))
-    invoice_calls = where("invoicing")
-    if product == "Invoicing" or (invoice_calls and not plugin):
-        add("invoicing", invoice_calls)
     if "wallets" in companion_ids:
         add("wallets", where("wallets"))
     if "payer_authentication" in companion_ids:
@@ -483,7 +474,6 @@ CHANGES = {
         "Search by VAS id or clientReferenceInformation.code. An Authorize.Net transId is not a VAS id.",
         "Do not treat `/pts/v1/transaction-batches` as the Authorize.Net settled-batch list.",
     ],
-    "invoicing": ["Recreate templates and open invoices in VAS Invoicing, then cancel the Authorize.Net originals."],
     "pay_by_link": ["Recreate buttons, links, and QR codes as Pay by Link URLs."],
     "wallets": ["Offer Apple Pay and Google Pay through the replacement checkout's allowedPaymentTypes. Wallet enrollment is a merchant step."],
     "payer_auth": ["Keep 3-D Secure on the replacement path. Unified Checkout can run Payer Authentication; do not drop it."],
@@ -530,7 +520,6 @@ SANDBOX_CHECKS = {
         "`POST /tss/v2/searches` finds the Sandbox payments by clientReferenceInformation.code.",
         "`GET /reporting/v3/payment-batch-summaries` returns Sandbox batch sales and refunds for a shown settled-batch or batch-statistics call.",
     ],
-    "invoicing": ["A Sandbox invoice is created and delivered."],
     "pay_by_link": ["A Sandbox payment link opens and pays."],
     "wallets": ["Wallet buttons show in the Sandbox checkout when the merchant enrolled them."],
     "payer_auth": ["A Sandbox 3-D Secure challenge completes."],

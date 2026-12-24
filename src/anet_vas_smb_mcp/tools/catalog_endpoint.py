@@ -155,7 +155,9 @@ def _rewrite_path_for_product(
     link_request = "/ipl/" in lowered or "pay_by_link" in lowered or "pay by link" in lowered
     rest_request = "/pts/v2/payments" in lowered or "payment_sale" in lowered
     token_request = "payment_token" in lowered
-    if dest == "rest_api" and (uc_request or link_request or flex_request or token_request):
+    if dest == "rest_api" and (
+        uc_request or link_request or flex_request or token_request or rest_request
+    ):
         return "payment_sale"
     if dest == "pay_by_link" and (uc_request or rest_request or flex_request or token_request):
         return "pay_by_link_pointer"
@@ -293,10 +295,16 @@ def _disambiguate(
         if "unified checkout" in destination or destination in {"uc", "unified_checkout"}:
             return next((row for row in rows if row.get("id") == "payment_token"), None)
         blob = str(facts.get("blob") or "").lower()
-        if "createTransactionRequest".lower() in blob or str(facts.get("x_type") or ""):
+        product = str(facts.get("code_product") or "")
+        if "createTransactionRequest".lower() in blob or str(facts.get("x_type") or "") or product in {
+            "AIM",
+            "ANET API",
+        }:
             if re.search(r"\becheck\b|\bach\b|routing", blob):
                 return next((row for row in rows if row.get("id") == "echeck_debit"), None)
-            if "x_fp_hash" in blob or "transact.dll" in blob:
+            if product in {"AIM", "ANET API"} or "x_tran_key" in blob or "createtransactionrequest" in blob:
+                return next((row for row in rows if row.get("id") == "payment_sale"), None)
+            if "x_fp_hash" in blob:
                 return next((row for row in rows if row.get("id") == "payment_token"), None)
             return next((row for row in rows if row.get("id") == "payment_sale"), None)
     return None
@@ -342,11 +350,11 @@ def _render(
         ]
     )
     if row.get("pointer_only"):
-        lines.append("Pointer only. Draft the move. Live Pay by Link and Invoicing create stays on `@visaacceptance/mcp`.")
+        lines.append("Pointer only. Draft the move. Live Pay by Link create stays on `@visaacceptance/mcp`.")
         lines.append("")
         from anet_vas_smb_mcp.tools.ops_deliverables import pointer_handoff
 
-        handoff = pointer_handoff("Invoicing" if "invoic" in str(row.get("id") or "").lower() or "invoic" in str(row.get("path") or "").lower() else "Pay by Link")
+        handoff = pointer_handoff("Pay by Link")
         if handoff:
             lines.append(handoff.rstrip())
             lines.append("")
@@ -461,18 +469,6 @@ def _required_properties(
         if sale_type in {"AUTH_ONLY", "AUTHONLY", "AUTHORIZATION"}:
             return list(row.get("required_auth") or [])
         return list(row.get("required_sale") or row.get("required") or [])
-    if row.get("id") == "invoice_pointer":
-        mode = _stringify(_lookup_answer(answers, ["delivery_mode", "invoice_delivery_mode"])).lower()
-        required = list(row.get("required") or [])
-        if mode in {"email", "e-mail"}:
-            return [item for item in required if item.get("name") != "invoiceInformation.description"]
-        if mode in {"none", "in-person", "in person", "inperson"}:
-            return [
-                item
-                for item in required
-                if item.get("name") not in {"customerInformation.email", "customerInformation.name"}
-            ]
-        return required
     return list(row.get("required") or [])
 
 
