@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from anet_vas_smb_mcp import __version__
+from anet_vas_smb_mcp import CHECKOUT_VERSION, INSTALLED_VERSION, __version__
 from anet_vas_smb_mcp.domain.common import HTTP_SIGNATURE_KEYS as HTTP_SIGNATURE_KEYS
 from anet_vas_smb_mcp.domain.common import JWT_FORMS as JWT_FORMS
 from anet_vas_smb_mcp.domain.common import NO_ANSWERS as NO_ANSWERS
@@ -298,6 +298,17 @@ class InventoryToolHandler:
             "# Guidance identity",
             "",
             f"- Package version: `{__version__}`",
+            *(
+                [
+                    (
+                        f"- Installed metadata version `{INSTALLED_VERSION}` disagrees with "
+                        f"this checkout `{CHECKOUT_VERSION}`. Reload the checkout server. "
+                        "Do not start from the stale stamp."
+                    )
+                ]
+                if INSTALLED_VERSION and CHECKOUT_VERSION and INSTALLED_VERSION != CHECKOUT_VERSION
+                else []
+            ),
             "- Version alone is not enough. Quote the auth paragraph below.",
             f"- Auth paragraph: {auth}",
             "- Call the environments Production and Sandbox. Do not lead with CAS.",

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `get_guidance_identity` stamps the checkout package version when the server runs from source. If installed metadata disagrees, identity names both versions and tells the client to reload the checkout server.
+
 ## 0.8.0 — 2026-12-22
 
 - Release tags still test and build the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.
