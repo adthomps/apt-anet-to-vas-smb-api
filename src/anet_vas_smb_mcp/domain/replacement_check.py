@@ -65,6 +65,7 @@ ANET_NEW_PAYMENT_TYPES = (
     "authonlytransaction",
     "captureonlytransaction",
     "priorauthcapturetransaction",
+    "gethostedpaymentpagerequest",
     "transact.dll",
     "x_fp_hash",
     "accept.authorize.net/payment",
@@ -80,7 +81,8 @@ ANET_NEW_PAYMENT_TYPES = (
 
 LEGACY_REFUND_KEYS = ("anet_legacy_refund_path", "legacy_refund_path", "anet_refund_path")
 
-# AIM, SIM, and DPM send sale type as a name-value pair, not as authCaptureTransaction.
+# AIM, SIM, and DPM send sale type as a name-value pair.
+# XML/JSON API and Accept Hosted use transactionType values such as authCaptureTransaction.
 _ANET_NVP_SALE_RE = re.compile(
     r"""(?ix)
     (?:
@@ -127,6 +129,8 @@ def _has_anet_payment_path(lowered: str) -> bool:
     ):
         return True
     if _has_anet_nvp_sale(lowered):
+        return True
+    if "gethostedpaymentpagerequest" in compact:
         return True
     return any(
         token in lowered
