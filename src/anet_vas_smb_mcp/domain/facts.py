@@ -134,6 +134,18 @@ VALUE_PATTERNS = {
     "x_zip": r"""x_zip["']?\s*[:=]\s*["']([^"']+)["']""",
 }
 
+# Sample demos and some merchant trees write name-value pairs as arrays:
+# ["x_type", "AUTH_CAPTURE"]. Carry the shown value. Do not invent one.
+ARRAY_VALUE_PATTERNS = {
+    "x_amount": r"""\[\s*["']x_amount["']\s*,\s*["']([0-9]+(?:\.[0-9]+)?)["']""",
+    "x_currency_code": r"""\[\s*["']x_currency_code["']\s*,\s*["']([A-Za-z]{3})["']""",
+    "x_type": r"""\[\s*["']x_type["']\s*,\s*["']([A-Z_]+)["']""",
+    "x_method": r"""\[\s*["']x_method["']\s*,\s*["']([A-Z]+)["']""",
+    "x_invoice_num": r"""\[\s*["']x_invoice_num["']\s*,\s*["']([^"']+)["']""",
+    "x_email": r"""\[\s*["']x_email["']\s*,\s*["']([^"']+@[^"']+)["']""",
+    "x_country": r"""\[\s*["']x_country["']\s*,\s*["']([A-Za-z]{2})["']""",
+}
+
 
 HTML_AMOUNT_PATTERNS = (
     r"""name\s*=\s*["']x_amount["'][^>]*value\s*=\s*["']([0-9]+(?:\.[0-9]+)?)["']""",
@@ -250,6 +262,12 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     ]
     values: dict[str, str] = {}
     for name, pattern in VALUE_PATTERNS.items():
+        match = re.search(pattern, fact_signal_blob)
+        if match:
+            values[name] = match.group(1)
+    for name, pattern in ARRAY_VALUE_PATTERNS.items():
+        if name in values:
+            continue
         match = re.search(pattern, fact_signal_blob)
         if match:
             values[name] = match.group(1)
@@ -381,7 +399,12 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     )
     email_shown = bool(
         {"x_email", "x_email_customer"} & set(fields_present)
-        or re.search(r"\b(?:x_email|customer email|billTo\.email)\b", signal_blob, re.I)
+        or re.search(
+            r"\b(?:x_email|customer email|billTo\.email|customer\.email)\b",
+            signal_blob,
+            re.I,
+        )
+        or re.search(r"customer\s*:\s*\{[^}]*\bemail\b", signal_blob, re.I)
         or values.get("x_email")
     )
     cvv_shown = bool(
@@ -413,7 +436,18 @@ def _collect_facts(items: list[dict[str, Any]]) -> dict[str, Any]:
     server = any(
         "index.js" in path or "fingerprint" in path or path.endswith(SERVER_SUFFIXES) for path in lowered_paths
     ) or "x_fp_hash" in fields_present or bool(server_routes)
-    payment = "x_amount" in fields_present or bool(values.get("x_amount")) or amount_mode == "dynamic"
+    payment = (
+        "x_amount" in fields_present
+        or bool(values.get("x_amount"))
+        or amount_mode == "dynamic"
+        or bool(
+            re.search(
+                r"CatalogPayment\.aspx|getHostedProfilePageRequest|createTransactionRequest|x_tran_key",
+                signal_blob,
+                re.I,
+            )
+        )
+    )
     notes_only = all(
         "notes" in path or path.endswith("readme.md") or is_doc_path(path) for path in lowered_paths
     ) and not payment

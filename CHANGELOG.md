@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Inventory carries `x_type` and other name-value fields written as arrays, such as `["x_type", "AUTH_CAPTURE"]`. AIM and SIM no longer ask `capture` when that sale type is already in the code. Customer email written as `customer.email` counts as shown. Simple Checkout and Accept Customer scans can complete from their own payment or manage fields.
 - `check_replacement` fails leftover Authorize.Net sale and capture type names (`authCaptureTransaction`, `authOnlyTransaction`, `captureOnlyTransaction`, `priorAuthCaptureTransaction`) even when `createTransactionRequest` is absent. Those XML/JSON names also cover Accept Hosted, including leftover `getHostedPaymentPageRequest`. AIM, SIM, and DPM name-value leftovers such as `x_type=AUTH_CAPTURE` also fail. A carried VAS `AUTH_CAPTURE` sale with no `x_type` field still passes. Refund and void of pre-cutover payments stay on the answered refund-only path.
 - This MCP no longer detects, checks, or moves Authorize.Net Invoicing. VAS SMB invoicing is portal login, with no API integration in this guide. An order invoice number such as `x_invoice_num` still carries on the checkout path.
 
