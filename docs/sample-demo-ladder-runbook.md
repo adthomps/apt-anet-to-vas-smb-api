@@ -1,8 +1,8 @@
 # Sample-demo ladder runbook
 
-MCP correctness checklist against the Authorize.Net sample integrations. **Not packaging.** **Not Sandbox payment automation.** Green unittest, smoke, or the scored harness is a CI scorecard only. A green scorecard does **not** mean this ladder or Sandbox proof is done.
+MCP correctness checklist against the Authorize.Net sample integrations. **Not packaging.** **Not Sandbox payment automation.** Green unittest, smoke, or the scored harness is a local scorecard only. A green scorecard does **not** mean this ladder or Sandbox proof is done.
 
-Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are CI fixtures. They are not that demo set. Do not treat a checkout path, a folder name, or a client hint as the demo source.
+Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are local test fixtures. They are not that demo set. Do not treat a checkout path, a folder name, or a client hint as the demo source.
 
 Grounded in: `docs/sandbox-payment-spot-check.md`, JWT-only auth, ask-and-wait, no invented merchant values, skill-first order, official REST SDK pointers.
 
@@ -63,7 +63,7 @@ Ask-and-wait for every merchant value. Samples/silence are not answers. Keep the
 | Force wrong product (SIM→`basic_payment` or AIM→UC-only checks) | Flags / not-applied; locked map wins |
 | Replacement still posts ANET charge beside VAS | Flag remaining ANET path |
 | Auth/plan requests a non-JWT auth mode | Refused; JWT only |
-| Gather an in-repo `examples/` folder and treat it as the sample-demo set | Fail. Those folders are CI fixtures, not https://github.com/adthomps/anet-demo-samples |
+| Gather an in-repo `examples/` folder and treat it as the sample-demo set | Fail. Those folders are local test fixtures, not https://github.com/adthomps/anet-demo-samples |
 
 - [ ] All negatives exercised once this session
 

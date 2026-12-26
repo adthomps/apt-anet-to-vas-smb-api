@@ -120,10 +120,37 @@ Ask the assistant to scan a folder or GitHub repository for the Authorize.Net in
 
 Do not commit a config file that holds the token.
 
+## Local build and tests
+
+This repository does not use GitHub Actions. Merge on GitHub, then run the build and tests in Visual Studio Code from the repository root.
+
+Windows:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py
+.\.venv\Scripts\python.exe -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json
+.\.venv\Scripts\python.exe -m pip install build
+.\.venv\Scripts\python.exe -m build
+.\.venv\Scripts\python.exe scripts\check_dist.py dist
+```
+
+Linux or macOS:
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python scripts/smoke_mcp_tools.py
+.venv/bin/python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json
+.venv/bin/python -m pip install build
+.venv/bin/python -m build
+.venv/bin/python scripts/check_dist.py dist
+```
+
+These commands do not send a payment.
+
 ## Releasing (maintainers)
 
 1. Bump `version` in `pyproject.toml` and `src/anet_vas_smb_mcp/__init__.py`, and add a CHANGELOG entry.
-2. Merge to `main`, then push a tag `v<version>` (for example `v0.8.0`).
-3. `.github/workflows/release.yml` runs the tests, builds, and checks the wheel. PyPI publish stays off until the repository variable `ANET_VAS_SMB_PUBLISH_PYPI` is `1`.
-
-Before the first PyPI release, add the repository as a trusted publisher on PyPI: project `anet-vas-smb-mcp`, workflow `release.yml`, environment `pypi`. Then set `ANET_VAS_SMB_PUBLISH_PYPI=1`. No API token is stored in the repository.
+2. Run the local build and tests above in Visual Studio Code.
+3. Merge to `main` on GitHub, then push a tag `v<version>` (for example `v0.8.0`) if you still tag releases.
+4. Publish the wheel from that local `dist/` build. A tag push no longer starts a GitHub Actions release.

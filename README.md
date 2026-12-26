@@ -138,6 +138,8 @@ Guidance tools need **no credentials**. Copy `.env.example` only when documentin
 
 ### Tests (no network / no secrets)
 
+This repository does not use GitHub Actions. Merge on GitHub, then run the build and tests in Visual Studio Code.
+
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
@@ -147,6 +149,8 @@ Linux or macOS: `.venv/bin/python -m unittest discover -s tests -v`
 Optional broader smoke: `.\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py` (Linux/macOS: `.venv/bin/python scripts/smoke_mcp_tools.py`)
 
 Offline eval: `.\.venv\Scripts\python.exe -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json` (Linux/macOS: `.venv/bin/python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json`)
+
+Local wheel build: install `build`, run `python -m build`, then `python scripts/check_dist.py dist`. Full Windows and Linux commands are in [`docs/install.md`](docs/install.md).
 
 AIM Sandbox spot-check example (placeholders only, no live POST): `examples/aim-cas-spot-check/README.md`
 
@@ -193,7 +197,7 @@ src/anet_vas_smb_mcp/
   prompts/
   tools/                    # MCP tool handlers
   services/                 # local and GitHub scanners, move state, session store
-examples/sim-unified-checkout-demo/   # in-repo SIM CI fixture; not the sample-demo set. Sample demos: https://github.com/adthomps/anet-demo-samples
+examples/sim-unified-checkout-demo/   # in-repo SIM local test fixture; not the sample-demo set. Sample demos: https://github.com/adthomps/anet-demo-samples
 examples/aim-cas-spot-check/          # in-repo Sandbox spot-check fixture; not the sample-demo set
 skills/anet-to-vas-smb-move/         # loadable router skill and destination references
 .claude/agents/               # scanner, planner, implementer, reviewer, test-planner subagents
