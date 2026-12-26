@@ -245,7 +245,7 @@ class StructureEvidenceTests(unittest.TestCase):
             encoding="utf-8"
         )
         runbook = (ROOT / "docs" / "run-and-test.md").read_text(encoding="utf-8")
-        self.assertIn("CI scorecard", runbook)
+        self.assertIn("local scorecard", runbook)
         self.assertIn("does not finish the sample-demo ladder", runbook)
         self.assertIn("Sandbox payment", runbook)
         harness_flat = " ".join(harness.lower().split())

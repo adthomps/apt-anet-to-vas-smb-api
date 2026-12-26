@@ -95,7 +95,7 @@ Official docs:
 ## Run and test
 
 Step-by-step Windows guide: **[`docs/run-and-test.md`](docs/run-and-test.md)**  
-(prerequisites, editable venv, Cursor MCP reload, Cursor smoke, unittest/smoke/eval, AIM Sandbox placeholders, and expected pass/fail).
+(prerequisites, editable venv, Cursor MCP reload, Cursor smoke, skill sync, ruff, unittest, smoke, eval, AIM Sandbox placeholders, and expected pass/fail).
 
 Claude Desktop, Claude Code, and GitHub Copilot in Visual Studio Code: **[`docs/client-test-windows.md`](docs/client-test-windows.md)**.
 
@@ -138,15 +138,17 @@ Guidance tools need **no credentials**. Copy `.env.example` only when documentin
 
 ### Tests (no network / no secrets)
 
+This repository does not run GitHub Actions. Run these local commands from the repository root in Visual Studio Code. Install with `pip install -e ".[dev]"` so ruff is available.
+
 ```powershell
+.\.venv\Scripts\python.exe scripts\sync_skills.py --check
+.\.venv\Scripts\python.exe -m ruff check src tests scripts
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py
+.\.venv\Scripts\python.exe -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json
 ```
 
-Linux or macOS: `.venv/bin/python -m unittest discover -s tests -v`
-
-Optional broader smoke: `.\.venv\Scripts\python.exe scripts\smoke_mcp_tools.py` (Linux/macOS: `.venv/bin/python scripts/smoke_mcp_tools.py`)
-
-Offline eval: `.\.venv\Scripts\python.exe -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json` (Linux/macOS: `.venv/bin/python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json`)
+Linux or macOS: use `.venv/bin/python` in place of `.\.venv\Scripts\python.exe`. Full steps: [`docs/run-and-test.md`](docs/run-and-test.md).
 
 AIM Sandbox spot-check example (placeholders only, no live POST): `examples/aim-cas-spot-check/README.md`
 

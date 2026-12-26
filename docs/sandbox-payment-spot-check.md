@@ -8,9 +8,8 @@ Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo
 
 ## When to use this checklist
 
-1. `python -m unittest discover -s tests -v` passes (includes `tests/test_demo_detection_harness.py`).
-2. `python scripts/smoke_mcp_tools.py` passes.
-3. For the sample demo under review, the MCP ladder through dry-run `propose_file_writes` and `check_replacement` looks correct (ask-and-wait; no invented merchant values). Follow `docs/sample-demo-ladder-runbook.md`.
+1. Local proof commands in `docs/run-and-test.md` pass: skill sync `--check`, ruff, unittest (includes `tests/test_demo_detection_harness.py`), smoke, and eval. This repository does not run GitHub Actions.
+2. For the sample demo under review, the MCP ladder through dry-run `propose_file_writes` and `check_replacement` looks correct (ask-and-wait; no invented merchant values). Follow `docs/sample-demo-ladder-runbook.md`.
 
 ## Sample demos that get a payment spot-check
 
@@ -27,15 +26,15 @@ Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo
 
 Start steps, secret names, and health checks stay in that sample-demo repository. In-repo `examples/sim-unified-checkout-demo` and `examples/aim-cas-spot-check` remain CI and placeholder fixtures. They are not sample demos.
 
-The scored harness (`tests/test_demo_detection_harness.py`) may still read in-repo examples and committed synthetics so CI does not fetch the sample-demo repository. That scorecard is not sample-demo proof.
+The scored harness (`tests/test_demo_detection_harness.py`) may still read in-repo examples and committed synthetics so the local harness does not fetch the sample-demo repository. That scorecard is not sample-demo proof.
 
 Synthetic harness fixtures (`tests/fixtures/demo_excerpts/`, CIM/ARB/Silent Post/wallets/prompt-injection) are **detection-only**. Do not treat them as payment demos.
 
 ## Do not
 
-- Automate VAS Sandbox or MCP-sent payments from CI or from this MCP.
+- Automate VAS Sandbox or MCP-sent payments from local tests or from this MCP.
 - Copy demo `.dev.vars` / `.env` / `.p12` into replies, fixtures, or the catalog.
-- Assume a folder named `ANET Demos` exists in CI or as a gather default.
+- Assume a folder named `ANET Demos` exists in local tests or as a gather default.
 - Name a checkout path or other local folder as the sample-demo set.
 - Treat a green unittest/smoke run as a substitute for the sample-demo tool-stage ladder.
 - Treat in-repo `examples/` as https://github.com/adthomps/anet-demo-samples.

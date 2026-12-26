@@ -131,9 +131,15 @@ class PackagingHygieneTests(unittest.TestCase):
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("## 0.8.0", changelog)
         self.assertIn("v0.8.0", (ROOT / "docs" / "install.md").read_text(encoding="utf-8"))
-        release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        self.assertIn("vars.ANET_VAS_SMB_PUBLISH_PYPI == '1'", release)
-        self.assertIn("ANET_VAS_SMB_PUBLISH_PYPI", (ROOT / "docs" / "install.md").read_text(encoding="utf-8"))
+        self.assertFalse((ROOT / ".github" / "workflows" / "ci.yml").exists())
+        self.assertFalse((ROOT / ".github" / "workflows" / "release.yml").exists())
+        run_and_test = (ROOT / "docs" / "run-and-test.md").read_text(encoding="utf-8")
+        self.assertIn("scripts\\sync_skills.py --check", run_and_test)
+        self.assertIn("ruff check src tests scripts", run_and_test)
+        self.assertIn("unittest discover -s tests", run_and_test)
+        self.assertIn("scripts\\smoke_mcp_tools.py", run_and_test)
+        self.assertIn("tests.eval.run --report eval.json --baseline tests/eval/baseline.json", run_and_test)
+        self.assertIn("does not run GitHub Actions", run_and_test)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         for name in (
             "validate_request_payload",

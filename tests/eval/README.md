@@ -2,8 +2,9 @@
 
 A scored, offline run of the whole tool chain over a small corpus of fake
 merchant repositories. It measures today's behaviour, writes `eval.json` and
-`eval.md`, and fails CI on rule violations and on regressions against the
-committed `baseline.json`.
+`eval.md`, and fails the local eval command on rule violations and on
+regressions against the committed `baseline.json`. This repository does not
+run GitHub Actions.
 
 ```
 python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json
