@@ -30,7 +30,8 @@ examples/sim-unified-checkout-demo/.wrangler/
 
 # IDE / OS
 .idea/
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 .DS_Store
 Thumbs.db
 

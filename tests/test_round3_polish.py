@@ -131,9 +131,10 @@ class PackagingHygieneTests(unittest.TestCase):
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("## 0.8.0", changelog)
         self.assertIn("v0.8.0", (ROOT / "docs" / "install.md").read_text(encoding="utf-8"))
-        release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        self.assertIn("vars.ANET_VAS_SMB_PUBLISH_PYPI == '1'", release)
-        self.assertIn("ANET_VAS_SMB_PUBLISH_PYPI", (ROOT / "docs" / "install.md").read_text(encoding="utf-8"))
+        # Checks and releases run locally; nothing on GitHub builds or publishes.
+        self.assertFalse((ROOT / ".github" / "workflows").exists())
+        self.assertNotIn("ANET_VAS_SMB_PUBLISH_PYPI", docs)
+        self.assertIn("scripts/check.py", docs)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         for name in (
             "validate_request_payload",

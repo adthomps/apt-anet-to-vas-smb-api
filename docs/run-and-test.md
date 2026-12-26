@@ -133,7 +133,23 @@ Optional extra Cursor checks:
 - `get_catalog_endpoint` `uc_session` (must list this guide's required session fields, mark `allowedPaymentTypes` as required by this guide, omit `clientVersion` by default, include the official hubs, and keep unanswered merchant values as questions)
 - `get_api_sample` `uc_session` (must include `allowedPaymentTypes` and an `https` origin, and must say `clientVersion` is omitted by default)
 
-## 5. Offline tests
+## 5. Tests, lint, and build
+
+This repository does not use GitHub Actions. Nothing runs on a pull request, so run the checks here before you merge.
+
+In Visual Studio Code, open the repository root and choose **Terminal > Run Task**:
+
+| Task | What it runs |
+|------|--------------|
+| **Set up** | Creates `.venv` and installs the dev tools. Run it once, and again after dependencies change. On Windows, stop the MCP server in your client first if it runs from this `.venv`. |
+| **Test** | Unit tests with coverage, smoke, and the offline eval |
+| **Lint** | Skill mirrors, ruff, mypy, and pip-audit |
+| **Build** (**Ctrl+Shift+B**) | Builds the wheel and sdist into `dist/`, installs the wheel in a clean venv, and tests it there |
+| **All checks** | Test, Lint, and Build. Run this before merging. |
+
+To check a pull request before merging it, check out its branch first. Each task ends with a pass or fail summary. The same steps work in a terminal: `python scripts/check.py setup`, then `check.py` with `test`, `lint`, `package`, or nothing for all three, using the `.venv` Python. Set up, Lint, and Build reach PyPI.
+
+### Offline tests by hand
 
 These commands do not use the network and do not need secrets. Run them from the repository root.
 

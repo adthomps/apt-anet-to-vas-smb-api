@@ -2,7 +2,7 @@
 
 A scored, offline run of the whole tool chain over a small corpus of fake
 merchant repositories. It measures today's behaviour, writes `eval.json` and
-`eval.md`, and fails CI on rule violations and on regressions against the
+`eval.md`, and exits non-zero on rule violations and on regressions against the
 committed `baseline.json`.
 
 ```
