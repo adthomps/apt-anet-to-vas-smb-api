@@ -131,9 +131,11 @@ class PackagingHygieneTests(unittest.TestCase):
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn("## 0.8.0", changelog)
         self.assertIn("v0.8.0", (ROOT / "docs" / "install.md").read_text(encoding="utf-8"))
-        release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        self.assertIn("vars.ANET_VAS_SMB_PUBLISH_PYPI == '1'", release)
-        self.assertIn("ANET_VAS_SMB_PUBLISH_PYPI", (ROOT / "docs" / "install.md").read_text(encoding="utf-8"))
+        self.assertFalse((ROOT / ".github" / "workflows" / "ci.yml").exists())
+        self.assertFalse((ROOT / ".github" / "workflows" / "release.yml").exists())
+        install = (ROOT / "docs" / "install.md").read_text(encoding="utf-8")
+        self.assertIn("does not use GitHub Actions", install)
+        self.assertIn("Visual Studio Code", install)
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         for name in (
             "validate_request_payload",

@@ -4,7 +4,7 @@ After the MCP ladder and the scored demo detection harness look green, an option
 
 Hand results to **EDI** first (APT squad) for review; then broader APT as needed.
 
-Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are CI fixtures. They are not that demo set.
+Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are local test fixtures. They are not that demo set.
 
 ## When to use this checklist
 
@@ -25,9 +25,9 @@ Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo
 | Accept Customer | https://github.com/adthomps/anet-demo-samples/tree/main/accept-customer-sandbox-demo | No charge. CIM profiles stay on the official PCI-compliant data transfer warning — invent no export steps. Do not invent a payment product from this folder. |
 | Simple Checkout button / link / QR | the matching folder under https://github.com/adthomps/anet-demo-samples | Optional Simple Checkout Sandbox sale. Destination after the move is Pay by Link. |
 
-Start steps, secret names, and health checks stay in that sample-demo repository. In-repo `examples/sim-unified-checkout-demo` and `examples/aim-cas-spot-check` remain CI and placeholder fixtures. They are not sample demos.
+Start steps, secret names, and health checks stay in that sample-demo repository. In-repo `examples/sim-unified-checkout-demo` and `examples/aim-cas-spot-check` remain local test and placeholder fixtures. They are not sample demos.
 
-The scored harness (`tests/test_demo_detection_harness.py`) may still read in-repo examples and committed synthetics so CI does not fetch the sample-demo repository. That scorecard is not sample-demo proof.
+The scored harness (`tests/test_demo_detection_harness.py`) may still read in-repo examples and committed synthetics so local tests do not fetch the sample-demo repository. That scorecard is not sample-demo proof.
 
 Synthetic harness fixtures (`tests/fixtures/demo_excerpts/`, CIM/ARB/Silent Post/wallets/prompt-injection) are **detection-only**. Do not treat them as payment demos.
 

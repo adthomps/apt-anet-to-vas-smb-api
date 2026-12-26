@@ -1,6 +1,6 @@
 # In-repo SIM fixture runbook
 
-This folder is an in-repo CI fixture for SIM → Unified Checkout. It is **not** the sample-demo set. Sample demos live only at https://github.com/adthomps/anet-demo-samples. For a sample-demo SIM sale, MCP scan, replacement, Sandbox test, and recording, use https://github.com/adthomps/anet-demo-samples/tree/main/sim-sandbox-demo and `docs/sample-demo-ladder-runbook.md`.
+This folder is an in-repo local test fixture for SIM → Unified Checkout. It is **not** the sample-demo set. Sample demos live only at https://github.com/adthomps/anet-demo-samples. For a sample-demo SIM sale, MCP scan, replacement, Sandbox test, and recording, use https://github.com/adthomps/anet-demo-samples/tree/main/sim-sandbox-demo and `docs/sample-demo-ladder-runbook.md`.
 
 Use this runbook only to exercise the in-repo Worker fixture. A Cloudflare tunnel or a deployed `workers.dev` Worker is a testing aid when Unified Checkout needs a public `https` origin.
 

@@ -6,7 +6,7 @@ This MCP is guidance only. It drafts maps, flows, samples, and code-change notes
 
 Use one client for a given test session. Leave one `anet-vas-smb-mcp` server connected in that client. A second copy can answer from an older install.
 
-Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are CI fixtures. They are not that demo set.
+Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are local test fixtures. They are not that demo set.
 
 ## Shared Windows prep
 

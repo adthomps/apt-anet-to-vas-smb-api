@@ -2,7 +2,7 @@
 
 Practical Windows, Linux, and macOS steps. This MCP is guidance only: it drafts maps, flows, samples, and code-change notes. It makes no authenticated VAS call and does not send charges.
 
-Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are CI fixtures. They are not that demo set.
+Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are local test fixtures. They are not that demo set.
 
 Install from a checkout or from the packaged command. See `docs/install.md`.
 
@@ -135,7 +135,7 @@ Optional extra Cursor checks:
 
 ## 5. Offline tests
 
-These commands do not use the network and do not need secrets. Run them from the repository root.
+These commands do not use the network and do not need secrets. Run them from the repository root in Visual Studio Code. This repository does not use GitHub Actions.
 
 Windows:
 
@@ -153,7 +153,7 @@ Linux or macOS:
 .venv/bin/python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json
 ```
 
-`tests/test_demo_detection_harness.py` scores gather/inventory (and related gates) against `tests/fixtures/demo_expectations/`. It uses in-repo examples and committed synthetics so CI does not fetch the sample-demo repository. Optional override: set `ANET_DEMO_SIM_HOST_PATH` to a checkout of https://github.com/adthomps/anet-demo-samples/tree/main/sim-sandbox-demo when scoring that sample. No folder named `ANET Demos` is assumed. In-repo `examples/` folders are not the sample-demo set. Green harness is a CI scorecard only — it does not finish the sample-demo ladder. Follow `docs/sample-demo-ladder-runbook.md` for the per-fixture stages 0–6 checklist. After the MCP ladder and tests look green, optional Sandbox payment spot-checks are listed in `docs/sandbox-payment-spot-check.md` (not automated).
+`tests/test_demo_detection_harness.py` scores gather/inventory (and related gates) against `tests/fixtures/demo_expectations/`. It uses in-repo examples and committed synthetics so local tests do not fetch the sample-demo repository. Optional override: set `ANET_DEMO_SIM_HOST_PATH` to a checkout of https://github.com/adthomps/anet-demo-samples/tree/main/sim-sandbox-demo when scoring that sample. No folder named `ANET Demos` is assumed. In-repo `examples/` folders are not the sample-demo set. Green harness is a local scorecard only — it does not finish the sample-demo ladder. Follow `docs/sample-demo-ladder-runbook.md` for the per-fixture stages 0–6 checklist. After the MCP ladder and tests look green, optional Sandbox payment spot-checks are listed in `docs/sandbox-payment-spot-check.md` (not automated).
 
 Expected on this checkout:
 
@@ -165,7 +165,7 @@ Expected on this checkout:
 
 ## 6. AIM Sandbox example
 
-Walkthrough: `examples/aim-cas-spot-check/README.md`. That folder is an in-repo CI fixture. The catalog does not absorb it. The in-repo SIM Worker runbook stays in `examples/sim-unified-checkout-demo/RUNBOOK.md`. Those folders are not the sample-demo set at https://github.com/adthomps/anet-demo-samples. No folder named ANET Demos is assumed.
+Walkthrough: `examples/aim-cas-spot-check/README.md`. That folder is an in-repo local test fixture. The catalog does not absorb it. The in-repo SIM Worker runbook stays in `examples/sim-unified-checkout-demo/RUNBOOK.md`. Those folders are not the sample-demo set at https://github.com/adthomps/anet-demo-samples. No folder named ANET Demos is assumed.
 Host for this VAS example: `https://apitest.visaacceptance.com` only. Authorize.Net Sandbox XML stays on `https://apitest.authorize.net/xml/v1/request.api` and is not the VAS Sandbox host.
 
 This is a Sandbox sale sketch for AIM → `POST /pts/v2/payments`. Do **not** send a live request unless you later say to.
