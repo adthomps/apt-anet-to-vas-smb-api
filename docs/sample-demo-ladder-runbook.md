@@ -1,6 +1,6 @@
 # Sample-demo ladder runbook
 
-MCP correctness checklist against the Authorize.Net sample integrations. **Not packaging.** **Not Sandbox payment automation.** Green unittest, smoke, or the scored harness is a CI scorecard only. A green scorecard does **not** mean this ladder or Sandbox proof is done.
+MCP correctness checklist against the Authorize.Net sample integrations. **Not packaging.** **Not Sandbox payment automation.** This repository does not run GitHub Actions. Green local unittest, smoke, eval, ruff, skill sync, or the scored harness is a local scorecard only. A green scorecard does **not** mean this ladder or Sandbox proof is done.
 
 Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are CI fixtures. They are not that demo set. Do not treat a checkout path, a folder name, or a client hint as the demo source.
 
@@ -10,7 +10,7 @@ Grounded in: `docs/sandbox-payment-spot-check.md`, JWT-only auth, ask-and-wait, 
 
 - [ ] Update the guidance checkout (`git pull origin main`); editable reinstall (`pip install -e .`); reload `anet-vas-smb-mcp` (one server On). Cursor: `docs/run-and-test.md`. Claude Desktop, Claude Code, or GitHub Copilot in VS Code: `docs/client-test-windows.md`.
 - [ ] Call `get_guidance_identity`: JWT only (P12 / shared secret / REST Client SDK); SMB portals; locked VAS hosts; Optional MLE treated as required ahead of March 2027.
-- [ ] `python -m unittest discover -s tests -v` and `scripts/smoke_mcp_tools.py` both green.
+- [ ] Local proof commands in `docs/run-and-test.md` are green: `python scripts/sync_skills.py --check`, `python -m ruff check src tests scripts`, `python -m unittest discover -s tests -v`, `python scripts/smoke_mcp_tools.py`, and `python -m tests.eval.run --report eval.json --baseline tests/eval/baseline.json`.
 - [ ] Load router skill `skills/anet-to-vas-smb-move` (or `skill://anet-to-vas-smb-move`). Skill owns tool order; unanswered asks win over silent defaults.
 - [ ] Confirm: green harness ≠ ladder done. Do **not** send payments from the MCP.
 
@@ -82,7 +82,7 @@ After the ladder looks green, optional Sandbox sales only. Follow `docs/sandbox-
 ## Out of scope
 
 - Packaging / PyPI / release
-- Treating harness CI green as product proof
+- Treating a green local harness as product proof
 - Invented merchant values, CIM/ARB export steps, or assumed `ANET Demos` folder
 - Treating in-repo `examples/` as the sample-demo set
 - Payments or compile/test execution from the MCP

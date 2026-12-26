@@ -2,7 +2,7 @@
 """Copy skills/anet-to-vas-smb-move/ into the client skill trees.
 
 Maintainers edit only the repo-level skills/ tree. --check fails when a mirror
-drifts, which CI uses.
+drifts. Run it locally; this repository does not run GitHub Actions.
 """
 
 from __future__ import annotations
