@@ -103,7 +103,7 @@ Offline end-to-end eval: `python -m tests.eval.run --report eval.json --baseline
 
 ## Install
 
-Install the command once and point any MCP client at it. Full steps, client configs (Cursor, Claude Desktop, Claude Code, GitHub Copilot in VS Code), and the release process: **[`docs/install.md`](docs/install.md)**. Windows client test steps: **[`docs/client-test-windows.md`](docs/client-test-windows.md)**. Sample demos: https://github.com/adthomps/anet-demo-samples. Sample-demo ladder: **[`docs/sample-demo-ladder-runbook.md`](docs/sample-demo-ladder-runbook.md)**.
+Install the command once and point any MCP client at it. Full steps, client configs (Cursor, Claude Desktop, Claude Code, GitHub Copilot in VS Code), and the release process: **[`docs/install.md`](docs/install.md)**. Windows client test steps: **[`docs/client-test-windows.md`](docs/client-test-windows.md)**. Sample demos: https://github.com/adthomps/anet-demo-samples. Sample-demo ladder: **[`docs/sample-demo-ladder-runbook.md`](docs/sample-demo-ladder-runbook.md)**. Written replacement path after answers: **[`docs/written-replacement-path.md`](docs/written-replacement-path.md)**.
 
 ```bash
 pipx install git+https://github.com/adthomps/apt-anet-to-vas-smb-api

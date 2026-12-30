@@ -909,7 +909,8 @@ def main() -> int:
         expect_dir.is_dir()
         and required_expect.issubset(expect_ids)
         and (ROOT / "tests" / "test_demo_detection_harness.py").is_file()
-        and (ROOT / "docs" / "sandbox-payment-spot-check.md").is_file(),
+        and (ROOT / "docs" / "sandbox-payment-spot-check.md").is_file()
+        and (ROOT / "docs" / "written-replacement-path.md").is_file(),
         f"fixtures={sorted(expect_ids)}",
     )
     plan = inv.draft_migration_plan(files=sim_files, jwt_form="shared_secret")

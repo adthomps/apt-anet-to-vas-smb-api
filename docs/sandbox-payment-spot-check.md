@@ -11,12 +11,13 @@ Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo
 1. `python -m unittest discover -s tests -v` passes (includes `tests/test_demo_detection_harness.py`).
 2. `python scripts/smoke_mcp_tools.py` passes.
 3. For the sample demo under review, the MCP ladder through dry-run `propose_file_writes` and `check_replacement` looks correct (ask-and-wait; no invented merchant values). Follow `docs/sample-demo-ladder-runbook.md`.
+4. After required answers, write the replacement on the locked destination with placeholders for any value the answers did not supply. Follow `docs/written-replacement-path.md`. The current sample folders have no written VAS replacement. This MCP does not write that tree and does not send a payment.
 
 ## Sample demos that get a payment spot-check
 
 | Demo | Source to point gather at | Spot-check |
 |------|---------------------------|------------|
-| SIM | https://github.com/adthomps/anet-demo-samples/tree/main/sim-sandbox-demo | Optional: set sandbox secrets in that demo's `.dev.vars` (never commit), run the Worker, complete one Authorize.Net Sandbox SIM sale in the hosted form, confirm in the ANET Sandbox merchant UI. Later VAS Unified Checkout Sandbox sale only with secrets entered for that run. |
+| SIM | https://github.com/adthomps/anet-demo-samples/tree/main/sim-sandbox-demo | Optional: set sandbox secrets in that demo's `.dev.vars` (never commit), run the Worker, complete one Authorize.Net Sandbox SIM sale in the hosted form, confirm in the ANET Sandbox merchant UI. Later VAS Unified Checkout Sandbox sale only after answers, a written replacement, and secrets entered for that run. See `docs/written-replacement-path.md`. |
 | DPM | https://github.com/adthomps/anet-demo-samples/tree/main/dpm-sandbox-demo | Same pattern as SIM. Card fields stay on the merchant page until the Authorize.Net form post. |
 | AIM | https://github.com/adthomps/anet-demo-samples/tree/main/aim-sandbox-demo | Optional AIM Sandbox sale in that demo. Do not send from the MCP. |
 | ANET API | https://github.com/adthomps/anet-demo-samples/tree/main/anet-api-sandbox-demo | Optional JSON `createTransactionRequest` Sandbox sale in that demo. Do not send from the MCP. |

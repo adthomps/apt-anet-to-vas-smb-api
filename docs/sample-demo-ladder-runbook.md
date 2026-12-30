@@ -4,7 +4,7 @@ MCP correctness checklist against the Authorize.Net sample integrations. **Not p
 
 Sample demos live only at https://github.com/adthomps/anet-demo-samples. In-repo `examples/` folders are CI fixtures. They are not that demo set. Do not treat a checkout path, a folder name, or a client hint as the demo source.
 
-Grounded in: `docs/sandbox-payment-spot-check.md`, JWT-only auth, ask-and-wait, no invented merchant values, skill-first order, official REST SDK pointers.
+Grounded in: `docs/sandbox-payment-spot-check.md`, `docs/written-replacement-path.md`, JWT-only auth, ask-and-wait, no invented merchant values, skill-first order, official REST SDK pointers.
 
 ## Preconditions (every session)
 
@@ -31,9 +31,9 @@ Point `gather_anet_excerpts` at an **explicit** GitHub URL for one sample-demo f
 | I | https://github.com/adthomps/anet-demo-samples/tree/main/simplecheckout-link-sandbox-demo | Simple Checkout → Pay by Link |
 | J | https://github.com/adthomps/anet-demo-samples/tree/main/simplecheckout-qrcode-sandbox-demo | Simple Checkout → Pay by Link |
 
-**Minimum:** A through J through stages 0–6, plus negatives once. Accept Customer (G) locks to TMS REST manage; do not invent SIM, Unified Checkout, or a charge from that folder alone.
+**Minimum:** A through J through stages 0–6, plus negatives once. Stages 7 and 8 wait for answered merchant values and a developer Sandbox run. Accept Customer (G) locks to TMS REST manage; do not invent SIM, Unified Checkout, or a charge from that folder alone.
 
-## Stages 0–6 (per fixture)
+## Stages 0–8 (per fixture)
 
 Ask-and-wait for every merchant value. Samples/silence are not answers. Keep the `scan_id` from gather or inventory. Dry-run writes only unless the developer opts in with `write_confirm=yes`, an existing `root`, and the write-confirmation dialog when the client supports elicitation.
 
@@ -46,11 +46,15 @@ Ask-and-wait for every merchant value. Samples/silence are not answers. Keep the
 | 4 Propose | `propose_file_writes` `mode=dry_run` | Blocks while answers open; refuses `.env*` / `.dev.vars` / keys and certs / `secrets.*` / `.npmrc` / `credentials*`, git hook and CI paths, card numbers, literal keys, and leftover request-signature code; existing files need `answers.overwrite=yes` (dry run shows a diff); no sample merchant values; no invented CIM/ARB migration files |
 | 5 Check | `check_replacement` | UC session checks only for UC; leftover ANET charge flagged; CIM/ARB needs `cim_arb_manual_move_ack=yes` before pass (warn only—no invented steps). Existing CIM profiles and ARB subscriptions still need the official PCI-compliant data transfer. |
 | 6 Compile/test text | `get_compile_test_commands` | Commands + expected outcomes only; MCP does not run them or POST |
+| 7 Written replacement | After required answers, write the replacement on the locked destination | Placeholders for unanswered values; `check_replacement` after the write. Follow `docs/written-replacement-path.md`. This stage is not done on the current sample folders |
+| 8 Human Sandbox proof | Developer runs Sandbox approve, decline, capture, refund, void, and portal check | MCP does not send a payment. This stage stays undone until a developer runs it |
 
 ### Per-fixture tick box
 
 - [ ] A 0–6  - [ ] B 0–6  - [ ] C 0–6  - [ ] D 0–6  - [ ] E 0–6
 - [ ] F 0–6  - [ ] G 0–6  - [ ] H 0–6  - [ ] I 0–6  - [ ] J 0–6
+
+Stages 7 and 8 stay unchecked until the developer answers, writes the replacement, and runs Sandbox proof.
 
 ## Negatives (once)
 
@@ -67,9 +71,9 @@ Ask-and-wait for every merchant value. Samples/silence are not answers. Keep the
 
 - [ ] All negatives exercised once this session
 
-## Sandbox spot-check (separate; optional)
+## Written replacement and Sandbox proof (separate; still undone)
 
-After the ladder looks green, optional Sandbox sales only. Follow `docs/sandbox-payment-spot-check.md` and the start steps in the sample-demo repository. MCP never POSTs. `scripts/spot_check_aim_cas.py` stays placeholder-gated (exit 1 on committed copy).
+After stages 0–6 look green, the developer answers the open questions, writes the replacement on the locked destination, and runs human Sandbox proof. Follow `docs/written-replacement-path.md` and `docs/sandbox-payment-spot-check.md`. Do not fill `jwt_form`, `locale`, `origin`, `checkout_layout`, or other merchant values from a sample. MCP never POSTs. `scripts/spot_check_aim_cas.py` stays placeholder-gated (exit 1 on committed copy). No sample folder currently has a written VAS replacement. Sandbox proof is not done.
 
 - [ ] Cloudflare tunnel/Worker **only** if Unified Checkout needs a public `https` origin
 - [ ] Hand results to EDI first (APT squad)

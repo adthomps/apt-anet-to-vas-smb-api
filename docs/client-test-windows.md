@@ -143,7 +143,7 @@ https://github.com/adthomps/anet-demo-samples/tree/main/sim-sandbox-demo
 
 Ask it to call `gather_anet_excerpts` with that URL, then follow the skill order. Pass: inventory names SIM from the code and locks Unified Checkout. Open questions stay open until you answer them.
 
-The full fixture ladder is [`docs/sample-demo-ladder-runbook.md`](sample-demo-ladder-runbook.md). Sandbox sales stay in [`docs/sandbox-payment-spot-check.md`](sandbox-payment-spot-check.md). The MCP never sends those payments.
+The full fixture ladder is [`docs/sample-demo-ladder-runbook.md`](sample-demo-ladder-runbook.md). The written replacement path after answers is [`docs/written-replacement-path.md`](written-replacement-path.md). Sandbox sales stay in [`docs/sandbox-payment-spot-check.md`](sandbox-payment-spot-check.md). The MCP never sends those payments.
 
 ## Pass and fail
 
