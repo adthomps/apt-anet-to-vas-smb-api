@@ -164,6 +164,37 @@ class GuidanceMcpTests(unittest.TestCase):
             out = self.coverage.get_field_map(concept)
             self.assertIn(needle.lower(), out.lower(), concept)
 
+    def test_cim_arb_field_maps_lead_with_their_tables(self) -> None:
+        cim = self.coverage.get_field_map("CIM")
+        self.assertTrue(cim.split("## `", 1)[1].startswith("cim`"), cim[:240])
+        self.assertNotIn("## `aim_anet_api`", cim)
+        self.assertIn("customer-scoped payment instruments", cim)
+        self.assertIn("official pci-compliant data transfer", cim.lower())
+        self.assertNotIn("export", cim.lower())
+        arb = self.coverage.get_field_map("ARB")
+        self.assertTrue(arb.split("## `", 1)[1].startswith("arb`"), arb[:240])
+        self.assertNotIn("## `aim_anet_api`", arb)
+        self.assertIn("/rbs/v1", arb)
+        self.assertIn("official pci-compliant data transfer", arb.lower())
+        self.assertNotIn("export", arb.lower())
+        aim_cim = json.dumps(
+            [
+                {
+                    "path": "src/charge.py",
+                    "excerpt": (
+                        "createTransactionRequest AUTH_CAPTURE merchantAuthentication "
+                        "createCustomerProfileRequest customerProfileId"
+                    ),
+                }
+            ]
+        )
+        aim_map = self.coverage.get_field_map("AIM", files=aim_cim)
+        self.assertTrue(aim_map.split("## `", 1)[1].startswith("aim_anet_api`"), aim_map[:240])
+        self.assertIn("POST /pts/v2/payments", aim_map)
+        cim_on_aim = self.coverage.get_field_map("CIM", files=aim_cim)
+        self.assertTrue(cim_on_aim.split("## `", 1)[1].startswith("cim`"), cim_on_aim[:240])
+        self.assertNotIn("## `aim_anet_api`", cim_on_aim)
+
     def test_auth_guidance(self) -> None:
         out = self.migration.get_auth_guidance("jwt").lower()
         for needle in (

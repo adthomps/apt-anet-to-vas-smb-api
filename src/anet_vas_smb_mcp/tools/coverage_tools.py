@@ -79,7 +79,11 @@ class CoverageToolHandler:
         elif walk == "Simple Checkout" and needle in {"sim", "dpm", "accept hosted", "accept.js", "accept_js"}:
             hits = [row for row in maps if str(row.get("id") or "") == "simple_checkout"]
         else:
-            hits = [row for row in maps if _map_hit(row, needle)]
+            hits = _field_map_hits(maps, needle)
+        if dest == "tms" and _payment_field_maps(hits):
+            # Accept Customer has no payment action unless a payment product is also shown.
+            hits = [row for row in maps if str(row.get("id") or "") == "cim"]
+            flex_lock = False
         if not hits:
             known = [str(row.get("id")) for row in maps]
             return (
@@ -495,6 +499,46 @@ def _vas_host(catalog: dict[str, Any], env: str) -> str:
     if env == "production":
         return str(hosts.get("vas_production") or hosts.get("production") or ApiHosts.VAS_PRODUCTION)
     return str(hosts.get("sandbox") or hosts.get("vas_cas") or ApiHosts.VAS_CAS)
+
+
+_PAYMENT_FIELD_MAP_IDS = {
+    "sim_dpm",
+    "aim_anet_api",
+    "relay_response",
+    "simple_checkout",
+    "echeck",
+    "wallets",
+    "paypal",
+    "payer_auth",
+    "avs_cvv",
+}
+_PAYMENT_DESTINATION_IDS = {"rest_api", "unified_checkout", "flex", "pay_by_link"}
+
+
+def _field_map_hits(maps: list[dict[str, Any]], needle: str) -> list[dict[str, Any]]:
+    """Prefer an exact id or alias so CIM and ARB do not open on the AIM payment table."""
+    spaced = needle.replace("_", " ").replace("-", " ")
+    exact = [row for row in maps if needle == str(row.get("id") or "").lower()]
+    alias_exact = [
+        row
+        for row in maps
+        if {needle, spaced} & {str(a).lower() for a in (row.get("aliases") or [])}
+    ]
+    return (
+        exact
+        or alias_exact
+        or [row for row in maps if _map_hit(row, needle)]
+        or [row for row in maps if spaced != needle and _map_hit(row, spaced)]
+    )
+
+
+def _payment_field_maps(hits: list[dict[str, Any]]) -> bool:
+    for row in hits:
+        ident = str(row.get("id") or "")
+        dest_id = str(row.get("destination_id") or "")
+        if ident in _PAYMENT_FIELD_MAP_IDS or dest_id in _PAYMENT_DESTINATION_IDS:
+            return True
+    return False
 
 
 def _map_hit(row: dict[str, Any], needle: str) -> bool:

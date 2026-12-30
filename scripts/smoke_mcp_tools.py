@@ -521,9 +521,15 @@ def main() -> int:
     ]
     for concept, expect_a, expect_b in field_cases:
         out = c.get_field_map(concept)
+        first = out.split("## `", 1)[1].split("`", 1)[0] if "## `" in out else ""
+        lead_ok = True
+        if concept == "CIM":
+            lead_ok = first == "cim" and "## `aim_anet_api`" not in out
+        elif concept == "ARB":
+            lead_ok = first == "arb" and "## `aim_anet_api`" not in out
         check(
             f"get_field_map:{concept}",
-            expect_a.lower() in out.lower() and expect_b.lower() in out.lower(),
+            lead_ok and expect_a.lower() in out.lower() and expect_b.lower() in out.lower(),
             out[:200],
         )
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `get_field_map` for `CIM` and `ARB` leads with the CIM or ARB table. It no longer opens on the AIM / ANET API Payments REST sale rows. After an Accept Customer scan, field maps stay on TMS manage unless a payment product is also shown. CIM best fit stays customer-scoped payment instruments. This guide still does not invent CIM or ARB export steps.
 - `draft_integration_blueprint` with no source product and a generic payments focus refuses and asks for inventory. It no longer defaults to the AIM / ANET API REST blueprint.
 - `get_guidance_identity` stamps the checkout package version when the server runs from source. If installed metadata disagrees, identity names both versions and tells the client to reload the checkout server.
 - Accept Customer structured `product` names Accept Customer and stays locked to TMS REST manage with no payment action. `check_replacement` requires MLE shapes on TMS POST and PATCH. GET and DELETE request MLE stays N/A.
