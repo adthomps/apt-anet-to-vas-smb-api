@@ -287,7 +287,25 @@ class GuidanceMcpTests(unittest.TestCase):
         sandbox = self.coverage.get_integration_flow("uc", "sandbox")
         self.assertIn("/uc/v1/sessions", sandbox)
         self.assertIn("apitest.visaacceptance.com", sandbox)
-        flex = self.coverage.get_integration_flow("flex", "cas")
+        flex_refused = self.coverage.get_integration_flow("flex", "cas")
+        self.assertIn("Flow refused", flex_refused)
+        self.assertNotIn("/microform/v2/sessions", flex_refused)
+        flex = self.coverage.get_integration_flow(
+            "flex",
+            "cas",
+            files=json.dumps(
+                [
+                    {
+                        "path": "public/index.html",
+                        "excerpt": (
+                            "SIM fingerprint x_fp_hash x_fp_sequence x_fp_timestamp x_login "
+                            "https://test.authorize.net/gateway/transact.dll x_amount 19.99"
+                        ),
+                    }
+                ]
+            ),
+            answers=json.dumps({"uc_cannot": "yes"}),
+        )
         self.assertIn("/microform/v2/sessions", flex)
         custom = self.coverage.get_integration_flow("aim", "production")
         self.assertIn("/pts/v2/payments", custom)
@@ -309,9 +327,24 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertNotIn("api.cybersource.com", echeck)
 
     def test_production_flows_omit_sandbox_host(self) -> None:
+        flex_files = json.dumps(
+            [
+                {
+                    "path": "public/index.html",
+                    "excerpt": (
+                        "SIM fingerprint x_fp_hash x_fp_sequence x_fp_timestamp x_login "
+                        "https://test.authorize.net/gateway/transact.dll x_amount 19.99"
+                    ),
+                }
+            ]
+        )
+        flex_answers = json.dumps({"uc_cannot": "yes"})
         for flow in ("aim", "uc", "flex", "webhook", "cim", "arb", "pay by link", "echeck"):
             for env in ("production", "live"):
-                out = self.coverage.get_integration_flow(flow, env)
+                kwargs = {}
+                if flow == "flex":
+                    kwargs = {"files": flex_files, "answers": flex_answers}
+                out = self.coverage.get_integration_flow(flow, env, **kwargs)
                 self.assertNotIn(
                     "apitest.visaacceptance.com",
                     out,
@@ -938,7 +971,22 @@ class GuidanceMcpTests(unittest.TestCase):
         self.assertIn(ApiHosts.VAS_CAS, apitest)
         self.assertIn(ApiHosts.VAS_PRODUCTION, apitest)
 
-        flow_from_alias = self.coverage.get_integration_flow("flex", "cas")
+        flow_from_alias = self.coverage.get_integration_flow(
+            "flex",
+            "cas",
+            files=json.dumps(
+                [
+                    {
+                        "path": "public/index.html",
+                        "excerpt": (
+                            "SIM fingerprint x_fp_hash x_fp_sequence x_fp_timestamp x_login "
+                            "https://test.authorize.net/gateway/transact.dll x_amount 19.99"
+                        ),
+                    }
+                ]
+            ),
+            answers=json.dumps({"uc_cannot": "yes"}),
+        )
         self.assertIn("Sandbox", flow_from_alias)
         self.assertIn(ApiHosts.VAS_CAS, flow_from_alias)
         self.assertNotIn("`cas`", flow_from_alias)

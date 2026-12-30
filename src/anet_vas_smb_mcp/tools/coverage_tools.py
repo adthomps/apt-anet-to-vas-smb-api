@@ -138,14 +138,21 @@ class CoverageToolHandler:
             return errors.unknown_topic(environment, ["sandbox", "production", "live"])
         dest = ""
         walk = ""
+        requested = " ".join(flow.strip().lower().split()).replace("_", " ").replace("-", " ")
+        flex_requested = requested in {"flex", "flex token payment", "microform", "flex fields"}
+        if flex_requested and not files.strip():
+            return (
+                "# Flow refused\n\n"
+                "Pass `files` or `scan_id` before a Flex flow lookup. Flex is used only when "
+                "the locked destination allows it. Do not ask the merchant to pick destination.\n"
+            )
         if files.strip() or str(answers or "").strip():
             locked = build_inventory_context(files, answers).as_lock()
             if isinstance(locked, str):
                 return locked
             dest = str(locked.get("dest") or "")
             walk = str(locked.get("product") or "")
-            requested = " ".join(flow.strip().lower().split()).replace("_", " ").replace("-", " ")
-            if dest == "unified_checkout" and requested in {"flex", "flex token payment", "microform"}:
+            if dest == "unified_checkout" and flex_requested:
                 return (
                     "# Flow refused\n\n"
                     "The locked destination is Unified Checkout. Flex is used only when "
@@ -155,6 +162,7 @@ class CoverageToolHandler:
                 "flex",
                 "flex token payment",
                 "microform",
+                "flex fields",
                 "uc",
                 "unified checkout",
                 "uc capture complete",
@@ -165,6 +173,13 @@ class CoverageToolHandler:
                     "# Flow refused\n\n"
                     "The locked destination is TMS REST manage. Accept Customer has no payment action "
                     "and no Unified Checkout session.\n"
+                )
+            if flex_requested and dest != "flex":
+                return (
+                    "# Flow refused\n\n"
+                    "The locked destination does not allow Flex. Flex is used only when "
+                    "Unified Checkout cannot do the job shown in the code. "
+                    "Do not ask the merchant to pick destination.\n"
                 )
             if dest == "flex":
                 flow = "flex_token_payment"

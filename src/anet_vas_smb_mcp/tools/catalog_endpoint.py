@@ -66,6 +66,10 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
     answer_map = _parse_answers(answers)
     if isinstance(answer_map, str):
         return answer_map
+    if not files.strip():
+        missing_lock = _unlocked_catalog_refusal(needle)
+        if missing_lock:
+            return missing_lock
     facts: dict[str, Any] = {}
     if files.strip():
         parsed = _parse_files(files)
@@ -115,6 +119,45 @@ def get_catalog_endpoint(endpoint: str, answers: str = "", files: str = "") -> s
     if isinstance(resolved, str):
         return resolved
     return _render(resolved, catalog, hubs, answer_map, facts)
+
+
+def _flex_catalog_request(needle: str) -> bool:
+    lowered = needle.strip().lower()
+    return any(
+        token in lowered
+        for token in (
+            "/microform/",
+            "flex_session",
+            "microform_session",
+            "microform",
+            "flex session",
+        )
+    )
+
+
+def _ambiguous_payments_path(needle: str) -> bool:
+    lowered = " ".join(needle.strip().lower().split())
+    return lowered in {
+        "post /pts/v2/payments",
+        "/pts/v2/payments",
+        "pts/v2/payments",
+    }
+
+
+def _unlocked_catalog_refusal(needle: str) -> str:
+    if _flex_catalog_request(needle):
+        return (
+            "# Catalog endpoint refused\n\n"
+            "Pass `files` or `scan_id` before a Flex catalog lookup. Flex is used only when "
+            "the locked destination allows it. Do not ask the merchant to pick destination.\n"
+        )
+    if _ambiguous_payments_path(needle):
+        return (
+            "# Catalog endpoint refused\n\n"
+            "Pass `files` or `scan_id` before looking up `POST /pts/v2/payments`. "
+            "The lock names the body. Do not ask the merchant to pick destination.\n"
+        )
+    return ""
 
 
 def _destination_catalog_request(needle: str) -> bool:
