@@ -539,8 +539,23 @@ def main() -> int:
         ("echeck", "sandbox", "/pts/v2/payments"),
         ("aim", "live", "/pts/v2/payments"),
     ]
+    flex_lock_files = json.dumps(
+        [
+            {
+                "path": "public/index.html",
+                "excerpt": (
+                    "SIM fingerprint x_fp_hash x_fp_sequence x_fp_timestamp x_login "
+                    "https://test.authorize.net/gateway/transact.dll x_amount 19.99"
+                ),
+            }
+        ]
+    )
+    flex_lock_answers = json.dumps({"uc_cannot": "yes"})
     for flow, env, needle in flow_cases:
-        out = c.get_integration_flow(flow, env)
+        kwargs = {}
+        if flow == "flex":
+            kwargs = {"files": flex_lock_files, "answers": flex_lock_answers}
+        out = c.get_integration_flow(flow, env, **kwargs)
         production = env in {"production", "live"}
         host = "api.visaacceptance.com" if production else "apitest.visaacceptance.com"
         other = "apitest.visaacceptance.com" if production else "api.visaacceptance.com"
@@ -552,6 +567,12 @@ def main() -> int:
             and "authorize.net" not in out,
             out[:200],
         )
+    flex_unlocked = c.get_integration_flow("flex", "sandbox")
+    check(
+        "get_integration_flow:flex_requires_files",
+        "Flow refused" in flex_unlocked and "/microform/v2/sessions" not in flex_unlocked,
+        flex_unlocked[:200],
+    )
 
     sample_cases = [
         ("uc_session", "captureContext"),
@@ -1117,6 +1138,29 @@ def main() -> int:
         "propose_file_writes:requires_answers",
         "Propose writes refused" in propose_open and "Required answers are still open" in propose_open,
         propose_open[:200],
+    )
+
+    payments_unlocked = c.get_catalog_endpoint("POST /pts/v2/payments")
+    check(
+        "get_catalog_endpoint:payments_requires_files",
+        "Catalog endpoint refused" in payments_unlocked
+        and "scan_id" in payments_unlocked
+        and "payment_sale" not in payments_unlocked
+        and "pick" in payments_unlocked.lower(),
+        payments_unlocked[:200],
+    )
+    hosted_payments = c.get_catalog_endpoint("POST /pts/v2/payments", files=flex_lock_files)
+    check(
+        "get_catalog_endpoint:hosted_payments_uc_session",
+        "Endpoint id: `uc_session`" in hosted_payments and "/uc/v1/sessions" in hosted_payments,
+        hosted_payments[:200],
+    )
+    flex_catalog_unlocked = c.get_catalog_endpoint("flex_session")
+    check(
+        "get_catalog_endpoint:flex_requires_files",
+        "Catalog endpoint refused" in flex_catalog_unlocked
+        and "/microform/v2/sessions" not in flex_catalog_unlocked,
+        flex_catalog_unlocked[:200],
     )
 
     uc_endpoint = c.get_catalog_endpoint("POST /uc/v1/sessions")

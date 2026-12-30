@@ -1043,7 +1043,7 @@ def get_integration_flow(
         flow: Flow id or alias (uc, unified_checkout, checkout, flex, aim, refund, webhook,
             subscriptions, pay by link). `refund` branches on where the payment was taken.
         environment: sandbox | production | live
-        files: Optional inventory excerpts. Flex stays locked when those excerpts show Unified Checkout cannot.
+        files: Inventory excerpts. Required for a Flex flow lookup unless scan_id is passed.
         answers: Optional JSON answers. Claims stay user claims, not code signals.
         scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
@@ -1073,7 +1073,7 @@ def get_catalog_endpoint(
         endpoint: Catalog path or sample id, such as POST /uc/v1/sessions, uc_session,
             payment_sale, POST /tms/v2/customers, or webhook_subscribe.
         answers: Optional JSON object of question ids to answers.
-        files: Optional inventory excerpts. Values found there are from inventory.
+        files: Inventory excerpts. Required for POST /pts/v2/payments or a Flex catalog lookup unless scan_id is passed.
         scan_id: Session scan id from gather or inventory. Used when files is omitted.
     """
     bound = _files_arg(files, scan_id)

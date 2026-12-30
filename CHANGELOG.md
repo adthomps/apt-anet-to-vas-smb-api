@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `get_integration_flow` for Flex and `get_catalog_endpoint` for `POST /pts/v2/payments` or a Flex session path refuse when `files` and `scan_id` are both omitted. With live hosted files the Flex lookup stays refused and the payments path still rewrites to `uc_session`. The merchant is not asked to pick destination.
 - `draft_integration_blueprint` with no source product and a generic payments focus refuses and asks for inventory. It no longer defaults to the AIM / ANET API REST blueprint.
 - `get_guidance_identity` stamps the checkout package version when the server runs from source. If installed metadata disagrees, identity names both versions and tells the client to reload the checkout server.
 - Accept Customer structured `product` names Accept Customer and stays locked to TMS REST manage with no payment action. `check_replacement` requires MLE shapes on TMS POST and PATCH. GET and DELETE request MLE stays N/A.
