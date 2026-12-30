@@ -165,13 +165,20 @@ class InventoryMoveSectionTests(unittest.TestCase):
         self.assertIn("plugin swap", out)
         self.assertIn("https://wordpress.org/plugins/visa-acceptance-solutions-smb/", out)
 
-    def test_paypal_needs_entitlement_check(self) -> None:
+    def test_paypal_follows_current_integration_in_package(self) -> None:
         out = self.move.suggest_enhancements(product="AIM", companions="CIM")
         self.assertIn("Network tokens", out)
         from anet_vas_smb_mcp.tools.move_tools import package_fit
 
-        fit = package_fit("AIM", [{"id": "PayPal"}])
-        self.assertEqual(fit[1]["status"], "confirm_entitlement")
+        fit = {row["item"]: row for row in package_fit("AIM", [{"id": "PayPal"}])}
+        self.assertEqual(fit["PayPal"]["status"], "in_package")
+        self.assertEqual(fit["PayPal"]["capabilities"], ["Unified Checkout", "REST API"])
+        hosted = {row["item"]: row for row in package_fit("SIM", [{"id": "PayPal"}])}
+        self.assertEqual(hosted["PayPal"]["status"], "in_package")
+        self.assertEqual(
+            load_move_catalog()["vas_smb_package"]["product_fit"]["PayPal"],
+            ["unified_checkout", "rest_api"],
+        )
 
     def test_existing_wallets_not_suggested_again(self) -> None:
         from anet_vas_smb_mcp.tools.move_tools import suggest_enhancement_rows

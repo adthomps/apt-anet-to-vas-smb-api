@@ -18,6 +18,7 @@ from anet_vas_smb_mcp.tools.audience_reports import (
     normalize_audience,
     strip_assistant_rules,
 )
+from anet_vas_smb_mcp.tools.inventory_tools import InventoryToolHandler
 from anet_vas_smb_mcp.tools.migration_tools import MigrationToolHandler
 from anet_vas_smb_mcp.tools.move_tools import MoveToolHandler
 from anet_vas_smb_mcp.tools.supervised_tools import SupervisedToolHandler
@@ -230,7 +231,7 @@ class SalesReportTests(unittest.TestCase):
         self.assertNotIn("jwt_form", php)
         self.assertNotIn("healthCheckUrl", php)
 
-    def test_entitlement_flags_outside_package(self) -> None:
+    def test_paypal_stays_in_package_and_follows_current_integration(self) -> None:
         files = json.dumps(
             [
                 {
@@ -240,10 +241,42 @@ class SalesReportTests(unittest.TestCase):
                 }
             ]
         )
-        out = MoveToolHandler().write_discovery_report(files, audience="sales_engineer")
-        self.assertIn("| PayPal | no match in the VAS SMB package | confirm entitlement |", out)
+        inventory = InventoryToolHandler().inventory_anet_integration(files)
+        self.assertIn("`PayPal`", inventory)
+        self.assertIn("follows the current integration", inventory)
+        self.assertIn("Current integration: `ANET API`", inventory)
+        self.assertIn("`PayPal` moves to Unified Checkout, REST API. In the VAS SMB package.", inventory)
+        self.assertNotIn("`PayPal` has no home in the VAS SMB package", inventory)
+        self.assertIn("jwt_form", inventory)
+        sales = MoveToolHandler().write_discovery_report(files, audience="sales_engineer")
+        self.assertNotIn("| PayPal | no match in the VAS SMB package | confirm entitlement |", sales)
+        self.assertNotIn("Confirm entitlement before committing: PayPal.", sales)
         owner = MoveToolHandler().write_discovery_report(files, audience="owner")
-        self.assertIn("- [ ] Confirm with your Visa Acceptance contact that your account includes PayPal.", owner)
+        self.assertNotIn("Confirm with your Visa Acceptance contact that your account includes PayPal.", owner)
+        self.assertIn("PayPal", owner)
+        hosted = json.dumps(
+            [
+                {
+                    "path": "public/index.html",
+                    "excerpt": "Amount: 1.00 USD. Gateway https://test.authorize.net/gateway/transact.dll payPal paypalLc successURL",
+                },
+                {
+                    "path": "src/index.js",
+                    "excerpt": (
+                        'x_login x_amount: "1.00" x_type: "AUTH_CAPTURE" x_fp_hash '
+                        "x_fp_sequence x_fp_timestamp fingerprint"
+                    ),
+                },
+            ]
+        )
+        hosted_inventory = InventoryToolHandler().inventory_anet_integration(hosted)
+        self.assertIn("Detected product: `SIM`", hosted_inventory)
+        self.assertIn("Destination id: `unified_checkout`", hosted_inventory)
+        self.assertIn("`PayPal`", hosted_inventory)
+        self.assertIn("Current integration: `SIM`", hosted_inventory)
+        self.assertIn("`PayPal` moves to Unified Checkout, REST API. In the VAS SMB package.", hosted_inventory)
+        self.assertNotIn("`PayPal` has no home in the VAS SMB package", hosted_inventory)
+        self.assertIn("jwt_form", hosted_inventory)
 
 
 class LeakTests(unittest.TestCase):
