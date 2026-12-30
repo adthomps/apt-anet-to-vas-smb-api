@@ -778,6 +778,9 @@ class InventoryToolHandler:
         elif dest == "reporting":
             lines.append("- Destination id `reporting`. Reporting REST. Payments REST is not the destination.")
             lines.append("- Map each shown reporting method to the related VAS reporting REST call.")
+        elif dest == "subscriptions":
+            lines.append("- Destination id `subscriptions`. Subscriptions REST. No charge product from ARB-only code.")
+            lines.append("- Paths: `POST /rbs/v1/plans` and `POST /rbs/v1/subscriptions`.")
         else:
             lines.append("- Destination is unidentified. Do not invent a Unified Checkout session.")
         lines.extend(jwt_teaching_lines())
@@ -785,6 +788,8 @@ class InventoryToolHandler:
             lines.append("- Sign the TMS request with JWT.")
         elif dest == "reporting":
             lines.append("- Sign the reporting request with JWT.")
+        elif dest == "subscriptions":
+            lines.append("- Sign the Subscriptions request with JWT.")
         elif dest == "rest_api":
             lines.append("- Sign the payment request with JWT.")
         else:
@@ -993,6 +998,8 @@ class InventoryToolHandler:
             manual_move = ["claimed saved cards or subscriptions"]
         if inventoried == "Accept Customer" and "CIM" not in (manual_move or []):
             manual_move = list(manual_move or []) + ["CIM"]
+        if inventoried == "ARB" and "ARB" not in (manual_move or []):
+            manual_move = list(manual_move or []) + ["ARB"]
         ack_ok = cim_arb_ack_answered(answer_map)
 
         if _leftover_http_signature(usable):
@@ -1124,6 +1131,39 @@ class InventoryToolHandler:
                     flags.append("MLE shapes missing on the TMS manage POST or PATCH.")
                 if "rsa-oaep-256" not in lowered:
                     flags.append("RSA-OAEP-256 is not named.")
+        leftover_arb = re.search(
+            r"ARB(?:Create|Update|Cancel|Get)Subscription",
+            blob,
+            re.I,
+        )
+        if leftover_arb:
+            flags.append(
+                "Authorize.Net ARB subscription calls are still present. Map them to Subscriptions REST."
+            )
+        if kind == "subscriptions":
+            if "/rbs/v1" not in lowered:
+                flags.append("Subscriptions path missing. ARB-only destination uses `/rbs/v1`.")
+            payment_shown = inventoried in {
+                "AIM",
+                "ANET API",
+                "SIM",
+                "DPM",
+                "Accept Hosted",
+                "Accept.js",
+                "Simple Checkout",
+            }
+            if not payment_shown and ("/pts/v2/payments" in lowered or "pts/v2/payments" in lowered):
+                flags.append(
+                    "Payment path present. ARB-only code has no payment action unless a payment product is also shown."
+                )
+            if "unified checkout" in lowered or "/uc/v1/sessions" in lowered:
+                flags.append("Unified Checkout session present. ARB-only destination is Subscriptions REST.")
+            writes_rbs = "post " in lowered or "post/" in lowered
+            if writes_rbs:
+                if "encryptedrequest" not in lowered or "encryptedresponse" not in lowered:
+                    flags.append("MLE shapes missing on the Subscriptions POST.")
+                if "rsa-oaep-256" not in lowered:
+                    flags.append("RSA-OAEP-256 is not named.")
         leftover_reporting = REPORTING_CALLS.search(blob)
         if leftover_reporting:
             flags.append(
@@ -1251,6 +1291,10 @@ class InventoryToolHandler:
             lines.append("- Reporting REST checks: applied.")
         else:
             lines.append("- Reporting REST checks: not applied for this destination.")
+        if kind == "subscriptions":
+            lines.append("- Subscriptions REST checks: applied.")
+        else:
+            lines.append("- Subscriptions REST checks: not applied for this destination.")
         lines.extend(["", "## CIM/ARB acknowledgment", ""])
         if manual_move:
             lines.append("- Detected: " + ", ".join(f"`{name}`" for name in manual_move))

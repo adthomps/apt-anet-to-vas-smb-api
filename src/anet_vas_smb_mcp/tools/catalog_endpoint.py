@@ -136,6 +136,9 @@ def _destination_catalog_request(needle: str) -> bool:
             "payment_token",
             "/tms/",
             "tms_customer",
+            "/rbs/",
+            "rbs_plan",
+            "rbs_subscription",
         )
     )
 
@@ -171,6 +174,13 @@ def _rewrite_path_for_product(
     if dest == "tms" and (uc_request or rest_request or flex_request or link_request or token_request):
         return "tms_customer"
     if dest == "tms" and tms_request:
+        return ""
+    rbs_request = "/rbs/" in lowered or lowered.startswith("rbs_")
+    if dest == "subscriptions" and (
+        uc_request or rest_request or flex_request or link_request or token_request
+    ):
+        return "rbs_subscription"
+    if dest == "subscriptions" and rbs_request:
         return ""
     return ""
 

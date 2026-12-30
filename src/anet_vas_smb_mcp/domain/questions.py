@@ -427,6 +427,11 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
         add("webhook_url", "What https webhook URL should receive the VAS events?", True)
         add("webhook_events", "Which official webhook events should the subscription use?", True)
         add("health_check_url", "What healthCheckUrl should the subscription use?", True)
+    elif product == "ARB" or dest_now == "subscriptions":
+        if not facts.get("amount") and facts.get("amount_mode") != "dynamic":
+            add("amount", "The source does not show an amount. What amount should the subscription plan use?", True)
+        if not facts.get("currency"):
+            add("currency", "The source does not show a currency. What currency should the subscription plan use?", True)
     elif product in {"unidentified", ""}:
         add("product", "The excerpts did not identify the product. Which Authorize.Net integration is this?", True)
     blob = str(facts.get("code_blob") or facts.get("blob") or "")
@@ -475,6 +480,8 @@ def _open_questions_core(product: str, facts: dict[str, Any], answers: dict[str,
         manual_move = ["claimed saved cards or subscriptions"]
     if str(facts.get("code_product") or product or "") == "Accept Customer" and "CIM" not in manual_move:
         manual_move = list(manual_move) + ["CIM"]
+    if str(facts.get("code_product") or product or "") == "ARB" and "ARB" not in manual_move:
+        manual_move = list(manual_move) + ["ARB"]
     if manual_move and not cim_arb_ack_answered(answers):
         named = " and ".join(manual_move)
         add(

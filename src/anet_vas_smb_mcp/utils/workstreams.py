@@ -357,7 +357,7 @@ def detect_workstreams(
                     + (f" Existing stored profiles still need the {DATA_TRANSFER}." if ws_id == "cim_to_tms" else ""),
                 )
     takes_payments = product in PAYMENT_PRODUCTS or plugin or (
-        bool(companion_ids & {"CIM", "ARB"}) and product != "Accept Customer"
+        bool(companion_ids & {"CIM", "ARB"}) and product not in {"Accept Customer", "ARB"}
     )
     if takes_payments:
         add("anet_refund_only", where("anet_refund_only"))

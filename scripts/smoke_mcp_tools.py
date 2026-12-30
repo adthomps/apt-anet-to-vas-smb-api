@@ -72,7 +72,7 @@ def main() -> int:
         "catalog_mapping_depth",
         bool(required_fields)
         and not incomplete
-        and len(catalog.get("product_mappings") or []) == 7,
+        and len(catalog.get("product_mappings") or []) == 8,
         "fields=" + ",".join(required_fields)
         if not incomplete
         else "incomplete=" + ";".join(incomplete),
@@ -876,6 +876,8 @@ def main() -> int:
     check(
         "inventory_anet_integration:ARB_companion",
         "`ARB`" in arb_inventory
+        and "Detected product: `ARB`" in arb_inventory
+        and "Destination id: `subscriptions`" in arb_inventory
         and "official PCI-compliant data transfer" in arb_inventory
         and "Do not teach ARB numeric limits" in arb_inventory
         and "12 months" not in arb_inventory,

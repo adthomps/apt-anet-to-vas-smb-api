@@ -21,6 +21,7 @@ from anet_vas_smb_mcp.domain.facts import (
 from anet_vas_smb_mcp.domain.platforms import detect_platforms
 from anet_vas_smb_mcp.domain.soap_signals import (
     REPORTING_CALLS,
+    SOAP_CHARGE,
     SOAP_ENDPOINT,
 )
 from anet_vas_smb_mcp.utils.catalog import load_guidance_catalog
@@ -139,6 +140,13 @@ CHARGE_TYPES = re.compile(
 
 
 CREATE_TRANSACTION = re.compile(r"create_?transaction_?(?:request|controller)|\bcreate_transaction\b", re.I)
+
+
+ARB_ONLY = re.compile(
+    r"ARB(?:Create|Update|Cancel|Get)Subscription|ARBSubscriptionType|"
+    r"Automat(?:ic|ed) Recurring Billing",
+    re.I,
+)
 
 
 AIM_LEGACY = re.compile(r"\bx_tran_key\b", re.I)
@@ -305,6 +313,27 @@ def _detect_product(facts: dict[str, Any], hint: str) -> tuple[str, list[str], l
             "No payment product is named. Destination is TMS REST manage. No payment action."
         )
         return "Accept Customer", evidence, missing
+    soap_charge = bool(SOAP_CHARGE.search(blob))
+    arb_only = bool(ARB_ONLY.search(blob))
+    if arb_only and not (
+        anet_api
+        or aim_legacy
+        or soap_charge
+        or sim
+        or dpm
+        or accept_js
+        or accept_hosted
+        or simple
+        or silent
+        or relay
+        or accept_customer
+    ):
+        evidence.append(
+            "ARB-only code shown. No charge product is named. "
+            "Destination is Subscriptions REST after the PCI-compliant data transfer acknowledgment. "
+            "This guide does not invent those steps. Do not teach ARB numeric limits."
+        )
+        return ARB_PRODUCT, evidence, missing
     if hint.strip():
         missing.append("Hint was not enough. Detection needs the source signals.")
     gateway_hits = [
@@ -388,6 +417,10 @@ def _shown_primary_products(facts: dict[str, Any]) -> list[str]:
         found.append(REPORTING_PRODUCT)
     if accept_customer:
         found.append("Accept Customer")
+    arb_only = bool(ARB_ONLY.search(blob))
+    soap_charge = bool(SOAP_CHARGE.search(blob))
+    if arb_only and not found and not soap_charge:
+        found.append(ARB_PRODUCT)
     # Keep order, drop duplicates.
     unique: list[str] = []
     for name in found:
@@ -413,6 +446,8 @@ def mixed_tree_products(facts: dict[str, Any]) -> list[str]:
         families.append("Simple Checkout")
     if "Accept Customer" in products:
         families.append("Accept Customer")
+    if "ARB" in products:
+        families.append("ARB")
     direct = [name for name in products if name in {"AIM", "ANET API"}]
     if direct and not hosted:
         families.extend(direct)
@@ -469,6 +504,7 @@ def mixed_tree_folder_suggestions(facts: dict[str, Any], products: list[str]) ->
 
 
 REPORTING_PRODUCT = "Reporting"
+ARB_PRODUCT = "ARB"
 
 
 def _has_form_post(lowered: str) -> bool:

@@ -657,7 +657,8 @@
           "vas": "Record both Authorize.Net same-day phrasings. The fetched VAS recurring page did not state the Authorize.Net charge time.",
           "notes": "Do not invent a VAS charge-time pairing."
         }
-      ]
+      ],
+      "destination_id": "subscriptions"
     },
     {
       "id": "reporting",
@@ -977,7 +978,8 @@
         "Create a plan: POST /rbs/v1/plans. Create a subscription: POST /rbs/v1/subscriptions.",
         "Use official recurring events: rbs.subscriptions.charge.created, rbs.subscriptions.charge.failed, and rbs.subscriptions.charge.pre-notified. Verify v-c-signature.",
         "Keep ARB to RBS work on {env_label} host {host}."
-      ]
+      ],
+      "destination_id": "subscriptions"
     },
     {
       "id": "webhook_subscribe_verify",

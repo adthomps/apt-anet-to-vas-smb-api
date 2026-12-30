@@ -762,6 +762,10 @@ def _compile_expected_outcomes(
         return [
             "- TMS REST manage: stored customers and payment instruments. No payment action.",
         ]
+    if key in {"arb", "subscriptions"}:
+        return [
+            "- Subscriptions REST: plan and subscription on `/rbs/v1`. No charge product from ARB-only code.",
+        ]
     return [
         "- Hosted checkout proof belongs on Unified Checkout. Custom API proof belongs on Payments REST.",
     ]

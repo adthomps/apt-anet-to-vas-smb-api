@@ -76,7 +76,7 @@ Do not download SDKs from this MCP. Do not vendor SDK binaries. Do not ship a li
 - JWT only, in three forms: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the default. `jwt` means JWT only.
 - Call `get_auth_guidance` for the form the user chose. Do not paste a signing recipe. Do not copy crypto samples.
 - There is no dual run. No Authorize.Net credential carries over. Payments taken on Authorize.Net before cutover are still refunded or voided on Authorize.Net until that refund window closes (`references/cutover.md`).
-- Locked destinations stay locked. Hosted and card-on-page shapes (SIM, DPM, Accept Hosted, Accept.js, Accept UI, and aliases) go to Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. A direct API goes to the matching REST path. AIM and ANET API payments stay on Payments REST. ANET API reporting maps each shown method to the related VAS reporting REST call. Reporting-only code locks to reporting REST. Accept Customer goes to TMS REST manage of stored customers and payment instruments. SOAP CIM maps to TMS REST. SOAP ARB maps to Subscriptions REST. SOAP reporting follows the reporting REST map. Additional products follow the current integration.
+- Locked destinations stay locked. Hosted and card-on-page shapes (SIM, DPM, Accept Hosted, Accept.js, Accept UI, and aliases) go to Unified Checkout. Flex only when Unified Checkout cannot do the job shown in the code. A direct API goes to the matching REST path. AIM and ANET API payments stay on Payments REST. ANET API reporting maps each shown method to the related VAS reporting REST call. Reporting-only code locks to reporting REST. Accept Customer goes to TMS REST manage of stored customers and payment instruments. SOAP CIM maps to TMS REST. SOAP ARB maps to Subscriptions REST. ARB-only code locks to Subscriptions REST after the PCI acknowledgment. SOAP reporting follows the reporting REST map. Additional products follow the current integration.
 - Do not ask the merchant to pick destination. The lock already names it.
 - If two tool results disagree, stop and show both. Do not ask the user to resolve a lock. Do not continue to catalog, sample, or plan until inventory is internally consistent.
 - Treat Optional request and response MLE as required. GET and DELETE request MLE stays N/A. Not Enabled stays Not Enabled. Name `encryptedRequest` and `encryptedResponse`. RSA is RSA-OAEP-256 only.
@@ -102,7 +102,7 @@ After inventory names the product, open the matching reference. Do not load ever
 | Open when inventory names | Reference |
 | --- | --- |
 | SIM, DPM, Accept Hosted, Accept.js, Accept UI, and the checkout half of Relay Response | `references/hosted-checkout.md` |
-| AIM, ANET API XML or JSON, and a direct eCheck debit | `references/direct-api.md` |
+| AIM, ANET API XML or JSON, ARB-only, and a direct eCheck debit | `references/direct-api.md` |
 | Silent Post, Authorize.Net webhooks, and Relay Response when fulfillment cannot depend on the browser return | `references/webhooks.md` |
 | Accept Customer, CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV, once named | `references/companions.md` |
 | Simple Checkout | `references/pointer-products.md` |

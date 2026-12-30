@@ -124,7 +124,7 @@ class GuidanceMcpTests(unittest.TestCase):
         catalog_fields = self.catalog.get("mapping_depth_fields") or []
         self.assertEqual(list(catalog_fields), list(DEPTH_FIELDS))
         rows = self.catalog.get("product_mappings") or []
-        self.assertEqual(len(rows), 7)
+        self.assertEqual(len(rows), 8)
         for row in rows:
             missing = [field for field in DEPTH_FIELDS if not row.get(field)]
             self.assertFalse(missing, f"{row.get('id')} missing {missing}")
@@ -1206,6 +1206,10 @@ class GuidanceMcpTests(unittest.TestCase):
             if companion_id == "reporting":
                 self.assertIn("Destination id: `reporting`", out, companion_id)
                 self.assertIn("related VAS reporting REST", out, companion_id)
+            elif companion_id == "ARB":
+                self.assertIn("Detected product: `ARB`", out, companion_id)
+                self.assertIn("Destination id: `subscriptions`", out, companion_id)
+                self.assertIn("Subscriptions REST", out, companion_id)
             else:
                 self.assertIn("Do not invent a destination", out, companion_id)
             self.assertNotIn("7 and 365", out)

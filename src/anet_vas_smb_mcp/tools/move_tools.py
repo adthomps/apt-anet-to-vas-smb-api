@@ -61,9 +61,11 @@ def package_fit(
     for use, name in (("virtual_terminal", "Virtual Terminal"),):
         if use in (uses or {}) and name not in items:
             items.append(name)
+    seen: set[str] = set()
     for item in items:
-        if not item:
+        if not item or item in seen:
             continue
+        seen.add(item)
         caps = fit.get(item)
         if item in {"AVS", "CVV"}:
             if product and product != "unidentified":

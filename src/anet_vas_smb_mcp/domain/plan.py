@@ -24,6 +24,30 @@ def _carried_lines(facts: dict[str, Any], answers: dict[str, Any]) -> list[str]:
     """What the code shows, then what the merchant answered. Comments and docs never count."""
 
     lines: list[str] = []
+    if str(facts.get("code_product") or "") == "ARB":
+        lines.append("- No charge product. ARB-only code locks to Subscriptions REST.")
+        if facts.get("amount"):
+            lines.append(f"- Amount: {facts.get('amount')}")
+        elif answers.get("amount"):
+            lines.append(f"- Amount: {answers.get('amount')} (answered)")
+        else:
+            lines.append("- Amount: not shown. Ask.")
+        if facts.get("currency"):
+            lines.append(f"- Currency: {facts.get('currency')}")
+        elif answers.get("currency"):
+            lines.append(f"- Currency: {answers.get('currency')} (answered)")
+        else:
+            lines.append("- Currency: not shown. Ask. Do not use a sample currency.")
+        secret = facts.get("secret_stores") or []
+        if secret:
+            lines.append("- Secret store: " + ", ".join(str(item) for item in secret))
+        elif answers.get("secret_store"):
+            lines.append(f"- Secret store: {answers.get('secret_store')} (answered)")
+        else:
+            lines.append("- Secret store: not shown. Ask.")
+        env = facts.get("environment")
+        lines.append(f"- Environment in the code: {env or '(not shown)'}")
+        return lines
     if str(facts.get("code_product") or "") == "Accept Customer":
         lines.append("- No payment amount, currency, or country. Accept Customer has no payment action.")
         secret = facts.get("secret_stores") or []
@@ -157,6 +181,8 @@ PRODUCT_NAMES = {
     "accept_js": "Accept.js",
     "accept ui": "Accept.js",
     "accept customer": "Accept Customer",
+    "arb": "ARB",
+    "automatic recurring billing": "ARB",
     "simple checkout": "Simple Checkout",
     "silent post": "Silent Post",
     "relay response": "Relay Response",
@@ -208,6 +234,8 @@ def _destination_kind(destination: str, product: str) -> str:
         return "tms"
     if product == "Reporting" or "reporting rest" in confirmed:
         return "reporting"
+    if product == "ARB" or "subscriptions rest" in confirmed or "/rbs/v1" in confirmed:
+        return "subscriptions"
     if product == "Accept.js":
         # Accept.js follows the current integration: direct nonce → matching REST, hosted → UC.
         if "unified checkout" in confirmed:
@@ -239,5 +267,6 @@ def _map_concept(product: str) -> str:
         "Accept.js": "Accept.js",
         "Reporting": "Reporting",
         "Accept Customer": "Accept Customer",
+        "ARB": "ARB",
     }.get(product, "")
 

@@ -38,6 +38,11 @@ REPORTING_LOCK_TEXT = (
     "Reporting REST. Map each shown Authorize.Net reporting method to the related VAS REST call. "
     "Payments REST is not the destination."
 )
+SUBSCRIPTIONS_ID = "subscriptions"
+SUBSCRIPTIONS_LOCK_TEXT = (
+    "Subscriptions REST. Existing ARB subscriptions need the official PCI-compliant data transfer. "
+    "This guide does not invent those steps. Do not teach ARB numeric limits."
+)
 
 HOSTED_UC_PRODUCTS = frozenset(
     {
@@ -144,6 +149,7 @@ def destination_id(
         "Relay Response": UC_ID,
         "Accept Customer": TMS_ID,
         "Reporting": REPORTING_ID,
+        "ARB": SUBSCRIPTIONS_ID,
     }.get(str(product or "").strip(), "")
     if found:
         return found
@@ -180,7 +186,7 @@ def locked_destination(
         "webhooks": "Webhooks.",
         "tms": TMS_LOCK_TEXT,
         "reporting": REPORTING_LOCK_TEXT,
-        "subscriptions": "Subscriptions REST.",
+        "subscriptions": SUBSCRIPTIONS_LOCK_TEXT,
     }.get(dest, "Unidentified. Do not invent a destination.")
 
 
@@ -222,6 +228,13 @@ def destination_id_from_text(text: str) -> str:
         "reporting" in lowered and "payments rest is not" in lowered
     ):
         return REPORTING_ID
+    if (
+        "subscriptions rest" in lowered
+        or "subscription billing" in lowered
+        or "/rbs/v1" in lowered
+        or ("recurring billing" in lowered and "unified checkout" not in lowered)
+    ):
+        return SUBSCRIPTIONS_ID
     if "tms rest" in lowered or "tms manage" in lowered or (
         "tms" in lowered and "unified checkout" not in lowered and "direct custom" not in lowered
     ):
@@ -316,6 +329,13 @@ def destination_surfaces(
             if "tms rest" in companion_blob and "accept customer" in companion_blob
             else destination_id_from_text(companion_blob)
         )
+    elif key == "ARB":
+        companion_blob = f"{skill}\n{companions}".lower()
+        surfaces["skill"] = (
+            SUBSCRIPTIONS_ID
+            if "subscriptions rest" in companion_blob and "arb" in companion_blob
+            else destination_id_from_text(companion_blob)
+        )
     elif is_hosted_uc_product(key) or key == "Relay Response":
         surfaces["skill"] = (
             UC_ID
@@ -338,6 +358,7 @@ def destination_surfaces(
         "Silent Post": "webhook_subscribe_verify",
         "Accept Customer": "cim_to_tms",
         "Reporting": "reporting_transaction_search",
+        "ARB": "arb_to_rbs",
     }.get(key, "")
     if expected == FLEX_ID:
         flow_id = "flex_token_payment"
@@ -358,6 +379,7 @@ def destination_surfaces(
         "flex": "flex_session",
         "tms": "tms_customer",
         "reporting": "tss_search",
+        "subscriptions": "rbs_plan",
     }
     wanted = catalog_rows.get(expected, "")
     if wanted:
@@ -454,4 +476,9 @@ def destination_lines(
     elif dest_id == REPORTING_ID:
         lines.append("- Map each shown reporting method to the related VAS reporting REST call.")
         lines.append("- Payments REST is not the destination for reporting-only code.")
+    elif dest_id == SUBSCRIPTIONS_ID:
+        lines.append("- Subscriptions paths: `POST /rbs/v1/plans` and `POST /rbs/v1/subscriptions`.")
+        lines.append("- No charge product is named from ARB-only code. Do not add `POST /pts/v2/payments` unless a payment product is also shown.")
+        lines.append("- Existing ARB subscriptions need the official PCI-compliant data transfer. Do not invent those steps.")
+        lines.append("- Do not teach ARB numeric limits.")
     return lines

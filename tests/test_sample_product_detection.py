@@ -114,9 +114,10 @@ class SampleProductDetectionTests(unittest.TestCase):
                 }
             ]
         )
-        self.assertIn("Detected product: `unidentified`", out)
+        self.assertIn("Detected product: `ARB`", out)
         self.assertNotIn("Detected product: `ANET API`", out)
         self.assertIn("`ARB`", out)
+        self.assertIn("Destination id: `subscriptions`", out)
 
     def test_json_api_card_page_is_anet_api_not_dpm(self) -> None:
         out = inventory(
