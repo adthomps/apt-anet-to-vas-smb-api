@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import urlparse
 
+from anet_vas_smb_mcp.domain.gather_coverage import cover_folder_products
 from anet_vas_smb_mcp.domain.parsing import EXCERPT_LIMIT
 from anet_vas_smb_mcp.domain.scan_limits import (
     MAX_FILE_BYTES,
@@ -182,6 +183,17 @@ def _gather_local(
             usable += 1
         if progress is not None:
             progress(float(usable), float(limit), str(item.get("path") or row["path"]))
+    if len(candidates) > limit:
+        items, covered = cover_folder_products(
+            candidates,
+            items,
+            limit,
+            lambda row: _read_local_file(row["abs"], walk_root, notes),
+        )
+        if covered:
+            notes.append(
+                "Read more files from gathered folders so mixed-tree suggested sources can name each product."
+            )
     if refused_extra:
         notes.append(f"{refused_extra} more secret paths were refused and omitted from the list.")
     if escaped:

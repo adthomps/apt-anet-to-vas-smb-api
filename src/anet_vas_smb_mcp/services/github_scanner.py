@@ -17,6 +17,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from anet_vas_smb_mcp.domain.gather_coverage import cover_folder_products
 from anet_vas_smb_mcp.domain.parsing import EXCERPT_LIMIT
 from anet_vas_smb_mcp.domain.scan_limits import (
     _GITHUB_SEGMENT_RE,
@@ -190,6 +191,32 @@ def _gather_github(
         usable += 1
         if progress is not None:
             progress(float(usable), float(limit), path)
+    if len(candidates) > limit:
+
+        def _read_github_candidate(row: dict[str, Any]) -> dict[str, Any] | None:
+            nonlocal failed
+            if failed >= MAX_GITHUB_FAILED_FETCHES:
+                return None
+            if time.monotonic() - started > MAX_GITHUB_SECONDS:
+                return None
+            path = str(row.get("path") or "")
+            raw_url = (
+                "https://raw.githubusercontent.com/"
+                f"{quote(owner, safe='')}/{quote(repo, safe='')}/"
+                f"{quote(ref, safe='/')}/{quote(path, safe='/')}"
+            )
+            text, file_err = _http_get_text(raw_url)
+            if file_err:
+                failed += 1
+                return None
+            text, _changed = mask_named_values(text[:EXCERPT_LIMIT])
+            return {"path": path, "excerpt": text}
+
+        items, covered = cover_folder_products(candidates, items, limit, _read_github_candidate)
+        if covered:
+            notes.append(
+                "Read more files from gathered folders so mixed-tree suggested sources can name each product."
+            )
     if len(candidates) > limit:
         notes.append(
             f"Ranked {len(candidates)} eligible files and kept the top {limit} payment-signal files plus manifests."
