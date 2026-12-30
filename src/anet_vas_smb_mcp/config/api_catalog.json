@@ -547,6 +547,52 @@
         "custom": "Replace each shown Authorize.Net reporting call with the related VAS reporting REST path. Do not send reporting-only code to POST /pts/v2/payments."
       },
       "do_not_duplicate": "Do not invent a reporting endpoint. Do not treat /pts/v1/transaction-batches as the Authorize.Net settled-batch list."
+    },
+    {
+      "id": "arb_to_subscriptions",
+      "anet": [
+        "ARB",
+        "Automatic Recurring Billing",
+        "ARBCreateSubscriptionRequest"
+      ],
+      "vas": [
+        "Subscriptions REST"
+      ],
+      "vas_heading": "Subscriptions REST",
+      "vas_apis": [
+        "subscriptions"
+      ],
+      "style": "custom",
+      "destination_id": "subscriptions",
+      "effort": "Medium",
+      "notes": "ARB-only code locks to Subscriptions REST. No charge product is named. Existing ARB subscriptions need the official PCI-compliant data transfer. This guide does not invent those steps. Do not teach ARB numeric limits.",
+      "when_to_pick": {
+        "subscriptions": "Locked destination for ARB-only code. POST /rbs/v1/plans and POST /rbs/v1/subscriptions.",
+        "unified_checkout": "ARB is not a checkout destination.",
+        "flex": "ARB is not a Flex destination."
+      },
+      "anet_retired": [
+        "ARBCreateSubscriptionRequest",
+        "ARBUpdateSubscriptionRequest",
+        "ARBCancelSubscriptionRequest",
+        "ARBGetSubscriptionStatusRequest"
+      ],
+      "replacements": [
+        "POST /rbs/v1/plans",
+        "POST /rbs/v1/subscriptions"
+      ],
+      "auth_notes": {
+        "http_signature": "This guide uses JWT only.",
+        "jwt": "JWT only. Three forms stay available: P12 certificate, shared secret key pair, and REST Client SDK. No one form is the only default. Finish the February 2026 JWT construction and MLE update by March 2027."
+      },
+      "environments": {
+        "sandbox": "VAS Sandbox host https://apitest.visaacceptance.com. Subscriptions REST uses sandbox keys.",
+        "production": "VAS production host https://api.visaacceptance.com with production keys."
+      },
+      "code_change_hints": {
+        "custom": "Replace ARB create, update, cancel, and status calls with Subscriptions REST. Do not invent a charge product. Do not invent PCI transfer steps."
+      },
+      "do_not_duplicate": "This MCP does not send a subscription create. Do not teach ARB numeric limits."
     }
   ],
   "auth_modes": [

@@ -185,6 +185,8 @@ class MigrationToolHandler:
                 needle = "silent post"
             elif dest == "tms":
                 needle = "accept customer"
+            elif dest == "subscriptions":
+                needle = "arb"
             else:
                 needle = "aim"
         elif walk == "Simple Checkout" and needle in {"sim", "dpm", "accept hosted", "accept.js", "accept_js"}:
@@ -579,6 +581,14 @@ class MigrationToolHandler:
                     "Reporting-only code locks to reporting REST. Payments REST is not the destination. "
                     "Call `get_field_map` with `Reporting`, then `get_catalog_endpoint` for the related "
                     "reporting REST path. There is no payment template and no Unified Checkout session.\n"
+                )
+            elif dest == "subscriptions" and key in {"", "basic_payment", "uc_session"}:
+                return (
+                    "# Coding start refused\n\n"
+                    "ARB-only code locks to Subscriptions REST. There is no payment template and no "
+                    "Unified Checkout session. Call `get_field_map` with `ARB`, then `get_catalog_endpoint` "
+                    "for `/rbs/v1`. Existing subscriptions need the official PCI-compliant data transfer. "
+                    "This guide does not invent those steps. Do not teach ARB numeric limits.\n"
                 )
             elif key in {"", "basic_payment"} and (dest == "unified_checkout" or is_hosted_uc_product(detected)):
                 key = "uc_session"

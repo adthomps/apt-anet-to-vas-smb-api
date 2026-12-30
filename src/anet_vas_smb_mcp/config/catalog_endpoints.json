@@ -2129,6 +2129,7 @@
         "Do not teach ARB numeric limits.",
         "Existing ARB subscriptions need the official PCI-compliant data transfer."
       ],
+      "destination_id": "subscriptions",
       "nested_models": [
         "planInformation",
         "planInformation.billingPeriod",
@@ -2277,6 +2278,7 @@
         "confirmed_on": "2026-12-17"
       },
       "response_notes": "Store the RBS subscription id. Existing ARB subscriptionId is retired after cutover. The official PCI-compliant data transfer warning stays.",
+      "destination_id": "subscriptions",
       "nested_models": [
         "subscriptionInformation",
         "paymentInformation.customer",

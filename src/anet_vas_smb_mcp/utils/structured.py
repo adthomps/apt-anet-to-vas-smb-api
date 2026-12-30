@@ -116,7 +116,9 @@ def summary_fields(
     # Reporting-only code is not a payment integration: the eval's `product` stays null and
     # `detected_integration` names what was found. Accept Customer is a named integration
     # locked to TMS REST manage, with no payment action.
-    payment_product = None if product in {"Reporting", "unidentified", ""} else product
+    # ARB-only code is not a charge product: the eval's `product` stays null and
+    # `detected_integration` names ARB. Destination locks to Subscriptions REST.
+    payment_product = None if product in {"Reporting", "ARB", "unidentified", ""} else product
     return {
         "product": payment_product,
         "detected_integration": product or None,

@@ -193,6 +193,8 @@ def product_from_concept(concept: str) -> str:
         "accept ui": "Accept.js",
         "acceptui": "Accept.js",
         "accept customer": "Accept Customer",
+        "arb": "ARB",
+        "automatic recurring billing": "ARB",
         "aim": "AIM",
         "anet api": "ANET API",
         "anet api json": "ANET API",

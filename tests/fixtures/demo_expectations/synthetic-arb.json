@@ -7,9 +7,9 @@
   },
   "stages": ["gather", "inventory", "check_cim_ack"],
   "expect": {
-    "product": "unidentified",
+    "product": "ARB",
     "companions_include": ["ARB", "CIM"],
-    "destination_substrings": [],
+    "destination_substrings": ["Subscriptions REST"],
     "must_contain": [
       "`ARB`",
       "`CIM`",
@@ -18,6 +18,6 @@
     ],
     "secret_refuse": false,
     "cim_arb_ack_required": true,
-    "wrong_routing_notes": "Primary product stays unidentified; companions still require the data-transfer acknowledgment. Invent no ARB export steps."
+    "wrong_routing_notes": "ARB-only code locks to Subscriptions REST after the PCI acknowledgment. Do not invent a charge product or ARB export steps."
   }
 }

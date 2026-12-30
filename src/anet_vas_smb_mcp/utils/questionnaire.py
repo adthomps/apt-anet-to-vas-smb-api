@@ -68,6 +68,10 @@ CLAIM_PRODUCT_ALIASES = {
     "silent post": "Silent Post",
     "accept hosted": "Accept Hosted",
     "accept customer": "Accept Customer",
+    "automatic recurring billing": "ARB",
+    "automated recurring billing": "ARB",
+    "soap arb": "ARB",
+    "soap for arb": "ARB",
     "authorize.net xml": "ANET API",
     "authorize.net json": "ANET API",
     "anet api": "ANET API",
@@ -79,6 +83,7 @@ CLAIM_PRODUCT_ALIASES = {
     "sim": "SIM",
     "dpm": "DPM",
     "aim": "AIM",
+    "arb": "ARB",
 }
 
 NAMED_PRODUCTS = {
@@ -92,6 +97,7 @@ NAMED_PRODUCTS = {
     "Simple Checkout",
     "Relay Response",
     "Silent Post",
+    "ARB",
 }
 
 IDENTIFIED_PRODUCTS = {
@@ -107,6 +113,7 @@ IDENTIFIED_PRODUCTS = {
     "Relay Response",
     "Reporting",
     "Accept Customer",
+    "ARB",
 }
 
 HOSTED_CLAIMS = {"SIM", "DPM", "Accept Hosted", "Accept.js"}
@@ -193,7 +200,7 @@ def claimed_shape(answers: dict[str, Any] | None) -> str:
 def claimed_product(answers: dict[str, Any] | None) -> str:
     """Return a named product claim. A card-entry shape does not invent a product name."""
     products = claimed_products(answers)
-    payment = [item for item in products if item != "Accept Customer"]
+    payment = [item for item in products if item not in {"Accept Customer", "ARB"}]
     if payment:
         return payment[0]
     if products:
@@ -347,6 +354,8 @@ def lock_for_claim(answers: dict[str, Any] | None) -> str:
     shape = claimed_shape(answers)
     if product == "Accept Customer":
         return "tms"
+    if product == "ARB":
+        return "subscriptions"
     if product in HOSTED_CLAIMS or shape in {"hosted", "card_on_page"}:
         return "unified_checkout"
     if product in DIRECT_CLAIMS or shape == "direct_api":

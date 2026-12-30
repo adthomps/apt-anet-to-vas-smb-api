@@ -301,6 +301,7 @@ PLAIN_TODAY = {
     "Silent Post": "automatic payment notices from Authorize.Net to your system",
     "Relay Response": "a page customers return to after paying on Authorize.Net",
     "Reporting": "reports your system pulls from Authorize.Net",
+    "ARB": "automatic recurring billing subscriptions",
 }
 
 PLAIN_COMPANION = {
