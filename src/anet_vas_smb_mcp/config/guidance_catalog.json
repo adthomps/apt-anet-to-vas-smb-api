@@ -106,7 +106,9 @@
           "COMMON.APPLE.INAPP.PAYMENT",
           "COMMON.GOOGLE.INAPP.PAYMENT",
           "Apple Pay",
-          "Google Pay"
+          "Google Pay",
+          "ApplePaySession",
+          "google.payments.api"
         ]
       },
       {
