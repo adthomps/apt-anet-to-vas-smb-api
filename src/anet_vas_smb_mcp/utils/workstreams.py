@@ -92,7 +92,7 @@ SIGNALS: dict[str, str] = {
     ),
     "relay": r"\bx_relay_url\b",
     "pay_by_link": r"buy now|simple checkout|payment button",
-    "wallets": r"APPLE\.INAPP|GOOGLE\.INAPP|Apple Pay|Google Pay",
+    "wallets": r"APPLE\.INAPP|GOOGLE\.INAPP|Apple Pay|Google Pay|ApplePaySession|google\.payments\.api",
     "payer_auth": r"cardholderAuthentication|payerAuthentication|3-D Secure|AuthorizenetCardinal",
     "virtual_terminal": r"Virtual Terminal",
     "partner_onboarding": (
