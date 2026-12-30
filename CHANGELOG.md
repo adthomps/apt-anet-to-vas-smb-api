@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A gathered `scan_id` stays usable across a ten-folder sample walk plus follow-up gathers. The session scan store keeps 32 ids per MCP session. An unknown, expired, or evicted `scan_id` is refused and the client is told to gather again. Later tools do not treat that id as an empty unidentified scan.
 - `draft_integration_blueprint` with no source product and a generic payments focus refuses and asks for inventory. It no longer defaults to the AIM / ANET API REST blueprint.
 - `get_guidance_identity` stamps the checkout package version when the server runs from source. If installed metadata disagrees, identity names both versions and tells the client to reload the checkout server.
 - Accept Customer structured `product` names Accept Customer and stays locked to TMS REST manage with no payment action. `check_replacement` requires MLE shapes on TMS POST and PATCH. GET and DELETE request MLE stays N/A.
