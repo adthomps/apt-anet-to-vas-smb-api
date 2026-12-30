@@ -65,7 +65,7 @@ def package_fit(
         if not item:
             continue
         caps = fit.get(item)
-        if item in {"AVS", "CVV"}:
+        if item in {"AVS", "CVV", "eCheck"}:
             if product and product != "unidentified":
                 # Companions stay on the locked checkout path of the current integration.
                 caps = fit.get(product) or caps

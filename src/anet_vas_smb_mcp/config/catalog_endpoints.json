@@ -788,6 +788,7 @@
     },
     {
       "id": "echeck_debit",
+      "destination_id": "rest_api",
       "aliases": [
         "echeck_debit",
         "echeck debit",

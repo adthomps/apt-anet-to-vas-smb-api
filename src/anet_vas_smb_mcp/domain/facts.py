@@ -712,3 +712,31 @@ def _detect_partner(items: list[dict[str, Any]]) -> bool:
             return True
     return False
 
+
+ECHECK_CODE_SIGNALS = (
+    "bankAccount",
+    "routingNumber",
+    "accountNumber",
+    "echeck",
+    "eCheck",
+    "x_bank_aba_code",
+    "x_bank_acct_num",
+    "x_bank_acct_type",
+    "x_echeck_type",
+)
+
+
+def echeck_shown(facts: dict[str, Any] | None) -> bool:
+    """True when code excerpts show ACH/eCheck bank-account signals. Docs do not count."""
+    facts = facts or {}
+    companions = facts.get("companions") or []
+    if any(str(item.get("id") or "") == "eCheck" for item in companions):
+        return True
+    blob = _code_detection_blob(facts)
+    if not blob:
+        return False
+    for signal in ECHECK_CODE_SIGNALS:
+        if re.search(rf"(?i)(?<![A-Za-z0-9_]){re.escape(signal)}(?![A-Za-z0-9_])", blob):
+            return True
+    return False
+

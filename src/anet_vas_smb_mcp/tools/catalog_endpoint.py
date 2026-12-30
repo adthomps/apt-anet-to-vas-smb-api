@@ -11,7 +11,7 @@ from anet_vas_smb_mcp.domain.detection import (
     mixed_tree_products,
     mixed_tree_reply,
 )
-from anet_vas_smb_mcp.domain.facts import _collect_facts
+from anet_vas_smb_mcp.domain.facts import _collect_facts, echeck_shown
 from anet_vas_smb_mcp.domain.parsing import _parse_answers, _parse_files
 from anet_vas_smb_mcp.prompts import errors
 from anet_vas_smb_mcp.utils.catalog import load_api_catalog, load_catalog_endpoints
@@ -158,6 +158,8 @@ def _rewrite_path_for_product(
     if dest == "rest_api" and (
         uc_request or link_request or flex_request or token_request or rest_request
     ):
+        if echeck_shown(facts):
+            return "echeck_debit"
         return "payment_sale"
     if dest == "pay_by_link" and (uc_request or rest_request or flex_request or token_request):
         return "pay_by_link_pointer"

@@ -136,7 +136,11 @@
         "unified_checkout",
         "rest_api"
       ],
-      "PayPal": []
+      "PayPal": [],
+      "eCheck": [
+        "unified_checkout",
+        "rest_api"
+      ]
     }
   },
   "stored_data_notice": "The move covers the code and system changes for TMS and Subscriptions. Existing CIM profiles and ARB subscriptions hold card data that code cannot move. They need the official PCI-compliant data transfer, requested separately. Keep existing customers and subscribers on Authorize.Net until that transfer is done.",

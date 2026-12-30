@@ -14,7 +14,7 @@ from anet_vas_smb_mcp.domain.destination import (
 from anet_vas_smb_mcp.domain.destination import (
     locked_destination as locked_destination_text,
 )
-from anet_vas_smb_mcp.domain.facts import _amount_answer
+from anet_vas_smb_mcp.domain.facts import _amount_answer, echeck_shown
 from anet_vas_smb_mcp.utils.scan import (
     format_locations,
 )
@@ -90,7 +90,12 @@ def _carried_lines(facts: dict[str, Any], answers: dict[str, Any]) -> list[str]:
         lines.append(f"- Sale type: {answered_sale} (answered)")
     else:
         lines.append("- Sale type: (not shown)")
-    if sale.upper() == "AUTH_CAPTURE":
+    if sale.upper() == "AUTH_CAPTURE" and echeck_shown(facts):
+        lines.append(
+            "- AUTH_CAPTURE stays a debit. Direct eCheck uses `POST /pts/v2/payments` with payment type check. "
+            "A successful debit example returns PENDING. That status is not a card AUTHORIZED status."
+        )
+    elif sale.upper() == "AUTH_CAPTURE":
         lines.append(
             "- AUTH_CAPTURE stays a sale. A complete mandate uses sale type CAPTURE. "
             "Without a complete mandate, the server payment uses processingInformation.capture true. "

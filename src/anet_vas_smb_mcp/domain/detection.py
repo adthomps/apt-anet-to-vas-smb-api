@@ -82,6 +82,9 @@ def _companion_lines(companions: list[dict[str, Any]], product: str, hint: str) 
             "payer_authentication": "payer_authentication",
             "avs": "avs",
             "cvv": "cvv",
+            "echeck": "echeck",
+            "eCheck": "echeck",
+            "ach": "echeck",
         }
         wanted = aliases.get(hinted)
         detected_ids = {str(item.get("id") or "").lower() for item in companions}
@@ -108,6 +111,14 @@ def _companion_lines(companions: list[dict[str, Any]], product: str, hint: str) 
             )
         if companion_id in {"AVS", "CVV"} and product in {"AIM", "ANET API"}:
             lines.append("  Stays on the REST API card-payment path of this direct integration.")
+        if companion_id == "eCheck" and is_hosted_uc_product(product):
+            lines.append(
+                "  Hosted eCheck stays on Unified Checkout CHECK. Flex only when Unified Checkout cannot do the job shown in the code."
+            )
+        if companion_id == "eCheck" and product in {"AIM", "ANET API"}:
+            lines.append(
+                "  Direct eCheck debit stays on `POST /pts/v2/payments` with payment type check. This is not a card sale."
+            )
         if companion_id == "CIM":
             lines.append(
                 "  Existing CIM profiles need the official PCI-compliant data transfer to continue. This guide does not invent those steps."
@@ -130,6 +141,9 @@ def _companion_next_calls(companions: list[dict[str, Any]]) -> list[str]:
             calls.append("- `get_integration_flow` with `cim_to_tms` for the CIM/ARB flow warning path")
         if companion_id == "ARB":
             calls.append("- `get_integration_flow` with `arb_to_rbs` for the CIM/ARB flow warning path")
+        if companion_id == "eCheck":
+            calls.append("- `get_integration_flow` with `echeck_debit` when the current integration is a direct debit")
+            calls.append("- `get_catalog_endpoint` with `echeck_debit` when the current integration is a direct debit")
     return calls
 
 
