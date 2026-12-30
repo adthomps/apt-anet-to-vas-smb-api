@@ -1,7 +1,9 @@
 """In-memory scan ledger for one MCP server process.
 
 Holds gathered excerpts and inventory facts so later tools can take a
-``scan_id`` instead of re-sending the files JSON. Bounded LRU, TTL 2 hours.
+``scan_id`` instead of re-sending the files JSON. Bounded LRU per MCP
+session, TTL 2 hours. The cap leaves room for a ten-folder sample walk
+plus follow-up gathers of those same folders.
 Secret file contents are never stored; refused paths are kept as names only.
 This module does not send a payment and does not persist merchant secrets.
 """
@@ -21,7 +23,7 @@ from typing import Any
 from anet_vas_smb_mcp.domain.secret_paths import is_secret_path_name
 from anet_vas_smb_mcp.utils.untrusted import quote_untrusted
 
-MAX_SCANS = 16
+MAX_SCANS = 32
 TTL_SECONDS = 2 * 60 * 60
 
 
@@ -85,12 +87,18 @@ def _now() -> float:
     return time.monotonic()
 
 
+def _session_keys_locked(session_key: str) -> list[tuple[str, str]]:
+    return [key for key in _SCANS if key[0] == session_key]
+
+
 def _purge_locked(now: float) -> None:
     expired = [key for key, record in _SCANS.items() if now - record.created_at > TTL_SECONDS]
     for key in expired:
         _SCANS.pop(key, None)
-    while len(_SCANS) > MAX_SCANS:
-        _SCANS.popitem(last=False)
+    session = current_session_key()
+    while len(_session_keys_locked(session)) > MAX_SCANS:
+        oldest = _session_keys_locked(session)[0]
+        _SCANS.pop(oldest, None)
 
 
 def _safe_files_json(files_json: str) -> str:
@@ -188,6 +196,8 @@ def scan_missing_reply(scan_id: str) -> str:
     return (
         "# Scan refused\n\n"
         f"Unknown or expired `scan_id` {quote_untrusted(scan_id)}. "
+        "That id may have been evicted. "
         "Call `gather_anet_excerpts` or `inventory_anet_integration` again, "
-        "or pass the same `files` JSON."
+        "or pass the same `files` JSON. "
+        "Do not treat this reply as an empty unidentified scan."
     )
