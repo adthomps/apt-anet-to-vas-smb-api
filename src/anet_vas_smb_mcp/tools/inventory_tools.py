@@ -96,6 +96,7 @@ from anet_vas_smb_mcp.domain.facts import (
     _without_disabled_modules as _without_disabled_modules,
 )
 from anet_vas_smb_mcp.domain.facts import _zero_amount as _zero_amount
+from anet_vas_smb_mcp.domain.facts import echeck_shown as echeck_shown
 from anet_vas_smb_mcp.domain.facts import (
     language_unanswered_reply as language_unanswered_reply,
 )
@@ -765,7 +766,13 @@ class InventoryToolHandler:
                 "An optional pin is MAJOR or MAJOR.MINOR only."
             )
         elif dest == "rest_api":
-            lines.append("- Payment call: `POST /pts/v2/payments`. Destination id `rest_api`.")
+            if echeck_shown(facts):
+                lines.append(
+                    "- Payment call: `POST /pts/v2/payments` with payment type check. Destination id `rest_api`."
+                )
+                lines.append("- Direct eCheck debit. This is not a card sale.")
+            else:
+                lines.append("- Payment call: `POST /pts/v2/payments`. Destination id `rest_api`.")
         elif dest == "pay_by_link":
             lines.append("- Destination id `pay_by_link`. Pay by Link. Do not ask the merchant to confirm this locked fit.")
         elif dest == "flex":
@@ -1156,6 +1163,20 @@ class InventoryToolHandler:
                 flags.append("RSA-OAEP-256 is not named.")
             if "/pts/v2/payments" not in lowered and "pts/v2/payments" not in lowered:
                 flags.append("Payment path missing. Direct API destination uses POST /pts/v2/payments.")
+            if echeck_shown(source_facts):
+                if "paymenttype" not in lowered.replace(" ", "") and "payment type" not in lowered:
+                    flags.append(
+                        "Direct eCheck debit needs paymentInformation.paymentType.name check. This is not a card sale."
+                    )
+                elif "check" not in lowered:
+                    flags.append(
+                        "Direct eCheck debit needs paymentInformation.paymentType.name check. This is not a card sale."
+                    )
+                compact = lowered.replace(" ", "")
+                if "paymentinformation.card" in compact or "creditcard" in compact:
+                    flags.append(
+                        "Replacement still posts a card sale body. Direct eCheck debit uses payment type check."
+                    )
             if _inventory_sale_type(source_facts, answer_map) and not _replacement_keeps_sale(lowered):
                 flags.append("Sale type dropped. AUTH_CAPTURE is not in the replacement excerpts.")
             follow_on = str(answer_map.get("follow_on") or "").lower()

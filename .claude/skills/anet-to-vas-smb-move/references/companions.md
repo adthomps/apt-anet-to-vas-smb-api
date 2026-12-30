@@ -1,12 +1,12 @@
 # Companions
 
-Open this reference when inventory names Accept Customer, CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, or CVV. CIM, ARB, and reporting may arrive as XML, JSON, or SOAP. SOAP is not the Payment API. SOAP CIM maps to TMS REST. SOAP ARB maps to Subscriptions REST. SOAP reporting follows the reporting REST map. If excerpts show SOAP used as a charge API, ask.
+Open this reference when inventory names Accept Customer, CIM, ARB, reporting, wallets, PayPal, payer authentication, AVS, CVV, or ACH/eCheck. CIM, ARB, and reporting may arrive as XML, JSON, or SOAP. SOAP is not the Payment API. SOAP CIM maps to TMS REST. SOAP ARB maps to Subscriptions REST. SOAP reporting follows the reporting REST map. If excerpts show SOAP used as a charge API, ask.
 
 Inventory decides the companion from code signals. A folder name or a client hint is not enough. Companion detection does not invent a destination.
 
 ## Procedure
 
-1. The companion follows the current integration. Hosted checkout still goes to Unified Checkout. A direct API stays on the matching REST path. AVS and CVV stay on that card-payment path.
+1. The companion follows the current integration. Hosted checkout still goes to Unified Checkout. A direct API stays on the matching REST path. AVS and CVV stay on that card-payment path. Hosted eCheck stays on Unified Checkout CHECK. A direct eCheck debit stays on `POST /pts/v2/payments` with payment type check.
 2. Call `map_anet_concept` and `get_field_map` for the named companion. Call the companion flow the tools list.
 3. Existing CIM profiles and ARB subscriptions need the official PCI-compliant data transfer. Warn that this move is required to continue existing profiles and subscriptions. The user must acknowledge that requirement before `check_replacement` can pass. Do not invent the transfer steps.
 4. For ARB, cover schedule, statuses, interval lock, and same-day first-charge wording from the tools. Do not teach ARB numeric limits.

@@ -1274,7 +1274,7 @@ class GuidanceMcpTests(unittest.TestCase):
         ids = [row.get("id") for row in detection.get("companions") or []]
         self.assertEqual(
             ids,
-            ["CIM", "ARB", "reporting", "wallets", "PayPal", "payer_authentication", "AVS", "CVV"],
+            ["CIM", "ARB", "reporting", "wallets", "PayPal", "payer_authentication", "AVS", "CVV", "eCheck"],
         )
         self.assertEqual(detection.get("source_url"), "https://developer.authorize.net/api/reference/index.html")
         avs = next(row for row in detection.get("companions") or [] if row.get("id") == "AVS")

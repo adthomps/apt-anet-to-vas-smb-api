@@ -163,6 +163,23 @@
           "setCardCode",
           "card_code"
         ]
+      },
+      {
+        "id": "eCheck",
+        "name": "ACH / eCheck",
+        "source_url": "https://developer.authorize.net/api/reference/index.html",
+        "destination": "follows the current integration: hosted checkout to Unified Checkout CHECK, or a direct API to POST /pts/v2/payments with payment type check",
+        "signals": [
+          "bankAccount",
+          "routingNumber",
+          "accountNumber",
+          "echeck",
+          "eCheck",
+          "x_bank_aba_code",
+          "x_bank_acct_num",
+          "x_bank_acct_type",
+          "x_echeck_type"
+        ]
       }
     ]
   },
@@ -1075,7 +1092,8 @@
         "Sign the request with JWT. Use the VAS-branded eCheck debit fields. The path comes from the Cybersource-path debit page. Do not copy hosts printed on that page.",
         "A successful debit example returns status PENDING. That status is not a card AUTHORIZED status.",
         "Keep eCheck work on {env_label} host {host}."
-      ]
+      ],
+      "destination_id": "rest_api"
     }
   ],
   "samples": [

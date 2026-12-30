@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from anet_vas_smb_mcp.domain.facts import echeck_shown
 from anet_vas_smb_mcp.domain.soap_signals import (
     REPORTING_CALLS,
     SOAP_CHARGE,
@@ -175,7 +176,11 @@ def locked_destination(
     if dest == TMS_ID:
         return TMS_LOCK_TEXT
     return {
-        "rest_api": "Direct custom API REST.",
+        "rest_api": (
+            "Direct custom API REST. Direct eCheck debit uses POST /pts/v2/payments with payment type check."
+            if echeck_shown(facts)
+            else "Direct custom API REST."
+        ),
         "pay_by_link": "Pay by Link.",
         "webhooks": "Webhooks.",
         "tms": TMS_LOCK_TEXT,
@@ -341,6 +346,8 @@ def destination_surfaces(
     }.get(key, "")
     if expected == FLEX_ID:
         flow_id = "flex_token_payment"
+    if echeck_shown(facts) and key in {"AIM", "ANET API"}:
+        flow_id = "echeck_debit"
     if flow_id:
         for row in guidance.get("flows") or []:
             if row.get("id") == flow_id:
@@ -352,7 +359,7 @@ def destination_surfaces(
             surfaces["flow"] = "(missing)"
     catalog_rows = {
         "unified_checkout": "uc_session",
-        "rest_api": "payment_sale",
+        "rest_api": "echeck_debit" if echeck_shown(facts) else "payment_sale",
         "pay_by_link": "pay_by_link_pointer",
         "webhooks": "webhook_subscribe",
         "flex": "flex_session",
@@ -454,4 +461,9 @@ def destination_lines(
     elif dest_id == REPORTING_ID:
         lines.append("- Map each shown reporting method to the related VAS reporting REST call.")
         lines.append("- Payments REST is not the destination for reporting-only code.")
+    elif dest_id == "rest_api" and echeck_shown(facts):
+        lines.append("- Direct eCheck debit: `POST /pts/v2/payments` with payment type check.")
+        lines.append("- This is not a card sale.")
+    elif dest_id == UC_ID and echeck_shown(facts):
+        lines.append("- Hosted eCheck stays on Unified Checkout CHECK.")
     return lines

@@ -17,6 +17,7 @@ import re
 from typing import Any
 
 from anet_vas_smb_mcp.domain.destination import HOSTED_UC_PRODUCTS
+from anet_vas_smb_mcp.domain.facts import echeck_shown
 from anet_vas_smb_mcp.domain.platforms import detect_platforms
 from anet_vas_smb_mcp.utils.catalog import load_catalog_endpoints, load_guidance_catalog
 from anet_vas_smb_mcp.utils.constants import DATA_TRANSFER
@@ -386,6 +387,8 @@ def _endpoint_lines(ws_id: str, dest: str = "", facts: dict[str, Any] | None = N
     endpoint_ids = ENDPOINT_IDS.get(ws_id, ())
     if dest == "flex" and ws_id == "checkout":
         endpoint_ids = ("microform_session", "payment_token")
+    if ws_id == "server_charge" and echeck_shown(facts) and dest != "unified_checkout":
+        endpoint_ids = ("echeck_debit",)
     if ws_id == "cim_to_tms":
         blob = str((facts or {}).get("blob") or "").lower()
         if any(token in blob for token in ("shipto", "shipping", "customeraddress", "ship_to")):
@@ -564,6 +567,12 @@ def workstream_sections(
                 "Change the page so it stops the Authorize.Net form post or Accept.js tokenizing and mounts Flex Microform fields.",
                 "Add return, receipt, and cancel routes. Confirm the payment on the server by its VAS id, not by the browser return.",
             ]
+        if ws_id == "server_charge" and echeck_shown(facts) and dest != "unified_checkout":
+            changes = [
+                "Replace the bank-account debit route with `POST /pts/v2/payments` (JSON, JWT; no merchantAuthentication block).",
+                "Set paymentInformation.paymentType.name to check. Send routing number, account number, and account type from the code or an answer.",
+                "This is a direct eCheck debit, not a card sale. A successful debit example returns PENDING.",
+            ]
         for change in changes:
             lines.append(f"  - {change}")
         if ws_id == "plugin_swap" and plugin_reads_gateway_name(row):
@@ -581,6 +590,8 @@ def workstream_sections(
         flow = FLOWS.get(ws_id)
         if dest == "flex" and ws_id == "checkout":
             flow = "flex_token_payment"
+        if ws_id == "server_charge" and echeck_shown(facts) and dest != "unified_checkout":
+            flow = "echeck_debit"
         if flow and _flow_title(flow):
             lines.append(f"- Flow: `get_integration_flow` with `{flow}` ({_flow_title(flow)})")
             for step in _flow_steps(flow):
@@ -596,7 +607,13 @@ def workstream_sections(
         elif ws_id != "plugin_swap":
             lines.append("- Open questions: none for this workstream.")
         lines.append("- Sandbox checks:")
-        for check in SANDBOX_CHECKS.get(ws_id, []):
+        checks = SANDBOX_CHECKS.get(ws_id, [])
+        if ws_id == "server_charge" and echeck_shown(facts) and dest != "unified_checkout":
+            checks = [
+                "Debit returns PENDING or the decline the response-code guide names. PENDING is not a card AUTHORIZED status.",
+                "Routing, account, amount, and currency come from the code or an answer. Do not invent those values.",
+            ]
+        for check in checks:
             lines.append(f"  - {check}")
     return lines
 
