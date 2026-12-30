@@ -152,6 +152,29 @@ class ManifestAuditTests(unittest.TestCase):
         self.assertIn("Stripe", reply)
 
 
+SIM_ORDER = (
+    '["x_login", loginId], ["x_fp_sequence", sequence], '
+    '["x_fp_timestamp", timestamp], ["x_fp_hash", fingerprint]\n'
+)
+SIM_INDEX = (
+    'import { fingerprintPayload } from "./fingerprint.js";\n'
+    'const SANDBOX_GATEWAY = "https://test.authorize.net/gateway/transact.dll";\n'
+)
+AIM_INDEX = (
+    'const SANDBOX_GATEWAY = "https://test.authorize.net/gateway/transact.dll";\n'
+    "const key = env.x_tran_key;\n"
+)
+ACCEPT_CUSTOMER = (
+    "getHostedProfilePageRequest customerProfileId "
+    "https://test.authorize.net/customer/manage\n"
+)
+SIMPLE_CHECKOUT_LINK = (
+    "Simple Checkout https://scotest.authorize.net/payment/CatalogPayment.aspx\n"
+)
+ACCEPT_HOSTED = "getHostedPaymentPageRequest Accept Hosted\n"
+ACCEPT_JS = "Accept.js Accept.dispatchData opaqueData cardNumber\n"
+
+
 class MixedTreeFolderTests(unittest.TestCase):
     def test_mixed_tree_suggests_subfolders(self) -> None:
         files = json.dumps(
@@ -169,6 +192,56 @@ class MixedTreeFolderTests(unittest.TestCase):
         self.assertIn("`sim`", inventory)
         self.assertIn("`acceptjs`", inventory)
         self.assertIn("Pass that folder as `source`", inventory)
+
+    def test_mixed_tree_gather_suggests_every_named_product_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            hosted = root / "accept-hosted-checkout"
+            hosted.mkdir()
+            (hosted / "checkout.html").write_text(ACCEPT_HOSTED, encoding="utf-8")
+            for index in range(24):
+                (hosted / f"checkout-{index:02d}.js").write_text(ACCEPT_HOSTED, encoding="utf-8")
+            acceptjs = root / "acceptjs-pay"
+            acceptjs.mkdir()
+            (acceptjs / "checkout.html").write_text(ACCEPT_JS, encoding="utf-8")
+            for index in range(16):
+                (acceptjs / f"acceptjs-{index:02d}.js").write_text(ACCEPT_JS, encoding="utf-8")
+            sim = root / "sim-pay"
+            (sim / "src").mkdir(parents=True)
+            (sim / "public").mkdir()
+            (sim / "package.json").write_text('{"name":"sim-pay"}\n', encoding="utf-8")
+            (sim / "public" / "index.html").write_text("<html><body>Shop</body></html>\n", encoding="utf-8")
+            (sim / "src" / "index.js").write_text(SIM_INDEX, encoding="utf-8")
+            (sim / "src" / "order.js").write_text(SIM_ORDER, encoding="utf-8")
+            aim = root / "aim-pay"
+            (aim / "src").mkdir(parents=True)
+            (aim / "package.json").write_text('{"name":"aim-pay"}\n', encoding="utf-8")
+            (aim / "src" / "index.js").write_text(AIM_INDEX, encoding="utf-8")
+            customer = root / "customer-pay"
+            (customer / "src").mkdir(parents=True)
+            (customer / "package.json").write_text('{"name":"customer-pay"}\n', encoding="utf-8")
+            (customer / "src" / "index.js").write_text(ACCEPT_CUSTOMER, encoding="utf-8")
+            link = root / "link-pay"
+            (link / "src").mkdir(parents=True)
+            (link / "public").mkdir()
+            (link / "package.json").write_text('{"name":"link-pay"}\n', encoding="utf-8")
+            (link / "public" / "product.html").write_text("<html><body>Pay</body></html>\n", encoding="utf-8")
+            (link / "src" / "link.js").write_text(SIMPLE_CHECKOUT_LINK, encoding="utf-8")
+            reply = SupervisedToolHandler().gather_anet_excerpts(str(root))
+        self.assertIn("Mixed tree", reply)
+        self.assertIn("Do not pick one product", reply)
+        self.assertIn("Suggested sources", reply)
+        self.assertIn("`sim-pay`", reply)
+        self.assertIn("`aim-pay`", reply)
+        self.assertIn("`customer-pay`", reply)
+        self.assertIn("`link-pay`", reply)
+        self.assertIn("`accept-hosted-checkout`", reply)
+        self.assertIn("`acceptjs-pay`", reply)
+        self.assertIn("shows `SIM`", reply)
+        self.assertIn("shows `AIM`", reply)
+        self.assertIn("shows `Accept Customer`", reply)
+        self.assertIn("shows `Simple Checkout`", reply)
+        self.assertNotIn("Locked destination", reply)
 
 
 if __name__ == "__main__":
